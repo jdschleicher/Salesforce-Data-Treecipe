@@ -140,6 +140,18 @@ export interface IAdaptedRecipeField {
     isOrgOnly?: true;
 }
 
+/*
+    An object the adapt run INSERTED records of that the recipe does not have (#725): its block is
+    added to the adapted recipe. The lookup to the object its records went under is the parent's
+    nickname, or todoText where the recipe's backend leaves a lookup for the insert to fill.
+*/
+export interface IAdaptedRecipeAddedObject {
+    objectApiName: string;
+    recordCount: number;
+    lookup: { fieldApiName: string; parentObjectApiName: string; todoText?: string };
+    fields: readonly { fieldApiName: string; valueText: string }[];
+}
+
 export type RecipeAdaptedRecipeResult =
     | { isAdapted: true; recipeText: string; markedLineCount: number }
     | { isAdapted: false; refusal: IRecipeWriterRefusal };
@@ -2438,15 +2450,20 @@ export class RecipeCockpitRecipeWriter {
         An org-only field is inserted after the last line of each occurrence's fields: block, with
         the mark. Every other line keeps its bytes and its ending; the text is scanned back to the
         same objects, nicknames and fields, plus the inserted ones, with every adapted line marked.
+        An added object (#725) is a block of its own after the last line, under a comment line that
+        carries the mark: see buildAddedObjectBlock.
     */
-    static buildAdaptedRecipe(recipeText: string, adaptedFields: readonly IAdaptedRecipeField[], adaptedComment: string): RecipeAdaptedRecipeResult {
+    static buildAdaptedRecipe(recipeText: string,
+                              adaptedFields: readonly IAdaptedRecipeField[],
+                              adaptedComment: string,
+                              addedObjects: readonly IAdaptedRecipeAddedObject[] = []): RecipeAdaptedRecipeResult {
 
         const refuseAdapt = (refusal: { refusal: IRecipeWriterRefusal }): RecipeAdaptedRecipeResult => ({ isAdapted: false, refusal: refusal.refusal });
 
         if ( !ADAPTED_COMMENT_PATTERN.test(adaptedComment) ) {
             return refuseAdapt(this.refuse('invalid-adapted-comment', 'The ADAPTED comment is not one "# ADAPTED <date> -- <org>" line.', ''));
         }
-        if ( adaptedFields.length === 0 ) {
+        if ( adaptedFields.length === 0 && addedObjects.length === 0 ) {
             return refuseAdapt(this.refuse('no-adapted-fields', 'No field was adapted, so there is no adapted recipe to write.', ''));
         }
 
@@ -2533,10 +2550,113 @@ export class RecipeCockpitRecipeWriter {
         const patchedLines = this.applyLineEdits(recipeLines, edits);
 
         if ( !this.isAdaptedRecipeReadBack(scannedObjects, patchedLines.lines, insertedFieldApiNamesByHeaderIndex, markedFields, adaptedComment) ) {
-            return refuseAdapt(this.refuse('unsupported-field-layout', 'The adapted recipe did not read back as the same objects and fields with every adapted line marked, so it was not written.', adaptedFields[0].objectApiName));
+            return refuseAdapt(this.refuse('unsupported-field-layout', 'The adapted recipe did not read back as the same objects and fields with every adapted line marked, so it was not written.', adaptedFields[0]?.objectApiName ?? ''));
         }
 
-        return { isAdapted: true, recipeText: this.joinRecipeLines(patchedLines), markedLineCount: markedFields.length };
+        let adaptedRecipeText = this.joinRecipeLines(patchedLines);
+        let markedLineCount = markedFields.length;
+        const fileLineEnding = recipeLines.lineEndings.find(lineEnding => lineEnding) ?? '\n';
+
+        for ( const addedObject of addedObjects ) {
+
+            const scannedBeforeBlock = this.scanRecipeObjects(this.splitRecipeLines(adaptedRecipeText).lines);
+            const builtBlock = this.buildAddedObjectBlock(addedObject, scannedBeforeBlock, adaptedComment);
+            if ( 'refusal' in builtBlock ) {
+                return refuseAdapt(builtBlock);
+            }
+
+            const textWithBlock = `${adaptedRecipeText}${/(?:\r\n|\n|\r)$/.test(adaptedRecipeText) ? '' : fileLineEnding}${fileLineEnding}${builtBlock.lines.join(fileLineEnding)}${fileLineEnding}`;
+            const scannedWithBlock = this.scanRecipeObjects(this.splitRecipeLines(textWithBlock).lines);
+            const scannedBlock = scannedWithBlock[scannedWithBlock.length - 1];
+            const expectedFieldApiNames = [addedObject.lookup.fieldApiName, ...addedObject.fields.map(addedField => addedField.fieldApiName)];
+
+            // ONE MORE OBJECT, THE LAST, AT THE TOP LEVEL, WITH EXACTLY THE LOOKUP AND THE FIELDS GIVEN: A VALUE CANNOT HAVE ADDED A LINE THE LAYOUT READS AS ANYTHING ELSE
+            if ( scannedWithBlock.length !== scannedBeforeBlock.length + 1
+                    || scannedBlock.objectApiName !== addedObject.objectApiName
+                    || scannedBlock.objectIndent !== builtBlock.objectIndent
+                    || scannedBlock.nicknames.join('\n') !== builtBlock.nickname
+                    || scannedBlock.fields.map(scannedField => scannedField.fieldApiName).join('\n') !== expectedFieldApiNames.join('\n') ) {
+                return refuseAdapt(this.refuse('unsupported-field-layout', `The block added for ${addedObject.objectApiName} did not read back as one object with exactly its fields, so the adapted recipe was not written.`, addedObject.objectApiName));
+            }
+
+            adaptedRecipeText = textWithBlock;
+            markedLineCount += builtBlock.markedLineCount;
+
+        }
+
+        return { isAdapted: true, recipeText: adaptedRecipeText, markedLineCount: markedLineCount };
+
+    }
+
+    /*
+        The block of an object the adapt run added (#725), as lines: a comment line with the mark
+        that says what the block is, then one top-level object with a nickname of its own, "count:"
+        and its fields -- the lookup to the object its records went under first. Each field line is
+        "Field: <value> # ADAPTED ...", as an org-only field's is; a lookup written as todoText is
+        left as the recipe's own TODO reads, since that text is what the cockpit finds it by.
+        Refused: a name that is not an api name, an object or nickname the recipe already has, a
+        parent it does not have (when the lookup is its nickname), a field named twice, and a value
+        that is not one line.
+    */
+    private static buildAddedObjectBlock(addedObject: IAdaptedRecipeAddedObject,
+                                         scannedObjects: readonly IScannedObject[],
+                                         adaptedComment: string): { lines: string[]; nickname: string; objectIndent: number; markedLineCount: number } | { refusal: IRecipeWriterRefusal } {
+
+        const { objectApiName, recordCount, lookup, fields } = addedObject;
+
+        if ( !API_NAME_PATTERN.test(objectApiName) ) {
+            return this.refuse('invalid-object-api-name', `"${objectApiName}" is not an object api name.`, objectApiName);
+        }
+        if ( !API_NAME_PATTERN.test(lookup.parentObjectApiName) ) {
+            return this.refuse('invalid-object-api-name', `"${lookup.parentObjectApiName}" is not an object api name.`, lookup.parentObjectApiName);
+        }
+        if ( !this.isRecordCount(recordCount) ) {
+            return this.refuse('invalid-value', `The count for ${objectApiName} must be a whole number of one or more.`, objectApiName);
+        }
+
+        const nickname = `${objectApiName}_Adapter_NickName`;
+        if ( scannedObjects.length === 0 || scannedObjects.some(scannedObject => scannedObject.objectApiName === objectApiName || scannedObject.nicknames.includes(nickname)) ) {
+            return this.refuse('duplicate-object', `The recipe already has ${objectApiName}, or has no object at all, so no block was added for it.`, objectApiName);
+        }
+
+        const fieldApiNames = [lookup.fieldApiName, ...fields.map(addedField => addedField.fieldApiName)];
+        const invalidFieldApiName = fieldApiNames.find((fieldApiName, fieldIndex) => !API_NAME_PATTERN.test(fieldApiName) || fieldApiNames.indexOf(fieldApiName) !== fieldIndex);
+        if ( invalidFieldApiName !== undefined ) {
+            return this.refuse('invalid-field-api-name', `${objectApiName}.${invalidFieldApiName} is not one field api name.`, objectApiName, invalidFieldApiName);
+        }
+
+        const isOneLine = (valueText: unknown) => typeof valueText === 'string' && valueText.trim() !== '' && !LINE_BREAK_PATTERN.test(valueText);
+        const invalidField = fields.find(addedField => !isOneLine(addedField.valueText));
+        if ( invalidField || ( lookup.todoText !== undefined && !isOneLine(lookup.todoText) ) ) {
+            return this.refuse('invalid-value', `The value of ${objectApiName}.${invalidField?.fieldApiName ?? lookup.fieldApiName} is not one line.`, objectApiName, invalidField?.fieldApiName ?? lookup.fieldApiName);
+        }
+
+        const parentNickname = scannedObjects.find(scannedObject => scannedObject.objectApiName === lookup.parentObjectApiName)?.nicknames[0];
+        if ( lookup.todoText === undefined && parentNickname === undefined ) {
+            return this.refuse('object-not-found', `The recipe has no ${lookup.parentObjectApiName} with a nickname for ${objectApiName}.${lookup.fieldApiName} to name.`, objectApiName, lookup.fieldApiName);
+        }
+
+        // THE TOP LEVEL'S OWN COLUMN: A RECIPE WHOSE LIST IS INDENTED GETS THE BLOCK AT THE SAME INDENT
+        const objectIndent = Math.min(...scannedObjects.map(scannedObject => scannedObject.objectIndent));
+        const layout = this.getObjectLayout(objectIndent);
+        const blockIndent = ' '.repeat(objectIndent);
+
+        return {
+            nickname: nickname,
+            objectIndent: objectIndent,
+            markedLineCount: fields.length + ( lookup.todoText === undefined ? 1 : 0 ),
+            lines: [
+                `${blockIndent}${adaptedComment} -- ${objectApiName}, added under ${lookup.parentObjectApiName}`,
+                `${blockIndent}- object: ${objectApiName}`,
+                `${layout.propertyIndent}nickname: ${nickname}`,
+                `${layout.propertyIndent}count: ${recordCount}`,
+                `${layout.propertyIndent}fields:`,
+                lookup.todoText === undefined
+                    ? `${layout.fieldIndent}${lookup.fieldApiName}: ${parentNickname} ${adaptedComment}`
+                    : `${layout.fieldIndent}${lookup.fieldApiName}: ${lookup.todoText}`,
+                ...fields.map(addedField => `${layout.fieldIndent}${addedField.fieldApiName}: ${addedField.valueText} ${adaptedComment}`)
+            ]
+        };
 
     }
 

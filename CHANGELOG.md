@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.216.0] - Recipe Cockpit: an insert of new records leaves an adapted data set and an adapted recipe (#725, part 2)
+
+**Insert records** put the new records in the org and left nothing in the workspace but a results file. An update of loaded records already left an adapted data set and recipe; an insert now does too.
+
+### Treecipe Adapter tab
+
+- **An adapted data set.** An insert that completes writes `FakeDataSets/<tree folder>-adapted-<time>`, listed under **Previously Used Data Sets** as **adapted**. It holds every record the load read and the new records the org saved, each keyed by the Id the org gave it, so a later insert of the data set keeps each new record under its parent. `datasetSource.json` lists the inserted Ids.
+- **An adapted recipe** beside the original, which is never changed. For an object the tree has, each field that was filled ends in `# ADAPTED` with the date and the org. A value or expression typed for the run replaces the line; the recipe's own expression keeps it.
+- **A child object only the org has gets a block of its own** in the adapted recipe, after the last line, under a comment that says what it was added under: its nickname, the count inserted, the lookup and each field. A faker-js recipe names the parent's nickname in the lookup; a snowfakery recipe gets the usual `### TODO -- REFERENCE ID REQUIRED`, which the insert fills. `datasetSource.json` names the object as added.
+- **The notification names both** and offers **Open adapted recipe** and **Open data set** beside **View results**.
+- **A run that was rolled back writes neither.** When some records failed without all-or-none, the data set holds only the ones the org saved.
+
+### For contributors
+
+- `RecipeCockpitRecipeWriter.buildAdaptedRecipe` takes `addedObjects` (`IAdaptedRecipeAddedObject`), and no longer needs an adapted field when it is given one.
+- `RecipeCockpitAdapterRecords.resolveAdaptedRunRecipe`, `describeAdaptedRun` and `postAdaptedDataset` are what an update's and an insert's adapted run share. The update's notification text is unchanged.
+- Each held set of new records carries `adaptedRecipeFields` and `isOrgOnlyObject`, recorded at Generate records.
+
 ## [3.215.0] - Recipe Cockpit: the Treecipe Adapter inserts the new records it previewed, and deletes them again if the run does not finish (#725, part 1)
 
 **Generate new records** and **Add to data set** stopped at a preview: nothing reached the org. This is slice D of the Adapter record table (#719), and the first Adapter feature that creates and deletes records. Part 2 adds the adapted data set and recipe.
@@ -24,7 +42,7 @@
 
 ### Not in this change
 
-- A landed insert does not yet write the adapted data set or the adapted recipe's `# ADAPTED` block (#725, part 2).
+- The adapted data set and the adapted recipe's `# ADAPTED` block: 3.216.0 (#725, part 2).
 - A required lookup other than the one to the loaded parent is refused, not filled.
 
 ## [3.214.0] - Recipe Cockpit: Add to data set opens the same Generate new records panel (#722, part 2)

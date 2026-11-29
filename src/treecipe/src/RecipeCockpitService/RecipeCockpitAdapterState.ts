@@ -21,6 +21,7 @@ import {
     SalesforceOrgService
 } from '../SalesforceOrgService/SalesforceOrgService';
 import {
+    IAdaptedRecipeField,
     RecipeFixedValueKind
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
@@ -96,7 +97,17 @@ export class RecipeCockpitAdapterState {
     */
     static heldUpdaterNewRecords: {
         resultKey: string;
-        byObjectApiName: Map<string, { parentObjectApiName: string; lookupFieldApiName: string; countPerParent: number; columnFieldApiNames: string[]; records: Record<string, unknown>[] }>;
+        byObjectApiName: Map<string, {
+            parentObjectApiName: string;
+            lookupFieldApiName: string;
+            countPerParent: number;
+            columnFieldApiNames: string[];
+            records: Record<string, unknown>[];
+            // EACH FIELD FILLED, AS THE ADAPTED RECIPE WRITES IT ONCE THE RECORDS ARE INSERTED (#725)
+            adaptedRecipeFields: IAdaptedRecipeField[];
+            // AN OBJECT ONLY THE ORG HOLDS (#447): THE ADAPTED RECIPE GETS A BLOCK FOR IT, SINCE THE RECIPE HAS NONE
+            isOrgOnlyObject: boolean;
+        }>;
     } | undefined;
 
     /*

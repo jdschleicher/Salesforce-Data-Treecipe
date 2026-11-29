@@ -316,8 +316,8 @@ const TAB_HOSTS: ITabHost[] = [
     {
         tabName: 'Treecipe Adapter',
         hostClassName: 'RecipeCockpitAdapterHost',
-        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterState.ts'],
-        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterStateModule],
+        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterState.ts'],
+        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterStateModule],
         commands: RECIPE_COCKPIT_ADAPTER_COMMANDS,
         actionKinds: RECIPE_COCKPIT_ADAPTER_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitAdapterHost.routePanelMessage(panelMessage, panelState, RecipeCockpitService),

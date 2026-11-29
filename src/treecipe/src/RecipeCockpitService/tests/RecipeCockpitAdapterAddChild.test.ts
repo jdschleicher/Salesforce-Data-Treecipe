@@ -47,8 +47,10 @@ import {
     RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL,
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON,
-    RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX
+    RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL
 } from '../RecipeCockpitAdapterConstants';
+import { REFERENCE_ID_REQUIRED_TODO } from '../../RelationshipService/ReferenceIdRequiredTodo';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { RecipeCockpitOrgRuns } from '../RecipeCockpitOrgRuns';
 import { RECIPE_COCKPIT_UPDATER_FORMULA_REASON } from '../RecipeCockpitModelBuild';
@@ -576,6 +578,62 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
             expect(fs.readFileSync(recipeFilePath()).equals(recipeBefore)).toBe(true);
             expect(fs.readdirSync(path.dirname(recipeFilePath())).filter(fileName => /adapterChild/.test(fileName))).toEqual([]);
+
+        });
+
+        it('inserts the child\'s records and adds its block to the adapted recipe and its records to the adapted data set, the recipe byte for byte as it was (#725)', async () => {
+
+            await openRetrieveAndLoad();
+            const recipeBefore = fs.readFileSync(recipeFilePath());
+            await send(prepareMessage());
+            await send(generateMessage(2, [{ fieldApiName: 'Name' }, { fieldApiName: 'Mood__c', value: 'Calm' }]));
+
+            // THE ORG NOW ANSWERS THE INSERT: THE CHILD IS CREATEABLE WITH THE FIELDS SENT, AND EVERY RECORD IS SAVED
+            const insertedIds = [0, 1, 2, 3, 4, 5].map(recordIndex => `a0S${String(recordIndex).padStart(15, '0')}`);
+            const insertedRecords: any[] = [];
+            jest.spyOn(SalesforceOrgService, 'getConnection').mockImplementation(async () => ({
+                query: async () => ({ totalSize: 1, done: true, records: [{ IsSandbox: true, OrganizationType: 'Developer Edition' }] }),
+                describe: async () => ({
+                    name: CHILD_OBJECT,
+                    createable: true,
+                    fields: ['Account__c', 'Name', 'Mood__c'].map(fieldApiName => ({ name: fieldApiName, type: fieldApiName === 'Account__c' ? 'reference' : 'string', createable: true, nillable: true }))
+                }),
+                sobject: () => ({ insert: async (records: any[]) => { insertedRecords.push(...records); return records.map((_record, recordIndex) => ({ id: insertedIds[recordIndex], success: true, errors: [] })); } })
+            }) as any);
+            (vscode.window.showWarningMessage as jest.Mock).mockImplementation((message: string, options?: { inPanel?: boolean }) =>
+                Promise.resolve(options?.inPanel && message.startsWith('Insert ') ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL : undefined));
+            (vscode.window.showInformationMessage as jest.Mock).mockResolvedValue(undefined);
+
+            await send({ command: 'insertUpdaterNewRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: CHILD_OBJECT });
+
+            expect(insertedRecords.map(record => record.Account__c)).toEqual([0, 0, 1, 1, 2, 2].map(recordIndex => fakeRecordId('Account', recordIndex)));
+            expect(fs.readFileSync(recipeFilePath()).equals(recipeBefore)).toBe(true);
+
+            const [adaptedRecipeFileName] = fs.readdirSync(path.dirname(recipeFilePath())).filter(fileName => /-adapted-\d{8}-\d{6}\.yml$/.test(fileName));
+            const adaptedRecipeText = fs.readFileSync(path.join(path.dirname(recipeFilePath()), adaptedRecipeFileName), 'utf8');
+            expect(adaptedRecipeText.startsWith(recipeBefore.toString('utf8'))).toBe(true);
+            // THE CARD'S RECIPE IS SNOWFAKERY'S, WHOSE LOOKUPS THE INSERT FILLS: THE BLOCK'S IS THE RECIPE'S OWN TODO
+            expect(adaptedRecipeText.slice(recipeBefore.length).split('\n').map(blockLine => blockLine.replace(/ADAPTED \d{4}-\d{2}-\d{2}/, 'ADAPTED <date>'))).toEqual([
+                '',
+                '# ADAPTED <date> -- qa -- Shipment__c, added under Account',
+                '- object: Shipment__c',
+                '  nickname: Shipment__c_Adapter_NickName',
+                '  count: 6',
+                '  fields:',
+                `    Account__c: ${REFERENCE_ID_REQUIRED_TODO}`,
+                '    Name: "${{fake.text(max_nb_chars=80)}}" # ADAPTED <date> -- qa',
+                '    Mood__c: "Calm" # ADAPTED <date> -- qa',
+                ''
+            ]);
+            expect((yaml.load(adaptedRecipeText) as any[]).at(-1)).toMatchObject({ object: CHILD_OBJECT, count: 6, fields: { Account__c: null, Mood__c: 'Calm' } });
+
+            const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
+            const [adaptedDatasetFolderName] = fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-'));
+            const childFile = JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, adaptedDatasetFolderName, 'DatasetFilesForCollectionsApi', `collectionsApi-${CHILD_OBJECT}.json`), 'utf8'));
+            expect(childFile.records.map((record: any) => [record.attributes.referenceId, record.Account__c, record.Mood__c])).toEqual(insertedIds.map((insertedId, recordIndex) =>
+                [`${CHILD_OBJECT}_Reference_${recordIndex + 1}__${insertedId}`, fakeRecordId('Account', Math.floor(recordIndex / 2)), 'Calm']));
+            const datasetSource = JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, adaptedDatasetFolderName, 'BaseArtifactFiles', 'datasetSource.json'), 'utf8'));
+            expect(datasetSource.adaptation).toMatchObject({ addedObjectApiNames: [CHILD_OBJECT], insertedRecordIdsByObject: { [CHILD_OBJECT]: insertedIds }, adaptedRecipeFileName: adaptedRecipeFileName });
 
         });
 

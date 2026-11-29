@@ -365,15 +365,26 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 expectEqual(writesSent(journey, 'delete'), [], 'Deletes sent');
             });
 
-            await journey.step('the results file holds the Id of every record inserted, and the one notification offers View results', () => {
+            await journey.step('the results file holds the Id of every record inserted, and the one notification names it, the adapted data set and the adapted recipe', () => {
                 const { relativePath, results } = insertResultsOf(journey);
                 expectEqual([results.outcome, results.insertedRecordIds.length, results.failedRecordCount], ['completed', NEW_CONTACT_COUNT, 0], 'The results');
                 const notification = journey.notifications.slice(-1)[0];
-                expectEqual({ kind: notification?.kind, text: notification?.text, buttons: notification?.buttons }, {
-                    kind: 'information',
-                    text: `${NEW_CONTACT_COUNT} records of Contact were inserted into qa · qa@example.com.qa under the loaded Account records. Their Ids are in ${path.basename(relativePath)}. Load records again to see them.`,
-                    buttons: ['View results']
-                }, 'The notification');
+                expectEqual({ kind: notification?.kind, buttons: notification?.buttons }, { kind: 'information', buttons: ['View results', 'Open adapted recipe', 'Open data set'] }, 'The notification\'s kind and buttons');
+                const expectedText = new RegExp(`^${NEW_CONTACT_COUNT} records of Contact were inserted into qa · qa@example\\.com\\.qa under the loaded Account records\\. Their Ids are in ${path.basename(relativePath).replace(/\./g, '\\.')}\\. Load records again to see them\\. The adapted data set is ${TREE_NAME}-adapted-\\d{8}-\\d{6}, and the adapted recipe \\S+-adapted-\\d{8}-\\d{6}\\.yml\\.$`);
+                expectEqual(expectedText.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
+            });
+
+            await journey.step('the adapted data set holds the loaded Contact and the new ones under their org Ids, and the adapted recipe marks the Contact fields filled', () => {
+                const { results } = insertResultsOf(journey);
+                const writtenPaths = journey.fileChanges.filter(fileChange => fileChange.change === 'written').map(fileChange => fileChange.relativePath);
+                const contactFilePath = writtenPaths.find(relativePath => new RegExp(`^treecipe/FakeDataSets/${TREE_NAME}-adapted-\\d{8}-\\d{6}/DatasetFilesForCollectionsApi/collectionsApi-Contact\\.json$`).test(relativePath));
+                const adaptedRecipePath = writtenPaths.find(relativePath => relativePath.startsWith(`${RECIPE_RELATIVE_PATH.replace(/\.yml$/, '')}-adapted-`));
+                expectEqual([contactFilePath !== undefined, adaptedRecipePath !== undefined], [true, true], 'The adapted Contact file and the adapted recipe were written');
+                const contactRecords = JSON.parse(readWorkspaceFile(journey, contactFilePath!)).records as Array<{ attributes: { referenceId: string } }>;
+                expectEqual(contactRecords.length, 1 + NEW_CONTACT_COUNT, 'Contacts in the adapted data set: the one loaded and the new ones');
+                expectEqual(contactRecords.slice(1).map(record => record.attributes.referenceId.split('__').pop()), results.insertedRecordIds, 'Each new record is keyed by the Id the org gave it');
+                const markedLines = readWorkspaceFile(journey, adaptedRecipePath!).split('\n').filter(recipeLine => / # ADAPTED \d{4}-\d{2}-\d{2} -- qa$/.test(recipeLine));
+                expectEqual(markedLines.length > 0, true, 'Lines marked # ADAPTED in the adapted recipe');
             });
 
             await journey.step('the tab says how many were inserted where the preview was, Insert records has nothing left, and the recipe is untouched', () => {

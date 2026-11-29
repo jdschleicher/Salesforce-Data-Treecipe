@@ -392,7 +392,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(informations()).toHaveLength(1);
                 expect(informations()[0]).toContain('6 records of Contact were inserted into qa · qa@example.com.qa under the loaded Account records.');
                 expect(informations()[0]).toContain(`Their Ids are in ${path.basename(findResultsFilePaths()[0])}.`);
-                expect(notificationButtons(vscode.window.showInformationMessage)).toEqual(['View results']);
+                expect(notificationButtons(vscode.window.showInformationMessage)).toEqual(['View results', 'Open adapted recipe', 'Open data set']);
                 expect(warnings().filter(warningText => /insert/i.test(warningText))).toEqual([]);
 
                 expect(heldNewRecords('Contact')).toBeUndefined();
@@ -432,7 +432,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(results.requests[0].results[1]).toEqual({ referenceId: 'Contact_Adapter_Reference_2', isSuccess: false, errors: [{ statusCode: 'FIELD_CUSTOM_VALIDATION_EXCEPTION', message: 'Last name is taken', fields: ['LastName'] }] });
                 expect(deleteCalls).toEqual([]);
                 expect(warnings().at(-1)).toContain('5 records of Contact were inserted into qa · qa@example.com.qa and 1 failed.');
-                expect(notificationButtons(vscode.window.showWarningMessage)).toEqual(['View errors']);
+                expect(notificationButtons(vscode.window.showWarningMessage)).toEqual(['View errors', 'Open adapted recipe', 'Open data set']);
                 expect(lastNewRecords().insertedRecordCount).toBe(5);
 
             });
@@ -463,6 +463,108 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(wasSelectionHeld).toBe(true);
                 expect(holdingRun).toBe('A Treecipe Adapter insert of new records is using the selected org');
                 expect(RecipeCockpitService.isSelectionHeldByPromptOrUpdater(panelState())).toBe(false);
+
+            });
+
+        });
+
+        describe('what a run that lands leaves in the workspace (#448)', () => {
+
+            const recipeFilePath = () => panelState().treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(ACCOUNT_TREE_KEY)!;
+            const adaptedDatasetFolderPaths = () => {
+                const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
+                return fs.existsSync(fakeDataSetsFolderPath)
+                    ? fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-')).map(folderName => path.join(fakeDataSetsFolderPath, folderName))
+                    : [];
+            };
+            const adaptedRecipeFileNames = () => fs.readdirSync(path.dirname(recipeFilePath())).filter(fileName => /-adapted-\d{8}-\d{6}\.yml$/.test(fileName));
+            const readDatasetJson = (...pathSegments: string[]) => JSON.parse(fs.readFileSync(path.join(adaptedDatasetFolderPaths()[0], ...pathSegments), 'utf8'));
+
+            it('writes an adapted data set holding the loaded records and the new ones, each new record under the Id the org gave it and its loaded parent', async () => {
+
+                await openLoadAndGenerate();
+                await insert('Contact');
+
+                expect(adaptedDatasetFolderPaths()).toHaveLength(1);
+                const contactRecords = readDatasetJson('DatasetFilesForCollectionsApi', 'collectionsApi-Contact.json').records;
+                expect(contactRecords).toHaveLength(2 + 6);
+                const newRecords = contactRecords.slice(2);
+                expect(newRecords.map((record: any) => record.attributes.referenceId)).toEqual([0, 1, 2, 3, 4, 5].map(recordIndex => `Contact_Reference_${recordIndex + 3}__${insertedId(1, recordIndex)}`));
+                expect(newRecords.map((record: any) => record.AccountId)).toEqual(accountIds().flatMap(accountId => [accountId, accountId]));
+                expect(newRecords[0].LastName).toBe('LastName-new-0');
+                expect(readDatasetJson('DatasetFilesForCollectionsApi', 'collectionsApi-Account.json').records).toHaveLength(3);
+
+                const datasetSource = readDatasetJson('BaseArtifactFiles', 'datasetSource.json');
+                expect(datasetSource.origin).toBe('adapt');
+                expect(datasetSource.adaptation).toMatchObject({
+                    parentObjectApiName: 'Account',
+                    orgUsername: SANDBOX_ORG.username,
+                    updatedFieldsByObject: {},
+                    addedObjectApiNames: [],
+                    insertedRecordIdsByObject: { Contact: [0, 1, 2, 3, 4, 5].map(recordIndex => insertedId(1, recordIndex)) }
+                });
+                expect(datasetSource.adaptation.adaptedRecipeFileName).toBe(adaptedRecipeFileNames()[0]);
+                expect(informations()[0]).toContain(`The adapted data set is ${path.basename(adaptedDatasetFolderPaths()[0])}, and the adapted recipe ${adaptedRecipeFileNames()[0]}.`);
+                // LISTED UNDER Previously Used Data Sets IN PLACE, WITHOUT A RELOAD
+                expect(postedNamed('datasetAdded')).toHaveLength(1);
+
+            });
+
+            it('writes an adapted recipe beside the original with the object\'s filled field marked # ADAPTED, and leaves the original byte-identical', async () => {
+
+                await openCockpitAndLoad();
+                const recipeBefore = fs.readFileSync(recipeFilePath());
+                await generate('Contact', 2, [{ fieldApiName: 'LastName' }]);
+                await insert('Contact');
+
+                expect(fs.readFileSync(recipeFilePath()).equals(recipeBefore)).toBe(true);
+                expect(adaptedRecipeFileNames()).toHaveLength(1);
+
+                const adaptedLines = fs.readFileSync(path.join(path.dirname(recipeFilePath()), adaptedRecipeFileNames()[0]), 'utf8').split('\n');
+                const originalLines = recipeBefore.toString('utf8').split('\n');
+                const markedLines = adaptedLines.filter(recipeLine => / # ADAPTED \d{4}-\d{2}-\d{2} -- qa$/.test(recipeLine));
+                expect(markedLines.length).toBeGreaterThan(0);
+                markedLines.forEach(markedLine => expect(markedLine.trim()).toMatch(/^LastName: /));
+                // WITH THE MARK TAKEN OFF, EVERY LINE IS THE ORIGINAL'S: THE RECIPE'S OWN VALUE KEEPS ITS LINE
+                expect(adaptedLines.map(recipeLine => recipeLine.replace(/ # ADAPTED \d{4}-\d{2}-\d{2} -- qa$/, ''))).toEqual(originalLines.map(recipeLine => recipeLine.trimEnd()));
+                expect((yaml.load(adaptedLines.join('\n')) as any[]).map(recipeObject => recipeObject.object)).toEqual((yaml.load(recipeBefore.toString('utf8')) as any[]).map(recipeObject => recipeObject.object));
+
+            });
+
+            it('writes neither for a run that rolled back, since the org holds none of its records', async () => {
+
+                await openLoadAndGenerate(67);
+                cancelAfterRequests = 1;
+                await insert('Contact');
+
+                expect(adaptedDatasetFolderPaths()).toEqual([]);
+                expect(adaptedRecipeFileNames()).toEqual([]);
+                expect(notificationButtons(vscode.window.showWarningMessage)).toEqual(['View errors']);
+
+            });
+
+            it('holds only the records the org saved when others failed without all-or-none', async () => {
+
+                await openLoadAndGenerate();
+                insertAnswer = (records, callNumber) => records.map((_record, recordIndex) => recordIndex === 1
+                    ? { success: false, errors: [{ statusCode: 'FIELD_CUSTOM_VALIDATION_EXCEPTION', message: 'Last name is taken', fields: ['LastName'] }] }
+                    : { id: insertedId(callNumber, recordIndex), success: true, errors: [] });
+                await insert('Contact');
+
+                const newRecords = readDatasetJson('DatasetFilesForCollectionsApi', 'collectionsApi-Contact.json').records.slice(2);
+                expect(newRecords.map((record: any) => record.LastName)).toEqual([0, 2, 3, 4, 5].map(recordIndex => `LastName-new-${recordIndex}`));
+
+            });
+
+            it('says why when the card has no single recipe file to adapt, and still reports the insert', async () => {
+
+                await openLoadAndGenerate();
+                panelState().treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.delete(ACCOUNT_TREE_KEY);
+                await insert('Contact');
+
+                expect(warnings().at(-1)).toContain('6 records of Contact were inserted into qa · qa@example.com.qa');
+                expect(warnings().at(-1)).toContain('No adapted data set was written: this card has no single recipe file whose backend can be told.');
+                expect(adaptedDatasetFolderPaths()).toEqual([]);
 
             });
 

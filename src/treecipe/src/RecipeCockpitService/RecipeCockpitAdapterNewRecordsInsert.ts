@@ -4,6 +4,9 @@ import * as vscode from 'vscode';
 import type { Connection } from '@salesforce/core';
 
 import { CollectionsApiService } from '../CollectionsApiService/CollectionsApiService';
+import { ConfigurationService } from '../ConfigurationService/ConfigurationService';
+import { REFERENCE_ID_REQUIRED_TODO } from '../RelationshipService/ReferenceIdRequiredTodo';
+import { IAuthenticatedOrgDetail } from '../SalesforceCli/SalesforceCli';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import {
     IRecipeCockpitRunArtifactsLocation,
@@ -12,7 +15,16 @@ import {
 } from '../RunArtifacts/RecipeCockpitRunArtifacts';
 import { SalesforceOrgService } from '../SalesforceOrgService/SalesforceOrgService';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
+import {
+    IAdaptedObjectRecords,
+    RecipeCockpitAdaptedDataset,
+    RecipeCockpitAdaptedRunWrite
+} from './RecipeCockpitAdaptedDataset';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL } from './RecipeCockpitAdapterConstants';
+import {
+    RECIPE_COCKPIT_ADAPTER_OPEN_ADAPTED_RECIPE_LABEL,
+    RecipeCockpitAdapterRecords
+} from './RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import {
@@ -46,6 +58,9 @@ import type { IRecipeCockpitPanelState } from './RecipeCockpitViewModel';
     a model, org selection or held record that changed under it -- deletes every record it
     inserted, and no other: the Ids deleted are the ones the org answered this run's own requests
     with, never one the panel names.
+
+    A run that completes leaves what an update leaves (#448): an adapted data set holding the
+    loaded records and the new ones, and an adapted recipe beside the original, which is only read.
 */
 
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_BUSY_REFUSAL = 'Nothing was inserted: another run is using the org selection. Try again when it ends.';
@@ -56,6 +71,7 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDO_LINES = [
 ];
 
 type InsertNewRecordsAction = Extract<RecipeCockpitAdapterPanelAction, { kind: 'insertUpdaterNewRecords' }>;
+type HeldObjectNewRecords = NonNullable<ReturnType<NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterNewRecords>['byObjectApiName']['get']>>;
 
 export interface IRecipeCockpitNewRecordInsertPlan {
     objectApiName: string;
@@ -290,7 +306,91 @@ export class RecipeCockpitAdapterNewRecordsInsert {
 
         }
 
-        this.showInsertNotification(results, orgLabel, isResultsFileCurrent ? resultsFilePath : undefined, panelState.workspaceRoot, runArtifactsLocation);
+        const adaptedRun = await this.writeAdaptedRunAfterInsert(panelState, treeKey, tree.folderName, heldRecords, objectNewRecords, results, orgDetail, startedAt);
+
+        this.showInsertNotification(results, orgLabel, isResultsFileCurrent ? resultsFilePath : undefined, panelState.workspaceRoot, runArtifactsLocation, adaptedRun);
+
+        RecipeCockpitAdapterRecords.postAdaptedDataset(hub, cockpitPanel, panelState, clickedRecipeDataMessage, adaptedRun);
+
+    }
+
+    /*
+        After an insert completes with a record in the org (#725): the adapted data set -- every
+        record the load read, and the object's new records with the Ids the org gave them -- and
+        the adapted recipe. A tree object's fields are marked "# ADAPTED" where the recipe has
+        them; an object only the org holds gets a block of its own, its lookup the parent's
+        nickname, or the recipe's TODO for snowfakery, whose lookups the insert fills. Nothing is
+        written for a run that rolled back: the org holds none of its records.
+    */
+    static async writeAdaptedRunAfterInsert(panelState: IRecipeCockpitPanelState,
+                                            treeKey: string,
+                                            treeFolderName: string,
+                                            heldRecords: NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords>,
+                                            objectNewRecords: HeldObjectNewRecords,
+                                            results: INewRecordInsertResults,
+                                            orgDetail: IAuthenticatedOrgDetail,
+                                            adaptedAt: Date): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
+
+        if ( results.outcome !== 'completed' || results.insertedRecordIds.length === 0 ) {
+            return undefined;
+        }
+
+        const adaptedRunRecipe = RecipeCockpitAdapterRecords.resolveAdaptedRunRecipe(panelState, treeKey);
+        if ( 'refusal' in adaptedRunRecipe ) {
+            return { isWritten: false, refusal: adaptedRunRecipe.refusal };
+        }
+
+        const { objectApiName } = results;
+        const { parentObjectApiName, lookupFieldApiName, columnFieldApiNames, adaptedRecipeFields } = objectNewRecords;
+
+        // EACH RECORD THE ORG SAVED, AS IT WAS SENT, UNDER THE Id THE ORG GAVE IT
+        const recordIdsByReferenceId = new Map(results.requests.flatMap(requestResult => requestResult.results)
+            .flatMap(recordResult => recordResult.recordId === undefined ? [] : [[recordResult.referenceId, recordResult.recordId] as const]));
+        const insertedRecords = objectNewRecords.records.flatMap((record, recordIndex) => {
+            const recordId = recordIdsByReferenceId.get(RecipeCockpitNewRecordInsert.readReferenceId(record, recordIndex));
+            return recordId === undefined ? [] : [{ Id: recordId, ...Object.fromEntries(columnFieldApiNames.map(fieldApiName => [fieldApiName, record[fieldApiName] ?? null])) }];
+        });
+
+        const objects: IAdaptedObjectRecords[] = [...heldRecords.recordsByObjectApiName.entries()].map(([loadedObjectApiName, loadedRecords]) => ({
+            objectApiName: loadedObjectApiName,
+            records: loadedObjectApiName === objectApiName ? [...loadedRecords, ...insertedRecords] : loadedRecords
+        }));
+        if ( !heldRecords.recordsByObjectApiName.has(objectApiName) ) {
+            objects.push({ objectApiName: objectApiName, records: insertedRecords });
+        }
+
+        return RecipeCockpitAdaptedDataset.writeAdaptedRun({
+            workspaceRoot: panelState.workspaceRoot,
+            fakeDataSetsFolderPath: path.join(panelState.workspaceRoot, ConfigurationService.getFakeDataSetsFolderPath()),
+            generatedRecipesFolderPath: adaptedRunRecipe.generatedRecipesFolderPath,
+            recipeFilePath: adaptedRunRecipe.recipeFilePath,
+            treeFolderName: treeFolderName,
+            fakerService: adaptedRunRecipe.fakerService,
+            date: adaptedAt,
+            objects: objects,
+            adaptedFields: objectNewRecords.isOrgOnlyObject ? [] : adaptedRecipeFields,
+            addedObjects: objectNewRecords.isOrgOnlyObject
+                ? [{
+                    objectApiName: objectApiName,
+                    recordCount: objectNewRecords.records.length,
+                    lookup: {
+                        fieldApiName: lookupFieldApiName,
+                        parentObjectApiName: parentObjectApiName,
+                        ...( adaptedRunRecipe.fakerService === 'snowfakery' ? { todoText: REFERENCE_ID_REQUIRED_TODO } : {} )
+                    },
+                    fields: adaptedRecipeFields.map(adaptedField => ({ fieldApiName: adaptedField.fieldApiName, valueText: adaptedField.valueText }))
+                }]
+                : [],
+            adaptation: {
+                parentObjectApiName: heldRecords.parentObjectApiName,
+                whereText: heldRecords.whereClausesByObjectApiName.get(heldRecords.parentObjectApiName) ?? '',
+                orgUsername: orgDetail.username,
+                updatedFieldsByObject: {},
+                addedObjectApiNames: objectNewRecords.isOrgOnlyObject ? [objectApiName] : [],
+                insertedRecordIdsByObject: { [objectApiName]: [...results.insertedRecordIds] }
+            },
+            orgLabel: orgDetail.alias || orgDetail.username
+        });
 
     }
 
@@ -492,7 +592,8 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                                   orgLabel: string,
                                   resultsFilePath: string | undefined,
                                   workspaceRoot: string,
-                                  runArtifactsLocation?: IRecipeCockpitRunArtifactsLocation) {
+                                  runArtifactsLocation?: IRecipeCockpitRunArtifactsLocation,
+                                  adaptedRun?: RecipeCockpitAdaptedRunWrite) {
 
         const { objectApiName, parentObjectApiName, rollback } = results;
         const describeRecords = (recordCount: number) => `${recordCount} ${recordCount === 1 ? 'record' : 'records'}`;
@@ -548,15 +649,30 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             severity = severity === 'information' ? 'warning' : severity;
         }
 
+        // THE ADAPTED COPY IS SAID IN THE SAME NOTIFICATION, WITH ITS TWO BUTTONS, AS AN UPDATE'S IS (#448)
+        const adaptedRunNote = RecipeCockpitAdapterRecords.describeAdaptedRun(adaptedRun, workspaceRoot);
+        notificationText += adaptedRunNote.text;
+        if ( adaptedRunNote.isWarning ) {
+            severity = severity === 'information' ? 'warning' : severity;
+        }
+
         VSCodeWorkspaceService.showNotificationWithWorkspaceFiles(
             severity,
             RecipeYamlScalar.escapeForNotification(notificationText),
-            [{
-                label: hasErrors ? RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL : RECIPE_COCKPIT_INSERT_VIEW_RESULTS_LABEL,
-                filePath: resultsFilePath && fs.existsSync(resultsFilePath) ? resultsFilePath : undefined,
-                missingFileText: 'The insert results file no longer exists in this workspace.'
-            }],
-            workspaceRoot
+            [
+                {
+                    label: hasErrors ? RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL : RECIPE_COCKPIT_INSERT_VIEW_RESULTS_LABEL,
+                    filePath: resultsFilePath && fs.existsSync(resultsFilePath) ? resultsFilePath : undefined,
+                    missingFileText: 'The insert results file no longer exists in this workspace.'
+                },
+                {
+                    label: RECIPE_COCKPIT_ADAPTER_OPEN_ADAPTED_RECIPE_LABEL,
+                    filePath: adaptedRunNote.adaptedRecipeFilePath,
+                    missingFileText: 'The adapted recipe no longer exists in this workspace.'
+                }
+            ],
+            workspaceRoot,
+            adaptedRunNote.otherActions
         );
 
     }
