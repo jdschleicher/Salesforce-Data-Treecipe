@@ -34,6 +34,10 @@ import {
     RecipeCockpitAdapterEdits
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
+import {
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_BUSY_REFUSAL,
+    RecipeCockpitAdapterNewRecordsInsert
+} from './RecipeCockpitAdapterNewRecordsInsert';
 import type {
     IRecipeCockpitUpdaterColumnEditView,
     IRecipeCockpitUpdaterEditSummary,
@@ -90,10 +94,10 @@ export interface IRecipeCockpitUpdaterLoadStateMessage {
     treeKey: string;
     // A VALUE GENERATION (#417), AN UPDATE (#418), A RESTORE (#419) AND A METADATA RETRIEVE (#445) SHARE THE LOAD'S ONE RUN PER WINDOW; ABSENT IS A LOAD
     // A NEW CHILD OBJECT'S RETRIEVE AND ITS GENERATION (#447) SHARE IT TOO
-    runKind?: 'generate' | 'update' | 'restore' | 'retrieve' | 'apply' | 'prepareChild' | 'generateNew';
+    runKind?: 'generate' | 'update' | 'restore' | 'retrieve' | 'apply' | 'prepareChild' | 'generateNew' | 'insertNew';
     // AN UPDATE OR A RESTORE THAT SENT A REQUEST ENDS WITH THIS: THE LOADED RECORDS AND THEIR VALUES ARE SPENT, SO THE PANEL LETS THEM GO
     isRecordsSpent?: true;
-    // generateNew ONLY: THE OBJECT WHOSE NEW RECORDS ARE BEING GENERATED (#722), SO A REOPENED PANEL KNOWS WHICH BUTTON IS RUNNING
+    // generateNew AND insertNew ONLY: THE OBJECT WHOSE NEW RECORDS ARE BEING GENERATED (#722) OR INSERTED (#725), SO A REOPENED PANEL KNOWS WHICH BUTTON IS RUNNING
     objectApiName?: string;
 }
 
@@ -173,6 +177,8 @@ export interface IRecipeCockpitUpdaterNewRecordsMessage {
     pageCount: number;
     columns: string[];
     rows: string[][];
+    // SET ONCE THE RECORDS WERE INSERTED (#725): THE HOST HAS LET THEM GO, SO THERE IS NO PREVIEW, ONLY HOW MANY THE ORG NOW HOLDS
+    insertedRecordCount?: number;
 }
 
 export interface IRecipeCockpitUpdaterNewRecordsPageMessage {
@@ -325,6 +331,7 @@ export const RECIPE_COCKPIT_ADAPTER_COMMANDS = [
     'prepareAdapterChild',
     'generateUpdaterNewRecords',
     'loadUpdaterNewRecordsPage',
+    'insertUpdaterNewRecords',
     'editUpdaterRecords',
     'updateUpdaterRecords',
     'loadUpdaterSnapshots',
@@ -340,6 +347,7 @@ export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
     'prepareAdapterChild',
     'generateUpdaterNewRecords',
     'postUpdaterNewRecordsPage',
+    'insertUpdaterNewRecords',
     'editUpdaterRecords',
     'updateUpdaterRecords',
     'loadUpdaterSnapshots',
@@ -358,6 +366,7 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'updateUpdaterRecords'; treeKey: string }
     | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[] }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
+    | { kind: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
     | { kind: 'loadUpdaterSnapshots'; treeKey: string }
     | { kind: 'restoreUpdaterSnapshot'; treeKey: string; snapshotName: string }
     | { kind: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: RecipeCockpitUpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string };
@@ -755,6 +764,67 @@ export class RecipeCockpitAdapterHost {
             }
 
             /*
+                "Insert records" of an object's Generate new records panel (#725) posts the card's key
+                and the object's NAME, and nothing else: which records, under which parents and into
+                which org are the host's. The object must have records held under the load on screen,
+                the org selected now must have answered that it is a sandbox, and no run that holds
+                the selection may be in flight. Every other guard is the run's own, after the reader
+                confirms.
+            */
+            case 'insertUpdaterNewRecords': {
+
+                const { treeKey, renderSequence, objectApiName } = panelMessage;
+                const notRunning: IRecipeCockpitUpdaterLoadStateMessage = { command: 'updaterLoadState', isRunning: false, treeKey: typeof treeKey === 'string' ? treeKey : '', runKind: 'insertNew' };
+
+                if ( panelState.updaterLoadStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: panelState.updaterLoadStateMessage };
+                }
+
+                const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
+                const heldNewRecords = RecipeCockpitAdapterState.heldUpdaterNewRecords;
+                const objectNewRecords = typeof objectApiName === 'string' && heldRecords && heldNewRecords?.resultKey === heldRecords.resultKey ? heldNewRecords.byObjectApiName.get(objectApiName) : undefined;
+
+                if ( typeof treeKey !== 'string'
+                        || typeof objectApiName !== 'string'
+                        || !heldRecords
+                        || !objectNewRecords
+                        || objectNewRecords.records.length === 0
+                        || panelState.updaterRecordsMessage?.treeKey !== treeKey
+                        || panelState.updaterRecordsMessage.renderSequence !== renderSequence
+                        || renderSequence !== panelState.recipeDataMessage?.renderSequence
+                        || heldRecords.workspaceRoot !== panelState.workspaceRoot
+                        || heldRecords.renderSequence !== renderSequence
+                        || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                if ( panelState.insertStateMessage
+                        || panelState.isUpdaterOrgPromptOpen
+                        || panelState.isQueryOrgPromptOpen
+                        || panelState.isOrgPromptOpen
+                        || panelState.scratchOrgStateMessage?.isRunning
+                        || panelState.permissionSetAssignStateMessage?.isRunning
+                        || panelState.metadataDeployStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_BUSY_REFUSAL, hostMessage: notRunning };
+                }
+
+                const dataOrgSelection = panelState.dataOrgSelection;
+
+                if ( dataOrgSelection?.orgTypeDetail?.isSandbox !== true ) {
+                    return {
+                        kind: 'refuseUpdaterLoad',
+                        refusalText: dataOrgSelection
+                            ? `No new ${objectApiName} records were inserted: ${RecipeCockpitTreecipeDataOrgs.buildDataOrgLabel(dataOrgSelection.orgDetail)} ${dataOrgSelection.orgTypeDetail ? 'is not a sandbox or scratch org' : 'has not been checked yet'}, and the Treecipe Adapter inserts only into a sandbox or scratch org.`
+                            : `No new ${objectApiName} records were inserted: choose the sandbox or scratch org the records were loaded from in Target Org Manager.`,
+                        hostMessage: notRunning
+                    };
+                }
+
+                return { kind: 'insertUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName };
+
+            }
+
+            /*
                 One edit of the records on screen (#721): a row marked or unmarked, a value made for a
                 cell or a column, or a reset. The panel names a position -- object, page, row, column --
                 and never a value. The edit must be one of RECIPE_COCKPIT_UPDATER_EDIT_RULES and carry
@@ -986,6 +1056,11 @@ export class RecipeCockpitAdapterHost {
             case 'postUpdaterNewRecordsPage':
 
                 RecipeCockpitAdapterNewRecords.postPage(hub, cockpitPanel, panelAction);
+                return;
+
+            case 'insertUpdaterNewRecords':
+
+                await RecipeCockpitAdapterNewRecordsInsert.insertFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 
             case 'editUpdaterRecords':

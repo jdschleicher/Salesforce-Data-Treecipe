@@ -1,5 +1,32 @@
 # Change Log
 
+## [3.215.0] - Recipe Cockpit: the Treecipe Adapter inserts the new records it previewed, and deletes them again if the run does not finish (#725, part 1)
+
+**Generate new records** and **Add to data set** stopped at a preview: nothing reached the org. This is slice D of the Adapter record table (#719), and the first Adapter feature that creates and deletes records. Part 2 adds the adapted data set and recipe.
+
+### Treecipe Adapter tab
+
+- **Insert records** sits beside **Generate records** in an object's Generate new records panel, and in the block **Add to data set** opens. It inserts the records previewed, and only those, each under the loaded parent the preview shows, in the sandbox or scratch org they were loaded from. It is disabled, saying why, until the object has a preview.
+- **Checked before anything is sent.** The object is read from the org again. The insert is refused, naming the object and the field, when you cannot create its records, when a field in the preview is not in the org or cannot be set, and when a field the org requires is not in the preview. Another lookup the org requires is refused too: a new record is given only the lookup to its loaded parent.
+- **Only a sandbox or scratch org.** A production org, an org that has not answered that it is a sandbox, and another org than the one the records were loaded from are refused. The org is asked again, on the connection that inserts, after you confirm.
+- **One confirmation, then all-or-none**, as for any insert. Records go 200 to a request, and you can cancel between requests.
+- **A results file.** The Id of each record inserted is written as it lands to the tree's `RunArtifacts/InsertAttempts/<time>-<Object>-insert-results.json`. Nothing is inserted if that file cannot be created.
+- **A run that does not finish leaves none of its records in the org.** On a cancel, a failure with all-or-none, or a change of the run on screen or the org selection while it runs, nothing more is sent and every record that run inserted is deleted again, each on its own. Only Ids the org answered that run's requests with are deleted. A record that could not be deleted is listed in the results with the org's reason, and its Id stays there.
+- **A request the org never answered stops the run**, whatever you chose for all-or-none. The cockpit looks for its records (the object's records under that request's parents, created by you, since the run started) and deletes them only if it finds no more than the request sent. Otherwise it deletes none of them and says to check the object in the org.
+- **One notification**, with **View results**, or **View errors** when a record failed or the run did not finish.
+- **After records are in the org the preview is let go**, so the same records cannot be inserted twice, and the tab says how many were inserted. **Load records** again to see them.
+
+### For contributors
+
+- `RecipeCockpitAdapterNewRecordsInsert.ts` is the run; `RecipeCockpitNewRecordInsert.ts` (no vscode) holds its rules, `NEW_RECORD_INSERT_RULES` among them. Command `insertUpdaterNewRecords`, run kind `insertNew`, artifact kind `InsertAttempts`.
+- `CollectionsApiService.insertCollectionsApiCallout` and `deleteCollectionsApiCallout` refuse more than 200 records before anything is sent. Both callers already sent 200 at most.
+- The journey's fake org answers `sobject(x).delete` (`deleteAnswer`).
+
+### Not in this change
+
+- A landed insert does not yet write the adapted data set or the adapted recipe's `# ADAPTED` block (#725, part 2).
+- A required lookup other than the one to the loaded parent is refused, not filled.
+
 ## [3.214.0] - Recipe Cockpit: Add to data set opens the same Generate new records panel (#722, part 2)
 
 **Add to data set**, for a child object only the org has, had a block of its own beside the new **Generate new records** tab: its own button, its own confirmation and a preview of 10 rows. Two ways to do one thing.

@@ -18,7 +18,7 @@ import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 
 export const RECIPE_COCKPIT_RUN_ARTIFACTS_FOLDER_NAME = 'RunArtifacts';
 
-export type RecipeCockpitRunArtifactKind = 'OrgOperations' | 'UpdateAttempts' | 'QueryResults' | 'PermissionSets';
+export type RecipeCockpitRunArtifactKind = 'OrgOperations' | 'UpdateAttempts' | 'InsertAttempts' | 'QueryResults' | 'PermissionSets';
 
 export const RECIPE_COCKPIT_RUN_ARTIFACTS_NOT_GIT_IGNORED_NOTE = 'The tree\'s RunArtifacts/.gitignore does not ignore everything in that folder, so these files of org data could be committed: check them before you commit.';
 

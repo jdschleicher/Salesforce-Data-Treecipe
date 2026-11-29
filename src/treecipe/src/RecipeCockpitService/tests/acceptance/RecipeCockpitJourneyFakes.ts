@@ -348,6 +348,8 @@ export class FakeOrgConnections {
     insertAnswer: OrgInsertAnswer = () => undefined;
     // THE TREECIPE ADAPTER'S PATCH composite/sobjects (#580): ONE RESULT PER RECORD SENT, OR undefined FOR EVERY RECORD UPDATED
     updateAnswer: OrgInsertAnswer = () => undefined;
+    // sobject(x).delete (#725): ONE RESULT PER Id SENT, OR undefined FOR EVERY RECORD DELETED
+    deleteAnswer: (username: string, objectApiName: string, recordIds: string[]) => IFakeInsertResult[] | undefined = () => undefined;
     describeAnswer: OrgDescribeAnswer = () => undefined;
     callAnswer: OrgCallAnswer = () => undefined;
     private insertedRecordCount = 0;
@@ -428,6 +430,11 @@ export class FakeOrgConnections {
                     this.record(username, `connection.sobject(${objectApiName}).update`, [records, updateOptions]);
                     return this.updateAnswer(username, objectApiName, records)
                         ?? records.map(record => ({ success: true, id: record.Id, errors: [] }));
+                },
+                delete: async (recordIds: string[]) => {
+                    this.record(username, `connection.sobject(${objectApiName}).delete`, [recordIds]);
+                    return this.deleteAnswer(username, objectApiName, recordIds)
+                        ?? recordIds.map(recordId => ({ success: true, id: recordId, errors: [] }));
                 },
                 describe: unanswered(`connection.sobject(${objectApiName}).describe`)
             }),

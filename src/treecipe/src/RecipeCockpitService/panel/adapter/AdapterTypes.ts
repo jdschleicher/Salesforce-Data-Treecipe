@@ -108,6 +108,8 @@ export interface IUpdaterNewRecordsMessage {
     pageCount?: unknown;
     columns?: unknown;
     rows?: unknown;
+    // SET ONCE THE RECORDS WERE INSERTED (#725): NO PREVIEW IS LEFT, ONLY HOW MANY THE ORG NOW HOLDS
+    insertedRecordCount?: unknown;
 }
 
 export interface IUpdaterNewRecordsPageMessage {
@@ -139,6 +141,7 @@ export interface IUpdaterNewRecordsState {
     countLabelElement: HTMLElement;
     refusalElement: HTMLElement;
     generateElement: HTMLButtonElement;
+    insertElement: HTMLButtonElement;
     reasonElement: HTMLElement;
     previewElement: HTMLElement;
     previewPageIndex: number;
@@ -463,4 +466,5 @@ export type AdapterPanelMessage =
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
     | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; countPerParent: number; fields: IAdapterChildFieldRequest[] }
-    | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number };
+    | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
+    | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

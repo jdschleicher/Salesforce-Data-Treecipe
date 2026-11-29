@@ -4,6 +4,10 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL,
     RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON,
@@ -47,7 +51,8 @@ const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVs
     loaded parent record and presses Generate records; the host generates the records under the
     loaded parents and answers with a preview. The ticks, the typed values and the count are this
     panel's own and are posted only with Generate records; the records, and what a field
-    generates from, are the host's.
+    generates from, are the host's. Insert records (#725) names the object and nothing else: the
+    host inserts the records it holds for it.
 */
 
 // WHAT THE LAST LOAD SAID OF THE OBJECT NEW RECORDS GO UNDER, READ AS UNTRUSTED
@@ -227,7 +232,9 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     const generateElement = createButton('primary', 'updaterNewRecordsGenerate', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL, 'compact');
     const reasonElement = createElement('span', 'updaterNewRecordsReason muted');
     const actionRowElement = createElement('div', 'updaterNewRecordsAction');
+    const insertElement = createButton('secondary', 'updaterNewRecordsInsert', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL, 'compact');
     actionRowElement.appendChild(generateElement);
+    actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement('div', 'updaterNewRecordsPreview hidden');
 
@@ -248,6 +255,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         countLabelElement: countLabelElement,
         refusalElement: refusalElement,
         generateElement: generateElement,
+        insertElement: insertElement,
         reasonElement: reasonElement,
         previewElement: previewElement,
         previewPageIndex: 0,
@@ -256,6 +264,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     };
 
     generateElement.addEventListener('click', function () { requestNewRecords(treeState, newRecordsState); });
+    insertElement.addEventListener('click', function () { requestNewRecordsInsert(treeState, newRecordsState); });
     countInputElement.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); requestNewRecords(treeState, newRecordsState); }
     });
@@ -277,7 +286,15 @@ function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUp
     return '';
 }
 
-// THE HEADING, THE COUNT'S LABEL AND THE BUTTON, AS THE LAST LOAD AND THE RUN IN FLIGHT LEAVE THEM; drawUpdaterLoadButtons CALLS THIS FOR EVERY OBJECT
+// WHY Insert records CANNOT RUN NOW, OR '': ONLY RECORDS THE HOST HOLDS A PREVIEW OF ARE INSERTED
+function findNewRecordsInsertReason(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): string {
+    const generateReason = findNewRecordsReason(treeState, newRecordsState);
+    if (generateReason !== '') { return generateReason; }
+    const previewMessage = hasOwnKey(treeState.updaterNewRecordsMessages, newRecordsState.objectApiName) ? treeState.updaterNewRecordsMessages[newRecordsState.objectApiName] : null;
+    return previewMessage && Number(previewMessage.recordCount) > 0 ? '' : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
+}
+
+// THE HEADING, THE COUNT'S LABEL AND THE BUTTONS, AS THE LAST LOAD AND THE RUN IN FLIGHT LEAVE THEM; drawUpdaterLoadButtons CALLS THIS FOR EVERY OBJECT
 export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): void {
 
     const objectApiName = newRecordsState.objectApiName;
@@ -285,7 +302,10 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     const parentName = newRecordsParent ? newRecordsParent.parentObjectApiName : 'parent';
     const countLabel = objectApiName + ' records per loaded ' + parentName + ' record';
     const reason = findNewRecordsReason(treeState, newRecordsState);
-    const isGenerating = runLocks.updaterRunKind === 'generateNew' && runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
+    const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
+    const isGenerating = runLocks.updaterRunKind === 'generateNew' && isThisObjectRunning;
+    const isInserting = runLocks.updaterRunKind === 'insertNew' && isThisObjectRunning;
+    const insertReason = findNewRecordsInsertReason(treeState, newRecordsState);
 
     newRecordsState.headingElement.textContent = newRecordsParent
         ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
@@ -296,7 +316,11 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     newRecordsState.generateElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL + ' of ' + objectApiName);
     newRecordsState.generateElement.disabled = reason !== '';
     newRecordsState.generateElement.setAttribute('title', reason);
-    newRecordsState.reasonElement.textContent = isGenerating ? '' : reason;
+    newRecordsState.reasonElement.textContent = isGenerating || isInserting ? '' : reason;
+    newRecordsState.insertElement.textContent = isInserting ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+    newRecordsState.insertElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL + ' of ' + objectApiName);
+    newRecordsState.insertElement.disabled = insertReason !== '';
+    newRecordsState.insertElement.setAttribute('title', insertReason || RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE);
 
     // A FIELD THE LAST LOAD LEFT OUT IS LOCKED AND UNTICKED UNTIL A LOAD READS IT: THE HOST WOULD REFUSE THE WHOLE REQUEST FOR IT
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
@@ -350,6 +374,18 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     vscodeApi.postMessage({ command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, countPerParent: countPerParent, fields: fields });
+
+}
+
+function requestNewRecordsInsert(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): void {
+
+    if (renderedSequence === null || findNewRecordsInsertReason(treeState, newRecordsState) !== '') { return; }
+
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = 'insertNew';
+    runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
+    drawUpdaterLoadButtons();
+    vscodeApi.postMessage({ command: 'insertUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
 
 }
 
@@ -418,6 +454,16 @@ function drawNewRecordsPreview(treeState: IAdapterTreeState, newRecordsState: IU
 
     if (!previewMessage) {
         setShown(previewElement, false);
+        return;
+    }
+
+    // INSERTED (#725): THE HOST LET THE RECORDS GO, SO THE TAB SAYS HOW MANY THE ORG HOLDS WHERE THE PREVIEW WAS
+    const insertedRecordCount = Number(previewMessage.insertedRecordCount) || 0;
+    if (insertedRecordCount > 0) {
+        previewElement.appendChild(createElement('div', 'updaterNewRecordsSummary updaterNewRecordsInserted muted',
+            pluralize(insertedRecordCount, 'new ' + objectApiName + ' record was', 'new ' + objectApiName + ' records were') + ' inserted into the org. Load records again to see them.'));
+        setShown(previewElement, true);
+        drawNewRecordsControls(treeState, newRecordsState);
         return;
     }
 

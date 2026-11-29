@@ -26,6 +26,7 @@ import * as RecipeCockpitAdapterMetadataModule from '../RecipeCockpitAdapterMeta
 import * as RecipeCockpitAdapterRecordsModule from '../RecipeCockpitAdapterRecords';
 import * as RecipeCockpitAdapterEditsModule from '../RecipeCockpitAdapterEdits';
 import * as RecipeCockpitAdapterNewRecordsModule from '../RecipeCockpitAdapterNewRecords';
+import * as RecipeCockpitAdapterNewRecordsInsertModule from '../RecipeCockpitAdapterNewRecordsInsert';
 import * as RecipeCockpitAdapterStateModule from '../RecipeCockpitAdapterState';
 import * as RecipeCockpitRecordLinksHostModule from '../RecipeCockpitRecordLinksHost';
 import * as RecipeCockpitRecordLinksModule from '../RecipeCockpitRecordLinks';
@@ -155,6 +156,13 @@ const TAB_HOSTS: ITabHost[] = [
                 importedNames: ['RECIPE_COCKPIT_PREVIEW_RECORD_ID_COLUMN', 'RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE', 'RECIPE_COCKPIT_QUERY_RECORD_CAP', 'RECIPE_COCKPIT_QUERY_VALUE_BUDGET', 'RecipeCockpitQuery'],
                 members: ['buildTablePage', 'countValues', 'fetchQueryRecords', 'readLinkedRecordId'],
                 reason: 'the Adapter\'s load, update and restore read records through the same pages, limits and preview, and its record tables (#720) are cut from the same cell text and Id rule'
+            },
+            {
+                pureModuleFileName: 'RecipeCockpitQuery.ts',
+                hostFileName: 'RecipeCockpitAdapterNewRecordsInsert.ts',
+                importedNames: ['RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE'],
+                members: [],
+                reason: 'an insert of new records (#725) that cannot connect to the org says the same thing to do as a query that cannot'
             },
             {
                 pureModuleFileName: 'RecipeCockpitQuery.ts',
@@ -308,12 +316,12 @@ const TAB_HOSTS: ITabHost[] = [
     {
         tabName: 'Treecipe Adapter',
         hostClassName: 'RecipeCockpitAdapterHost',
-        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterState.ts'],
-        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterStateModule],
+        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterState.ts'],
+        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterStateModule],
         commands: RECIPE_COCKPIT_ADAPTER_COMMANDS,
         actionKinds: RECIPE_COCKPIT_ADAPTER_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitAdapterHost.routePanelMessage(panelMessage, panelState, RecipeCockpitService),
-        pureModuleFileNames: ['RecipeCockpitTreeUpdaterQuery.ts', 'RecipeCockpitRecordUpdate.ts', 'RecipeCockpitOrgChangeDetection.ts', 'RecipeCockpitAdaptedDataset.ts'],
+        pureModuleFileNames: ['RecipeCockpitTreeUpdaterQuery.ts', 'RecipeCockpitRecordUpdate.ts', 'RecipeCockpitOrgChangeDetection.ts', 'RecipeCockpitAdaptedDataset.ts', 'RecipeCockpitNewRecordInsert.ts'],
         loadsOtherHosts: [
             { fileName: 'RecipeCockpitAdapterRecords.ts', otherHostFileName: 'RecipeCockpitDatasetsHost.ts', reason: 'a landed update adds its adapted data set to Previously Used Data Sets (#448)' },
             { fileName: 'RecipeCockpitAdapterRecords.ts', otherHostFileName: 'RecipeCockpitRecordLinks.ts', reason: 'a loaded or updated preview\'s rows link the records they show (#556)' },

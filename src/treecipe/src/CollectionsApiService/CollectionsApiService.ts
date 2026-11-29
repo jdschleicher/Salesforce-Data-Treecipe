@@ -581,9 +581,14 @@ export class CollectionsApiService {
 
     }
 
+    // ONE DELETE REQUEST, AT MOST collectionsApiRecordBatchSizeLimit Ids: THE CALLER DECIDES WHAT ONE REQUEST IS (#725). EACH RECORD IS DELETED ON ITS OWN
     static async deleteCollectionsApiCallout(recordIdsToDelete: string[],
                                                 aliasAuthenticationConnection: Connection,
                                                 sobjectApiNameOfRecordIdsToDelete) {
+
+        if ( recordIdsToDelete.length > this.collectionsApiRecordBatchSizeLimit ) {
+            throw new SfError(`One delete request carries at most ${this.collectionsApiRecordBatchSizeLimit} records, and ${recordIdsToDelete.length} were given.`);
+        }
 
         const deleteChunkResults = await aliasAuthenticationConnection
                                     .sobject(sobjectApiNameOfRecordIdsToDelete) 
@@ -672,6 +677,11 @@ export class CollectionsApiService {
                                                 aliasAuthenticationConnection: Connection,
                                                 allOrNoneSelection: boolean,
                                                 sobjectNameToInsert) {
+
+        // allowRecursive IS OFF BELOW, SO ONE CALL IS ONE REQUEST: MORE THAN THE API TAKES IS REFUSED HERE, BEFORE ANYTHING IS SENT (#725)
+        if ( Array.isArray(recordsBatchToInsert) && recordsBatchToInsert.length > this.collectionsApiRecordBatchSizeLimit ) {
+            throw new SfError(`One insert request carries at most ${this.collectionsApiRecordBatchSizeLimit} records, and ${recordsBatchToInsert.length} were given.`);
+        }
 
         const insertCollectionsApiResults = await aliasAuthenticationConnection
                                                     .sobject(sobjectNameToInsert) 

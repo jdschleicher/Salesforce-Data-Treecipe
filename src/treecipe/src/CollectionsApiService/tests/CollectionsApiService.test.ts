@@ -1290,6 +1290,51 @@ describe('Shared tests for CollectionsApiService', () => {
             
         });
 
+        test('given more records than one Collections API request takes, should refuse before anything is sent (#725)', async () => {
+
+            const mockedConnection = MockCollectionsApiService.getMockedSalesforceCoreConnection();
+            const insert = jest.fn();
+            mockedConnection.sobject.mockImplementation(() => ({ insert: insert } as any));
+            const tooManyRecords = Array.from({ length: CollectionsApiService.collectionsApiRecordBatchSizeLimit + 1 }, () => ({ attributes: { type: 'Contact' } }));
+
+            await expect(CollectionsApiService.insertCollectionsApiCallout(tooManyRecords, mockedConnection, false, 'Contact'))
+                .rejects.toThrow('One insert request carries at most 200 records, and 201 were given.');
+            expect(insert).not.toHaveBeenCalled();
+
+        });
+
+    });
+
+    describe('deleteCollectionsApiCallout', () => {
+
+        test('given Ids of one object, should delete them in one request and return the org\'s answer (#725)', async () => {
+
+            const mockedConnection = MockCollectionsApiService.getMockedSalesforceCoreConnection();
+            const deleteAnswer = [{ id: '003000000000000001', success: true, errors: [] }];
+            const destroy = jest.fn().mockResolvedValue(deleteAnswer);
+            mockedConnection.sobject.mockImplementation(() => ({ delete: destroy } as any));
+
+            const result = await CollectionsApiService.deleteCollectionsApiCallout(['003000000000000001'], mockedConnection, 'Contact');
+
+            expect(mockedConnection.sobject).toHaveBeenCalledWith('Contact');
+            expect(destroy).toHaveBeenCalledWith(['003000000000000001']);
+            expect(result).toEqual(deleteAnswer);
+
+        });
+
+        test('given more Ids than one Collections API request takes, should refuse before anything is sent (#725)', async () => {
+
+            const mockedConnection = MockCollectionsApiService.getMockedSalesforceCoreConnection();
+            const destroy = jest.fn();
+            mockedConnection.sobject.mockImplementation(() => ({ delete: destroy } as any));
+            const tooManyRecordIds = Array.from({ length: CollectionsApiService.collectionsApiRecordBatchSizeLimit + 1 }, (_value, recordIndex) => `003${String(recordIndex).padStart(15, '0')}`);
+
+            await expect(CollectionsApiService.deleteCollectionsApiCallout(tooManyRecordIds, mockedConnection, 'Contact'))
+                .rejects.toThrow('One delete request carries at most 200 records, and 201 were given.');
+            expect(destroy).not.toHaveBeenCalled();
+
+        });
+
     });
 
     describe('deletePreviouslySavedRecords', () => {

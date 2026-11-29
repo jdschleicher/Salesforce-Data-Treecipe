@@ -320,6 +320,23 @@ describe('the journey fakes (#577)', () => {
 
         });
 
+        test('a delete is recorded with its object and Ids, and answered with every record deleted unless scripted (#725)', async () => {
+
+            const connection: any = (await journeySalesforceCoreModule.Org.create({ aliasOrUsername: 'qa' })).getConnection();
+
+            expect(await connection.sobject('Contact').delete(['003000000000001AAA'])).toEqual([{ success: true, id: '003000000000001AAA', errors: [] }]);
+
+            const rejection = { success: false, errors: [{ statusCode: 'DELETE_FAILED', message: 'A trigger blocked the delete.', fields: [] }] };
+            orgConnections.deleteAnswer = () => [rejection];
+            expect(await connection.sobject('Contact').delete(['003000000000002AAA'])).toEqual([rejection]);
+
+            expect(orgConnections.calls.filter(orgCall => orgCall.call.endsWith('.delete'))).toEqual([
+                { username: 'qa@example.com.qa', call: 'connection.sobject(Contact).delete', args: [['003000000000001AAA']] },
+                { username: 'qa@example.com.qa', call: 'connection.sobject(Contact).delete', args: [['003000000000002AAA']] }
+            ]);
+
+        });
+
         test('a scripted describe answers and is recorded; an object it has no answer for throws, naming the call (#578)', async () => {
 
             const connection: any = (await journeySalesforceCoreModule.Org.create({ aliasOrUsername: 'qa' })).getConnection();
