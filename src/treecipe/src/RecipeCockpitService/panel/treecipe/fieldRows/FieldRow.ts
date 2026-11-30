@@ -14,6 +14,7 @@ import { drawPicklistValueEditor, requestPicklistValues } from '../fieldEditor/P
 import { buildTodoListElement } from '../recordTypes/TodosToggles';
 import { buildFieldFixedValueElement } from './FieldRowFixedValue';
 import { buildFakerValueTestElements, canTestFakerValue } from './FieldRowFakerValueTest';
+import { buildFieldFakerPickerElement, canOfferFakerPicker } from '../fakerPicker/TreecipeFakerPicker';
 import { buildFieldValidationRuleElement, buildValidationRuleNotAppliedElement, hasSwitchableValidationRules } from './FieldRowValidationRule';
 import { drawObjectFieldSelection } from './FieldScope';
 import { drawObjectSelection } from './SelectionCascade';
@@ -188,6 +189,9 @@ export function buildTreeFieldRow(treeObjectState: IFieldRowObjectState, fieldSt
     if (treeObjectState.canSelectFields && field.lineNumber) {
         fieldHeaderElement.appendChild(buildFieldIncludeElement(treeObjectState, fieldState));
         fieldHeaderElement.appendChild(buildFieldFixedValueElement(treeObjectState, fieldState));
+        if (canOfferFakerPicker(treeObjectState, fieldState)) {
+            fieldHeaderElement.appendChild(buildFieldFakerPickerElement(treeObjectState, fieldState));
+        }
     }
 
     fieldHeaderElement.appendChild(createElement('span', 'treeFieldName', field.fieldApiName));

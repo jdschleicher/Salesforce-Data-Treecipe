@@ -19,6 +19,7 @@ import { hasOwnKey } from '../../RecipeCockpitOwnKey';
 import { closeFieldEditor, toggleFieldEditor } from '../fieldEditor/FieldEditor';
 import { findObjectExclusion, findObjectFieldSelection, isSameOccurrence, occurrenceNicknameOf } from './SelectionCascade';
 import type { ITreeFieldState, ITreeObjectState } from '../fieldEditor/FieldEditorTypes';
+import { drawFakerPickerLock } from '../fakerPicker/FakerPicker';
 import type { IFixedValueOrgRecord, ISelectionTree } from './FieldRowTypes';
 
 /*
@@ -170,6 +171,7 @@ export function drawFieldRowFixedValue(treeObjectState: ITreeObjectState, fieldS
     if (!buttonElement) { return; }
 
     const lockReason = findFixedValueLockReason(treeObjectState, fieldState);
+    drawFakerPickerLock(fieldState.fakerPickerButtonElement, fieldApiName, lockReason);
     buttonElement.disabled = !!lockReason;
     buttonElement.setAttribute('aria-pressed', isFixed ? 'true' : 'false');
     buttonElement.setAttribute('aria-expanded', fieldState.editorEdit === 'fixedValue' ? 'true' : 'false');

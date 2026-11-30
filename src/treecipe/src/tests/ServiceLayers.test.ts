@@ -14,6 +14,7 @@ export const SERVICE_LAYERS: Readonly<Record<string, number>> = {
     DatasetInsertAttemptService: 0,
     DatasetSourceService: 0,
     InsertFailureTriage: 0,
+    RecipeFakerCatalog: 0,
     RecipeFieldConstraint: 0,
     RecipeWriter: 0,
     RecipeYamlScalar: 0,

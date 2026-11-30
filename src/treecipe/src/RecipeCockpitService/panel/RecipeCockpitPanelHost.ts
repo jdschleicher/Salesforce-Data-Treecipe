@@ -29,6 +29,7 @@ import { setAddFriendRunning, setWireLookupRunning } from './treecipe/fieldEdito
 import { renderPicklistValues } from './treecipe/fieldEditor/PicklistTiles';
 import { renderObjectSelection } from './treecipe/fieldRows/FieldRow';
 import { renderFakerValueExample } from './treecipe/fieldRows/FieldRowFakerValueTest';
+import { renderFakerCatalogExample } from './treecipe/fakerPicker/FakerPicker';
 import { renderCustomTreecipePreview } from './treecipe/customTreecipe/CustomTreecipeDialog';
 import { navigationState } from './treecipe/navigation/NavigationState';
 import { closeNicknameMenu, isElementWithin } from './treecipe/navigation/Nicknames';
@@ -149,6 +150,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'fakerValueExample') {
         renderFakerValueExample(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'fakerCatalogExample') {
+        renderFakerCatalogExample(hostMessage);
         return;
     }
 

@@ -197,6 +197,37 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
 
     });
 
+    describe('a "Faker?" list (#734)', () => {
+
+        it('draws each entry as a two-line row header: the label that picks it and its category, then its expression and example', () => {
+
+            const panel = runPanelScript({});
+            const recipe = loadRecipe();
+            recipe.trees.forEach(tree => { tree.fakerService = 'faker-js'; });
+            panel.postToPanel({ command: 'recipeData', recipe: recipe, renderSequence: 3 });
+            panel.postToPanel({ command: 'rendered' });
+            panel.expandAllTrees();
+            panel.objectElements().forEach((objectElement: any) => panel.expandObject(objectElement));
+            const fakerButton = panel.findAll(panel.cockpitBodyElement, 'treeFieldFakerPicker').find((buttonElement: any) => !buttonElement.disabled);
+            fakerButton.dispatch('click');
+            const entryElements = panel.findAll(panel.cockpitBodyElement, 'fakerPickerEntry');
+            const hasClass = (element: any, className: string) => element.className.split(' ').includes(className);
+
+            expect(entryElements.length).toBeGreaterThan(0);
+            entryElements.forEach((entryElement: any) => {
+                const [primaryLine, detailLine] = entryElement.children;
+                expect(hasClass(entryElement, 'sdtRowHeader')).toBe(true);
+                expect(entryElement.children).toHaveLength(2);
+                expect(hasClass(primaryLine, 'sdtRowHeaderPrimary')).toBe(true);
+                expect(primaryLine.children.map((childElement: any) => childElement.className.split(' ').find((className: string) => className.startsWith('fakerPicker')))).toEqual(['fakerPickerPick', 'fakerPickerCategory']);
+                expect(hasClass(detailLine, 'sdtRowHeaderDetail')).toBe(true);
+                expect(detailLine.children.map((childElement: any) => childElement.className.split(' ').find((className: string) => className.startsWith('fakerPicker')))).toEqual(['fakerPickerExpression', 'fakerPickerExample']);
+            });
+
+        });
+
+    });
+
     describe('a Previously Used Data Sets row', () => {
 
         it('is two lines: ☆, ✎, the name and the actions first, then the ▸ with when and how it was made', () => {

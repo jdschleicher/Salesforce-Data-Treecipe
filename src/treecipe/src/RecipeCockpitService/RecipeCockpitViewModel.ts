@@ -474,6 +474,8 @@ export interface IRecipeCockpitTreeViewModel {
     fieldCount: number;
     history?: IRecipeCockpitTreeHistoryViewModel;
     runFakerRecipeFileName?: string;
+    // THE BACKEND THE CARD'S RECIPE IS FOR (#734), READ FROM ITS PATH AS Run Faker READS IT; SET ONLY BESIDE runFakerRecipeFileName
+    fakerService?: 'faker-js' | 'snowfakery';
     // THE READER'S OWN NAME AND FAVORITE (#235), SET ONLY WHEN THEY HAVE ONE; title STAYS THE DEFAULT THE NAME REPLACES
     customName?: string;
     isFavorite?: boolean;
@@ -767,6 +769,8 @@ export interface IRecipeCockpitPanelMessage {
     fileIndex?: unknown;
     // A DATA SET'S INSERT JOURNEY (#471): THE ENTRIES THE PANEL DREW, AND ONE OF THEIR FILES BY ITS INDEX
     journeySequence?: unknown;
+    // "Faker?" (#734): ONE RecipeFakerCatalog ENTRY, BY ITS ID
+    catalogEntryId?: unknown;
     // A ROW OF THE TODO'S SUB-TAB'S REMOVED LIST (#391)
     removalKey?: unknown;
     filePath?: unknown;
@@ -890,6 +894,23 @@ export interface IRecipeCockpitRunSwitchCancelledMessage {
     exampleText when it could not -- the one notification says why -- so the row's button is
     pressable again either way. Dropped by a panel that has drawn another model since.
 */
+/*
+    One "Faker?" entry's example (#734): exampleText when the card's backend generated one, else
+    refusal, which the entry shows as "No example: <refusal>" -- the reader asked to look at it, so it
+    is drawn in the list, not a notification. Dropped by a panel that has drawn another model since.
+*/
+export interface IRecipeCockpitFakerCatalogExampleMessage {
+    command: 'fakerCatalogExample';
+    renderSequence: number;
+    treeKey: string;
+    objectApiName: string;
+    nickname?: string;
+    fieldApiName: string;
+    catalogEntryId: string;
+    exampleText?: string;
+    refusal?: string;
+}
+
 export interface IRecipeCockpitFakerValueExampleMessage {
     command: 'fakerValueExample';
     renderSequence: number;
@@ -1148,6 +1169,7 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitRunSwitchCancelledMessage
                                         | IRecipeCockpitPicklistValuesMessage
                                         | IRecipeCockpitFakerValueExampleMessage
+                                        | IRecipeCockpitFakerCatalogExampleMessage
                                         | IRecipeCockpitDatasetRecordCountsMessage
                                         | IRecipeCockpitFocusTreeMessage
                                         | IRecipeCockpitDataOrgListMessage

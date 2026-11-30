@@ -1,0 +1,163 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { RecipeFakerCatalog } from '../RecipeFakerCatalog';
+
+/*
+    The "Faker?" list's order (#734): only entries for the field's <type>; those whose keywords are in
+    its api name or label first, under Suggested; the rest under Other, in catalog order.
+*/
+
+const entryIdsOf = (entries: Array<{ entryId: string }>) => entries.map(entry => entry.entryId);
+
+describe('RecipeFakerCatalog ranking (#734)', () => {
+
+    // THE PANEL BUNDLES IT, SO IT MUST STAY A LEAF
+    test('imports nothing', () => {
+
+        const source = fs.readFileSync(path.join(__dirname, '..', 'RecipeFakerCatalog.ts'), 'utf8');
+
+        expect(source).not.toMatch(/^\s*import\s/m);
+        expect(source).not.toMatch(/require\(/);
+
+    });
+
+    describe('splitNameIntoWords', () => {
+
+        test.each([
+            ['Billing_City__c', ['billing', 'city']],
+            ['ns__Billing_City__c', ['ns', 'billing', 'city']],
+            ['MailingPostalCode', ['mailing', 'postal', 'code']],
+            ['URLPath__c', ['url', 'path']],
+            ['Website', ['website']],
+            ['Address2__c', ['address2']],
+            ['Date of Birth', ['date', 'of', 'birth']],
+            ['', []],
+            [undefined as unknown as string, []]
+        ])('%s', (name, expectedWords) => {
+
+            expect(RecipeFakerCatalog.splitNameIntoWords(name)).toEqual(expectedWords);
+
+        });
+
+    });
+
+    test('Account.Website (Url): internet.url is the first suggestion, and only Url entries are listed', () => {
+
+        const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Url', fieldApiName: 'Website', fieldLabel: 'Website' });
+
+        expect(ranking.suggestedEntries[0].entryId).toBe('internet.url');
+        [...ranking.suggestedEntries, ...ranking.otherEntries].forEach(entry => expect(entry.fieldTypes).toContain('Url'));
+
+    });
+
+    test('a Text field named Billing_City__c suggests location.city', () => {
+
+        const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Billing_City__c', fieldLabel: 'Billing City' });
+
+        expect(entryIdsOf(ranking.suggestedEntries)).toEqual(['location.city']);
+        expect(entryIdsOf(ranking.otherEntries)).not.toContain('location.city');
+
+    });
+
+    test('a Phone field lists phone entries only', () => {
+
+        const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Phone', fieldApiName: 'Fax', fieldLabel: 'Business Fax' });
+
+        expect(entryIdsOf(ranking.suggestedEntries)).toEqual(['phone.number']);
+        expect(entryIdsOf(ranking.otherEntries)).toEqual(['phone.digits']);
+
+    });
+
+    test('the label suggests too: a field whose api name says nothing', () => {
+
+        expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'D1__c', fieldLabel: 'Date of Birth' }).suggestedEntries)).toEqual(['date.birthdate']);
+
+    });
+
+    test('a keyword of several words matches only where they follow each other', () => {
+
+        expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Bank_Account_Number__c' }).suggestedEntries)).toEqual(['finance.accountNumber', 'company.name', 'finance.iban']);
+        expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Account_Owner_Number__c' }).suggestedEntries)).not.toContain('finance.accountNumber');
+
+    });
+
+    test('more keywords matched rank first; a tie keeps catalog order', () => {
+
+        const suggestedEntryIds = entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Name', fieldLabel: 'Account Name' }).suggestedEntries);
+
+        expect(suggestedEntryIds[0]).toBe('company.name');
+        expect(suggestedEntryIds).toContain('person.fullName');
+
+    });
+
+    test('a field whose name matches no keyword lists every entry for its type under Other, none suggested', () => {
+
+        const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Zzyzx__c', fieldLabel: 'Zzyzx' });
+
+        expect(ranking.suggestedEntries).toEqual([]);
+        expect(ranking.otherEntries).toEqual(RecipeFakerCatalog.entries.filter(entry => entry.fieldTypes.includes('Text')));
+
+    });
+
+    test.each([['Picklist'], ['Lookup'], ['Checkbox'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
+
+        expect(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'Website' })).toEqual([]);
+        expect(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName: 'Website' })).toEqual({ suggestedEntries: [], otherEntries: [] });
+
+    });
+
+    test('a geolocation component, typed Text but taking only a number in range, has no entry', () => {
+
+        expect(RecipeFakerCatalog.listEntriesForField({ fieldType: 'Text', fieldApiName: 'Site__Latitude__s' })).toEqual([]);
+        expect(RecipeFakerCatalog.listEntriesForField({ fieldType: 'Text', fieldApiName: 'Site__Longitude__s' })).toEqual([]);
+
+    });
+
+    test('findEntry and canFillField take only an id that names an entry, for a field of a type it lists', () => {
+
+        const urlEntry = RecipeFakerCatalog.findEntry('internet.url');
+
+        expect(urlEntry?.label).toBe('Website URL');
+        expect(RecipeFakerCatalog.findEntry('__proto__')).toBeUndefined();
+        expect(RecipeFakerCatalog.findEntry('constructor')).toBeUndefined();
+        expect(RecipeFakerCatalog.findEntry(7)).toBeUndefined();
+        expect(RecipeFakerCatalog.canFillField(urlEntry!, { fieldType: 'Url', fieldApiName: 'Website' })).toBeTrue();
+        expect(RecipeFakerCatalog.canFillField(urlEntry!, { fieldType: 'Phone', fieldApiName: 'Website' })).toBeFalse();
+
+    });
+
+    describe('matchesSearch', () => {
+
+        const cityEntry = RecipeFakerCatalog.findEntry('location.city')!;
+
+        test.each([
+            ['', true],
+            ['  ', true],
+            ['CITY', true],
+            ['location', true],
+            ['town', true],
+            ['faker.location.city()', true],
+            ['fake.city', false],
+            ['zzz', false]
+        ])('faker-js, "%s"', (searchText, isMatch) => {
+
+            expect(RecipeFakerCatalog.matchesSearch(cityEntry, 'faker-js', searchText)).toBe(isMatch);
+
+        });
+
+        test('takes a missing search as no search', () => {
+
+            expect(RecipeFakerCatalog.matchesSearch(cityEntry, 'faker-js', undefined as unknown as string)).toBeTrue();
+
+        });
+
+        test('matches the expression of the backend shown only', () => {
+
+            expect(RecipeFakerCatalog.matchesSearch(cityEntry, 'snowfakery', 'fake.city')).toBeTrue();
+            expect(RecipeFakerCatalog.matchesSearch(cityEntry, 'snowfakery', 'faker.location')).toBeFalse();
+
+        });
+
+    });
+
+});
