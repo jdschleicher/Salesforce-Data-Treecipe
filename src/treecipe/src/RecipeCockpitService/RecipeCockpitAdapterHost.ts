@@ -4,8 +4,8 @@ import {
     RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    NewRecordsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
@@ -118,6 +118,14 @@ export interface IRecipeCockpitAdapterMetadataChangesMessage {
     childObjectsNote?: string;
 }
 
+// ONE OBJECT NEW RECORDS CAN GO UNDER (#735): ITS LOOKUP, HOW MANY OF IT THE LOAD READ, AND WHETHER THE LOAD READ IT AT ALL
+export interface IRecipeCockpitUpdaterNewRecordsParentView {
+    parentObjectApiName: string;
+    lookupFieldApiName: string;
+    parentRecordCount: number;
+    isParentRead: boolean;
+}
+
 // ONE OBJECT'S RECORDS AS THE PANEL IS SENT THEM: COUNTS AND A PREVIEW AS TEXT, OR WHY THEY COULD NOT BE READ
 export interface IRecipeCockpitUpdaterObjectRecordsViewModel {
     objectApiName: string;
@@ -144,8 +152,9 @@ export interface IRecipeCockpitUpdaterObjectRecordsViewModel {
     changedCells?: Array<[number, number]>;
     cutCells?: Array<[number, number]>;
     editSummary?: IRecipeCockpitUpdaterEditSummary;
-    // "Generate new records" (#722): SET FOR AN OBJECT READ BELOW THE PARENT -- THE OBJECT ITS NEW RECORDS GO UNDER, THE LOOKUP THAT HOLDS ITS Id, AND HOW MANY OF IT WERE LOADED
-    newRecordsParent?: { parentObjectApiName: string; lookupFieldApiName: string; parentRecordCount: number };
+    // "Generate new records" (#722, #735): SET FOR EVERY OBJECT BELOW THE PARENT, READ OR NOT -- EACH OBJECT ITS NEW RECORDS CAN GO UNDER, THE LOOKUP THAT HOLDS ITS Id,
+    // HOW MANY OF IT WERE LOADED, AND WHETHER THE LOAD READ IT AT ALL; THE NARROWING LOOKUP FIRST
+    newRecordsParents?: IRecipeCockpitUpdaterNewRecordsParentView[];
 }
 
 // ONE MORE PAGE OF ONE OBJECT'S TABLE (#720): ITS ROWS AND LINKS ONLY, SINCE THE COLUMNS ARE THE LOAD'S
@@ -172,6 +181,8 @@ export interface IRecipeCockpitUpdaterNewRecordsMessage {
     treeKey: string;
     objectApiName: string;
     parentObjectApiName: string;
+    // THE LOOKUP THE RECORDS WERE GENERATED UNDER (#735): THE PANEL REFUSES TO INSERT THEM WHILE Under NAMES ANOTHER
+    lookupFieldApiName: string;
     countPerParent: number;
     recordCount: number;
     pageCount: number;
@@ -364,7 +375,7 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: number }
     | { kind: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
     | { kind: 'updateUpdaterRecords'; treeKey: string }
-    | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[] }
+    | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[] }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { kind: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
     | { kind: 'loadUpdaterSnapshots'; treeKey: string }
@@ -648,10 +659,10 @@ export class RecipeCockpitAdapterHost {
                 if ( ( heldRecords.recordsByObjectApiName.get(parentObjectApiName) ?? [] ).length === 0 ) {
                     return refuse(RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON);
                 }
-                // A RETRIEVE LISTS A CHILD AGAINST THE PARENT CHOSEN THEN. AFTER ANOTHER PARENT AND A LOAD, THE SAME OBJECT CAN BE ONE THE LOAD READ:
-                // ITS NEW RECORDS ARE ITS OWN TAB'S, UNDER THE RECORDS IT WAS LOADED UNDER, AND ONE NAME CANNOT MEAN BOTH (#722)
-                if ( heldRecords.columnPlansByObjectApiName.has(childObjectApiName) || heldRecords.narrowingLookupsByObjectApiName.has(childObjectApiName) ) {
-                    return refuse(`the last load read ${childObjectApiName} as part of this treecipe. Use its ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL} tab.`);
+                // A RETRIEVE LISTS A CHILD AGAINST THE PARENT CHOSEN THEN. AFTER ANOTHER PARENT AND A LOAD, THE SAME OBJECT CAN BE ONE OF THE LOAD'S:
+                // ITS NEW RECORDS ARE ITS OWN HEADER BUTTON'S, UNDER THE LOAD'S RECORDS, AND ONE NAME CANNOT MEAN BOTH (#722, #735)
+                if ( heldRecords.columnPlansByObjectApiName.has(childObjectApiName) || heldRecords.newRecordsTargetsByObjectApiName.has(childObjectApiName) ) {
+                    return refuse(`${childObjectApiName} is an object of this treecipe below the parent in the last load. Use its ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL} button.`);
                 }
 
                 // THE CHILD IS READ FROM THE SANDBOX ITS PARENTS CAME FROM, AND NO OTHER
@@ -674,7 +685,7 @@ export class RecipeCockpitAdapterHost {
             */
             case 'generateUpdaterNewRecords': {
 
-                const { treeKey, renderSequence, objectApiName, countPerParent, fields } = panelMessage;
+                const { treeKey, renderSequence, objectApiName, lookupFieldApiName, countPerParent, fields } = panelMessage;
                 const notRunning: IRecipeCockpitUpdaterLoadStateMessage = { command: 'updaterLoadState', isRunning: false, treeKey: typeof treeKey === 'string' ? treeKey : '', runKind: 'generateNew' };
 
                 if ( panelState.updaterLoadStateMessage?.isRunning ) {
@@ -683,7 +694,10 @@ export class RecipeCockpitAdapterHost {
 
                 const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
                 const recordsMessage = panelState.updaterRecordsMessage;
-                const target = typeof objectApiName === 'string' && typeof treeKey === 'string' ? RecipeCockpitAdapterNewRecords.resolveTarget(objectApiName, treeKey) : undefined;
+                // A LOOKUP NAMED IS ONE THE LOAD OFFERED FOR THE OBJECT (#735), OR NO TARGET IS FOUND
+                const target = typeof objectApiName === 'string' && typeof treeKey === 'string' && ( lookupFieldApiName === undefined || typeof lookupFieldApiName === 'string' )
+                    ? RecipeCockpitAdapterNewRecords.resolveTarget(objectApiName, treeKey, lookupFieldApiName as string | undefined)
+                    : undefined;
 
                 if ( typeof treeKey !== 'string'
                         || typeof objectApiName !== 'string'
@@ -706,7 +720,7 @@ export class RecipeCockpitAdapterHost {
                     return refuse('the count per parent record must be a whole number of one or more.');
                 }
                 if ( parentRecordCount === 0 ) {
-                    return refuse(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON);
+                    return refuse(NewRecordsReason.describeNoParents(objectApiName, target.parentObjectApiName));
                 }
                 if ( countPerParent * parentRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
                     return refuse(`${countPerParent} per record under ${parentRecordCount} ${target.parentObjectApiName} records is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one block generates.`);
@@ -731,7 +745,7 @@ export class RecipeCockpitAdapterHost {
                     fieldRequests.push(value === undefined ? { fieldApiName: fieldApiName } : { fieldApiName: fieldApiName, value: value as string });
                 }
 
-                return { kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, countPerParent: countPerParent, fieldRequests: fieldRequests };
+                return { kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests };
 
             }
 

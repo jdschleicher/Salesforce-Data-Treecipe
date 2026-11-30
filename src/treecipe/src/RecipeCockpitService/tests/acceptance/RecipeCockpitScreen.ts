@@ -119,6 +119,7 @@ export class RecipeCockpitScreen {
     private statesOf(element: IPageElement, role: string): string[] {
         const states: string[] = [];
         if ( element.attributes['aria-selected'] === 'true' ) { states.push('selected'); }
+        if ( element.attributes['aria-pressed'] === 'true' ) { states.push('pressed'); }
         if ( role === 'option' && element.parentNode && String(element.parentNode.value) === String(element.value) ) { states.push('selected'); }
         if ( element.attributes['aria-expanded'] === 'true' ) { states.push('expanded'); }
         if ( element.attributes['aria-expanded'] === 'false' ) { states.push('collapsed'); }
