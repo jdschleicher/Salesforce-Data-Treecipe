@@ -279,6 +279,7 @@ export function drawAdapterObjectOrgOnlyFields(treeState: IAdapterTreeState, upd
             childHeaderElement.appendChild(createElement('span', 'updaterOrgChangeChip', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
             childHeaderElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
             const addElement = createButton('secondary', 'adapterChildAdd', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, 'compact');
+            addElement.setAttribute('aria-label', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + ' of ' + String(childObject.childObjectApiName));
             addElement.addEventListener('click', function () {
                 if (addElement.disabled) { return; }
                 requestAdapterChild(treeState, updaterObjectState, childObject);

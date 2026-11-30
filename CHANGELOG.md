@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.217.0] - Recipe Cockpit: a "Faker?" button beside a field's ✎ lists faker functions that fit its type and name, with an example of each (#734, part 1)
+## [3.218.0] - Recipe Cockpit: a "Faker?" button beside a field's ✎ lists faker functions that fit its type and name, with an example of each (#734, part 1)
 
 To give a field a more realistic value you had to know the faker function's name in your recipe's backend and type `${{ ... }}` by hand, and faker-js and snowfakery name the same function differently. **Faker?** lists the ones that fit. This part covers the Treecipe tab; the Treecipe Adapter's **Generate new records** and record table follow in part 2.
 
@@ -23,6 +23,31 @@ To give a field a more realistic value you had to know the faker function's name
 
 - The Treecipe Adapter's **Generate new records** ✎ and record table cells (#734, part 2).
 - Generate Treecipe writes the same recipes; no golden file changed.
+## [3.217.0] - Recipe Cockpit: Generate new records is a button on every object's header, offered whether or not the load read the object (#735)
+
+**Generate new records** was a tab inside an object's section, offered only for an object the last load read through the lookup it was narrowed by. A child whose own query failed, was skipped by the record limit, or sat under a parent with no loaded records said *"The last load did not read this object"* and could not have records generated. The object's edit field rows were also drawn below the tabs, so the Generate tab listed every field twice.
+
+### Treecipe Adapter tab
+
+- **A Generate new records button on the header** of every object below the parent, beside its name and count. Pressed, it opens the object's section on the generate view; pressed again, it goes back to **Edit existing records**. The parent has none.
+- **Each field is on screen once.** The edit view holds the loaded table and the object's field rows; the generate view holds its own field rows. Switching keeps the ticks, typed values, count and preview of each.
+- **An object the load could not read still generates**, under the loaded records of the object it looks up to. Its column plans are made from the recipe before any query. A field its describe did not have is locked and unticked in the generate view, as for an object the load read, rather than having the whole request refused.
+- **Under** lists every lookup of the object to an object of the load, with how many of each were loaded, when there are two or more. The new records set only the lookup chosen, and the insert and the adapted recipe use it.
+- **Insert records follows the preview, not Under.** Records are inserted under the lookup they were generated under; while **Under** names another, **Insert records** is disabled and says to generate again or choose the first lookup.
+- **Generate records says why it is disabled, naming both objects**: *"The last load read no Account records, so there is nothing to add Contact records under."*, or that the Account records could not be read.
+- **A child object only the org has** (after **Retrieve latest metadata**) has the same **Generate new records** button on its row, where it read **Add to data set**.
+
+### For contributors
+
+- `heldUpdaterRecords.newRecordsTargetsByObjectApiName`: each object below the parent's column plans and parent lookups (`RecipeCockpitAdapterRecords.listNewRecordsParentLookups`). `resolveTarget` and `listParentRecordIds` take a lookup; `generateUpdaterNewRecords` carries `lookupFieldApiName`, checked by the router.
+- The load's object view carries `newRecordsParents[]` (`isParentRead` included) where it carried `newRecordsParent`.
+- `buildUpdaterRecordTabs` is `buildUpdaterObjectViews`; `selectUpdaterObjectView` switches them. `RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON` and `_NO_PARENTS_REASON` are `NewRecordsReason.describeParentNotRead` and `.describeNoParents`. `updaterNewRecords` carries `lookupFieldApiName`. `heldUpdaterRecords.narrowingLookupsByObjectApiName`, which nothing read any more, is gone.
+- The acceptance screen reports `aria-pressed` as `[pressed]`; the baselines record it for the Treecipe tab's include buttons too.
+
+### Not in this change
+
+- New records of the parent object itself.
+- A required lookup other than the one chosen is still refused at insert, not filled.
 
 ## [3.216.0] - Recipe Cockpit: an insert of new records leaves an adapted data set and an adapted recipe (#725, part 2)
 

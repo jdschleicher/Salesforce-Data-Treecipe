@@ -39,7 +39,8 @@ export const RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = 'No 🎲 in the record 
 // A CHILD OBJECT ONLY THE ORG HOLDS IS DRAWN, NOT ADDED: ADDING IT IS #447
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL = 'new child object in org';
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE = 'Only in the org: this treecipe has no block for it yet.';
-export const RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL = 'Add to data set';
+// ONE BUTTON FOR NEW RECORDS OF ANY OBJECT (#735): AN ORG-ONLY CHILD'S ROW READS AS A TREE OBJECT'S HEADER DOES
+export const RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL = 'Generate new records';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON = 'Load records first: new child records are added under the parent records the last load read.';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON = 'The last load read no records of the parent object, so there is nothing to add under.';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX = 'The parent object is excluded on the Treecipe tab: ';
@@ -74,8 +75,11 @@ export const RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_REASON = 'The last load re
 
 // "Edit existing records" (#721): THE TABLE'S HEADING, ITS BUTTONS' GLYPHS AND WHY UPDATE HAS NOTHING TO WRITE YET
 export const RECIPE_COCKPIT_UPDATER_EDIT_HEADING = 'Edit existing records';
-// "Generate new records" (#722): THE SECOND TAB OF EVERY OBJECT BELOW THE CHOSEN PARENT
-export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL = 'Generate new records';
+// "Generate new records" (#722, #735): THE BUTTON ON THE HEADER OF EVERY OBJECT BELOW THE CHOSEN PARENT, WHICH SWITCHES ITS SECTION TO THE GENERATE VIEW AND BACK
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL = 'Generate new records';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE = 'Show the fields to generate new records of this object with, under the loaded records it looks up to. Press again to go back to its loaded records.';
+// THE CHOICE OF WHICH LOADED OBJECT NEW RECORDS GO UNDER, SHOWN ONLY FOR AN OBJECT WITH TWO OR MORE LOOKUPS TO OBJECTS OF THE LOAD (#735)
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL = 'Under';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL = 'Generate records';
 // A LOOKUP ON A NEW RECORD IS NEVER TYPED OR GENERATED: THE ONE TO THE LOADED RECORD ABOVE IS THAT RECORD'S Id
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON = 'a lookup: the one to the loaded record above is set to that record\'s Id, and any other is left empty';
@@ -89,8 +93,18 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = 'A preview only: 
 // A FIELD THE LAST LOAD LEFT OUT OF ITS QUERY (#720) CANNOT BE FILLED ON A NEW RECORD EITHER: THE ORG DOES NOT HAVE IT, OR DOES NOT LET THIS USER SEE IT
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = 'the last load did not read it: the org does not have it, or does not let this user read it';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = 'Load records first: new records are added under the records a load read.';
-export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON = 'The last load did not read this object, so new records of it cannot be generated.';
-export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON = 'The last load read no records of the object above it, so there is nothing to add under.';
+// WHY NO NEW RECORD CAN GO UNDER THE CHOSEN PARENT (#735), OR WHY THE PREVIEW CANNOT BE INSERTED: EACH NAMES THE OBJECTS OR LOOKUPS, AND THE PANEL AND THE HOST SAY THE SAME
+export class NewRecordsReason {
+    static describeNoParents(objectApiName: string, parentObjectApiName: string): string {
+        return 'The last load read no ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under.';
+    }
+    static describeParentNotRead(objectApiName: string, parentObjectApiName: string): string {
+        return 'The last load could not read the ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under. Its section says why.';
+    }
+    static describePreviewUnderOtherLookup(previewLookupFieldApiName: string, chosenLookupFieldApiName: string): string {
+        return 'The preview is under ' + previewLookupFieldApiName + ', and Under now names ' + chosenLookupFieldApiName + '. Generate records again, or choose ' + previewLookupFieldApiName + '.';
+    }
+}
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
 export const RECIPE_COCKPIT_UPDATER_MARK_GLYPH = '✎';
 export const RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH = '🎲';
