@@ -6,8 +6,8 @@ import {
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE,
+    describeNoLoadedParentsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitQuery } from './RecipeCockpitQuery';
 import { RecipeCockpitRecordCreation } from './RecipeCockpitRecordCreation';
@@ -84,12 +84,10 @@ const SOURCE_LABELS: Record<PlannedFieldSource, string> = {
 
 export class RecipeCockpitAdapterNewRecords {
 
-    // THE LOADED PARENT RECORDS' Ids, IN LOAD ORDER: THE ONES NEW RECORDS OF THE OBJECT ARE SPREAD UNDER
-    static listParentRecordIds(objectApiName: string): string[] | undefined {
-        const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
-        const narrowingLookup = heldRecords?.narrowingLookupsByObjectApiName.get(objectApiName);
-        const parentRecords = narrowingLookup ? heldRecords?.recordsByObjectApiName.get(narrowingLookup.parentObjectApiName) : undefined;
-        return parentRecords?.flatMap(parentRecord => {
+    // A LOADED OBJECT'S RECORD Ids, IN LOAD ORDER: THE ONES NEW RECORDS UNDER IT ARE SPREAD UNDER; NONE FOR AN OBJECT THE LOAD DID NOT READ
+    static listParentRecordIds(parentObjectApiName: string): string[] {
+        const parentRecords = RecipeCockpitAdapterState.heldUpdaterRecords?.recordsByObjectApiName.get(parentObjectApiName) ?? [];
+        return parentRecords.flatMap(parentRecord => {
             const parentRecordId = RecipeCockpitQuery.readLinkedRecordId(parentRecord, 'Id');
             return parentRecordId === undefined ? [] : [parentRecordId];
         });
@@ -97,26 +95,34 @@ export class RecipeCockpitAdapterNewRecords {
 
     /*
         What new records of an object go under and are generated from, or undefined when none can
-        be: a TREE object the load read below the parent (the lookup it was narrowed by, the loaded
-        records above it and the column plans of #721), or the ORG-ONLY child Add to data set
-        prepared for this card and this load (#447: its lookup, the parents it was prepared under,
-        and its retrieved fields as plans). One answer for the router and the run.
+        be: a TREE object with a lookup to an object the load read (#735), read itself or not -- the
+        lookup named, or its only one, the loaded records it names and the column plans of #721 --
+        or the ORG-ONLY child Add to data set prepared for this card and this load (#447: its
+        lookup, the parents it was prepared under, and its retrieved fields as plans). An object
+        with two lookups to loaded objects has no target until one is named. One answer for the
+        router and the run.
     */
-    static resolveTarget(objectApiName: string, treeKey: string): IRecipeCockpitNewRecordsTarget | undefined {
+    static resolveTarget(objectApiName: string, treeKey: string, lookupFieldApiName?: string): IRecipeCockpitNewRecordsTarget | undefined {
 
         const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
         if ( !heldRecords ) {
             return undefined;
         }
 
-        const narrowingLookup = heldRecords.narrowingLookupsByObjectApiName.get(objectApiName);
-        const columnPlans = heldRecords.columnPlansByObjectApiName.get(objectApiName);
-        if ( narrowingLookup && columnPlans ) {
-            return { parentObjectApiName: narrowingLookup.parentObjectApiName, lookupFieldApiName: narrowingLookup.fieldApiName, parentRecordIds: this.listParentRecordIds(objectApiName) ?? [], columnPlans: columnPlans };
+        const newRecordsLookups = heldRecords.newRecordsLookupsByObjectApiName.get(objectApiName);
+        const columnPlans = heldRecords.newRecordsColumnPlansByObjectApiName.get(objectApiName);
+        if ( newRecordsLookups && columnPlans ) {
+            const chosenLookup = lookupFieldApiName === undefined
+                ? ( newRecordsLookups.length === 1 ? newRecordsLookups[0] : undefined )
+                : newRecordsLookups.find(newRecordsLookup => newRecordsLookup.fieldApiName === lookupFieldApiName);
+            return chosenLookup
+                ? { parentObjectApiName: chosenLookup.parentObjectApiName, lookupFieldApiName: chosenLookup.fieldApiName, parentRecordIds: this.listParentRecordIds(chosenLookup.parentObjectApiName), columnPlans: columnPlans }
+                : undefined;
         }
 
         const heldChild = RecipeCockpitAdapterState.heldAdapterChild;
-        if ( !heldChild || heldChild.resultKey !== heldRecords.resultKey || heldChild.treeKey !== treeKey || heldChild.childObjectApiName !== objectApiName ) {
+        if ( !heldChild || heldChild.resultKey !== heldRecords.resultKey || heldChild.treeKey !== treeKey || heldChild.childObjectApiName !== objectApiName
+                || ( lookupFieldApiName !== undefined && heldChild.lookupFieldApiName !== lookupFieldApiName ) ) {
             return undefined;
         }
 
@@ -169,10 +175,10 @@ export class RecipeCockpitAdapterNewRecords {
                                          generateAction: GenerateNewRecordsAction,
                                          generateValues: RecipeCockpitUpdaterValueGenerator) {
 
-        const { treeKey, renderSequence, objectApiName, countPerParent, fieldRequests } = generateAction;
+        const { treeKey, renderSequence, objectApiName, countPerParent, fieldRequests, lookupFieldApiName: chosenLookupFieldApiName } = generateAction;
         const clickedRecipeDataMessage = panelState.recipeDataMessage;
         const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
-        const target = this.resolveTarget(objectApiName, treeKey);
+        const target = this.resolveTarget(objectApiName, treeKey, chosenLookupFieldApiName);
         const refuse = (reason: string) => VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No new ${objectApiName} records were generated: ${reason}`));
 
         if ( !clickedRecipeDataMessage || clickedRecipeDataMessage.renderSequence !== renderSequence || !heldRecords || heldRecords.renderSequence !== renderSequence || !target ) {
@@ -241,7 +247,7 @@ export class RecipeCockpitAdapterNewRecords {
 
         const parentRecordIdsByRecord = RecipeCockpitRecordCreation.spreadParentIds(parentRecordIds, countPerParent);
         if ( !parentRecordIdsByRecord ) {
-            refuse(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON);
+            refuse(describeNoLoadedParentsReason(parentObjectApiName, objectApiName));
             return;
         }
 

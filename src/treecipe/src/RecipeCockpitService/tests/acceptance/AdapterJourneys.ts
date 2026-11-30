@@ -59,11 +59,11 @@ const writtenSnapshotPath = (journey: RecipeCockpitJourney) => {
     return snapshotPaths[0];
 };
 
-// THE Generate new records TAB OF Contact WITH 2 PER LOADED Account PREVIEWED (#722): WHAT AN INSERT (#725) STARTS FROM
+// THE GENERATE VIEW OF Contact WITH 2 PER LOADED Account PREVIEWED (#722, #735): WHAT AN INSERT (#725) STARTS FROM
 async function previewNewContacts(journey: RecipeCockpitJourney): Promise<void> {
     await chooseParent(journey);
     await journey.click('button', 'Load records');
-    await journey.click('tab', 'Generate new records');
+    await journey.click('button', 'Generate new Contact records');
     await journey.type('Contact records per loaded Account record', '2');
     await journey.click('button', 'Generate records of Contact');
     await journey.answerConfirmation('Generate records');
@@ -277,23 +277,25 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
     },
 
     {
-        name: 'generate new records: an object below the parent has a second tab, a count per loaded parent makes count x parents records with the recipe\'s backend, each under a loaded parent, previewed in pages and written nowhere',
+        name: 'generate new records: an object that looks up to a loaded object has a header button, its generate view replaces its table and field rows, a count per loaded parent makes count x parents records with the recipe\'s backend, each under a loaded parent, previewed in pages and written nowhere',
         run: async journey => {
 
             await chooseParent(journey);
             await journey.click('button', 'Load records');
 
-            await journey.step('Contact, below the parent, has two tabs and opens on its loaded table; Account, the parent, has none', () => {
+            await journey.step('Contact and Visit__c, which look up to loaded objects, have the header button; Account, the parent, has none; no tab strip is left', () => {
                 const screen = journey.screen();
                 const adapterPanel = screen.get('tabpanel', ADAPTER_TAB_NAME);
-                expectEqual(screen.findAll('tab', 'Generate new records', adapterPanel).length, 1, 'Generate new records tabs: only Contact was loaded below the parent with its section open');
-                expectEqual(screen.get('tab', 'Edit existing records', adapterPanel).states.includes('selected'), true, 'Edit existing records is the tab a load opens');
+                expectEqual(screen.findAll('button', /^Generate new \S+ records$/, adapterPanel).map(button => button.name), ['Generate new Contact records', 'Generate new Visit__c records'], 'Header buttons');
+                expectEqual(screen.findAll('tab', 'Generate new records', adapterPanel).length, 0, 'Generate new records tabs');
+                screen.get('button', `Mark to update Contact ${CONTACT_ID}`);
             });
 
-            await journey.click('tab', 'Generate new records');
-            await journey.step('the tab says what the new records go under, and offers the count and Generate records', () => {
+            await journey.click('button', 'Generate new Contact records');
+            await journey.step('the generate view says what the new records go under, offers the count and Generate records, and the table to edit is gone from the screen', () => {
                 const screen = journey.screen();
-                screen.get('text', `Add new Contact records under the ${ACCOUNT_COUNT} Account records loaded.`);
+                screen.get('text', `Add new Contact records under the ${ACCOUNT_COUNT} Account records loaded, by AccountId.`);
+                expectEqual(screen.findAll('button', `Mark to update Contact ${CONTACT_ID}`).length, 0, 'The table to edit while the generate view is open');
                 expectEqual(screen.get('button', 'Generate records of Contact').states.includes('disabled'), false, 'Generate records with parents loaded');
             });
 
@@ -309,7 +311,7 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
 
             await journey.step('the preview counts the records, shows 50 to a page with each record under a loaded Account in load order, and nothing reached the org', () => {
                 const screen = journey.screen();
-                const newRecordsPanel = screen.get('tabpanel', 'Generate new records of Contact');
+                const newRecordsPanel = screen.get('region', 'Generate new records of Contact');
                 screen.get('text', `${ACCOUNT_COUNT * 2} new Contact records, 2 per Account record`, newRecordsPanel);
                 screen.get('text', `Page 1 of ${Math.ceil(ACCOUNT_COUNT * 2 / 50)}`, newRecordsPanel);
                 const [previewTable] = screen.findAll('table', undefined, newRecordsPanel);
@@ -323,13 +325,19 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
             await journey.click('button', 'Next page of new Contact records');
             await journey.step('Next shows the second page, cut from the records the host holds', () => {
                 const screen = journey.screen();
-                screen.get('text', `Page 2 of ${Math.ceil(ACCOUNT_COUNT * 2 / 50)}`, screen.get('tabpanel', 'Generate new records of Contact'));
+                screen.get('text', `Page 2 of ${Math.ceil(ACCOUNT_COUNT * 2 / 50)}`, screen.get('region', 'Generate new records of Contact'));
             });
 
-            await journey.click('tab', 'Edit existing records');
-            await journey.step('the loaded table is still on the first tab', () => {
+            await journey.click('button', 'Edit existing Contact records');
+            await journey.step('the edit view shows the loaded table again, and the generate view keeps its preview for when it is opened again', () => {
                 const screen = journey.screen();
                 screen.get('button', `Mark to update Contact ${CONTACT_ID}`);
+                expectEqual(screen.findAll('region', 'Generate new records of Contact').length, 0, 'The generate view while the edit view is open');
+            });
+            await journey.click('button', 'Generate new Contact records');
+            await journey.step('the preview is still there', () => {
+                const screen = journey.screen();
+                screen.get('text', `Page 2 of ${Math.ceil(ACCOUNT_COUNT * 2 / 50)}`, screen.get('region', 'Generate new records of Contact'));
             });
 
         }
@@ -389,7 +397,7 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
 
             await journey.step('the tab says how many were inserted where the preview was, Insert records has nothing left, and the recipe is untouched', () => {
                 const screen = journey.screen();
-                const newRecordsPanel = screen.get('tabpanel', 'Generate new records of Contact');
+                const newRecordsPanel = screen.get('region', 'Generate new records of Contact');
                 screen.get('text', `${NEW_CONTACT_COUNT} new Contact records were inserted into the org. Load records again to see them.`, newRecordsPanel);
                 expectEqual(screen.findAll('table', undefined, newRecordsPanel).length, 0, 'Preview tables left');
                 expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), true, 'Insert records with nothing previewed');
@@ -434,7 +442,7 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                     buttons: ['View errors']
                 }, 'The notification');
                 const screen = journey.screen();
-                screen.get('text', `${NEW_CONTACT_COUNT} new Contact records, 2 per Account record`, screen.get('tabpanel', 'Generate new records of Contact'));
+                screen.get('text', `${NEW_CONTACT_COUNT} new Contact records, 2 per Account record`, screen.get('region', 'Generate new records of Contact'));
                 expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), false, 'Insert records with the preview kept');
             });
 
@@ -514,6 +522,54 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                     kind: 'warning',
                     text: `Nothing was restored: ${path.basename(snapshotPath)} was refused, because a record of Contact in it has no Salesforce Id or no values.`
                 }, 'The refusal');
+            });
+
+        }
+    },
+
+    {
+        name: 'generate and insert new records of a child the load did not read (#735): the org refused Visit__c\'s query, yet its header button generates records under the loaded Contact and inserts them',
+        run: async journey => {
+
+            const adapterLoadAnswer = journey.org.queryAnswer;
+            // THE LOAD'S SELECT OF Visit__c, WHICH NAMES ITS FIELDS; THE INSERT'S OWN SEARCH FOR RECORDS ALREADY THERE STILL ANSWERS
+            journey.org.queryAnswer = (username, soql) => {
+                if ( /\bNotes__c\b[^]*\bFROM Visit__c\b/.test(soql) ) {
+                    throw new Error('sObject type \'Visit__c\' is not supported.');
+                }
+                return adapterLoadAnswer(username, soql);
+            };
+
+            await chooseParent(journey);
+            await journey.click('button', 'Load records');
+
+            await journey.step('Visit__c was not read, and its header button is offered all the same', () => {
+                const screen = journey.screen();
+                screen.get('text', '2 fields · not read');
+                expectEqual(screen.get('button', 'Generate new Visit__c records').states.includes('disabled'), false, 'The header button of Visit__c');
+            });
+
+            await journey.click('button', 'Generate new Visit__c records');
+            await journey.step('its generate view goes under the loaded Contact', () => {
+                journey.screen().get('text', 'Add new Visit__c records under the 1 Contact record loaded, by Contact__c.');
+            });
+            await journey.type('Visit__c records per loaded Contact record', '2');
+            await journey.click('button', 'Generate records of Visit__c');
+            await journey.answerConfirmation('Generate records');
+            await journey.waitForNotification(/^Generated 2 new Visit__c records/, 0);
+
+            await journey.click('button', 'Insert records of Visit__c');
+            await journey.answerConfirmation('Insert records');
+            await journey.answerQuickPick('AllOrNone: FALSE');
+            await journey.waitForNotification(/ were inserted into qa /, 0);
+
+            await journey.step('both records were inserted under the loaded Contact, each with a Notes__c the recipe\'s faker-js expression made', () => {
+                const inserts = writesSent(journey, 'insert');
+                expectEqual(inserts.map(insert => [insert.objectApiName, insert.records.length]), [['Visit__c', 2]], 'The insert requests');
+                const records = inserts[0].records as Array<Record<string, unknown>>;
+                expectEqual(records.map(record => record.Contact__c), [CONTACT_ID, CONTACT_ID], 'The lookup of each record');
+                expectEqual(records.every(record => typeof record.Notes__c === 'string' && String(record.Notes__c).length > 0), true, 'Every record has Notes__c');
+                journey.screen().get('text', '2 new Visit__c records were inserted into the org. Load records again to see them.', journey.screen().get('region', 'Generate new records of Visit__c'));
             });
 
         }

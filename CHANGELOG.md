@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.217.0] - Recipe Cockpit: a Generate new records button on the header of every object that looks up to a loaded object (#735)
+
+After a load, the Treecipe Adapter offered **Generate new records** only for an object the load had read under its parent. Any other child said *"The last load did not read this object"*, a child only the org had went through a separate **Add to data set** button, and the option was a tab whose panel sat above the object's edit field rows, so every field was listed twice. This is part of epic #719.
+
+### Treecipe Adapter tab
+
+- **A Generate new records button on the object's header**, beside its name and count, on every object with a lookup to an object the load read, whether or not the load read any of that object. An object with no lookup to a loaded object has none.
+- **Disabled, with the parent named, when there is nothing to add under**: *"The last load read no Account records, so there is nothing to add Contact records under."*
+- **One view at a time.** The button shows the object's generate view in place of its **Edit existing records** table and field rows, so each field appears once, and then reads **Edit existing records**, which switches back. Each view keeps its ticks, typed values, count and preview. The Edit/Generate tab strip is gone.
+- **A child the load did not read can be generated**: one whose query the org refused, or one after the load's limit. Its fields come from the recipe, and a field the org does not describe to you is locked and unticked with its reason, while the rest of the object can still be generated.
+- **Add under**: an object with lookups to two or more loaded objects asks which loaded parent its new records go under, and only that lookup is set. Insert records inserts them under that parent.
+- **A child only the org has** gets the same **Generate new records** button on its row in place of **Add to data set**. It still retrieves the child first.
+
+### For contributors
+
+- The load gives each object `newRecordsParents` (one per tree lookup to an object it read, the narrowing lookup first) in place of `newRecordsParent`, and holds `newRecordsLookupsByObjectApiName` and `newRecordsColumnPlansByObjectApiName`. These hold plans for an object it described but did not read.
+- `RecipeCockpitAdapterNewRecords.resolveTarget(objectApiName, treeKey, lookupFieldApiName?)` gives no target for an object with two lookups until one is named. `generateUpdaterNewRecords` carries `lookupFieldApiName`, and the insert reads the loaded parents of the lookup its records were generated with.
+- `buildUpdaterRecordTabs` is gone. `setUpdaterRecordView` (`AdapterTab.ts`) switches an object's body between `updaterEditView` and `updaterNewRecordsView`, and `buildObjectNewRecordsPanel` builds the generate view the first time it is shown.
+- `RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL`, `RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON` and both no-parents reasons are replaced by `RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL` and `describeNoLoadedParentsReason`.
+- The ? help and `docs/RECIPE-COCKPIT-GUIDE.md` describe the header button.
+
 ## [3.216.0] - Recipe Cockpit: an insert of new records leaves an adapted data set and an adapted recipe (#725, part 2)
 
 **Insert records** put the new records in the org and left nothing in the workspace but a results file. An update of loaded records already left an adapted data set and recipe; an insert now does too.

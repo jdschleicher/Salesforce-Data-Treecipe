@@ -88,6 +88,10 @@ export class RecipeCockpitAdapterState {
         columnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
         // EVERY OBJECT BELOW THE PARENT: THE LOOKUP ITS RECORDS WERE NARROWED BY AND THE OBJECT IT NAMES, WHICH NEW RECORDS OF IT GO UNDER (#722)
         narrowingLookupsByObjectApiName: Map<string, { fieldApiName: string; parentObjectApiName: string }>;
+        // "Generate new records" (#735): PER OBJECT, EVERY TREE LOOKUP TO AN OBJECT THE LOAD READ, NARROWING LOOKUP FIRST; AND THE COLUMN PLANS
+        // ITS NEW RECORDS ARE GENERATED FROM, AN OBJECT THE LOAD DESCRIBED BUT DID NOT READ INCLUDED
+        newRecordsLookupsByObjectApiName: Map<string, { fieldApiName: string; parentObjectApiName: string }[]>;
+        newRecordsColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
     } | undefined;
 
     /*

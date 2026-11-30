@@ -10,30 +10,30 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PARENT_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
-    RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL
+    RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
+    describeNoLoadedParentsReason
 } from '../../RecipeCockpitAdapterConstants';
 import { buildRecordTable } from '../RecipeCockpitRecordTable';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
-import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount } from './AdapterTab';
+import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount, setUpdaterRecordView } from './AdapterTab';
 import { findFixedValue, isExpressionValue } from '../treecipe/fieldRows/FieldRowFixedValue';
 import type {
     AdapterPanelMessage,
     IAdapterChildFieldRequest,
     IAdapterTreeState,
+    INewRecordsParent,
     IUpdaterFieldObjectState,
     IUpdaterFieldRowState,
     IUpdaterFieldTreeState,
     IUpdaterNewRecordsMessage,
     IUpdaterNewRecordsPageMessage,
     IUpdaterNewRecordsState,
-    IUpdaterObjectState,
-    UpdaterRecordTab
+    IUpdaterObjectState
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRender';
@@ -45,9 +45,10 @@ import { runLocks } from '../RecipeCockpitRunLocks';
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
 
 /*
-    "Generate new records" (#722): the second tab of every object below the chosen parent, beside
-    "Edit existing records", and the block "Add to data set" opens for a child object only the org
-    holds (#447). The reader ticks the object's fields, may type a value for one, sets a count per
+    "Generate new records" (#722, #735): the view a button on an object's header opens in its body,
+    in place of its "Edit existing records" table and field rows, for every object with a lookup to
+    an object the last load read; and the block the same button opens for a child object only the
+    org holds (#447). The reader ticks the object's fields, may type a value for one, sets a count per
     loaded parent record and presses Generate records; the host generates the records under the
     loaded parents and answers with a preview. The ticks, the typed values and the count are this
     panel's own and are posted only with Generate records; the records, and what a field
@@ -55,16 +56,19 @@ const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVs
     host inserts the records it holds for it.
 */
 
-// WHAT THE LAST LOAD SAID OF THE OBJECT NEW RECORDS GO UNDER, READ AS UNTRUSTED
-function readLoadedParent(updaterObjectState: IUpdaterObjectState): INewRecordsParent | null {
+// WHAT THE LAST LOAD SAID OF THE OBJECTS NEW RECORDS OF THIS ONE CAN GO UNDER (#735), READ AS UNTRUSTED
+function readLoadedParents(updaterObjectState: IUpdaterObjectState): INewRecordsParent[] {
     const loadedRecords = updaterObjectState.loadedRecords;
-    const newRecordsParent = (loadedRecords && loadedRecords.newRecordsParent && typeof loadedRecords.newRecordsParent === 'object' ? loadedRecords.newRecordsParent : null) as { parentObjectApiName?: unknown; parentRecordCount?: unknown } | null;
-    return newRecordsParent && typeof newRecordsParent.parentObjectApiName === 'string'
-        ? { parentObjectApiName: newRecordsParent.parentObjectApiName, parentRecordCount: Number(newRecordsParent.parentRecordCount) || 0 }
-        : null;
+    const candidateParents: unknown[] = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
+    return candidateParents.flatMap(function (candidateParent): INewRecordsParent[] {
+        const parentRecord = (candidateParent && typeof candidateParent === 'object' ? candidateParent : {}) as { parentObjectApiName?: unknown; lookupFieldApiName?: unknown; parentRecordCount?: unknown };
+        return typeof parentRecord.parentObjectApiName === 'string' && typeof parentRecord.lookupFieldApiName === 'string'
+            ? [{ parentObjectApiName: parentRecord.parentObjectApiName, lookupFieldApiName: parentRecord.lookupFieldApiName, parentRecordCount: Number(parentRecord.parentRecordCount) || 0 }]
+            : [];
+    });
 }
 
-// EVERY Generate new records PANEL OF A CARD: EACH BUILT OBJECT BELOW THE PARENT, AND THE ORG-ONLY CHILD Add to data set OPENED
+// EVERY Generate new records PANEL OF A CARD: EACH OBJECT WHOSE GENERATE VIEW WAS OPENED, AND THE ORG-ONLY CHILD Add to data set OPENED
 export function listNewRecordsStates(treeState: IAdapterTreeState): IUpdaterNewRecordsState[] {
     const newRecordsStates = (treeState.updaterObjectStates || []).flatMap(function (updaterObjectState) { return updaterObjectState.newRecords ? [updaterObjectState.newRecords] : []; });
     return treeState.adapterChild ? newRecordsStates.concat([treeState.adapterChild.newRecords]) : newRecordsStates;
@@ -74,60 +78,48 @@ function findNewRecordsState(treeState: IAdapterTreeState, objectApiName: unknow
     return listNewRecordsStates(treeState).find(function (newRecordsState) { return newRecordsState.objectApiName === objectApiName; });
 }
 
-function selectRecordTab(newRecordsState: IUpdaterNewRecordsState, recordTab: UpdaterRecordTab): void {
-    const tabElements = newRecordsState.tabElements;
-    const panelElements = newRecordsState.panelElements;
-    if (!tabElements || !panelElements) { return; }
-    newRecordsState.selectedTab = recordTab;
-    (['edit', 'new'] as UpdaterRecordTab[]).forEach(function (candidateTab) {
-        const isSelected = candidateTab === recordTab;
-        const tabElement = tabElements[candidateTab];
-        if (isSelected) { tabElement.classList.add('selected'); } else { tabElement.classList.remove('selected'); }
-        tabElement.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-        tabElement.setAttribute('tabindex', isSelected ? '0' : '-1');
-        setShown(panelElements[candidateTab], isSelected);
-    });
+/*
+    The header's "Generate new records" button (#735), drawn whenever a load arrives or goes: shown
+    for an object with a lookup to an object the load read, disabled with the reason when the load
+    read none of any of them. While the generate view is on screen it reads "Edit existing records"
+    and switches back. A load that no longer offers the object new records puts its edit view back.
+*/
+export function drawUpdaterNewRecordsButton(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): void {
+
+    const objectApiName = updaterObjectState.object.objectApiName;
+    const buttonElement = updaterObjectState.newRecordsButtonElement;
+    const loadedParents = readLoadedParents(updaterObjectState);
+
+    if (loadedParents.length === 0 && updaterObjectState.recordView === 'new') { setUpdaterRecordView(treeState, updaterObjectState, 'edit'); }
+
+    const isNewView = updaterObjectState.recordView === 'new';
+    const reason = isNewView || loadedParents.length === 0 || loadedParents.some(function (loadedParent) { return loadedParent.parentRecordCount > 0; })
+        ? ''
+        : describeNoLoadedParentsReason(loadedParents[0].parentObjectApiName, objectApiName);
+    const parentNames = loadedParents.map(function (loadedParent) { return loadedParent.parentObjectApiName; })
+        .filter(function (parentName, parentIndex, allParentNames) { return allParentNames.indexOf(parentName) === parentIndex; });
+
+    setShown(buttonElement, loadedParents.length > 0);
+    buttonElement.textContent = isNewView ? RECIPE_COCKPIT_UPDATER_EDIT_HEADING : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL;
+    buttonElement.setAttribute('aria-label', (isNewView ? 'Edit existing ' : 'Generate new ') + objectApiName + ' records');
+    buttonElement.disabled = reason !== '';
+    buttonElement.setAttribute('title', reason || (isNewView
+        ? 'Show the loaded ' + objectApiName + ' records to edit, and its fields.'
+        : 'Add new ' + objectApiName + ' records under the loaded ' + parentNames.join(' or ') + ' records.'));
+
 }
 
 /*
-    The two tabs of an object below the parent, built with its section. recordsElement, which holds
-    the loaded table, becomes the first tab's panel content; the second is the new records tab.
-    Both are built at once, so switching keeps what each holds.
+    The Generate new records panel of a tree object (#722), built the first time its header button
+    opens the generate view and kept from then on, so switching views keeps its ticks, typed
+    values, count and preview. Its field rows are the object's recipe fields, each once.
 */
-export function buildUpdaterRecordTabs(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, recordsElement: HTMLElement): HTMLElement {
+export function buildObjectNewRecordsPanel(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, containerElement: HTMLElement): IUpdaterNewRecordsState {
 
     const objectApiName = updaterObjectState.object.objectApiName;
-    const tabsElement = createElement('div', 'updaterRecordTabs');
-    const stripElement = createElement('div', 'troubleshootingSubTabs updaterRecordTabStrip');
-    stripElement.setAttribute('role', 'tablist');
-    stripElement.setAttribute('aria-label', objectApiName + ' records');
-
-    const buildTab = function (recordTab: UpdaterRecordTab, label: string, panelElement: HTMLElement): { tabElement: HTMLButtonElement; panelElement: HTMLElement } {
-        const tabElement = createButton('secondary', 'troubleshootingSubTab updaterRecordTab updaterRecordTab-' + recordTab, label);
-        tabElement.setAttribute('data-label', label);
-        tabElement.setAttribute('role', 'tab');
-        panelElement.setAttribute('role', 'tabpanel');
-        panelElement.setAttribute('aria-label', label + ' of ' + objectApiName);
-        tabElement.addEventListener('click', function () { selectRecordTab(newRecordsState, recordTab); });
-        tabElements[recordTab] = tabElement;
-        // LEFT AND RIGHT MOVE BETWEEN THE TWO TABS, AS A TAB LIST DOES
-        tabElement.addEventListener('keydown', function (event) {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
-            event.preventDefault();
-            const otherTab: UpdaterRecordTab = recordTab === 'edit' ? 'new' : 'edit';
-            selectRecordTab(newRecordsState, otherTab);
-            focusElement(tabElements[otherTab]);
-        });
-        stripElement.appendChild(tabElement);
-        return { tabElement: tabElement, panelElement: panelElement };
-    };
-
-    const tabElements = {} as Record<UpdaterRecordTab, HTMLButtonElement>;
-    const newPanelElement = createElement('div', 'updaterRecordTabPanel updaterRecordTabPanel-new');
-    // BUILT FIRST, SO THE TABS BELOW CAN NAME IT
     const newRecordsState = buildNewRecordsPanel(treeState, {
         objectApiName: objectApiName,
-        containerElement: newPanelElement,
+        containerElement: containerElement,
         fieldRows: updaterObjectState.fieldStates.map(function (recipeFieldState) {
             const fieldState: IUpdaterFieldRowState = {
                 fieldChange: null, childObject: null, field: recipeFieldState.field, fieldKey: recipeFieldState.fieldKey,
@@ -141,32 +133,23 @@ export function buildUpdaterRecordTabs(treeState: IAdapterTreeState, updaterObje
             return { fieldState: fieldState, isTicked: hasExpression || findFixedValue(treeState.tree, objectApiName, fieldState.field.fieldApiName, undefined) !== null };
         }),
         fixedValues: treeState.tree.fixedValues,
-        readParent: function () { return readLoadedParent(updaterObjectState); },
+        readParents: function () { return readLoadedParents(updaterObjectState); },
         readUnreadFieldApiNames: function () {
             const loadedRecords = updaterObjectState.loadedRecords;
             return loadedRecords && Array.isArray(loadedRecords.unreadFieldApiNames) ? loadedRecords.unreadFieldApiNames.map(String) : [];
         }
     });
-
-    const editTab = buildTab('edit', RECIPE_COCKPIT_UPDATER_EDIT_HEADING, createElement('div', 'updaterRecordTabPanel updaterRecordTabPanel-edit'));
-    const newTab = buildTab('new', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL, newPanelElement);
-    editTab.panelElement.appendChild(recordsElement);
-    newRecordsState.tabElements = tabElements;
-    newRecordsState.panelElements = { edit: editTab.panelElement, new: newTab.panelElement };
     updaterObjectState.newRecords = newRecordsState;
-
-    tabsElement.appendChild(stripElement);
-    tabsElement.appendChild(editTab.panelElement);
-    tabsElement.appendChild(newTab.panelElement);
-    selectRecordTab(newRecordsState, 'edit');
-
-    return tabsElement;
+    return newRecordsState;
 
 }
 
-export interface INewRecordsParent {
-    parentObjectApiName: string;
-    parentRecordCount: number;
+// THE PARENT NEW RECORDS GO UNDER NOW: THE ONE PICKED, ELSE THE FIRST THE LOAD READ RECORDS OF, ELSE THE FIRST; null WHEN THERE IS NONE
+function readChosenParent(newRecordsState: IUpdaterNewRecordsState): INewRecordsParent | null {
+    const loadedParents = newRecordsState.readParents();
+    const pickedParent = loadedParents.find(function (loadedParent) { return loadedParent.lookupFieldApiName === newRecordsState.chosenLookupFieldApiName; });
+    const parentWithRecords = loadedParents.find(function (loadedParent) { return loadedParent.parentRecordCount > 0; });
+    return pickedParent || parentWithRecords || loadedParents[0] || null;
 }
 
 // WHAT ONE Generate new records PANEL IS BUILT FROM: THE OBJECT, ITS FIELD ROWS AND WHICH START TICKED, AND WHERE IT READS WHAT A LOAD SAID
@@ -175,7 +158,7 @@ export interface INewRecordsPanelOptions {
     containerElement: HTMLElement;
     fieldRows: Array<{ fieldState: IUpdaterFieldRowState; isTicked: boolean; decorateRow?: (rowElement: HTMLElement) => void }>;
     fixedValues: IAdapterTreeState['tree']['fixedValues'];
-    readParent: () => INewRecordsParent | null;
+    readParents: () => INewRecordsParent[];
     readUnreadFieldApiNames: () => string[];
 }
 
@@ -210,6 +193,13 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     countRowElement.appendChild(countLabelElement);
     countRowElement.appendChild(fieldObjectState.countElement);
 
+    // AN OBJECT WITH TWO OR MORE LOOKUPS TO LOADED OBJECTS (#735) SAYS WHICH PARENT ITS NEW RECORDS GO UNDER; ONLY THAT LOOKUP IS SET
+    const parentRowElement = createElement('div', 'updaterNewRecordsParent hidden');
+    const parentSelectElement = createElement('select', 'updaterNewRecordsParentSelect');
+    parentSelectElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PARENT_LABEL + ': the loaded records new ' + objectApiName + ' records go under');
+    parentRowElement.appendChild(createElement('span', 'updaterNewRecordsParentLabel', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PARENT_LABEL));
+    parentRowElement.appendChild(parentSelectElement);
+
     const fieldsElement = createElement('div', 'updaterNewRecordsFields');
     const fieldStates = panelOptions.fieldRows.map(function (fieldRow) {
         const fieldState = fieldRow.fieldState;
@@ -238,14 +228,16 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement('div', 'updaterNewRecordsPreview hidden');
 
-    [headingElement, countRowElement, fieldsElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
+    [headingElement, parentRowElement, countRowElement, fieldsElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
         .forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
         objectApiName: objectApiName,
-        readParent: panelOptions.readParent,
+        readParents: panelOptions.readParents,
         readUnreadFieldApiNames: panelOptions.readUnreadFieldApiNames,
-        selectedTab: 'edit',
+        chosenLookupFieldApiName: null,
+        parentRowElement: parentRowElement,
+        parentSelectElement: parentSelectElement,
         fieldTreeState: fieldTreeState,
         fieldStates: fieldStates,
         fieldObjectState: fieldObjectState,
@@ -263,6 +255,10 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         isPageRequested: false
     };
 
+    parentSelectElement.addEventListener('change', function () {
+        newRecordsState.chosenLookupFieldApiName = parentSelectElement.value;
+        drawNewRecordsControls(treeState, newRecordsState);
+    });
     generateElement.addEventListener('click', function () { requestNewRecords(treeState, newRecordsState); });
     insertElement.addEventListener('click', function () { requestNewRecordsInsert(treeState, newRecordsState); });
     countInputElement.addEventListener('keydown', function (event) {
@@ -280,9 +276,9 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
 function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): string {
     if (runLocks.updaterLoadRunningTreeKey !== null) { return 'Records are being loaded, generated, updated or restored.'; }
     if (!treeState.updaterRecordsMessage) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
-    const newRecordsParent = newRecordsState.readParent();
-    if (!newRecordsParent) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON; }
-    if (newRecordsParent.parentRecordCount === 0) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON; }
+    const newRecordsParent = readChosenParent(newRecordsState);
+    if (!newRecordsParent) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
+    if (newRecordsParent.parentRecordCount === 0) { return describeNoLoadedParentsReason(newRecordsParent.parentObjectApiName, newRecordsState.objectApiName); }
     return '';
 }
 
@@ -298,8 +294,9 @@ function findNewRecordsInsertReason(treeState: IAdapterTreeState, newRecordsStat
 export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): void {
 
     const objectApiName = newRecordsState.objectApiName;
-    const newRecordsParent = newRecordsState.readParent();
+    const newRecordsParent = readChosenParent(newRecordsState);
     const parentName = newRecordsParent ? newRecordsParent.parentObjectApiName : 'parent';
+    drawNewRecordsParentPicker(newRecordsState, newRecordsParent);
     const countLabel = objectApiName + ' records per loaded ' + parentName + ' record';
     const reason = findNewRecordsReason(treeState, newRecordsState);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
@@ -308,8 +305,8 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState);
 
     newRecordsState.headingElement.textContent = newRecordsParent
-        ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
-        : 'Add new ' + objectApiName + ' records under the records a load read of the object above it.';
+        ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded, by ' + newRecordsParent.lookupFieldApiName + '.'
+        : 'Add new ' + objectApiName + ' records under the records a load read of an object it looks up to.';
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute('aria-label', countLabel);
     newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
@@ -345,6 +342,26 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
 
 }
 
+// ONE OPTION PER LOOKUP TO A LOADED OBJECT, REBUILT ONLY WHEN THE LOAD'S OFFER CHANGED, SO A REDRAW KEEPS THE KEYBOARD'S PLACE
+function drawNewRecordsParentPicker(newRecordsState: IUpdaterNewRecordsState, chosenParent: INewRecordsParent | null): void {
+    const loadedParents = newRecordsState.readParents();
+    const selectElement = newRecordsState.parentSelectElement;
+    const optionTexts = loadedParents.map(function (loadedParent) {
+        return loadedParent.parentObjectApiName + ' by ' + loadedParent.lookupFieldApiName + ' · ' + pluralize(loadedParent.parentRecordCount, 'record', 'records') + ' loaded';
+    });
+    const drawnOptionTexts = Array.from(selectElement.children).map(function (optionElement) { return optionElement.textContent; });
+    if (drawnOptionTexts.join('\n') !== optionTexts.join('\n')) {
+        selectElement.textContent = '';
+        loadedParents.forEach(function (loadedParent, parentIndex) {
+            const optionElement = createElement('option', '', optionTexts[parentIndex]);
+            optionElement.setAttribute('value', loadedParent.lookupFieldApiName);
+            selectElement.appendChild(optionElement);
+        });
+    }
+    if (chosenParent) { selectElement.value = chosenParent.lookupFieldApiName; }
+    setShown(newRecordsState.parentRowElement, loadedParents.length > 1);
+}
+
 function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): void {
 
     if (renderedSequence === null || findNewRecordsReason(treeState, newRecordsState) !== '') { return; }
@@ -361,6 +378,9 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     newRecordsState.refusalElement.textContent = '';
     setShown(newRecordsState.refusalElement, false);
 
+    const newRecordsParent = readChosenParent(newRecordsState);
+    if (!newRecordsParent) { return; }
+
     const fields: IAdapterChildFieldRequest[] = [];
     newRecordsState.fieldStates.forEach(function (fieldState) {
         if (fieldState.lockReason || !hasOwnKey(newRecordsState.fieldTreeState.updaterChosenFieldKeys, fieldState.fieldKey)) { return; }
@@ -373,7 +393,7 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     runLocks.updaterRunKind = 'generateNew';
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi.postMessage({ command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, countPerParent: countPerParent, fields: fields });
+    vscodeApi.postMessage({ command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, countPerParent: countPerParent, fields: fields, lookupFieldApiName: newRecordsParent.lookupFieldApiName });
 
 }
 

@@ -557,6 +557,49 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
             });
 
+            /*
+                #735: OtherChildObject__c, which the load read no records of, gains a second tree lookup
+                (Account__c) in the copy; its new records go under the loaded Accounts by that lookup.
+                The snowfakery recipe keeps both lookups' TODO lines as they were.
+            */
+            it('inserts a child the load read none of under the lookup picked, setting only that lookup, and marks only its filled field in the adapted recipe', async () => {
+
+                const runFolderPath = path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00');
+                const sourceRecipePath = path.join(runFolderPath, ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+                const wrapperPath = path.join(runFolderPath, 'treecipeObjectsWrapper-2026-09-20T10-00-00.json');
+                const wrapper = JSON.parse(fs.readFileSync(wrapperPath, 'utf8'));
+                wrapper.ObjectToObjectInfoMap.OtherChildObject__c.Fields.push({ objectName: 'OtherChildObject__c', fieldName: 'Account__c', fieldLabel: 'Account', type: 'Lookup', referenceTo: 'Account', recipeValue: '### TODO -- REFERENCE ID REQUIRED' });
+                wrapper.ObjectToObjectInfoMap.OtherChildObject__c.RelationshipDetail.parentObjectToFieldReferences.Account = ['Account__c'];
+                fs.writeFileSync(wrapperPath, JSON.stringify(wrapper, null, 2));
+                fs.writeFileSync(sourceRecipePath, fs.readFileSync(sourceRecipePath, 'utf8').replace('    Contact__c: ### TODO -- REFERENCE ID REQUIRED', '    Contact__c: ### TODO -- REFERENCE ID REQUIRED\n    Account__c: ### TODO -- REFERENCE ID REQUIRED'));
+                describeAnswers.OtherChildObject__c = {
+                    name: 'OtherChildObject__c', updateable: true, createable: true,
+                    fields: [
+                        { name: 'Contact__c', type: 'reference', referenceTo: ['Contact'], nillable: true, createable: true, updateable: true },
+                        { name: 'Account__c', type: 'reference', referenceTo: ['Account'], nillable: true, createable: true, updateable: true },
+                        { name: 'Score__c', type: 'double', nillable: true, createable: true, updateable: true },
+                        { name: 'Ratio__c', type: 'percent', nillable: true, createable: true, updateable: true }
+                    ]
+                };
+
+                await openCockpitAndLoad();
+                const recipeBefore = fs.readFileSync(recipeFilePath(), 'utf8');
+                await generate('OtherChildObject__c', 1, [{ fieldApiName: 'Score__c' }], { lookupFieldApiName: 'Account__c' });
+                await insert('OtherChildObject__c');
+
+                expect(insertCalls).toHaveLength(1);
+                expect(insertCalls[0].records.map(record => record.Account__c)).toEqual(accountIds());
+                expect(insertCalls[0].records.every(record => !Object.prototype.hasOwnProperty.call(record, 'Contact__c'))).toBe(true);
+                expect(readResults()).toMatchObject({ objectApiName: 'OtherChildObject__c', parentObjectApiName: 'Account', lookupFieldApiName: 'Account__c', outcome: 'completed' });
+
+                const adaptedText = fs.readFileSync(path.join(path.dirname(recipeFilePath()), adaptedRecipeFileNames()[0]), 'utf8');
+                const markedLines = adaptedText.split('\n').filter(recipeLine => / # ADAPTED \d{4}-\d{2}-\d{2} -- qa$/.test(recipeLine));
+                expect(markedLines.map(markedLine => markedLine.trim().split(':')[0])).toEqual(['Score__c']);
+                expect(adaptedText).toContain('    Contact__c: ### TODO -- REFERENCE ID REQUIRED\n    Account__c: ### TODO -- REFERENCE ID REQUIRED');
+                expect(fs.readFileSync(recipeFilePath(), 'utf8')).toBe(recipeBefore);
+
+            });
+
             it('writes neither for a run that rolled back, since the org holds none of its records', async () => {
 
                 await openLoadAndGenerate(67);

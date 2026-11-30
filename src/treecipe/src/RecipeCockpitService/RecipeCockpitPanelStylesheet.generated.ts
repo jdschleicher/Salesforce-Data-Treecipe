@@ -798,9 +798,10 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterObjectBody { padding-bottom: 0.25rem; }
     .updaterField { padding: 0.25rem 0.6rem 0.25rem 2.1rem; }
     .updaterNewRecordsField { padding: 0.25rem 0.6rem 0.25rem 0; }
-    .updaterRecordTabs { margin: 0.3rem 0.6rem 0.3rem 2.1rem; }
-    .updaterRecordTabs .updaterRecordTabStrip { margin: 0; }
-    .updaterRecordTabPanel { padding-top: 0.4rem; }
+    .updaterNewRecordsOpen { margin-left: auto; }
+    .updaterNewRecordsView { margin: 0.3rem 0.6rem 0.3rem 2.1rem; }
+    .updaterNewRecordsParent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.3rem 0; }
+    .updaterNewRecordsParentSelect { max-width: 100%; }
     .updaterNewRecordsHeading { font-weight: 600; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }

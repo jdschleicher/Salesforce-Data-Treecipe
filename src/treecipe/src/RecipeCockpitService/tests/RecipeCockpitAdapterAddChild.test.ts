@@ -44,8 +44,8 @@ jest.mock('child_process', () => ({ ...jest.requireActual('child_process'), exec
 
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import {
-    RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL,
-    RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    describeNoLoadedParentsReason,
     RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL
@@ -68,7 +68,6 @@ import {
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL } from '../RecipeCockpitAdapterEdits';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_FIXED_ONLY_REFUSAL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_EXPRESSION_REASON, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON } from '../RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeCockpitRecordCreation } from '../RecipeCockpitRecordCreation';
 import { IOrgStagedFieldDetail, RecipeCockpitOrgChangeDetection } from '../RecipeCockpitOrgChangeDetection';
@@ -515,7 +514,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
             accountRecordCount = 0;
             await openRetrieveAndLoad();
-            expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({ refusalText: `${CHILD_OBJECT} was not added: ${RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON}` });
+            expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({ refusalText: `${CHILD_OBJECT} was not added: ${describeNoLoadedParentsReason('Account', CHILD_OBJECT)}` });
 
             accountRecordCount = 3;
             await openRetrieveAndLoad();
@@ -695,6 +694,9 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
             expect(RecipeCockpitService.routePanelMessage(generateMessage(2, [{ fieldApiName: 'Secret__c' }]), panelState())).toMatchObject({ kind: 'refuseUpdaterLoad' });
             expect(RecipeCockpitService.routePanelMessage(generateMessage(2, [{ fieldApiName: 'Carrier__c' }, { fieldApiName: 'Carrier__c' }]), panelState())).toMatchObject({ kind: 'refuseUpdaterLoad' });
             expect(RecipeCockpitService.routePanelMessage(generateMessage(0, []), panelState())).toMatchObject({ refusalText: expect.stringContaining('whole number of one or more') });
+            // THE ORG-ONLY CHILD HAS ONE LOOKUP, THE ONE IT WAS PREPARED UNDER (#735): NAMING ANOTHER IS DROPPED, NAMING ITS OWN IS ROUTED
+            expect(RecipeCockpitService.routePanelMessage({ ...generateMessage(2, [{ fieldApiName: 'Carrier__c' }]), lookupFieldApiName: 'Other_Account__c' }, panelState())).toEqual({ kind: 'refuseUpdaterLoad', hostMessage: expect.objectContaining({ isRunning: false }) });
+            expect(RecipeCockpitService.routePanelMessage({ ...generateMessage(2, [{ fieldApiName: 'Carrier__c' }]), lookupFieldApiName: 'Account__c' }, panelState())).toMatchObject({ kind: 'generateUpdaterNewRecords', lookupFieldApiName: 'Account__c' });
             expect(RecipeCockpitService.routePanelMessage(generateMessage('2', []), panelState())).toMatchObject({ kind: 'refuseUpdaterLoad' });
             expect(RecipeCockpitService.routePanelMessage(generateMessage(20000, []), panelState())).toMatchObject({ refusalText: expect.stringContaining('more than the 50000') });
 
@@ -823,7 +825,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${CHILD_OBJECT}.Account__c cannot be filled: ${RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_LOOKUP_REASON_PREFIX}Account Id.`);
 
                 await generateDirectly({ countPerParent: 0 });
-                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON}`);
+                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${describeNoLoadedParentsReason('Account', CHILD_OBJECT)}`);
 
                 const warningCount = warnings().length;
                 await generateDirectly({ renderSequence: -1 });
@@ -992,12 +994,12 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 const heldRecords = (RecipeCockpitAdapterState as any).heldUpdaterRecords;
                 const heldAccounts = heldRecords.recordsByObjectApiName.get('Account');
                 heldRecords.recordsByObjectApiName.delete('Account');
-                expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({ refusalText: `${CHILD_OBJECT} was not added: ${RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON}` });
+                expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({ refusalText: `${CHILD_OBJECT} was not added: ${describeNoLoadedParentsReason('Account', CHILD_OBJECT)}` });
 
                 // EVERY LOADED PARENT WITH NO Id: NO PARENT, NEVER THE TEXT "undefined"
                 heldRecords.recordsByObjectApiName.set('Account', heldAccounts.map((record: any) => ({ attributes: record.attributes })));
                 await prepareDirectly();
-                expect(lastWarning()).toBe(`${CHILD_OBJECT} was not added: ${RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON}`);
+                expect(lastWarning()).toBe(`${CHILD_OBJECT} was not added: ${describeNoLoadedParentsReason('Account', CHILD_OBJECT)}`);
                 heldRecords.recordsByObjectApiName.set('Account', heldAccounts);
 
                 await prepareDirectly({ treeKey: 'Nope' });
@@ -1062,7 +1064,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
                 expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({
                     kind: 'refuseUpdaterLoad',
-                    refusalText: `${CHILD_OBJECT} was not added: the last load read ${CHILD_OBJECT} as part of this treecipe. Use its Generate new records tab.`
+                    refusalText: `${CHILD_OBJECT} was not added: the last load read ${CHILD_OBJECT} as part of this treecipe. Use the Generate new records button on its header.`
                 });
 
             });
@@ -1168,13 +1170,13 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
             const panel = runPanelScript();
             const { addButton } = openUpdaterTab(panel);
 
-            expect(addButton().textContent).toBe(RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL);
+            expect(addButton().textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL);
             expect(addButton().disabled).toBe(true);
             expect(addButton().attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON);
 
             panel.postToPanel(recordsMessage(0));
             expect(addButton().disabled).toBe(true);
-            expect(addButton().attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON);
+            expect(addButton().attributes.title).toBe(describeNoLoadedParentsReason('Account', CHILD_OBJECT));
 
             panel.postToPanel(recordsMessage(3));
             expect(addButton().disabled).toBe(false);
@@ -1193,8 +1195,8 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
             const editor = panel.findAll(childRow(), 'adapterChildEditor')[0];
             expect(editor).toBeDefined();
-            // THE SAME PANEL A TREE OBJECT'S Generate new records TAB HOLDS (#722), WITH NO TABS OF ITS OWN
-            expect(panel.findAll(editor, 'updaterNewRecordsHeading')[0].textContent).toBe('Add new Shipment__c records under the 3 Account records loaded.');
+            // THE SAME PANEL A TREE OBJECT'S HEADER BUTTON OPENS (#722, #735)
+            expect(panel.findAll(editor, 'updaterNewRecordsHeading')[0].textContent).toBe('Add new Shipment__c records under the 3 Account records loaded, by Account__c.');
             expect(panel.findAll(editor, 'updaterRecordTab')).toEqual([]);
             const rowNamed = (fieldApiName: string) => panel.findAll(editor, 'updaterNewRecordsField').find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === fieldApiName);
 
@@ -1223,7 +1225,8 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 renderSequence: 1,
                 objectApiName: CHILD_OBJECT,
                 countPerParent: 2,
-                fields: [{ fieldApiName: 'Carrier__c' }, { fieldApiName: 'Mood__c', value: 'Calm' }]
+                fields: [{ fieldApiName: 'Carrier__c' }, { fieldApiName: 'Mood__c', value: 'Calm' }],
+                lookupFieldApiName: 'Account__c'
             }]);
 
             // THE CARD'S OWN CHOICE IS UNTOUCHED: A CHILD FIELD IS NEVER LOADED OR GENERATED AS THE PARENT'S

@@ -1,6 +1,6 @@
 import { createButton, createElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
-    RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING,
     RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL,
     RECIPE_COCKPIT_ADAPTER_HINTS_HEADING,
@@ -278,7 +278,7 @@ export function drawAdapterObjectOrgOnlyFields(treeState: IAdapterTreeState, upd
             childHeaderElement.appendChild(createElement('span', 'updaterFieldLabel muted', 'via ' + String(childObject.fieldApiName)));
             childHeaderElement.appendChild(createElement('span', 'updaterOrgChangeChip', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
             childHeaderElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
-            const addElement = createButton('secondary', 'adapterChildAdd', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, 'compact');
+            const addElement = createButton('secondary', 'adapterChildAdd', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL, 'compact');
             addElement.addEventListener('click', function () {
                 if (addElement.disabled) { return; }
                 requestAdapterChild(treeState, updaterObjectState, childObject);

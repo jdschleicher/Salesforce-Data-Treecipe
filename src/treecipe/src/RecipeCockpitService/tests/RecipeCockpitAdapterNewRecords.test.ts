@@ -101,6 +101,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
         let allOrNoneAnswer: boolean | undefined;
         let confirmationAnswers: Record<string, string | undefined>;
         let cancelAfterRequests: number | undefined;
+        let failingQueryObjectApiNames: string[];
 
         const lastRenderSequence = () => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === 'recipeData')?.renderSequence;
         const postedNamed = (command: string) => postedPanelMessages.filter(hostMessage => hostMessage.command === command);
@@ -147,6 +148,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             organizationAnswers = [];
             allOrNoneAnswer = false;
             cancelAfterRequests = undefined;
+            failingQueryObjectApiNames = [];
             confirmationAnswers = {
                 'Update ': RECIPE_COCKPIT_UPDATER_UPDATE_CONFIRM_LABEL
             };
@@ -201,6 +203,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                         return { totalSize: 1, done: true, records: [organizationAnswer] };
                     }
                     const objectApiName = /FROM (\w+)/.exec(soql)![1];
+                    if ( failingQueryObjectApiNames.includes(objectApiName) ) {
+                        throw Object.assign(new Error(`sObject type '${objectApiName}' is not supported.`), { errorCode: 'INVALID_TYPE' });
+                    }
                     const records = Array.from({ length: recordCountByObject[objectApiName] ?? 0 }, (_value, recordIndex) => ({
                         attributes: { type: objectApiName },
                         Id: fakeRecordId(objectApiName, recordIndex),
@@ -299,14 +304,150 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             confirmationAnswers = { 'Generate ': RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL };
         });
 
-        describe('what a load says of each object', () => {
+        // THE COPY'S OtherChildObject__c GAINS A SECOND TREE LOOKUP, Account__c, SO IT LOOKS UP TO TWO OBJECTS A LOAD READS (#735)
+        const addSecondLookupToOtherChild = () => {
+            const runFolderPath = path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00');
+            const wrapperPath = path.join(runFolderPath, 'treecipeObjectsWrapper-2026-09-20T10-00-00.json');
+            const wrapper = JSON.parse(fs.readFileSync(wrapperPath, 'utf8'));
+            const otherChild = wrapper.ObjectToObjectInfoMap.OtherChildObject__c;
+            otherChild.Fields.push({ objectName: 'OtherChildObject__c', fieldName: 'Account__c', fieldLabel: 'Account', type: 'Lookup', referenceTo: 'Account', recipeValue: '### TODO -- REFERENCE ID REQUIRED' });
+            otherChild.RelationshipDetail.parentObjectToFieldReferences.Account = ['Account__c'];
+            wrapper.ObjectToObjectInfoMap.Account.RelationshipDetail.childObjectToFieldReferences.OtherChildObject__c = ['Account__c'];
+            fs.writeFileSync(wrapperPath, JSON.stringify(wrapper, null, 2));
+            const recipePath = path.join(runFolderPath, ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+            fs.writeFileSync(recipePath, fs.readFileSync(recipePath, 'utf8').replace('    Contact__c: ### TODO -- REFERENCE ID REQUIRED', '    Contact__c: ### TODO -- REFERENCE ID REQUIRED\n    Account__c: ### TODO -- REFERENCE ID REQUIRED'));
+        };
 
-            it('offers new records for every object it read below the parent, naming the object they go under, its lookup and how many were loaded, and never for the parent', async () => {
+        describe('what a load says of each object (#735: newRecordsParents)', () => {
+
+            it('offers new records for every object with a lookup to an object it read, naming that object, the lookup and how many were loaded, and never for the parent', async () => {
 
                 await openCockpitAndLoad();
 
-                expect(loadedObject('Account').newRecordsParent).toBeUndefined();
-                expect(loadedObject('Contact').newRecordsParent).toEqual({ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3 });
+                expect(loadedObject('Account').newRecordsParents).toBeUndefined();
+                expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3 }]);
+                // READ WITH NO RECORDS, UNDER THE TWO Contact RECORDS LOADED
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toEqual([{ parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', parentRecordCount: 2 }]);
+
+            });
+
+            it('offers them for a child the load did not read, its query refused, planned from the recipe', async () => {
+
+                failingQueryObjectApiNames = ['OtherChildObject__c'];
+                await openCockpitAndLoad();
+
+                expect(loadedObject('OtherChildObject__c').failureMessage).toContain('is not supported');
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toEqual([{ parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', parentRecordCount: 2 }]);
+                expect(RecipeCockpitAdapterState.heldUpdaterRecords!.columnPlansByObjectApiName.has('OtherChildObject__c')).toBe(false);
+                expect(RecipeCockpitAdapterState.heldUpdaterRecords!.newRecordsColumnPlansByObjectApiName.get('OtherChildObject__c')!.map(columnPlan => columnPlan.fieldApiName))
+                    .toEqual(expect.arrayContaining(['Score__c', 'Ratio__c', 'Contact__c']));
+
+            });
+
+            it('names the fields of an unread child the org does not describe, so the panel locks them', async () => {
+
+                failingQueryObjectApiNames = ['OtherChildObject__c'];
+                describeAnswers.OtherChildObject__c = { name: 'OtherChildObject__c', updateable: true, fields: [{ name: 'Ratio__c', type: 'percent', updateable: true }, { name: 'Contact__c', type: 'reference', updateable: true }] };
+                await openCockpitAndLoad();
+
+                expect(loadedObject('OtherChildObject__c').unreadFieldApiNames).toEqual(['Score__c']);
+
+            });
+
+            it('offers them, with a count of 0, for a child whose parent the load read and found none of; and none under a parent it did not read', async () => {
+
+                recordCountByObject = { Account: 0, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+
+                expect(loadedObject('Contact').skippedReason).toBeDefined();
+                expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0 }]);
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toBeUndefined();
+
+            });
+
+            it('offers one per lookup to a loaded object, the narrowing lookup first, for a child with two', async () => {
+
+                addSecondLookupToOtherChild();
+                await openCockpitAndLoad();
+
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toEqual([
+                    { parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', parentRecordCount: 2 },
+                    { parentObjectApiName: 'Account', lookupFieldApiName: 'Account__c', parentRecordCount: 3 }
+                ]);
+
+            });
+
+        });
+
+        describe('Generate records for a child the load did not read, or under a lookup picked (#735)', () => {
+
+            it('generates under the loaded parents of a child whose query was refused', async () => {
+
+                failingQueryObjectApiNames = ['OtherChildObject__c'];
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 2, [{ fieldApiName: 'Score__c' }]);
+
+                expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'OtherChildObject__c', valueCount: 4 })]);
+                const contactIds = [0, 1].map(recordIndex => fakeRecordId('Contact', recordIndex));
+                expect(heldNewRecords('OtherChildObject__c')).toMatchObject({ parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', columnFieldApiNames: ['Contact__c', 'Score__c'], isOrgOnlyObject: false });
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Contact__c)).toEqual([contactIds[0], contactIds[0], contactIds[1], contactIds[1]]);
+
+            });
+
+            it('generates them with the real faker-js processor when the card\'s recipe is faker-js', async () => {
+
+                (RecipeCockpitAdapterRecords.createUpdaterRecipeProcessor as jest.Mock).mockRestore();
+                jest.spyOn(VSCodeWorkspaceService, 'readRecipeFakerService').mockReturnValue('faker-js');
+                failingQueryObjectApiNames = ['OtherChildObject__c'];
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [{ fieldApiName: 'Score__c', value: '${{ faker.number.int({ min: 1, max: 9 }) }}' }]);
+
+                expect(backendRuns()).toEqual([expect.objectContaining({ fakerService: 'faker-js', objectApiName: 'OtherChildObject__c', valueCount: 2 })]);
+                const records = heldNewRecords('OtherChildObject__c')!.records;
+                expect(records.map(record => record.Contact__c)).toEqual([0, 1].map(recordIndex => fakeRecordId('Contact', recordIndex)));
+                records.forEach(record => expect(Number(record.Score__c)).toBeWithin(1, 10));
+
+            });
+
+            it('refuses a child whose parent the load found none of, naming the parent and the child', async () => {
+
+                recordCountByObject = { Account: 0, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+
+                expect(warnings()).toEqual(['No new Contact records were generated: The last load read no Account records, so there is nothing to add Contact records under.']);
+                expect(generateSpy).not.toHaveBeenCalled();
+
+            });
+
+            it('sets only the lookup picked on a child with two lookups to loaded objects', async () => {
+
+                addSecondLookupToOtherChild();
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [{ fieldApiName: 'Score__c' }], { lookupFieldApiName: 'Account__c' });
+
+                const [[confirmationTitle]] = confirmations();
+                expect(confirmationTitle).toBe('Generate 3 new OtherChildObject__c records under the loaded Account records?');
+                const records = heldNewRecords('OtherChildObject__c')!.records;
+                expect(records.map(record => record.Account__c)).toEqual([0, 1, 2].map(recordIndex => fakeRecordId('Account', recordIndex)));
+                expect(records.every(record => !Object.prototype.hasOwnProperty.call(record, 'Contact__c'))).toBe(true);
+                expect(heldNewRecords('OtherChildObject__c')).toMatchObject({ parentObjectApiName: 'Account', lookupFieldApiName: 'Account__c', columnFieldApiNames: ['Account__c', 'Score__c'] });
+
+            });
+
+            it.each([
+                ['no lookup named', {}],
+                ['a lookup the object does not have to a loaded object', { lookupFieldApiName: 'OwnerId' }],
+                ['a lookup that is not text', { lookupFieldApiName: 7 }]
+            ])('drops a request for a child with two lookups that names %s, without a word', async (_description: string, overrides: Record<string, unknown>) => {
+
+                addSecondLookupToOtherChild();
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [{ fieldApiName: 'Score__c' }], overrides);
+
+                expect(warnings()).toEqual([]);
+                expect(confirmations()).toEqual([]);
+                expect(generateSpy).not.toHaveBeenCalled();
 
             });
 
@@ -397,7 +538,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
             it.each([
                 ['the parent object, which has nothing above it', { objectApiName: 'Account' }],
-                ['an object the load did not read', { objectApiName: 'Lead' }],
+                ['an object not in the load', { objectApiName: 'Lead' }],
                 ['an object named __proto__', { objectApiName: '__proto__' }],
                 ['another card', { treeKey: 'Lead-ONLY' }],
                 ['another model', { renderSequence: -1 }],
@@ -408,19 +549,6 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 await send(generateMessage('Contact', 1, [{ fieldApiName: 'LastName' }], overrides));
 
                 expect(warnings()).toEqual([]);
-                expect(confirmations()).toEqual([]);
-                expect(generateSpy).not.toHaveBeenCalled();
-
-            });
-
-            it('refuses when the load read no records of the object above, since there is nothing to add under', async () => {
-
-                recordCountByObject = { Account: 0, Contact: 0, OtherChildObject__c: 0 };
-                await openCockpitAndLoad();
-
-                // NOT READ AT ALL: THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, SO IT OFFERS NO NEW RECORDS FOR IT
-                expect(loadedObject('Contact').newRecordsParent).toBeUndefined();
-                await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
 

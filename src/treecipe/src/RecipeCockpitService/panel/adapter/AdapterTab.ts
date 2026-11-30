@@ -8,6 +8,7 @@ import {
     RECIPE_COCKPIT_UPDATER_INTRO,
     RECIPE_COCKPIT_UPDATER_LOAD_LABEL,
     RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEXT_LABEL,
     RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN,
     RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL,
@@ -45,7 +46,8 @@ import type {
     IUpdaterFieldObjectState,
     IUpdaterFieldRowState,
     IUpdaterFieldTreeState,
-    IUpdaterObjectState
+    IUpdaterObjectState,
+    UpdaterRecordView
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { indexTreeLookupFields } from '../treecipe/fieldRows/FieldRowFixedValue';
@@ -53,7 +55,7 @@ import { formatParentLookups } from '../treecipe/fieldRows/FieldRow';
 import { ReadOnlyFields } from '../../../ObjectInfoWrapper/ReadOnlyFields';
 import { StandardDerivedFields } from '../../../ObjectInfoWrapper/StandardDerivedFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../../RecipeCockpitFieldRowsConstants';
-import { buildUpdaterRecordTabs } from './AdapterNewRecords';
+import { buildObjectNewRecordsPanel, drawNewRecordsControls, drawUpdaterNewRecordsButton } from './AdapterNewRecords';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
 import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
 import { savePanelPlace } from '../shell/PanelPlace';
@@ -409,6 +411,10 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
         loadedRecordsPageIndex: 0,
         requestedRecordsPageIndex: null,
         recordsElement: null,
+        newRecordsButtonElement: createButton('secondary', 'updaterNewRecordsOpen hidden', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL, 'compact'),
+        recordView: 'edit',
+        editViewElement: null,
+        newRecordsViewElement: null,
         fieldStates: object.fields.map(function (field) {
             return {
                 field: field,
@@ -453,6 +459,11 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
 
     headerElement.appendChild(updaterObjectState.countElement);
     headerElement.appendChild(updaterObjectState.orgChangesChipElement);
+    // "Generate new records" (#735): SHOWN ONCE A LOAD READ AN OBJECT THIS ONE LOOKS UP TO; IT SWITCHES THE BODY BETWEEN ITS TWO VIEWS
+    updaterObjectState.newRecordsButtonElement.addEventListener('click', function () {
+        setUpdaterRecordView(treeState, updaterObjectState, updaterObjectState.recordView === 'new' ? 'edit' : 'new');
+    });
+    headerElement.appendChild(updaterObjectState.newRecordsButtonElement);
 
     objectElement.appendChild(headerElement);
     objectElement.appendChild(updaterObjectState.bodyElement);
@@ -473,23 +484,29 @@ export function openUpdaterObject(treeState: IAdapterTreeState, objectApiName: s
 function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, isExpanded: boolean, isAnimated: boolean): void {
 
     if (isExpanded && !updaterObjectState.isBodyBuilt) {
+        // TWO VIEWS (#735): THE EDIT VIEW (WHERE, LOADED TABLE, FIELD ROWS, ORG-ONLY ROWS) AND THE GENERATE VIEW, BUILT WHEN THE HEADER BUTTON FIRST OPENS IT
+        const editViewElement = createElement('div', 'updaterEditView');
+        const newRecordsViewElement = createElement('div', 'updaterNewRecordsView hidden');
+        newRecordsViewElement.setAttribute('role', 'region');
+        newRecordsViewElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL + ' of ' + updaterObjectState.object.objectApiName);
+        updaterObjectState.editViewElement = editViewElement;
+        updaterObjectState.newRecordsViewElement = newRecordsViewElement;
+        updaterObjectState.bodyElement.appendChild(editViewElement);
+        updaterObjectState.bodyElement.appendChild(newRecordsViewElement);
         // THE PARENT'S RECORDS ARE STEP 1'S WHERE, SO ONLY ITS DESCENDANTS TAKE ONE OF THEIR OWN
         if (updaterObjectState.object.objectApiName !== treeState.updaterParentObjectApiName) {
-            updaterObjectState.bodyElement.appendChild(buildUpdaterWhereElement(treeState, updaterObjectState));
+            editViewElement.appendChild(buildUpdaterWhereElement(treeState, updaterObjectState));
         }
         updaterObjectState.recordsElement = createElement('div', 'updaterRecords hidden');
-        // AN OBJECT BELOW THE PARENT HAS TWO TABS (#722): ITS LOADED TABLE TO EDIT, AND NEW RECORDS TO GENERATE UNDER THE LOADED PARENTS
-        updaterObjectState.bodyElement.appendChild(updaterObjectState.object.objectApiName === treeState.updaterParentObjectApiName
-            ? updaterObjectState.recordsElement
-            : buildUpdaterRecordTabs(treeState, updaterObjectState, updaterObjectState.recordsElement));
+        editViewElement.appendChild(updaterObjectState.recordsElement);
         drawUpdaterObjectRecords(treeState, updaterObjectState);
         updaterObjectState.fieldStates.forEach(function (fieldState) {
             const rowElement = buildUpdaterFieldRow(treeState, updaterObjectState, fieldState);
             setShown(rowElement, fieldState.isMatch);
-            updaterObjectState.bodyElement.appendChild(rowElement);
+            editViewElement.appendChild(rowElement);
         });
         updaterObjectState.orgOnlyFieldsElement = createElement('div', 'updaterOrgOnlyFields');
-        updaterObjectState.bodyElement.appendChild(updaterObjectState.orgOnlyFieldsElement);
+        editViewElement.appendChild(updaterObjectState.orgOnlyFieldsElement);
         updaterObjectState.isBodyBuilt = true;
         drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
     }
@@ -497,6 +514,37 @@ function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectSta
     setShownWithMotion(updaterObjectState.bodyElement, isExpanded, isAnimated);
     updaterObjectState.isExpanded = isExpanded;
     drawToggle(updaterObjectState.toggleElement, isExpanded, isAnimated);
+
+}
+
+/*
+    The object's body shows one view at a time (#735): "edit", its loaded table and field rows, or
+    "new", its Generate new records panel, so each field is drawn once on screen. The generate panel
+    is built the first time it is shown and kept, so switching keeps what each view holds. Opening
+    the generate view opens a closed object, as the reader would.
+*/
+export function setUpdaterRecordView(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, recordView: UpdaterRecordView): void {
+
+    if (recordView === 'new' && !updaterObjectState.isExpanded) {
+        updaterObjectState.isExpandedByReader = true;
+        treeState.updaterExpandedObjectKeys[updaterObjectState.object.objectApiName] = true;
+        setUpdaterObjectExpanded(treeState, updaterObjectState, true, false);
+        savePanelPlace();
+    }
+
+    const editViewElement = updaterObjectState.editViewElement;
+    const newRecordsViewElement = updaterObjectState.newRecordsViewElement;
+    updaterObjectState.recordView = recordView;
+
+    if (editViewElement && newRecordsViewElement) {
+        if (recordView === 'new' && !updaterObjectState.newRecords) {
+            drawNewRecordsControls(treeState, buildObjectNewRecordsPanel(treeState, updaterObjectState, newRecordsViewElement));
+        }
+        setShown(editViewElement, recordView === 'edit');
+        setShown(newRecordsViewElement, recordView === 'new');
+    }
+
+    drawUpdaterNewRecordsButton(treeState, updaterObjectState);
 
 }
 

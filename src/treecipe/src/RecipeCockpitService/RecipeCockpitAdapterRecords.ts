@@ -212,6 +212,7 @@ export class RecipeCockpitAdapterRecords {
         const columnPlansByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
         // WHAT IS READ ONCE THE ORG'S DESCRIBES LEFT OUT THE FIELDS IT WOULD REFUSE (#720)
         const readRequests: IRecipeCockpitUpdaterObjectRequest[] = [];
+        const unreadFieldApiNamesByObjectApiName = new Map<string, string[]>();
         let queryRefusal: string | undefined;
         let isConnectionFailed = false;
         let isCancelled = false;
@@ -237,8 +238,6 @@ export class RecipeCockpitAdapterRecords {
                 isCancelled = true;
                 return;
             }
-
-            const unreadFieldApiNamesByObjectApiName = new Map<string, string[]>();
 
             // EVERY QUERY IS CHECKED WHOLE BEFORE ANY RECORD IS READ; A CHILD'S WITH A PLACEHOLDER Id, SINCE ITS PARENT Ids COME FROM THE LOAD
             for ( const request of requests ) {
@@ -474,19 +473,44 @@ export class RecipeCockpitAdapterRecords {
             columnPlansByObjectApiName: columnPlansByObjectApiName,
             narrowingLookupsByObjectApiName: new Map(requests.flatMap(request => request.narrowingLookup
                 ? [[request.objectApiName, { fieldApiName: request.narrowingLookup.fieldApiName, parentObjectApiName: request.narrowingLookup.parentObjectApiName }] as const]
-                : []))
+                : [])),
+            newRecordsLookupsByObjectApiName: new Map(),
+            newRecordsColumnPlansByObjectApiName: new Map()
         };
         RecipeCockpitAdapterState.heldUpdaterRecords = heldUpdaterRecords;
 
-        // "Generate new records" (#722) IS OFFERED FOR AN OBJECT THE LOAD READ BELOW THE PARENT: WHICH OBJECT ITS NEW RECORDS GO UNDER, BY WHICH LOOKUP, AND HOW MANY OF THAT OBJECT WERE LOADED
+        /*
+            "Generate new records" (#735) is offered for every object with a tree lookup to an object
+            the load READ, whether or not it read the object itself: its records then go under the
+            loaded records of the parent the reader picks. An object it did not read (skipped, or its
+            query refused) is planned from the fields the org described, as a read one is.
+        */
         objectViewModels.forEach(objectViewModel => {
-            const narrowingLookup = heldUpdaterRecords.narrowingLookupsByObjectApiName.get(objectViewModel.objectApiName);
-            if ( narrowingLookup && columnPlansByObjectApiName.has(objectViewModel.objectApiName) ) {
-                objectViewModel.newRecordsParent = {
-                    parentObjectApiName: narrowingLookup.parentObjectApiName,
-                    lookupFieldApiName: narrowingLookup.fieldApiName,
-                    parentRecordCount: RecipeCockpitAdapterNewRecords.listParentRecordIds(objectViewModel.objectApiName)?.length ?? 0
-                };
+            const objectApiName = objectViewModel.objectApiName;
+            const readRequest = readRequests.find(candidateRequest => candidateRequest.objectApiName === objectApiName);
+            const treeObject = treeObjectsByApiName.get(objectApiName);
+            if ( !readRequest || !treeObject ) {
+                return;
+            }
+            const narrowingLookup = heldUpdaterRecords.narrowingLookupsByObjectApiName.get(objectApiName);
+            const newRecordsLookups = treeObject.treeLookups
+                .filter(treeLookup => treeLookup.parentObjectApiName !== objectApiName && recordsByObjectApiName.has(treeLookup.parentObjectApiName))
+                .sort((firstLookup, secondLookup) => Number(secondLookup.fieldApiName === narrowingLookup?.fieldApiName) - Number(firstLookup.fieldApiName === narrowingLookup?.fieldApiName))
+                .map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName }));
+            if ( newRecordsLookups.length === 0 ) {
+                return;
+            }
+            heldUpdaterRecords.newRecordsLookupsByObjectApiName.set(objectApiName, newRecordsLookups);
+            heldUpdaterRecords.newRecordsColumnPlansByObjectApiName.set(objectApiName, columnPlansByObjectApiName.get(objectApiName)
+                ?? RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, objectApiName, RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, readRequest.fieldApiNames)));
+            objectViewModel.newRecordsParents = newRecordsLookups.map(newRecordsLookup => ({
+                parentObjectApiName: newRecordsLookup.parentObjectApiName,
+                lookupFieldApiName: newRecordsLookup.fieldApiName,
+                parentRecordCount: RecipeCockpitAdapterNewRecords.listParentRecordIds(newRecordsLookup.parentObjectApiName).length
+            }));
+            const unreadFieldApiNames = unreadFieldApiNamesByObjectApiName.get(objectApiName) ?? [];
+            if ( unreadFieldApiNames.length > 0 && !objectViewModel.unreadFieldApiNames ) {
+                objectViewModel.unreadFieldApiNames = unreadFieldApiNames;
             }
         });
 

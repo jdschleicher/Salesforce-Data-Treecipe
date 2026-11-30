@@ -1,9 +1,10 @@
 import { createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
-    RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL,
     RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON,
-    RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
-    RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX} from '../../RecipeCockpitAdapterConstants';
+    RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    describeNoLoadedParentsReason
+} from '../../RecipeCockpitAdapterConstants';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildNewRecordsPanel } from './AdapterNewRecords';
 import { drawAdapterObjectOrgOnlyFields } from './AdapterRetrieve';
@@ -28,9 +29,9 @@ import { runLocks } from '../RecipeCockpitRunLocks';
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
 
 /*
-    "Add to data set" (#447, #641): a custom child object only the org holds, added under the loaded
-    records. Its button retrieves the child; the block that opens is the Generate new records panel
-    (#722), which generates and previews. The run locks are runLocks', also set by the host's
+    A custom child object only the org holds (#447, #641), added under the loaded records. Its row's
+    "Generate new records" button (#735, once "Add to data set") retrieves the child; the block that
+    opens is the Generate new records panel (#722), which generates, previews and inserts. The run locks are runLocks', also set by the host's
     updaterLoadState message.
 */
 
@@ -46,7 +47,7 @@ export function isAdapterChildOf(adapterChild: IAdapterChild | null, parentObjec
     Adapter, the Treecipe tab excludes the parent, no records are loaded, or the last load read
     none of the parent. The host checks every one again.
 */
-function findAdapterChildAddReason(treeState: IAdapterTreeState, parentObjectApiName: string): string {
+function findAdapterChildAddReason(treeState: IAdapterTreeState, parentObjectApiName: string, childObjectApiName: string): string {
 
     if (runLocks.updaterLoadRunningTreeKey !== null) { return 'Records are being loaded, generated, updated or restored.'; }
     if (findObjectExclusion(treeState.tree, parentObjectApiName)) { return RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX + parentObjectApiName + '.'; }
@@ -55,7 +56,7 @@ function findAdapterChildAddReason(treeState: IAdapterTreeState, parentObjectApi
     const loadedObjects = Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
     const parentRecords = loadedObjects.find(function (loadedObject) { return loadedObject && loadedObject.objectApiName === parentObjectApiName; });
 
-    return parentRecords && Number(parentRecords.recordCount) > 0 ? '' : RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON;
+    return parentRecords && Number(parentRecords.recordCount) > 0 ? '' : describeNoLoadedParentsReason(parentObjectApiName, childObjectApiName);
 
 }
 
@@ -65,12 +66,14 @@ export function drawAdapterChildAddButton(treeState: IAdapterTreeState, updaterO
     if (!addElement) { return; }
 
     const parentObjectApiName = updaterObjectState.object.objectApiName;
-    const reason = findAdapterChildAddReason(treeState, parentObjectApiName);
+    const childObjectApiName = String(orgOnlyFieldState.childObject.childObjectApiName);
+    const reason = findAdapterChildAddReason(treeState, parentObjectApiName, childObjectApiName);
     const isPreparing = runLocks.updaterRunKind === 'prepareChild' && runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.adapterChildPreparingKey === adapterChildKeyOf(parentObjectApiName, orgOnlyFieldState.childObject);
 
-    addElement.textContent = isPreparing ? 'Retrieving…' : RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL;
+    addElement.textContent = isPreparing ? 'Retrieving…' : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL;
+    addElement.setAttribute('aria-label', 'Generate new ' + childObjectApiName + ' records');
     addElement.disabled = reason !== '';
-    addElement.setAttribute('title', reason || 'Retrieve ' + String(orgOnlyFieldState.childObject.childObjectApiName) + ' from the org the records were loaded from, then set how many to add under each loaded ' + parentObjectApiName + ' record and which fields to fill.');
+    addElement.setAttribute('title', reason || 'Retrieve ' + childObjectApiName + ' from the org the records were loaded from, then set how many to add under each loaded ' + parentObjectApiName + ' record and which fields to fill.');
 
 }
 
@@ -195,7 +198,7 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
         }),
         fixedValues: [],
         // THE BLOCK IS BUILT ONLY FOR PARENTS THE HOST HELD WHEN IT RETRIEVED THE CHILD, AND GOES WHEN THEY DO
-        readParent: function () { return { parentObjectApiName: parentObjectApiName, parentRecordCount: parentRecordCount }; },
+        readParents: function () { return [{ parentObjectApiName: parentObjectApiName, lookupFieldApiName: String(blockMessage.lookupFieldApiName), parentRecordCount: parentRecordCount }]; },
         readUnreadFieldApiNames: function () { return []; }
     });
 

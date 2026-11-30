@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import {
     RECIPE_COCKPIT_ADAPTER_APPLY_NOTHING_REASON,
-    RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON
+    describeNoLoadedParentsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitPermissionSetGenerate } from './RecipeCockpitPermissionSetGenerate';
 import { RecipeCockpitMetadataDeploy } from './RecipeCockpitMetadataDeploy';
@@ -441,7 +441,7 @@ export class RecipeCockpitAdapterMetadata {
             .filter((recordId): recordId is string => typeof recordId === 'string' && recordId !== '');
 
         if ( parentRecordIds.length === 0 ) {
-            refuse(RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON);
+            refuse(describeNoLoadedParentsReason(parentObjectApiName, childObjectApiName));
             return;
         }
 
