@@ -86,7 +86,16 @@ export function buildFieldEditorInput(maxLength: number, value: string, ariaLabe
 
 }
 
-function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState, edit: string): void {
+// "Faker?" (#734): ✎ OPENED, OR OPENED AGAIN, WITH THE EXPRESSION PICKED IN ITS BOX; NOTHING IS POSTED UNTIL Save
+export function openFieldEditorWithValue(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState, value: string): void {
+
+    closeFieldEditor(fieldState);
+    openFieldEditor(treeObjectState, fieldState, 'fixedValue', value);
+    drawFieldRowFixedValue(treeObjectState, fieldState);
+
+}
+
+function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState, edit: string, startValue?: string): void {
 
     if (!fieldState.rowElement) { return; }
 
@@ -110,7 +119,7 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
     editorElement.setAttribute('aria-label', 'Edit ' + fieldLabel);
     const valueElement = isLookup
         ? buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) || '', 'Record Id for ' + fieldLabel, RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER)
-        : buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findEditorStartValue(tree, object, field), 'Value or faker expression for ' + fieldLabel, '');
+        : buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== undefined ? startValue : findEditorStartValue(tree, object, field), 'Value or faker expression for ' + fieldLabel, '');
     inputsElement.appendChild(valueElement);
     const collectTypedValue = function (isClearing: boolean): string {
         const typedValue = String(valueElement.value);
@@ -216,6 +225,7 @@ export function buildTreeFieldState(field: ITreecipeField): ITreeFieldState {
         expressionElement: null,
         fakerValueTestElement: null,
         fakerValueExampleElement: null,
+        fakerPickerButtonElement: null,
         picklistSectionElement: null,
         validationRuleElement: null,
         isValidationRuleApplied: true,

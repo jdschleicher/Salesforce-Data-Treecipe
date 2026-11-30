@@ -10,6 +10,7 @@ import type { IFieldRowTreeObject, ISelectionTree } from '../fieldRows/FieldRowT
 
 export interface ITreecipeField {
     fieldApiName: string;
+    fieldLabel?: string;
     fieldType: string;
     fieldTypeWithSize?: string;
     controllingField?: string;
@@ -50,6 +51,7 @@ export interface IEmptyLookup {
 
 export interface ITreecipeTree extends ISelectionTree {
     treeKey: string;
+    fakerService?: 'faker-js' | 'snowfakery';
     objects: IFieldRowTreeObject[];
     lookupWirings?: ILookupWiring[];
     addableParents?: IAddableParent[];
@@ -84,6 +86,8 @@ export interface ITreeFieldState {
     // "Test faker value" (#718): SET ONLY ON A ROW THAT DRAWS THE BUTTON
     fakerValueTestElement: HTMLButtonElement | null;
     fakerValueExampleElement: HTMLElement | null;
+    // "Faker?" (#734): SET ONLY ON A ROW THAT DRAWS THE BUTTON
+    fakerPickerButtonElement: HTMLButtonElement | null;
     picklistSectionElement: HTMLElement | null;
     validationRuleElement: HTMLElement | null;
     isValidationRuleApplied: boolean;

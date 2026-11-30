@@ -40,3 +40,21 @@ export const RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS: Readonly<Record<RecipeC
     'parent-not-inserted-first': '{parent} is not at a lower relationship level than {object}, so the insert would not send it first.'
 };
 export const RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL = 'Wire TODO lookups';
+
+// "Faker?" (#734): A FIELD'S LIST OF RecipeFakerCatalog ENTRIES FOR ITS <type> AND NAME, EACH WITH AN EXAMPLE; A PICK FILLS ✎'S BOX
+export const RECIPE_COCKPIT_FAKER_PICKER_LABEL = 'Faker?';
+export const RECIPE_COCKPIT_FAKER_PICKER_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills ✎’s box; Save writes it.';
+export const RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX = 'Cannot be edited: ';
+export const RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX = 'Faker functions for ';
+export const RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER = 'Search faker functions';
+export const RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX = 'Suggested for ';
+export const RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX = 'Other ';
+export const RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX = ' functions';
+export const RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX = 'Use ';
+export const RECIPE_COCKPIT_FAKER_PICKER_GENERATING = 'Generating…';
+export const RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX = 'Example: ';
+export const RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX = 'No example: ';
+// 'No faker function matches "<text>" for a <type> field.'
+export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX = 'No faker function matches "';
+export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE = '" for a ';
+export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX = ' field.';

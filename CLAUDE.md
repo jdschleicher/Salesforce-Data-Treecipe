@@ -189,6 +189,7 @@ src/
     │   │   ├── datasets/                     # Previously Used Data Sets: the tab, a row and its insert journey (#642)
     │   │   ├── query/                        # The Query tab (#640)
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
+    │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button
     │   │   ├── treecipe/fieldEditor/         # The Treecipe tab's field editor, picklist tiles and lookup wiring (#653)
     │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
@@ -259,6 +260,9 @@ src/
     │   └── SnowfakeryRecipeFakerService/
     │       ├── SnowfakeryRecipeFakerService.ts # Snowfakery YAML recipe generation per field type
     │       └── tests/
+    ├── RecipeFakerCatalog/
+    │   ├── RecipeFakerCatalog.ts            # The "Faker?" list (#734): fixed expressions for both backends, the <type> values each fills, keywords; ranking by a field's name and label; imports nothing, so the panel bundles it
+    │   └── tests/                           # The catalog contract (faker-js through FakerJSRecipeProcessor, snowfakery through PyYAML/Jinja/Faker) and the ranking
     ├── RecipeFieldConstraint/
     │   ├── RecipeFieldConstraint.ts         # A field's faker constraint (#323), used by #324's validation rules; imports nothing
     │   └── tests/                           # ConstrainedExpressionGeneration.test.ts: the contract both backends are held to
@@ -448,6 +452,7 @@ The cockpit's design notes, grouped by tab and concern, are `src/treecipe/src/Re
 | Recipe Cockpit | [`src/treecipe/src/RecipeCockpitService/DESIGN.md`](src/treecipe/src/RecipeCockpitService/DESIGN.md) |
 | Insert failure triage | [`src/treecipe/src/InsertFailureTriage/DESIGN.md`](src/treecipe/src/InsertFailureTriage/DESIGN.md) |
 | Faker services | [`src/treecipe/src/RecipeFakerService.ts/DESIGN.md`](src/treecipe/src/RecipeFakerService.ts/DESIGN.md) |
+| Recipe faker catalog | [`src/treecipe/src/RecipeFakerCatalog/DESIGN.md`](src/treecipe/src/RecipeFakerCatalog/DESIGN.md) |
 | Recipe field constraint | [`src/treecipe/src/RecipeFieldConstraint/DESIGN.md`](src/treecipe/src/RecipeFieldConstraint/DESIGN.md) |
 | Recipe generation | [`src/treecipe/src/RecipeService/DESIGN.md`](src/treecipe/src/RecipeService/DESIGN.md) |
 | Recipe writer | [`src/treecipe/src/RecipeWriter/DESIGN.md`](src/treecipe/src/RecipeWriter/DESIGN.md) |

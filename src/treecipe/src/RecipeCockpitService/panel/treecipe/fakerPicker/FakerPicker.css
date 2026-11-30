@@ -1,0 +1,28 @@
+    /* "Faker?" (#734): THE LIST OPENS UNDER ITS ROW, BOXED AS THE FIELD EDITOR IS, ITS ENTRIES TWO-LINE ROW HEADERS (#558) */
+    .fakerPicker {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        margin: 0.3rem 0 0.2rem 0;
+        padding: 0.4rem 0.5rem;
+        color: var(--sdt-text);
+        background-color: var(--sdt-surface);
+        border: 1px solid var(--sdt-border);
+        border-radius: 6px;
+    }
+    .fakerPickerSearch {
+        padding: 0.15rem 0.3rem;
+        color: var(--sdt-text);
+        background-color: var(--sdt-surface);
+        border: 1px solid var(--sdt-border);
+        border-radius: 4px;
+    }
+    .fakerPickerSearch:focus { outline: 1px solid var(--sdt-accent); border-color: var(--sdt-accent); }
+    .fakerPickerList { display: flex; flex-direction: column; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
+    .fakerPickerHeading { font-weight: bold; margin-top: 0.2rem; }
+    .fakerPickerEntry { padding: 0.2rem 0 0.25rem 0; border-bottom: 1px solid var(--sdt-border); }
+    .fakerPickerExpression { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
+    .fakerPickerExample { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .treeFieldFakerPicker { white-space: nowrap; }

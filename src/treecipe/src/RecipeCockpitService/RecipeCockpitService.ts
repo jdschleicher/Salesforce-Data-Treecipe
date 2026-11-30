@@ -1143,6 +1143,13 @@ export class RecipeCockpitService {
         RecipeCockpitTreeSelectionStore.applyTreePreferences(recipeViewModel.trees, RecipeCockpitTreeSelectionStore.readTreePreferences(this.recipeCockpitWorkspaceState));
         RecipeCockpitDatasetsHost.applyDatasetPreferences(recipeViewModel.trees, RecipeCockpitDatasetsHost.readDatasetPreferences(this, this.recipeCockpitWorkspaceState));
         this.applyTreeSelections(recipeViewModel, RecipeCockpitTreeSelectionStore.withPinnedFixedValues(RecipeCockpitTreeSelectionStore.readTreeSelections(this.recipeCockpitWorkspaceState), loadedRecipe.pinnedFixedValuesByFolderName));
+        // THE BACKEND A CARD'S RECIPE IS FOR (#734), SO ITS "Faker?" LIST SHOWS THAT BACKEND'S EXPRESSIONS; SET ONLY ON A CARD THAT CAN GENERATE
+        recipeViewModel.trees.forEach(tree => {
+            const fakerService = this.readRecipeFileFakerService(panelState.workspaceRoot, loadedRecipe.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(tree.treeKey));
+            if ( fakerService ) {
+                tree.fakerService = fakerService;
+            }
+        });
         const recipeDataMessage: IRecipeCockpitRecipeDataMessage = {
             command: 'recipeData',
             recipe: recipeViewModel,
@@ -2002,13 +2009,16 @@ export class RecipeCockpitService {
 
     // THE BACKEND A CARD'S RECIPE WAS WRITTEN FOR, FROM ITS PATH, OR UNDEFINED WHEN IT HAS NO SINGLE RECIPE OR THE PATH DOES NOT SAY
     static readTreeFakerService(panelState: IRecipeCockpitPanelState, treeKey: string): 'faker-js' | 'snowfakery' | undefined {
+        return this.readRecipeFileFakerService(panelState.workspaceRoot, panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey));
+    }
 
-        const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey);
-        if ( !recipeFilePath || !RecipeCockpitTreeSelectionStore.isUsableWorkspacePath(recipeFilePath, panelState.workspaceRoot) ) {
+    private static readRecipeFileFakerService(workspaceRoot: string, recipeFilePath: string | undefined): 'faker-js' | 'snowfakery' | undefined {
+
+        if ( !recipeFilePath || !RecipeCockpitTreeSelectionStore.isUsableWorkspacePath(recipeFilePath, workspaceRoot) ) {
             return undefined;
         }
 
-        return VSCodeWorkspaceService.readRecipeFakerService(path.join(panelState.workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath()), recipeFilePath);
+        return VSCodeWorkspaceService.readRecipeFakerService(path.join(workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath()), recipeFilePath);
 
     }
 

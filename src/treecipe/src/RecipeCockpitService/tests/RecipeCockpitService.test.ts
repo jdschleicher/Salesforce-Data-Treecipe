@@ -4251,6 +4251,8 @@ describe('RecipeCockpitService', () => {
 
             const expectedRecipe = RecipeCockpitModelBuild.buildRecipeViewModel(MOCK_WORKSPACE_ROOT);
             RecipeCockpitTreeSelectionStore.applyObjectSelections(expectedRecipe, new Map());
+            // A CARD THAT CAN GENERATE NAMES ITS RECIPE'S BACKEND (#734); THE MOCK RUN IS A SNOWFAKERY ONE
+            expectedRecipe.trees.filter(tree => tree.runFakerRecipeFileName).forEach(tree => { tree.fakerService = 'snowfakery'; });
             expect(postedPanelMessages).toEqual([{
                 command: 'recipeData',
                 recipe: expectedRecipe,

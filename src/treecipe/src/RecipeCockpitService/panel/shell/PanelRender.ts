@@ -16,6 +16,7 @@ import { buildDataOrgView } from '../treecipe/dataOrg/DataOrgView';
 import { resetLookupButtons } from '../treecipe/fieldEditor/LookupWiring';
 import { resetPicklistValueRequests } from '../treecipe/fieldEditor/PicklistTiles';
 import { resetFakerValueExampleRequests } from '../treecipe/fieldRows/FieldRowFakerValueTest';
+import { resetFakerPickerRequests } from '../treecipe/fakerPicker/FakerPicker';
 import { resetFieldSearchTexts } from '../treecipe/fieldRows/FieldRow';
 import { navigationState, resetNavigationState } from '../treecipe/navigation/NavigationState';
 import { applyTreeFocus } from '../treecipe/navigation/StructureFilter';
@@ -195,6 +196,7 @@ function resetPanelState(): void {
     resetDataOrgPickerState();
     resetPicklistValueRequests();
     resetFakerValueExampleRequests();
+    resetFakerPickerRequests();
     resetRecordTypesState();
     resetDatasetRecordCounts();
     resetFieldSearchTexts();
