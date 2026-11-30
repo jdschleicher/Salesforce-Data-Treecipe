@@ -368,6 +368,21 @@ describe('RecipeCockpitService, "Faker?" beside a field row\'s ✎ (#734)', () =
 
         });
 
+        test('a list reopened while one of its examples runs takes that answer and does not ask for it again', () => {
+
+            const panel = renderModel();
+            openPicker(panel, 'Fax__c');
+            openPicker(panel, 'Fax__c');
+            openPicker(panel, 'Fax__c');
+            expect(exampleRequests(panel).map((message: any) => message.catalogEntryId)).toEqual(['phone.number']);
+
+            answer(panel, 'Fax__c', 'phone.number', { exampleText: '(216) 555-0100' });
+
+            expect(exampleTextOf(panel, 'Fax__c', 'Phone number')).toBe('Example: (216) 555-0100');
+            expect(exampleRequests(panel).map((message: any) => message.catalogEntryId)).toEqual(['phone.number']);
+
+        });
+
         test('typing filters the entries by label, category, keyword and expression; no match says so', () => {
 
             const panel = renderModel();
@@ -593,6 +608,50 @@ describe('RecipeCockpitService, "Faker?" beside a field row\'s ✎ (#734)', () =
 
             expect(answers).toEqual([{ command: 'fakerCatalogExample', renderSequence: 4, treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Billing_City__c', catalogEntryId: 'location.city', refusal: expectedRefusal }]);
             expect(showWarningMessage).not.toHaveBeenCalled();
+
+        });
+
+        test('an entry the catalog does not hold is answered with that reason, and nothing runs', async () => {
+
+            const generateSpy = jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords');
+
+            const [answer] = await runExample('Billing_City__c', 'location.cityx');
+
+            expect(answer.refusal).toBe('"location.cityx" is not a faker function this extension lists.');
+            expect(generateSpy).not.toHaveBeenCalled();
+
+        });
+
+        test('a backend\'s long error is cut as an example is', async () => {
+
+            jest.spyOn(SnowfakeryRecipeProcessor.prototype, 'generateFakeDataBySelectedRecipeFile').mockRejectedValue(new Error('x'.repeat(2000)));
+
+            const [answer] = await runExample('Billing_City__c', 'location.city', 'snowfakery');
+
+            expect(answer.refusal.length).toBe(501);
+            expect(answer.refusal.endsWith('…')).toBeTrue();
+
+        });
+
+        test('a run queued for a panel replaced before its turn does not run', async () => {
+
+            const finishRuns: Array<(generatedJson: string) => void> = [];
+            jest.spyOn(SnowfakeryRecipeProcessor.prototype, 'generateFakeDataBySelectedRecipeFile').mockImplementation(() => new Promise(resolve => { finishRuns.push(resolve); }));
+            const cockpitPanel = {} as any;
+            const postToPanel = jest.fn();
+            const hub = { recipeCockpitPanel: cockpitPanel, recipeCockpitPanelState: buildDrawnPanelState(), readTreeFakerService: () => 'snowfakery', postToPanel } as any;
+            const exampleAction = { kind: 'exampleFakerCatalogEntry' as const, treeKey: TREE_KEY, renderSequence: 4, objectApiName: 'Gizmo__c', fieldApiName: 'Billing_City__c', catalogEntryId: 'location.city' };
+
+            const firstRun = RecipeCockpitTreecipeHost.executePanelAction(hub, cockpitPanel, exampleAction);
+            const secondRun = RecipeCockpitTreecipeHost.executePanelAction(hub, cockpitPanel, { ...exampleAction, catalogEntryId: 'location.state' });
+            await new Promise(resolve => setImmediate(resolve));
+            hub.recipeCockpitPanelState = buildDrawnPanelState();
+            finishRuns[0](JSON.stringify([{ id: 1, _table: 'Gizmo__c', Billing_City__c: 'Lakewood' }]));
+            await firstRun;
+            await secondRun;
+
+            expect(finishRuns).toHaveLength(1);
+            expect(postToPanel).not.toHaveBeenCalled();
 
         });
 

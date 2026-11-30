@@ -1182,14 +1182,25 @@ export class RecipeCockpitTreecipeHost {
                 hub.postToPanel(cockpitPanel, exampleMessage);
             };
 
-            const fakerService = hub.readTreeFakerService(panelState, treeKey);
-            const catalogEntry = RecipeFakerCatalog.findEntry(catalogEntryId);
-            if ( fakerService === undefined || catalogEntry === undefined ) {
-                answerEntry({ refusal: 'the card\'s recipe file could not be read to tell which faker backend it was written for.' });
+            // A RUN QUEUED FOR A PANEL CLOSED OR REDRAWN SINCE HAS NO ONE TO ANSWER, SO IT DOES NOT RUN
+            if ( hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
                 return;
             }
 
-            answerEntry(await this.generateFieldExample(fakerService, objectApiName, fieldApiName, catalogEntry.expressions[fakerService]));
+            const fakerService = hub.readTreeFakerService(panelState, treeKey);
+            if ( fakerService === undefined ) {
+                answerEntry({ refusal: 'the card\'s recipe file could not be read to tell which faker backend it was written for.' });
+                return;
+            }
+            const catalogEntry = RecipeFakerCatalog.findEntry(catalogEntryId);
+            if ( catalogEntry === undefined ) {
+                answerEntry({ refusal: `"${catalogEntryId}" is not a faker function this extension lists.` });
+                return;
+            }
+
+            const example = await this.generateFieldExample(fakerService, objectApiName, fieldApiName, catalogEntry.expressions[fakerService]);
+            // A BACKEND'S ERROR CAN BE LONG; IT IS CUT AS AN EXAMPLE IS
+            answerEntry('refusal' in example ? { refusal: RecipeCockpitFakerValueExample.toExampleText(example.refusal) } : example);
 
         };
 

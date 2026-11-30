@@ -894,6 +894,16 @@ export interface IRecipeCockpitRunSwitchCancelledMessage {
     exampleText when it could not -- the one notification says why -- so the row's button is
     pressable again either way. Dropped by a panel that has drawn another model since.
 */
+export interface IRecipeCockpitFakerValueExampleMessage {
+    command: 'fakerValueExample';
+    renderSequence: number;
+    treeKey: string;
+    objectApiName: string;
+    nickname?: string;
+    fieldApiName: string;
+    exampleText?: string;
+}
+
 /*
     One "Faker?" entry's example (#734): exampleText when the card's backend generated one, else
     refusal, which the entry shows as "No example: <refusal>" -- the reader asked to look at it, so it
@@ -909,16 +919,6 @@ export interface IRecipeCockpitFakerCatalogExampleMessage {
     catalogEntryId: string;
     exampleText?: string;
     refusal?: string;
-}
-
-export interface IRecipeCockpitFakerValueExampleMessage {
-    command: 'fakerValueExample';
-    renderSequence: number;
-    treeKey: string;
-    objectApiName: string;
-    nickname?: string;
-    fieldApiName: string;
-    exampleText?: string;
 }
 
 export interface IRecipeCockpitPicklistValuesMessage extends IRecipeCockpitPicklistDisplayValues {

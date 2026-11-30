@@ -156,6 +156,10 @@ function postNextExampleRequest(): void {
 
     if (!openPicker || exampleInFlight || renderedSequence === null) { return; }
 
+    // AN ENTRY ANSWERED SINCE IT WAS QUEUED (A LIST REOPENED WHILE ITS EXAMPLE RAN) IS NOT ASKED AGAIN
+    while (openPicker.queuedEntryIds.length > 0 && openPicker.exampleStatesByEntryId.get(openPicker.queuedEntryIds[0])?.status !== 'generating') {
+        openPicker.queuedEntryIds.shift();
+    }
     const entryId = openPicker.queuedEntryIds.shift();
     if (entryId === undefined) { return; }
 
