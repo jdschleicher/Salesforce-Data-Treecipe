@@ -28,7 +28,12 @@ export const RECIPE_COCKPIT_NEW_RECORD_INSERT_REQUEST_RECORD_LIMIT = COLLECTIONS
 const RESULTS_FILE_ATTEMPTS = 20;
 
 // THE PARENT Ids ONE SEARCH NAMES, SO ITS WHERE CLAUSE STAYS WELL UNDER SOQL'S LENGTH LIMIT
-const UNCERTAIN_SEARCH_PARENT_ID_LIMIT = 100;
+const PARENT_SEARCH_PARENT_ID_LIMIT = 100;
+
+// HOW MUCH OF AN ORG'S ERROR IS KEPT: ITS TEXT IS UNTRUSTED AND GOES INTO A FILE AND A NOTIFICATION
+const ERROR_MESSAGE_MAX_LENGTH = 1000;
+const ERRORS_PER_RECORD_LIMIT = 10;
+const ERROR_FIELDS_LIMIT = 20;
 
 const SALESFORCE_RECORD_ID_PATTERN = /^[A-Za-z0-9]{15}(?:[A-Za-z0-9]{3})?$/;
 
@@ -105,6 +110,8 @@ export interface INewRecordInsertRecordResult {
     // SET ONLY FOR A RECORD THE ORG SAVED
     recordId?: string;
     errors: INewRecordInsertError[];
+    // THE ORG'S ENTRY FOR IT COULD NOT BE READ: IT MAY HAVE BEEN SAVED, AND ITS Id IS NOT KNOWN
+    isUncertain?: true;
 }
 
 export interface INewRecordInsertRequestResult {
@@ -126,11 +133,16 @@ export interface INewRecordInsertRollback {
     deletedRecordIds: string[];
     // A RECORD THAT COULD NOT BE DELETED: ITS Id STAYS IN insertedRecordIds
     failedRecords: Array<{ recordId: string; errors: INewRecordInsertError[] }>;
-    // THE REQUEST THE ORG NEVER ANSWERED: HOW MANY RECORDS THE SEARCH FOUND, AND WHY THEY WERE LEFT ALONE WHEN THEY WERE
-    uncertainRequest?: { requestNumber: number; sentRecordCount: number; foundRecordCount?: number; leftAloneReason?: string };
+    /*
+        The request the org never answered whole: how many of its records have no known Id, how
+        many new records the search found under its parents, and, when they were left in the org,
+        why. foundRecordCount below uncertainRecordCount means some may not have been saved.
+    */
+    uncertainRequest?: { requestNumber: number; uncertainRecordCount: number; foundRecordCount?: number; leftAloneReason?: string };
 }
 
-export type NewRecordInsertOutcome = 'running' | 'completed' | 'cancelled' | 'stopped' | 'interrupted';
+// unrecorded: THE RESULTS FILE COULD NOT BE WRITTEN, AND NOTHING IS INSERTED THAT IT CANNOT RECORD
+export type NewRecordInsertOutcome = 'running' | 'completed' | 'cancelled' | 'stopped' | 'interrupted' | 'unrecorded';
 
 // THE RESULTS FILE, WHOLE: WRITTEN BEFORE THE FIRST REQUEST AND AGAIN AFTER EACH ONE
 export interface INewRecordInsertResults {
@@ -158,7 +170,7 @@ export class RecipeCockpitNewRecordInsert {
         const { objectApiName, describe, describeFailureMessage } = readinessInput;
 
         if ( !describe ) {
-            return `${objectApiName} could not be described in the org${describeFailureMessage ? `: ${describeFailureMessage}` : ''}.`;
+            return `${objectApiName} could not be described in the org${describeFailureMessage ? `: ${this.capErrorText(describeFailureMessage)}` : ''}.`;
         }
 
         for ( const insertRule of NEW_RECORD_INSERT_RULES ) {
@@ -211,10 +223,11 @@ export class RecipeCockpitNewRecordInsert {
     }
 
     /*
-        The org's answer to one insert request, one result per record sent and in the order sent, or
-        undefined when it cannot be read: not a list of that length, an entry that says neither
-        success nor failure, or a success with no Salesforce Id. The caller then treats the whole
-        request as uncertain, since a record it cannot name may have been saved.
+        The org's answer to one insert request, one result per record sent and in the order sent,
+        or undefined when it is not a list of that length -- then no record of the request can be
+        named. Within a list, an entry that says neither success nor failure, or a success with no
+        Salesforce Id, is uncertain: the org may hold that record, and the caller searches for it.
+        Every entry it can read is kept, so a saved record's Id is never thrown away.
     */
     static readRequestResults(referenceIds: readonly string[], saveResults: unknown): INewRecordInsertRecordResult[] | undefined {
 
@@ -222,24 +235,26 @@ export class RecipeCockpitNewRecordInsert {
             return undefined;
         }
 
-        const results: INewRecordInsertRecordResult[] = [];
-
-        for ( const [recordIndex, resultEntry] of ( saveResults as unknown[] ).entries() ) {
+        return ( saveResults as unknown[] ).map((resultEntry, recordIndex): INewRecordInsertRecordResult => {
 
             const resultRecord = resultEntry && typeof resultEntry === 'object' ? resultEntry as { success?: unknown; id?: unknown; errors?: unknown } : undefined;
+            const referenceId = referenceIds[recordIndex];
 
             if ( resultRecord?.success === true && typeof resultRecord.id === 'string' && SALESFORCE_RECORD_ID_PATTERN.test(resultRecord.id) ) {
-                results.push({ referenceId: referenceIds[recordIndex], isSuccess: true, recordId: resultRecord.id, errors: [] });
-            } else if ( resultRecord?.success === false ) {
-                results.push({ referenceId: referenceIds[recordIndex], isSuccess: false, errors: this.readErrors(resultRecord.errors) });
-            } else {
-                return undefined;
+                return { referenceId: referenceId, isSuccess: true, recordId: resultRecord.id, errors: [] };
             }
+            if ( resultRecord?.success === false ) {
+                return { referenceId: referenceId, isSuccess: false, errors: this.readErrors(resultRecord.errors) };
+            }
+            return { referenceId: referenceId, isSuccess: false, errors: [{ statusCode: 'UNREADABLE_RESULT', message: 'The org returned no readable result for this record.', fields: [] }], isUncertain: true };
 
-        }
+        });
 
-        return results;
+    }
 
+    // A RECORD'S OWN FAILURE, NOT ONE ALL-OR-NONE ROLLED BACK BECAUSE ANOTHER RECORD OF ITS REQUEST FAILED
+    static isOwnFailure(recordResult: INewRecordInsertRecordResult): boolean {
+        return !recordResult.isSuccess && !recordResult.isUncertain && !recordResult.errors.every(recordError => recordError.statusCode === 'ALL_OR_NONE_OPERATION_ROLLED_BACK');
     }
 
     // THE ORG'S ANSWER TO ONE DELETE REQUEST; AN ANSWER THAT CANNOT BE READ DELETED NOTHING AS FAR AS THIS RUN CAN SAY
@@ -259,34 +274,41 @@ export class RecipeCockpitNewRecordInsert {
 
     static failDeleteRequest(recordIds: readonly string[], failureMessage: string): INewRecordDeleteResult[] {
 
-        return recordIds.map(recordId => ({ recordId: recordId, isDeleted: false, errors: [{ statusCode: 'REQUEST_FAILED', message: failureMessage, fields: [] }] }));
+        return recordIds.map(recordId => ({ recordId: recordId, isDeleted: false, errors: [{ statusCode: 'REQUEST_FAILED', message: this.capErrorText(failureMessage), fields: [] }] }));
 
     }
 
     private static readErrors(errorEntries: unknown): INewRecordInsertError[] {
 
-        return ( Array.isArray(errorEntries) ? errorEntries as unknown[] : [] ).map(errorEntry => {
+        return ( Array.isArray(errorEntries) ? errorEntries as unknown[] : [] ).slice(0, ERRORS_PER_RECORD_LIMIT).map(errorEntry => {
             const errorRecord = ( errorEntry && typeof errorEntry === 'object' ? errorEntry : {} ) as { statusCode?: unknown; message?: unknown; fields?: unknown };
             return {
-                statusCode: typeof errorRecord.statusCode === 'string' ? errorRecord.statusCode : 'UNKNOWN',
-                message: typeof errorRecord.message === 'string' ? errorRecord.message : '',
-                fields: Array.isArray(errorRecord.fields) ? errorRecord.fields.filter((field): field is string => typeof field === 'string') : []
+                statusCode: typeof errorRecord.statusCode === 'string' ? this.capErrorText(errorRecord.statusCode) : 'UNKNOWN',
+                message: typeof errorRecord.message === 'string' ? this.capErrorText(errorRecord.message) : '',
+                fields: Array.isArray(errorRecord.fields)
+                    ? errorRecord.fields.filter((field): field is string => typeof field === 'string').slice(0, ERROR_FIELDS_LIMIT).map(field => this.capErrorText(field))
+                    : []
             };
         });
 
     }
 
+    // THE ORG'S OR THE CONNECTION'S TEXT, CUT TO A LENGTH A RESULTS FILE AND A REFUSAL CAN CARRY
+    static capErrorText(errorText: string): string {
+        return errorText.length > ERROR_MESSAGE_MAX_LENGTH ? `${errorText.slice(0, ERROR_MESSAGE_MAX_LENGTH)}…` : errorText;
+    }
+
     /*
-        The searches for the records of a request the org never answered, whose Ids are unknown: the
-        object's records under the parents that request named, created by the user the run is
-        authorized as, at or after the run's start. One query per UNCERTAIN_SEARCH_PARENT_ID_LIMIT
+        The queries for the object's records under the parents given that the user the run is
+        authorized as created: once before the first request, to know which records were there
+        already, and again for a request the org never answered, whose records have no known Id.
+        No time bound: the local clock is not the org's. One query per PARENT_SEARCH_PARENT_ID_LIMIT
         parents. Undefined when a name or an Id is not one, so nothing unchecked reaches SOQL.
     */
-    static buildUncertainRequestQueries(objectApiName: string,
-                                        lookupFieldApiName: string,
-                                        parentRecordIds: readonly string[],
-                                        createdByUserId: string,
-                                        runStartedAt: Date): string[] | undefined {
+    static buildParentRecordQueries(objectApiName: string,
+                                    lookupFieldApiName: string,
+                                    parentRecordIds: readonly string[],
+                                    createdByUserId: string): string[] | undefined {
 
         const distinctParentRecordIds = [...new Set(parentRecordIds)];
 
@@ -298,49 +320,37 @@ export class RecipeCockpitNewRecordInsert {
             return undefined;
         }
 
-        // TO THE SECOND, ROUNDED DOWN: "AT OR AFTER" THE START, AS A SOQL dateTime LITERAL
-        const startedAtLiteral = `${runStartedAt.toISOString().slice(0, 19)}Z`;
         const queries: string[] = [];
 
-        for ( let parentIndex = 0; parentIndex < distinctParentRecordIds.length; parentIndex += UNCERTAIN_SEARCH_PARENT_ID_LIMIT ) {
-            const quotedParentRecordIds = distinctParentRecordIds.slice(parentIndex, parentIndex + UNCERTAIN_SEARCH_PARENT_ID_LIMIT).map(parentRecordId => `'${parentRecordId}'`).join(', ');
-            queries.push(`SELECT Id FROM ${objectApiName} WHERE ${lookupFieldApiName} IN (${quotedParentRecordIds}) AND CreatedById = '${createdByUserId}' AND CreatedDate >= ${startedAtLiteral}`);
+        for ( let parentIndex = 0; parentIndex < distinctParentRecordIds.length; parentIndex += PARENT_SEARCH_PARENT_ID_LIMIT ) {
+            const quotedParentRecordIds = distinctParentRecordIds.slice(parentIndex, parentIndex + PARENT_SEARCH_PARENT_ID_LIMIT).map(parentRecordId => `'${parentRecordId}'`).join(', ');
+            queries.push(`SELECT Id FROM ${objectApiName} WHERE ${lookupFieldApiName} IN (${quotedParentRecordIds}) AND CreatedById = '${createdByUserId}'`);
         }
 
         return queries;
 
     }
 
-    /*
-        The Ids those searches found that this run does not already know it inserted, or undefined
-        when an answer cannot be read whole: no record list, a list the org cut short (done is not
-        true), or an Id that is not one.
-    */
-    static readUncertainRequestRecordIds(queryAnswers: readonly unknown[], knownRecordIds: ReadonlySet<string>): string[] | undefined {
+    // EACH RECORD'S Id, ONCE, OR undefined WHEN ONE IS NOT A SALESFORCE Id: A LIST THAT CANNOT BE READ WHOLE NEVER DECIDES A DELETE
+    static readRecordIds(records: readonly unknown[]): string[] | undefined {
 
-        const foundRecordIds = new Set<string>();
+        const recordIds = new Set<string>();
 
-        for ( const queryAnswer of queryAnswers ) {
-
-            const answerRecord = queryAnswer && typeof queryAnswer === 'object' ? queryAnswer as { done?: unknown; records?: unknown } : undefined;
-            if ( !answerRecord || answerRecord.done !== true || !Array.isArray(answerRecord.records) ) {
+        for ( const record of records ) {
+            const recordId = record && typeof record === 'object' ? ( record as { Id?: unknown } ).Id : undefined;
+            if ( typeof recordId !== 'string' || !SALESFORCE_RECORD_ID_PATTERN.test(recordId) ) {
                 return undefined;
             }
-
-            for ( const record of answerRecord.records as unknown[] ) {
-                const recordId = record && typeof record === 'object' ? ( record as { Id?: unknown } ).Id : undefined;
-                if ( typeof recordId !== 'string' || !SALESFORCE_RECORD_ID_PATTERN.test(recordId) ) {
-                    return undefined;
-                }
-                if ( !knownRecordIds.has(recordId) ) {
-                    foundRecordIds.add(recordId);
-                }
-            }
-
+            recordIds.add(recordId);
         }
 
-        return [...foundRecordIds];
+        return [...recordIds];
 
+    }
+
+    // THE RECORDS THE SEARCH FOUND THAT WERE NOT THERE BEFORE THE RUN AND THAT NO ANSWER OF THIS RUN ALREADY NAMED
+    static selectNewRecordIds(foundRecordIds: readonly string[], recordIdsBeforeRun: ReadonlySet<string>, knownRecordIds: ReadonlySet<string>): string[] {
+        return foundRecordIds.filter(recordId => !recordIdsBeforeRun.has(recordId) && !knownRecordIds.has(recordId));
     }
 
     /*
@@ -379,17 +389,35 @@ export class RecipeCockpitNewRecordInsert {
 
     }
 
-    // THE FILE createResultsFile MADE, WRITTEN AGAIN WITH WHAT THE RUN KNOWS NOW: ONLY A REAL FILE INSIDE THE WORKSPACE, NEVER A LINK PUT IN ITS PLACE
+    /*
+        The file createResultsFile made, written again with what the run knows now: only a real file
+        inside the workspace. It is opened without following a link and checked on the open
+        descriptor -- a regular file with one name -- so a link or a second name put in its place
+        between the check and the write is never written through.
+    */
     static rewriteResultsFile(resultsFilePath: string, workspaceRoot: string, results: INewRecordInsertResults): boolean {
+
+        let fileDescriptor: number | undefined;
 
         try {
             if ( !SfdxProjectService.isPathContainedInWorkspace(resultsFilePath, path.resolve(workspaceRoot)) || !fs.lstatSync(resultsFilePath).isFile() ) {
                 return false;
             }
-            fs.writeFileSync(resultsFilePath, this.buildResultsText(results), { encoding: 'utf-8' });
+            // O_NOFOLLOW IS NOT DEFINED ON WINDOWS, WHERE THE lstat ABOVE IS THE CHECK
+            fileDescriptor = fs.openSync(resultsFilePath, fs.constants.O_WRONLY | ( fs.constants.O_NOFOLLOW ?? 0 ));
+            const openedFile = fs.fstatSync(fileDescriptor);
+            if ( !openedFile.isFile() || openedFile.nlink !== 1 ) {
+                return false;
+            }
+            fs.ftruncateSync(fileDescriptor, 0);
+            fs.writeSync(fileDescriptor, this.buildResultsText(results), 0, 'utf-8');
             return true;
         } catch {
             return false;
+        } finally {
+            if ( fileDescriptor !== undefined ) {
+                fs.closeSync(fileDescriptor);
+            }
         }
 
     }

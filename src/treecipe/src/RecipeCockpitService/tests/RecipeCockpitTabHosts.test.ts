@@ -160,9 +160,9 @@ const TAB_HOSTS: ITabHost[] = [
             {
                 pureModuleFileName: 'RecipeCockpitQuery.ts',
                 hostFileName: 'RecipeCockpitAdapterNewRecordsInsert.ts',
-                importedNames: ['RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE'],
-                members: [],
-                reason: 'an insert of new records (#725) that cannot connect to the org says the same thing to do as a query that cannot'
+                importedNames: ['RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE', 'RecipeCockpitQuery'],
+                members: ['fetchQueryRecords'],
+                reason: 'an insert of new records (#725) that cannot connect to the org says the same thing to do as a query that cannot, and reads the records already under its parents through the same pages'
             },
             {
                 pureModuleFileName: 'RecipeCockpitQuery.ts',

@@ -110,8 +110,17 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
         let deleteCalls: Array<{ objectApiName: string; recordIds: string[] }>;
         let deleteAnswer: (recordIds: string[]) => unknown;
         let queries: string[];
-        let uncertainSearchAnswer: unknown;
-        let beforeInsertRequest: (callNumber: number) => void;
+        // WHAT THE FAKED ORG HOLDS OF THE RUN USER'S CONTACTS: EVERY RECORD AN INSERT SAVED, AND ANY PUT THERE BY A TEST
+        let orgOwnRecordIds: string[];
+        // THE RECORDS AN INSERT REQUEST THAT THROWS HAS SAVED ALL THE SAME, AS A TIMED-OUT REQUEST CAN
+        let landedWithoutAnswer: (callNumber: number) => string[];
+        let ownRecordsQueryCount: number;
+        let failingOwnRecordsQueryNumber: number | undefined;
+        // THE ORG ANSWERS THE OWN-RECORDS SEARCH A RECORD AT A TIME, AS IT DOES PAST 2,000 RECORDS
+        let isOwnRecordsPaged: boolean;
+        // A RECORD THE OWN-RECORDS SEARCH ANSWERS WITH THAT HAS NO SALESFORCE Id
+        let unreadableOwnRecord: unknown;
+        let beforeInsertRequest: (callNumber: number) => void | Promise<void>;
 
         const lastRenderSequence = () => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === 'recipeData')?.renderSequence;
         const postedNamed = (command: string) => postedPanelMessages.filter(hostMessage => hostMessage.command === command);
@@ -150,7 +159,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
             deleteCalls = [];
             deleteAnswer = recordIds => recordIds.map(recordId => ({ id: recordId, success: true, errors: [] }));
             queries = [];
-            uncertainSearchAnswer = { totalSize: 0, done: true, records: [] };
+            orgOwnRecordIds = [];
+            landedWithoutAnswer = () => [];
+            ownRecordsQueryCount = 0;
+            failingOwnRecordsQueryNumber = undefined;
+            isOwnRecordsPaged = false;
+            unreadableOwnRecord = undefined;
             beforeInsertRequest = () => undefined;
             updateAnswer = (_objectApiName, records) => records.map(record => ({ id: record.Id, success: true, errors: [] }));
             organizationAnswers = [];
@@ -218,8 +232,11 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                         return { totalSize: 1, done: true, records: [{ Id: RUN_USER_ID }] };
                     }
                     if ( /CreatedById/.test(soql) ) {
-                        if ( uncertainSearchAnswer instanceof Error ) { throw uncertainSearchAnswer; }
-                        return uncertainSearchAnswer;
+                        if ( ++ownRecordsQueryCount === failingOwnRecordsQueryNumber ) { throw new Error('INVALID_SESSION_ID'); }
+                        const ownRecords = [...orgOwnRecordIds.map(recordId => ({ attributes: { type: 'Contact' }, Id: recordId })), ...( unreadableOwnRecord === undefined ? [] : [unreadableOwnRecord] )];
+                        return isOwnRecordsPaged && ownRecords.length > 1
+                            ? { totalSize: ownRecords.length, done: false, nextRecordsUrl: `/next/${ownRecords.length - 1}`, records: ownRecords.slice(0, 1) }
+                            : { totalSize: ownRecords.length, done: true, records: ownRecords };
                     }
                     if ( /FROM Organization/.test(soql) ) {
                         const organizationAnswer = organizationAnswers.shift() ?? { IsSandbox: true, OrganizationType: 'Developer Edition' };
@@ -235,7 +252,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                     }));
                     return { totalSize: records.length, done: true, records: records };
                 },
-                queryMore: async () => { throw new Error('no more pages'); },
+                // THE REST OF A PAGED OWN-RECORDS SEARCH, IN ONE MORE PAGE; NO OTHER QUERY OF THESE TESTS IS PAGED
+                queryMore: async (nextRecordsUrl: string) => {
+                    const ownRecords = orgOwnRecordIds.map(recordId => ({ attributes: { type: 'Contact' }, Id: recordId }));
+                    if ( !/^\/next\/\d+$/.test(nextRecordsUrl) ) { throw new Error('no more pages'); }
+                    return { totalSize: ownRecords.length, done: true, records: ownRecords.slice(1) };
+                },
                 describe: async (objectApiName: string) => {
                     if ( !Object.prototype.hasOwnProperty.call(describeAnswers, objectApiName) ) {
                         throw Object.assign(new Error('The requested resource does not exist'), { errorCode: 'NOT_FOUND' });
@@ -248,10 +270,14 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                         return updateAnswer(objectApiName, records, updateCalls.length);
                     },
                     insert: async (records: any[], options: any) => {
-                        beforeInsertRequest(insertCalls.length + 1);
+                        await beforeInsertRequest(insertCalls.length + 1);
                         insertCalls.push({ objectApiName: objectApiName, records: records, options: options });
                         const answer = insertAnswer(records, insertCalls.length);
+                        orgOwnRecordIds.push(...landedWithoutAnswer(insertCalls.length));
                         if ( answer instanceof Error ) { throw answer; }
+                        if ( Array.isArray(answer) ) {
+                            orgOwnRecordIds.push(...answer.flatMap((entry: any) => entry?.success === true && typeof entry.id === 'string' ? [entry.id] : []));
+                        }
                         return answer;
                     },
                     delete: async (recordIds: string[]) => {
@@ -804,8 +830,20 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(insertCalls).toHaveLength(2);
                 expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: firstRequestIds() }]);
                 expect(readResults()).toMatchObject({ outcome: 'stopped', failedRecordCount: 200, insertedRecordIds: [] });
-                expect(errors().at(-1)).toContain('stopped at a request that failed, and all-or-none was chosen: 200 records failed. The 200 records it had inserted were deleted again');
+                expect(errors().at(-1)).toContain('stopped at a request the org refused, and all-or-none was chosen: 1 record had errors of its own, and the rest of that request were rolled back with it. The 200 records it had inserted were deleted again');
                 expect(notificationButtons(vscode.window.showErrorMessage)).toEqual(['View errors']);
+
+            });
+
+            it('says nothing had been inserted when it is cancelled before the first request', async () => {
+
+                await openLoadAndGenerate();
+                cancelAfterRequests = 0;
+                await insert('Contact');
+
+                expect(insertCalls).toEqual([]);
+                expect(deleteCalls).toEqual([]);
+                expect(warnings().at(-1)).toContain('was cancelled. Nothing had been inserted.');
 
             });
 
@@ -861,21 +899,42 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(insertCalls).toHaveLength(1);
                 expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: firstRequestIds() }]);
                 expect(readResults()).toMatchObject({ outcome: 'interrupted', insertedRecordIds: [] });
-                expect(warnings().at(-1)).toContain('stopped: the run on screen, the org selection or the generated records changed while it ran.');
+                expect(warnings().at(-1)).toContain('stopped: the run on screen or the generated records changed while it ran.');
 
             });
 
-            it('sends nothing more and rolls back when the org selection changes during the run', async () => {
+            it('goes on when the panel is hidden and shown again, which clears the org selection on the host without any change of org', async () => {
 
                 await openLoadAndGenerate(67);
-                insertAnswer = (records, callNumber) => {
-                    selectOrg({ targetOrgIdentifier: 'uat', username: 'uat@example.com.uat', alias: 'uat' });
-                    return records.map((_record, recordIndex) => ({ id: insertedId(callNumber, recordIndex), success: true, errors: [] }));
+                beforeInsertRequest = async callNumber => {
+                    if ( callNumber === 2 ) {
+                        await receivedMessageHandler({ command: 'ready' });
+                    }
                 };
                 await insert('Contact');
 
+                expect(panelState().dataOrgSelection).toBeUndefined();
+                expect(insertCalls).toHaveLength(2);
+                expect(deleteCalls).toEqual([]);
+                expect(readResults()).toMatchObject({ outcome: 'completed' });
+                expect(readResults().insertedRecordIds).toHaveLength(201);
+
+            });
+
+            it('stops and rolls back when the results file can no longer be written, and names the Ids a failed delete leaves in the org', async () => {
+
+                await openLoadAndGenerate(67);
+                jest.spyOn(RecipeCockpitNewRecordInsert, 'rewriteResultsFile').mockReturnValue(false);
+                deleteAnswer = recordIds => recordIds.map((recordId, recordIndex) => recordIndex === 0
+                    ? { id: recordId, success: false, errors: [{ statusCode: 'DELETE_FAILED', message: 'A trigger blocked the delete', fields: [] }] }
+                    : { id: recordId, success: true, errors: [] });
+                await insert('Contact');
+
                 expect(insertCalls).toHaveLength(1);
-                expect(readResults()).toMatchObject({ outcome: 'interrupted', insertedRecordIds: [] });
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual(firstRequestIds());
+                expect(errors().at(-1)).toContain('stopped: its results file could not be written, and nothing is inserted that it cannot record.');
+                expect(errors().at(-1)).toContain(`The org still holds 1 record this run inserted: ${insertedId(1, 0)}.`);
+                expect(notificationButtons(vscode.window.showErrorMessage)).toEqual([]);
 
             });
 
@@ -888,56 +947,122 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                     ? new Error('socket hang up')
                     : records.map((_record, recordIndex) => ({ id: insertedId(callNumber, recordIndex), success: true, errors: [] }));
             };
+            const firstRequestIds = () => Array.from({ length: 200 }, (_value, recordIndex) => insertedId(1, recordIndex));
             const foundIds = (count: number) => Array.from({ length: count }, (_value, recordIndex) => `003UNCERTAIN${String(recordIndex).padStart(6, '0')}`);
 
-            it('stops the run, even without all-or-none, looks for that request\'s records and deletes them with the rest', async () => {
+            const earlierRunRecordId = '003EARLIERRUN00001';
+
+            it('stops the run even without all-or-none, and deletes the records the unanswered request saved, never one that was there before the run', async () => {
 
                 await openLoadAndGenerate(67);
+                // AN EARLIER INSERT LEFT A CONTACT UNDER THE SAME PARENT, BY THE SAME USER: THE SEARCH MUST NOT TAKE IT FOR THIS RUN'S
+                orgOwnRecordIds = [earlierRunRecordId];
                 failSecondRequest();
-                uncertainSearchAnswer = { totalSize: 1, done: true, records: [{ Id: foundIds(1)[0] }, { Id: insertedId(1, 0) }] };
+                landedWithoutAnswer = callNumber => callNumber === 2 ? [foundIds(1)[0]] : [];
                 await insert('Contact');
 
                 expect(insertCalls).toHaveLength(2);
-                const searchQuery = queries.find(soql => /CreatedById/.test(soql))!;
-                expect(searchQuery).toMatch(new RegExp(`^SELECT Id FROM Contact WHERE AccountId IN \\('${fakeRecordId('Account', 2)}'\\) AND CreatedById = '${RUN_USER_ID}' AND CreatedDate >= \\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$`));
-                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual([...Array.from({ length: 200 }, (_value, recordIndex) => insertedId(1, recordIndex)), foundIds(1)[0]]);
+                const ownRecordQueries = queries.filter(soql => /CreatedById/.test(soql));
+                // ONE BEFORE THE FIRST REQUEST, UNDER EVERY PARENT; ONE FOR THE UNANSWERED REQUEST, UNDER ITS OWN; NEITHER BOUND BY A TIME
+                expect(ownRecordQueries).toEqual([
+                    `SELECT Id FROM Contact WHERE AccountId IN ('${accountIds().join('\', \'')}') AND CreatedById = '${RUN_USER_ID}'`,
+                    `SELECT Id FROM Contact WHERE AccountId IN ('${fakeRecordId('Account', 2)}') AND CreatedById = '${RUN_USER_ID}'`
+                ]);
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual([...firstRequestIds(), foundIds(1)[0]]);
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).not.toContain(earlierRunRecordId);
 
                 const results = readResults();
                 expect(results).toMatchObject({ outcome: 'stopped', insertedRecordIds: [] });
                 expect(results.requests[1]).toMatchObject({ requestNumber: 2, recordCount: 1, status: 'uncertain', results: [] });
                 expect(results.requests[1].failureMessage).toContain('socket hang up');
-                expect(results.rollback.uncertainRequest).toEqual({ requestNumber: 2, sentRecordCount: 1, foundRecordCount: 1 });
-                expect(errors().at(-1)).toContain('stopped: the org gave no readable answer to request 2');
+                expect(results.rollback.uncertainRequest).toEqual({ requestNumber: 2, uncertainRecordCount: 1, foundRecordCount: 1 });
+                expect(errors().at(-1)).toContain('stopped: the org gave no readable answer for 1 record of request 2. The error is in ');
+                // THE CONNECTION'S OWN TEXT STAYS IN THE FILE
+                expect(errors().at(-1)).not.toContain('socket hang up');
                 expect(errors().at(-1)).toContain('The 201 records it had inserted were deleted again');
 
             });
 
-            it('treats an answer it cannot read the same way', async () => {
+            it('keeps the Ids a partly readable answer names, and searches only for the record it could not read', async () => {
+
+                await openLoadAndGenerate();
+                insertAnswer = (records, callNumber) => records.map((_record, recordIndex) => recordIndex === 3
+                    ? { success: true }
+                    : { id: insertedId(callNumber, recordIndex), success: true, errors: [] });
+                landedWithoutAnswer = () => [foundIds(1)[0]];
+                await insert('Contact');
+
+                const readableIds = [0, 1, 2, 4, 5].map(recordIndex => insertedId(1, recordIndex));
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual([...readableIds, foundIds(1)[0]]);
+                const results = readResults();
+                expect(results.requests[0].results.filter((recordResult: any) => recordResult.recordId).map((recordResult: any) => recordResult.recordId)).toEqual(readableIds);
+                expect(results.requests[0].results[3]).toMatchObject({ referenceId: 'Contact_Adapter_Reference_4', isUncertain: true });
+                expect(results.rollback.uncertainRequest).toEqual({ requestNumber: 1, uncertainRecordCount: 1, foundRecordCount: 1 });
+                expect(results.failedRecordCount).toBe(0);
+
+            });
+
+            it('treats an answer it cannot read at all the same way, and says it could not confirm when the search finds fewer than it sent', async () => {
 
                 await openLoadAndGenerate();
                 insertAnswer = () => ({ unexpected: true });
                 await insert('Contact');
 
                 expect(readResults().requests[0]).toMatchObject({ status: 'uncertain', failureMessage: 'The org\'s answer to this request could not be read.' });
-                expect(queries.filter(soql => /CreatedById/.test(soql))).toHaveLength(1);
+                expect(readResults().rollback.uncertainRequest).toEqual({ requestNumber: 1, uncertainRecordCount: 6, foundRecordCount: 0 });
+                expect(deleteCalls).toEqual([]);
+                expect(errors().at(-1)).toContain('found 0 new records of the 6 it left unnamed, so the rest could not be confirmed: check Contact in the org.');
+                expect(errors().at(-1)).not.toContain('Nothing had been inserted');
                 expect(heldNewRecords('Contact')!.records).toHaveLength(6);
 
             });
 
-            it('deletes none of that request\'s records when the search finds more than it sent, and says to check the org', async () => {
+            it('deletes none of that request\'s records when the search finds more new ones than it left unnamed, and says to check the org', async () => {
 
                 await openLoadAndGenerate(67);
                 failSecondRequest();
-                uncertainSearchAnswer = { totalSize: 2, done: true, records: foundIds(2).map(recordId => ({ Id: recordId })) };
+                landedWithoutAnswer = callNumber => callNumber === 2 ? foundIds(2) : [];
                 await insert('Contact');
 
-                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual(Array.from({ length: 200 }, (_value, recordIndex) => insertedId(1, recordIndex)));
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual(firstRequestIds());
                 expect(readResults().rollback.uncertainRequest).toEqual({
-                    requestNumber: 2, sentRecordCount: 1, foundRecordCount: 2,
-                    leftAloneReason: 'the search found 2 records where the request sent 1, so they are not this run\'s alone'
+                    requestNumber: 2, uncertainRecordCount: 1, foundRecordCount: 2,
+                    leftAloneReason: 'the search found 2 new records where the request left 1 unnamed, so they are not this run\'s alone'
                 });
-                expect(errors().at(-1)).toContain('The 1 record of the unanswered request was not deleted, because the search found 2 records where the request sent 1');
+                expect(errors().at(-1)).toContain('The 1 record of the unanswered request was not deleted, because the search found 2 new records where the request left 1 unnamed');
                 expect(errors().at(-1)).toContain('check Contact in the org.');
+
+            });
+
+            it('reads every page of the searches before and after, and still tells the records apart', async () => {
+
+                await openLoadAndGenerate(67);
+                isOwnRecordsPaged = true;
+                orgOwnRecordIds = [earlierRunRecordId, '003EARLIERRUN00002'];
+                failSecondRequest();
+                landedWithoutAnswer = callNumber => callNumber === 2 ? [foundIds(1)[0]] : [];
+                await insert('Contact');
+
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual([...firstRequestIds(), foundIds(1)[0]]);
+                expect(readResults().rollback.uncertainRequest).toEqual({ requestNumber: 2, uncertainRecordCount: 1, foundRecordCount: 1 });
+
+            });
+
+            it('deletes none of that request\'s records when the search answers with a record it cannot read', async () => {
+
+                await openLoadAndGenerate(67);
+                failSecondRequest();
+                insertAnswer = (records, callNumber) => {
+                    if ( callNumber === 2 ) {
+                        unreadableOwnRecord = { attributes: { type: 'Contact' }, Id: 'not-an-id' };
+                        return new Error('socket hang up');
+                    }
+                    return records.map((_record, recordIndex) => ({ id: insertedId(callNumber, recordIndex), success: true, errors: [] }));
+                };
+                await insert('Contact');
+
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual(firstRequestIds());
+                expect(readResults().rollback.uncertainRequest).toEqual({ requestNumber: 2, uncertainRecordCount: 1, leftAloneReason: 'they could not be searched for in the org' });
 
             });
 
@@ -945,11 +1070,28 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
                 await openLoadAndGenerate(67);
                 failSecondRequest();
-                uncertainSearchAnswer = new Error('INVALID_SESSION_ID');
+                failingOwnRecordsQueryNumber = 2;
                 await insert('Contact');
 
                 expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toHaveLength(200);
-                expect(readResults().rollback.uncertainRequest).toEqual({ requestNumber: 2, sentRecordCount: 1, leftAloneReason: 'they could not be searched for in the org' });
+                expect(readResults().rollback.uncertainRequest).toEqual({ requestNumber: 2, uncertainRecordCount: 1, leftAloneReason: 'they could not be searched for in the org' });
+
+            });
+
+            it('still inserts when the records already there cannot be read first, and then deletes none of an unanswered request\'s records', async () => {
+
+                await openLoadAndGenerate(67);
+                failingOwnRecordsQueryNumber = 1;
+                failSecondRequest();
+                landedWithoutAnswer = callNumber => callNumber === 2 ? [foundIds(1)[0]] : [];
+                await insert('Contact');
+
+                expect(insertCalls).toHaveLength(2);
+                expect(deleteCalls.flatMap(deleteCall => deleteCall.recordIds)).toEqual(firstRequestIds());
+                expect(readResults().rollback.uncertainRequest).toEqual({
+                    requestNumber: 2, uncertainRecordCount: 1,
+                    leftAloneReason: 'the records already under its parents could not be read before the run, so new ones cannot be told apart from them'
+                });
 
             });
 

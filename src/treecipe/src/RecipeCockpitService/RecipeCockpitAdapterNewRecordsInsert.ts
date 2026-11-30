@@ -38,7 +38,10 @@ import {
     RECIPE_COCKPIT_NEW_RECORD_INSERT_REQUEST_RECORD_LIMIT,
     RecipeCockpitNewRecordInsert
 } from './RecipeCockpitNewRecordInsert';
-import { RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE } from './RecipeCockpitQuery';
+import {
+    RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE,
+    RecipeCockpitQuery
+} from './RecipeCockpitQuery';
 // TYPES ONLY: THE TAB'S HOST IMPORTS THIS FILE, AND A HOST NEVER LOADS THE HUB'S CODE
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -54,10 +57,11 @@ import type { IRecipeCockpitPanelState } from './RecipeCockpitViewModel';
 
     Only the records the host holds are sent, and only to the org they were generated under. The
     Id of every record inserted is written to a results file as it lands. A run that does not
-    finish -- a cancel, a request that fails with all-or-none, a request the org never answered, or
-    a model, org selection or held record that changed under it -- deletes every record it
-    inserted, and no other: the Ids deleted are the ones the org answered this run's own requests
-    with, never one the panel names.
+    finish -- a cancel, a request that fails with all-or-none, a request the org never answered, a
+    results file that cannot be written, or a model or held record that changed under it -- deletes
+    every record it inserted: the Ids the org answered this run's own requests with, never one the
+    panel names. For a request the org never answered, the records under its parents that were not
+    there before the run are searched for, and deleted only when no more are found than it sent.
 
     A run that completes leaves what an update leaves (#448): an adapted data set holding the
     loaded records and the new ones, and an adapted recipe beside the original, which is only read.
@@ -67,10 +71,21 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_BUSY_REFUSAL = 'Nothing w
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL = 'the results file the inserted Ids are written to could not be created in the tree\'s RunArtifacts folder, and nothing is inserted without it.';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDO_LINES = [
     'The Id of each record inserted is written to RunArtifacts/InsertAttempts in the tree folder as it lands.',
-    'If you cancel, or a request fails, every record this run inserted is deleted again. No other record is deleted.'
+    'If you cancel, or a request fails, every record this run inserted is deleted again.',
+    'If the org never answers a request, its records are looked for under that request\'s parents, created by you and not there before the run, and deleted only when no more are found than were sent.'
 ];
 
+// THE Ids A NOTIFICATION LISTS WHEN THE RESULTS FILE THAT SHOULD HOLD THEM COULD NOT BE WRITTEN
+const UNRECORDED_ID_LIST_LIMIT = 10;
+
 type InsertNewRecordsAction = Extract<RecipeCockpitAdapterPanelAction, { kind: 'insertUpdaterNewRecords' }>;
+// THE ONE REQUEST THE ORG DID NOT ANSWER WHOLE: HOW MANY OF ITS RECORDS HAVE NO KNOWN Id, AND THE PARENT OF EACH
+interface IUncertainRequest {
+    requestNumber: number;
+    uncertainRecordCount: number;
+    parentRecordIds: string[];
+}
+
 type HeldObjectNewRecords = NonNullable<ReturnType<NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterNewRecords>['byObjectApiName']['get']>>;
 
 export interface IRecipeCockpitNewRecordInsertPlan {
@@ -82,10 +97,12 @@ export interface IRecipeCockpitNewRecordInsertPlan {
     isAllOrNone: boolean;
     progressTitle: string;
     rollbackProgressTitle: string;
-    // FALSE ONCE THE PANEL, THE MODEL, THE ORG SELECTION OR THE HELD RECORDS ARE NO LONGER THE ONES CONFIRMED: NOTHING MORE IS SENT
+    // FALSE ONCE THE PANEL, THE MODEL OR THE HELD RECORDS ARE NO LONGER THE ONES CONFIRMED: NOTHING MORE IS SENT
     isStillCurrent: () => boolean;
-    // CALLED AFTER EVERY REQUEST AND AFTER THE ROLLBACK, WITH THE RESULTS AS THEY STAND
-    saveResults: (results: INewRecordInsertResults) => void;
+    // CALLED AFTER EVERY REQUEST AND AFTER THE ROLLBACK, WITH THE RESULTS AS THEY STAND; false WHEN THE FILE COULD NOT BE WRITTEN
+    saveResults: (results: INewRecordInsertResults) => boolean;
+    // THE USER THE RUN IS AUTHORIZED AS AND THE RECORDS OF THE OBJECT IT HAD CREATED UNDER THE RUN'S PARENTS BEFORE THE FIRST REQUEST; undefined WHEN THEY COULD NOT BE READ
+    recordsBeforeRun?: { createdByUserId: string; recordIds: ReadonlySet<string> };
 }
 
 export class RecipeCockpitAdapterNewRecordsInsert {
@@ -222,15 +239,19 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             return;
         }
 
+        /*
+            Between requests the org selection is not compared: the run holds it, so nothing can
+            change it, and a panel that reloads (hidden and shown again) clears it on the host
+            without any change of org. The run writes on its own connection, checked below.
+        */
         const isStillCurrent = () => hub.recipeCockpitPanel === cockpitPanel
                                     && hub.recipeCockpitPanelState === panelState
                                     && panelState.recipeDataMessage === clickedRecipeDataMessage
-                                    && panelState.dataOrgSelection === dataOrgSelection
                                     && RecipeCockpitAdapterState.heldUpdaterRecords === heldRecords
                                     && RecipeCockpitAdapterState.heldUpdaterNewRecords === heldNewRecords
                                     && heldNewRecords.byObjectApiName.get(objectApiName) === objectNewRecords;
 
-        if ( !isStillCurrent() ) {
+        if ( !isStillCurrent() || panelState.dataOrgSelection !== dataOrgSelection ) {
             refuse(`the run, the org selection or the generated records changed after ${orgLabel} was confirmed. Generate the records again.`);
             return;
         }
@@ -264,6 +285,8 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             return;
         }
 
+        const recordsBeforeRun = await this.readRecordsBeforeRun(connection, orgUsername, objectApiName, lookupFieldApiName, records.map(record => String(record[lookupFieldApiName])));
+
         let isResultsFileCurrent = true;
         const results = await this.sendInsertRequests(connection, {
             objectApiName: objectApiName,
@@ -275,7 +298,11 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             progressTitle: `Recipe Cockpit: inserting ${describeRecords(records.length, `new ${objectApiName}`)} into ${orgLabel}`,
             rollbackProgressTitle: `Recipe Cockpit: deleting the new ${objectApiName} records this run inserted into ${orgLabel}`,
             isStillCurrent: isStillCurrent,
-            saveResults: savedResults => { isResultsFileCurrent = RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, panelState.workspaceRoot, savedResults); }
+            saveResults: savedResults => {
+                isResultsFileCurrent = RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, panelState.workspaceRoot, savedResults);
+                return isResultsFileCurrent;
+            },
+            ...( recordsBeforeRun ? { recordsBeforeRun: recordsBeforeRun } : {} )
         }, {
             treeFolderName: tree.folderName,
             parentObjectApiName: parentObjectApiName,
@@ -372,7 +399,8 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             addedObjects: objectNewRecords.isOrgOnlyObject
                 ? [{
                     objectApiName: objectApiName,
-                    recordCount: objectNewRecords.records.length,
+                    // THE RECORDS THE ORG SAVED, SO THE RECIPE MAKES AS MANY AS THE ADAPTED DATA SET HOLDS
+                    recordCount: insertedRecords.length,
                     lookup: {
                         fieldApiName: lookupFieldApiName,
                         parentObjectApiName: parentObjectApiName,
@@ -421,7 +449,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             requests: []
         };
         const requests = RecipeCockpitNewRecordInsert.splitIntoRequests(records);
-        let uncertainRequest: { requestResult: INewRecordInsertRequestResult; parentRecordIds: string[] } | undefined;
+        let uncertainRequest: IUncertainRequest | undefined;
 
         await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
@@ -453,24 +481,36 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                         requestResult.failureMessage = 'The org\'s answer to this request could not be read.';
                     }
                 } catch (requestError) {
-                    requestResult.failureMessage = String(( requestError as Error )?.message ?? requestError);
+                    requestResult.failureMessage = RecipeCockpitNewRecordInsert.capErrorText(String(( requestError as Error )?.message ?? requestError));
                 }
 
-                // THE ORG MAY HOLD THIS REQUEST'S RECORDS, AND THE RUN CANNOT NAME THEM: IT STOPS HERE
-                if ( !recordResults ) {
+                requestResult.results = recordResults ?? [];
+                results.insertedRecordIds.push(...requestResult.results.flatMap(recordResult => recordResult.recordId === undefined ? [] : [recordResult.recordId]));
+                results.failedRecordCount += requestResult.results.filter(recordResult => !recordResult.isSuccess && !recordResult.isUncertain).length;
+
+                // THE ORG MAY HOLD RECORDS OF THIS REQUEST THAT THE RUN CANNOT NAME: IT STOPS HERE, KEEPING EVERY Id IT COULD READ
+                const uncertainRecordIndexes = recordResults
+                    ? recordResults.flatMap((recordResult, recordIndex) => recordResult.isUncertain ? [recordIndex] : [])
+                    : requestRecords.map((_record, recordIndex) => recordIndex);
+                if ( uncertainRecordIndexes.length > 0 ) {
                     requestResult.status = 'uncertain';
-                    uncertainRequest = { requestResult: requestResult, parentRecordIds: requestRecords.map(record => String(record[lookupFieldApiName])) };
+                    uncertainRequest = {
+                        requestNumber: requestResult.requestNumber,
+                        uncertainRecordCount: uncertainRecordIndexes.length,
+                        parentRecordIds: uncertainRecordIndexes.map(recordIndex => String(requestRecords[recordIndex][lookupFieldApiName]))
+                    };
                     results.outcome = 'stopped';
                     insertPlan.saveResults(results);
                     return;
                 }
 
-                requestResult.results = recordResults;
-                results.insertedRecordIds.push(...recordResults.flatMap(recordResult => recordResult.recordId === undefined ? [] : [recordResult.recordId]));
-                results.failedRecordCount += recordResults.filter(recordResult => !recordResult.isSuccess).length;
-                insertPlan.saveResults(results);
+                // A RECORD THE ORG SAVED THAT NO FILE HOLDS CANNOT BE FOUND AGAIN, SO NOTHING MORE IS SENT
+                if ( !insertPlan.saveResults(results) ) {
+                    results.outcome = 'unrecorded';
+                    return;
+                }
 
-                if ( isAllOrNone && recordResults.some(recordResult => !recordResult.isSuccess) ) {
+                if ( isAllOrNone && requestResult.results.some(recordResult => !recordResult.isSuccess) ) {
                     results.outcome = 'stopped';
                     return;
                 }
@@ -487,7 +527,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                 title: RecipeYamlScalar.escapeForNotification(insertPlan.rollbackProgressTitle),
                 cancellable: false
             }, async () => {
-                results.rollback = await this.rollBack(connection, insertPlan, results.insertedRecordIds, uncertainRequest, recorded.startedAt);
+                results.rollback = await this.rollBack(connection, insertPlan, results.insertedRecordIds, uncertainRequest);
                 const deletedRecordIds = new Set(results.rollback.deletedRecordIds);
                 // A RECORD THAT COULD NOT BE DELETED IS STILL IN THE ORG, SO ITS Id STAYS; ONE FOUND FOR THE UNANSWERED REQUEST AND NOT DELETED JOINS THEM
                 results.insertedRecordIds = [...new Set([...results.insertedRecordIds, ...results.rollback.failedRecords.map(failedRecord => failedRecord.recordId)])]
@@ -502,34 +542,97 @@ export class RecipeCockpitAdapterNewRecordsInsert {
     }
 
     /*
+        The records of the object under the run's parents that the user the run is authorized as had
+        already created, read before the first request: what a search for an unanswered request's
+        records leaves out. undefined when the user or any page cannot be read, or the list is cut
+        at the query cap -- then no record of an unanswered request is deleted.
+    */
+    private static async readRecordsBeforeRun(connection: Connection,
+                                              orgUsername: string,
+                                              objectApiName: string,
+                                              lookupFieldApiName: string,
+                                              parentRecordIds: readonly string[]): Promise<{ createdByUserId: string; recordIds: ReadonlySet<string> } | undefined> {
+
+        try {
+            const createdByUserId = await SalesforceOrgService.queryUserId(SalesforceOrgService.toQuerySource(connection), orgUsername);
+            const recordIds = await this.readOwnRecordIds(connection, objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId);
+            return recordIds ? { createdByUserId: createdByUserId, recordIds: new Set(recordIds) } : undefined;
+        } catch {
+            return undefined;
+        }
+
+    }
+
+    // THE Ids OF THE OBJECT'S RECORDS UNDER THE PARENTS GIVEN THAT THE USER CREATED, EVERY PAGE READ, OR undefined
+    private static async readOwnRecordIds(connection: Connection,
+                                          objectApiName: string,
+                                          lookupFieldApiName: string,
+                                          parentRecordIds: readonly string[],
+                                          createdByUserId: string): Promise<string[] | undefined> {
+
+        const queries = RecipeCockpitNewRecordInsert.buildParentRecordQueries(objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId);
+        if ( !queries ) {
+            return undefined;
+        }
+
+        const foundRecordIds: string[] = [];
+        for ( const query of queries ) {
+            const queryResult = await RecipeCockpitQuery.fetchQueryRecords({
+                query: async (soql: string) => await connection.query(soql),
+                queryMore: async (nextRecordsUrl: string) => await connection.queryMore(nextRecordsUrl)
+            }, query);
+            const pageRecordIds = queryResult.isTruncated || queryResult.isCancelled ? undefined : RecipeCockpitNewRecordInsert.readRecordIds(queryResult.records);
+            if ( !pageRecordIds ) {
+                return undefined;
+            }
+            foundRecordIds.push(...pageRecordIds);
+        }
+
+        return foundRecordIds;
+
+    }
+
+    /*
         Deletes every record this run inserted: the Ids the org answered its requests with, and, for
-        the one request it never answered, the records the search finds -- only when it finds no
-        more than that request sent, since anything more is not this run's alone. Each record is
-        deleted on its own, so one that cannot be does not keep the others.
+        the one request it never answered whole, the records under that request's parents that the
+        run's user created and that were not there before the run -- only when the search finds no
+        more than the request left unnamed, since anything more is not this run's alone. Each
+        record is deleted on its own, so one that cannot be does not keep the others.
     */
     private static async rollBack(connection: Connection,
                                   insertPlan: IRecipeCockpitNewRecordInsertPlan,
                                   insertedRecordIds: readonly string[],
-                                  uncertainRequest: { requestResult: INewRecordInsertRequestResult; parentRecordIds: string[] } | undefined,
-                                  runStartedAt: Date): Promise<INewRecordInsertRollback> {
+                                  uncertainRequest: IUncertainRequest | undefined): Promise<INewRecordInsertRollback> {
 
         const rollback: INewRecordInsertRollback = { deletedRecordIds: [], failedRecords: [] };
         const recordIdsToDelete = [...insertedRecordIds];
 
         if ( uncertainRequest ) {
 
-            const sentRecordCount = uncertainRequest.requestResult.recordCount;
-            const foundRecordIds = await this.findUncertainRequestRecordIds(connection, insertPlan, uncertainRequest.parentRecordIds, new Set(insertedRecordIds), runStartedAt);
-            rollback.uncertainRequest = { requestNumber: uncertainRequest.requestResult.requestNumber, sentRecordCount: sentRecordCount };
+            const { requestNumber, uncertainRecordCount, parentRecordIds } = uncertainRequest;
+            const recordsBeforeRun = insertPlan.recordsBeforeRun;
+            rollback.uncertainRequest = { requestNumber: requestNumber, uncertainRecordCount: uncertainRecordCount };
 
-            if ( !foundRecordIds ) {
+            let foundRecordIds: string[] | undefined;
+            try {
+                foundRecordIds = recordsBeforeRun
+                    ? await this.readOwnRecordIds(connection, insertPlan.objectApiName, insertPlan.lookupFieldApiName, parentRecordIds, recordsBeforeRun.createdByUserId)
+                    : undefined;
+            } catch {
+                foundRecordIds = undefined;
+            }
+            const newRecordIds = foundRecordIds && recordsBeforeRun ? RecipeCockpitNewRecordInsert.selectNewRecordIds(foundRecordIds, recordsBeforeRun.recordIds, new Set(insertedRecordIds)) : undefined;
+
+            if ( !recordsBeforeRun ) {
+                rollback.uncertainRequest.leftAloneReason = 'the records already under its parents could not be read before the run, so new ones cannot be told apart from them';
+            } else if ( !newRecordIds ) {
                 rollback.uncertainRequest.leftAloneReason = 'they could not be searched for in the org';
-            } else if ( foundRecordIds.length > sentRecordCount ) {
-                rollback.uncertainRequest.foundRecordCount = foundRecordIds.length;
-                rollback.uncertainRequest.leftAloneReason = `the search found ${foundRecordIds.length} records where the request sent ${sentRecordCount}, so they are not this run's alone`;
+            } else if ( newRecordIds.length > uncertainRecordCount ) {
+                rollback.uncertainRequest.foundRecordCount = newRecordIds.length;
+                rollback.uncertainRequest.leftAloneReason = `the search found ${newRecordIds.length} new records where the request left ${uncertainRecordCount} unnamed, so they are not this run's alone`;
             } else {
-                rollback.uncertainRequest.foundRecordCount = foundRecordIds.length;
-                recordIdsToDelete.push(...foundRecordIds);
+                rollback.uncertainRequest.foundRecordCount = newRecordIds.length;
+                recordIdsToDelete.push(...newRecordIds);
             }
 
         }
@@ -554,31 +657,6 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         }
 
         return rollback;
-
-    }
-
-    // undefined WHEN THE USER, A QUERY OR AN ANSWER CANNOT BE READ: THEN NOTHING OF THAT REQUEST IS DELETED
-    private static async findUncertainRequestRecordIds(connection: Connection,
-                                                       insertPlan: IRecipeCockpitNewRecordInsertPlan,
-                                                       parentRecordIds: readonly string[],
-                                                       knownRecordIds: ReadonlySet<string>,
-                                                       runStartedAt: Date): Promise<string[] | undefined> {
-
-        try {
-            const querySource = SalesforceOrgService.toQuerySource(connection);
-            const createdByUserId = await SalesforceOrgService.queryUserId(querySource, insertPlan.orgUsername);
-            const queries = RecipeCockpitNewRecordInsert.buildUncertainRequestQueries(insertPlan.objectApiName, insertPlan.lookupFieldApiName, parentRecordIds, createdByUserId, runStartedAt);
-            if ( !queries ) {
-                return undefined;
-            }
-            const queryAnswers: unknown[] = [];
-            for ( const query of queries ) {
-                queryAnswers.push(await querySource.query(query));
-            }
-            return RecipeCockpitNewRecordInsert.readUncertainRequestRecordIds(queryAnswers, knownRecordIds);
-        } catch {
-            return undefined;
-        }
 
     }
 
@@ -613,14 +691,18 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         } else if ( results.outcome === 'cancelled' ) {
             notificationText = `The insert of new ${objectApiName} records into ${orgLabel} was cancelled.`;
         } else if ( results.outcome === 'interrupted' ) {
-            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped: the run on screen, the org selection or the generated records changed while it ran.`;
+            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped: the run on screen or the generated records changed while it ran.`;
+        } else if ( results.outcome === 'unrecorded' ) {
+            severity = 'error';
+            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped: its results file could not be written, and nothing is inserted that it cannot record.`;
         } else if ( uncertainRequest ) {
             severity = 'error';
-            const failureMessage = results.requests.find(requestResult => requestResult.status === 'uncertain')?.failureMessage;
-            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped: the org gave no readable answer to request ${uncertainRequest.requestNumber}${failureMessage ? ` -- ${failureMessage}` : '.'}`;
+            // THE ORG'S OR THE CONNECTION'S OWN TEXT STAYS IN THE FILE: IT IS UNTRUSTED, AND CAN BE LONG
+            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped: the org gave no readable answer for ${describeRecords(uncertainRequest.uncertainRecordCount)} of request ${uncertainRequest.requestNumber}. The error is in ${resultsFileName}.`;
         } else {
             severity = 'error';
-            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped at a request that failed, and all-or-none was chosen: ${describeRecords(results.failedRecordCount)} failed.`;
+            const ownFailureCount = results.requests.flatMap(requestResult => requestResult.results).filter(recordResult => RecipeCockpitNewRecordInsert.isOwnFailure(recordResult)).length;
+            notificationText = `The insert of new ${objectApiName} records into ${orgLabel} stopped at a request the org refused, and all-or-none was chosen: ${describeRecords(ownFailureCount)} had errors of ${ownFailureCount === 1 ? 'its' : 'their'} own, and the rest of that request ${results.failedRecordCount - ownFailureCount === 1 ? 'was' : 'were'} rolled back with ${ownFailureCount === 1 ? 'it' : 'them'}.`;
         }
 
         if ( rollback ) {
@@ -633,15 +715,26 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                 notificationText += ` ${describeRecords(deletedRecordCount)} it had inserted ${wasOrWere(deletedRecordCount)} deleted again, and ${describeRecords(failedDeleteCount)} could not be: ${failedDeleteCount === 1 ? 'its Id is' : 'their Ids are'} in ${resultsFileName}.`;
             } else if ( deletedRecordCount > 0 ) {
                 notificationText += ` The ${describeRecords(deletedRecordCount)} it had inserted ${wasOrWere(deletedRecordCount)} deleted again, so the org holds none of them.`;
-            } else {
+            } else if ( !uncertainRequest ) {
                 notificationText += ' Nothing had been inserted.';
             }
 
             if ( uncertainRequest?.leftAloneReason ) {
                 severity = 'error';
-                notificationText += ` The ${describeRecords(uncertainRequest.sentRecordCount)} of the unanswered request ${wasOrWere(uncertainRequest.sentRecordCount)} not deleted, because ${uncertainRequest.leftAloneReason}: check ${objectApiName} in the org.`;
+                notificationText += ` The ${describeRecords(uncertainRequest.uncertainRecordCount)} of the unanswered request ${wasOrWere(uncertainRequest.uncertainRecordCount)} not deleted, because ${uncertainRequest.leftAloneReason}: check ${objectApiName} in the org.`;
+            } else if ( uncertainRequest && ( uncertainRequest.foundRecordCount ?? 0 ) < uncertainRequest.uncertainRecordCount ) {
+                // FEWER FOUND THAN UNNAMED: THE REST WERE NOT SAVED, OR WERE SAVED IN A WAY THE SEARCH DOES NOT SEE, SO THE RUN CANNOT CONFIRM
+                severity = 'error';
+                notificationText += ` The search under the unanswered request's parents found ${uncertainRequest.foundRecordCount ?? 0} new ${uncertainRequest.foundRecordCount === 1 ? 'record' : 'records'} of the ${uncertainRequest.uncertainRecordCount} it left unnamed, so the rest could not be confirmed: check ${objectApiName} in the org.`;
             }
 
+        }
+
+        // NO FILE HOLDS THE Ids THE ORG STILL HAS, SO THE NOTIFICATION NAMES THEM
+        if ( !resultsFilePath && insertedRecordCount > 0 ) {
+            const listedRecordIds = results.insertedRecordIds.slice(0, UNRECORDED_ID_LIST_LIMIT).join(', ');
+            notificationText += ` The org still holds ${describeRecords(insertedRecordCount)} this run inserted: ${listedRecordIds}${insertedRecordCount > UNRECORDED_ID_LIST_LIMIT ? ` and ${insertedRecordCount - UNRECORDED_ID_LIST_LIMIT} more` : ''}.`;
+            severity = 'error';
         }
 
         if ( !runArtifactsLocation || !RecipeCockpitRunArtifacts.isGitIgnored(runArtifactsLocation) ) {

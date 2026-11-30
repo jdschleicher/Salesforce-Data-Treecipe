@@ -159,14 +159,48 @@ describe('RecipeCockpitNewRecordInsert, the rules of the Treecipe Adapter\'s ins
 
         it.each([
             ['is not a list', { success: true }],
-            ['is a list of another length', [{ id: recordId('003', 1), success: true, errors: [] }]],
-            ['holds an entry that is not an object', [{ id: recordId('003', 1), success: true }, 'saved']],
-            ['says success with no Id', [{ id: recordId('003', 1), success: true }, { success: true }]],
-            ['says success with something that is not a Salesforce Id', [{ id: recordId('003', 1), success: true }, { id: '003\' OR Name != \'', success: true }]],
-            ['says neither success nor failure', [{ id: recordId('003', 1), success: true }, { id: recordId('003', 2) }]]
-        ])('cannot read an answer that %s, so the whole request is uncertain', (_caseName, saveResults) => {
+            ['is a list of another length', [{ id: recordId('003', 1), success: true, errors: [] }]]
+        ])('cannot read an answer that %s, so no record of the request can be named', (_caseName, saveResults) => {
 
             expect(RecipeCockpitNewRecordInsert.readRequestResults(referenceIds, saveResults)).toBeUndefined();
+
+        });
+
+        it.each([
+            ['is not an object', 'saved'],
+            ['says success with no Id', { success: true }],
+            ['says success with something that is not a Salesforce Id', { id: '003\' OR Name != \'', success: true }],
+            ['says neither success nor failure', { id: recordId('003', 2) }]
+        ])('keeps every readable entry and marks one that %s uncertain, since the org may hold it', (_caseName, unreadableEntry) => {
+
+            expect(RecipeCockpitNewRecordInsert.readRequestResults(referenceIds, [{ id: recordId('003', 1), success: true }, unreadableEntry])).toEqual([
+                { referenceId: 'first', isSuccess: true, recordId: recordId('003', 1), errors: [] },
+                { referenceId: 'second', isSuccess: false, errors: [{ statusCode: 'UNREADABLE_RESULT', message: 'The org returned no readable result for this record.', fields: [] }], isUncertain: true }
+            ]);
+
+        });
+
+        it('caps what it keeps of an error: ten errors a record, twenty fields an error, a thousand characters a text', () => {
+
+            const [result] = RecipeCockpitNewRecordInsert.readRequestResults(['first'], [{
+                success: false,
+                errors: Array.from({ length: 12 }, () => ({ statusCode: 'FIELD_CUSTOM_VALIDATION_EXCEPTION', message: 'x'.repeat(5000), fields: Array.from({ length: 30 }, (_value, fieldIndex) => `Field_${fieldIndex}__c`) }))
+            }])!;
+
+            expect(result.errors).toHaveLength(10);
+            expect(result.errors[0].message).toBe(`${'x'.repeat(1000)}…`);
+            expect(result.errors[0].fields).toHaveLength(20);
+
+        });
+
+        it('tells a record\'s own failure from one all-or-none rolled back with it, and from an uncertain one', () => {
+
+            const failure = (statusCodes: string[], isUncertain = false) => ({ referenceId: 'r', isSuccess: false, errors: statusCodes.map(statusCode => ({ statusCode: statusCode, message: '', fields: [] })), ...( isUncertain ? { isUncertain: true as const } : {} ) });
+
+            expect(RecipeCockpitNewRecordInsert.isOwnFailure(failure(['REQUIRED_FIELD_MISSING']))).toBe(true);
+            expect(RecipeCockpitNewRecordInsert.isOwnFailure(failure(['ALL_OR_NONE_OPERATION_ROLLED_BACK']))).toBe(false);
+            expect(RecipeCockpitNewRecordInsert.isOwnFailure(failure(['UNREADABLE_RESULT'], true))).toBe(false);
+            expect(RecipeCockpitNewRecordInsert.isOwnFailure({ referenceId: 'r', isSuccess: true, recordId: recordId('003', 1), errors: [] })).toBe(false);
 
         });
 
@@ -210,12 +244,11 @@ describe('RecipeCockpitNewRecordInsert, the rules of the Treecipe Adapter\'s ins
     describe('the search for the records of a request the org never answered', () => {
 
         const userId = recordId('005', 1);
-        const runStartedAt = new Date('2026-11-29T10:15:30.750Z');
 
-        it('asks for the object\'s records under the request\'s parents, created by the run\'s user at or after its start', () => {
+        it('asks for the object\'s records under the parents given that the run\'s user created, with no time bound, each parent once', () => {
 
-            expect(RecipeCockpitNewRecordInsert.buildUncertainRequestQueries('Contact', 'AccountId', [recordId('001', 0), recordId('001', 0), recordId('001', 1)], userId, runStartedAt)).toEqual([
-                `SELECT Id FROM Contact WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}') AND CreatedById = '${userId}' AND CreatedDate >= 2026-11-29T10:15:30Z`
+            expect(RecipeCockpitNewRecordInsert.buildParentRecordQueries('Contact', 'AccountId', [recordId('001', 0), recordId('001', 0), recordId('001', 1)], userId)).toEqual([
+                `SELECT Id FROM Contact WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}') AND CreatedById = '${userId}'`
             ]);
 
         });
@@ -223,7 +256,7 @@ describe('RecipeCockpitNewRecordInsert, the rules of the Treecipe Adapter\'s ins
         it('names at most 100 parents in one query', () => {
 
             const parentRecordIds = Array.from({ length: 150 }, (_value, parentIndex) => recordId('001', parentIndex));
-            const queries = RecipeCockpitNewRecordInsert.buildUncertainRequestQueries('Contact', 'AccountId', parentRecordIds, userId, runStartedAt)!;
+            const queries = RecipeCockpitNewRecordInsert.buildParentRecordQueries('Contact', 'AccountId', parentRecordIds, userId)!;
 
             expect(queries).toHaveLength(2);
             expect(queries[0]).toContain(`'${recordId('001', 99)}')`);
@@ -239,29 +272,24 @@ describe('RecipeCockpitNewRecordInsert, the rules of the Treecipe Adapter\'s ins
             ['no parent at all', ['Contact', 'AccountId', [], userId]]
         ] as Array<[string, [string, string, string[], string]]>)('builds no query for %s', (_caseName, [objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId]) => {
 
-            expect(RecipeCockpitNewRecordInsert.buildUncertainRequestQueries(objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId, runStartedAt)).toBeUndefined();
+            expect(RecipeCockpitNewRecordInsert.buildParentRecordQueries(objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId)).toBeUndefined();
 
         });
 
-        it('reads the Ids found, once each, leaving out the ones the run already knows it inserted', () => {
+        it('reads each record\'s Id once, and nothing from a list with a record that has no Salesforce Id', () => {
 
-            const found = RecipeCockpitNewRecordInsert.readUncertainRequestRecordIds([
-                { done: true, records: [{ Id: recordId('003', 1) }, { Id: recordId('003', 2) }] },
-                { done: true, records: [{ Id: recordId('003', 2) }, { Id: recordId('003', 3) }] }
-            ], new Set([recordId('003', 1)]));
-
-            expect(found).toEqual([recordId('003', 2), recordId('003', 3)]);
+            expect(RecipeCockpitNewRecordInsert.readRecordIds([{ Id: recordId('003', 1) }, { Id: recordId('003', 2) }, { Id: recordId('003', 1) }])).toEqual([recordId('003', 1), recordId('003', 2)]);
+            expect(RecipeCockpitNewRecordInsert.readRecordIds([{ Id: recordId('003', 1) }, { Id: 'not-an-id' }])).toBeUndefined();
+            expect(RecipeCockpitNewRecordInsert.readRecordIds(['none'])).toBeUndefined();
 
         });
 
-        it.each([
-            ['an answer the org cut short', [{ done: false, records: [{ Id: recordId('003', 1) }] }]],
-            ['an answer with no record list', [{ done: true }]],
-            ['a record with no Salesforce Id', [{ done: true, records: [{ Id: 'not-an-id' }] }]],
-            ['an answer that is not an object', ['none']]
-        ])('reads nothing from %s, so nothing is deleted for it', (_caseName, queryAnswers) => {
+        it('keeps only the records that were not there before the run and that no answer of the run already named', () => {
 
-            expect(RecipeCockpitNewRecordInsert.readUncertainRequestRecordIds(queryAnswers, new Set())).toBeUndefined();
+            const recordIdsBeforeRun = new Set([recordId('003', 1)]);
+            const knownRecordIds = new Set([recordId('003', 2)]);
+
+            expect(RecipeCockpitNewRecordInsert.selectNewRecordIds([recordId('003', 1), recordId('003', 2), recordId('003', 3)], recordIdsBeforeRun, knownRecordIds)).toEqual([recordId('003', 3)]);
 
         });
 
@@ -346,6 +374,25 @@ describe('RecipeCockpitNewRecordInsert, the rules of the Treecipe Adapter\'s ins
             fs.rmSync(resultsFilePath);
 
             expect(RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, workspaceRoot, buildResults())).toBe(false);
+
+        });
+
+        it('is not written again through a second name given to the file', () => {
+
+            const resultsFilePath = RecipeCockpitNewRecordInsert.createResultsFile(resolveLocation(), buildResults(), new Date())!;
+            fs.linkSync(resultsFilePath, path.join(temporaryRoot, 'second-name.json'));
+
+            expect(RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, workspaceRoot, buildResults({ insertedRecordIds: [recordId('003', 1)] }))).toBe(false);
+            expect(JSON.parse(fs.readFileSync(resultsFilePath, 'utf8')).insertedRecordIds).toEqual([]);
+
+        });
+
+        it('is written again with the Ids as they land, shorter than before without a trace of the longer text', () => {
+
+            const resultsFilePath = RecipeCockpitNewRecordInsert.createResultsFile(resolveLocation(), buildResults({ insertedRecordIds: [recordId('003', 1), recordId('003', 2)] }), new Date())!;
+
+            expect(RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, workspaceRoot, buildResults())).toBe(true);
+            expect(JSON.parse(fs.readFileSync(resultsFilePath, 'utf8')).insertedRecordIds).toEqual([]);
 
         });
 

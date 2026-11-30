@@ -430,7 +430,7 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 const notification = journey.notifications.slice(-1)[0];
                 expectEqual({ kind: notification?.kind, text: notification?.text, buttons: notification?.buttons }, {
                     kind: 'error',
-                    text: 'The insert of new Contact records into qa · qa@example.com.qa stopped at a request that failed, and all-or-none was chosen: 200 records failed. The 200 records it had inserted were deleted again, so the org holds none of them.',
+                    text: 'The insert of new Contact records into qa · qa@example.com.qa stopped at a request the org refused, and all-or-none was chosen: 1 record had errors of its own, and the rest of that request were rolled back with it. The 200 records it had inserted were deleted again, so the org holds none of them.',
                     buttons: ['View errors']
                 }, 'The notification');
                 const screen = journey.screen();
