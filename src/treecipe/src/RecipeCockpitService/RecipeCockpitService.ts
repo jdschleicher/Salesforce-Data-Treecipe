@@ -1918,7 +1918,7 @@ export class RecipeCockpitService {
 
     /*
         Whether a prompt or the Treecipe Adapter holds the org selection: the Adapter's load (#416), a
-        query (#439), a retrieve or a confirmation's "Change org…" (#480) asking for an org, or an update (#418) or a restore (#419) writing to the org selected. Every route that would change the selection, or
+        query (#439), a retrieve or a confirmation's "Change org…" (#480) asking for an org, or an update (#418), a restore (#419) or an insert of new records (#725) writing to the org selected. Every route that would change the selection, or
         write to it, refuses while it does.
     */
     static isSelectionHeldByPromptOrUpdater(panelState: IRecipeCockpitPanelState): boolean {
@@ -1926,7 +1926,7 @@ export class RecipeCockpitService {
             || panelState.isQueryOrgPromptOpen === true
             || panelState.isOrgPromptOpen === true
             || ( panelState.updaterLoadStateMessage?.isRunning === true
-                    && ( panelState.updaterLoadStateMessage.runKind === 'update' || panelState.updaterLoadStateMessage.runKind === 'restore' ) );
+                    && ( panelState.updaterLoadStateMessage.runKind === 'update' || panelState.updaterLoadStateMessage.runKind === 'restore' || panelState.updaterLoadStateMessage.runKind === 'insertNew' ) );
     }
 
     /*
@@ -1953,6 +1953,9 @@ export class RecipeCockpitService {
         }
         if ( panelState.updaterLoadStateMessage?.isRunning === true && panelState.updaterLoadStateMessage.runKind === 'restore' ) {
             return 'A Treecipe Adapter restore is using the selected org';
+        }
+        if ( panelState.updaterLoadStateMessage?.isRunning === true && panelState.updaterLoadStateMessage.runKind === 'insertNew' ) {
+            return 'A Treecipe Adapter insert of new records is using the selected org';
         }
         if ( this.isSelectionHeldByPromptOrUpdater(panelState) ) {
             return 'A Treecipe Adapter update is using the selected org';

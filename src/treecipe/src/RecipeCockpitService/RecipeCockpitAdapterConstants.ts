@@ -80,6 +80,11 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL = 'Generate recor
 // A LOOKUP ON A NEW RECORD IS NEVER TYPED OR GENERATED: THE ONE TO THE LOADED RECORD ABOVE IS THAT RECORD'S Id
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON = 'a lookup: the one to the loaded record above is set to that record\'s Id, and any other is left empty';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL = 'Generating…';
+// THE INSERT OF THE RECORDS PREVIEWED (#725): ONLY THOSE, INTO THE SANDBOX THEY WERE GENERATED UNDER
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL = 'Insert records';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL = 'Inserting…';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE = 'Insert the records previewed below under the loaded records, in the sandbox or scratch org they were loaded from. You are asked to confirm first.';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON = 'Generate records first: only the records previewed here are inserted.';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = 'A preview only: nothing is written to the org or the recipe file.';
 // A FIELD THE LAST LOAD LEFT OUT OF ITS QUERY (#720) CANNOT BE FILLED ON A NEW RECORD EITHER: THE ORG DOES NOT HAVE IT, OR DOES NOT LET THIS USER SEE IT
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = 'the last load did not read it: the org does not have it, or does not let this user read it';

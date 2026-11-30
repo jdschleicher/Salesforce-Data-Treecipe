@@ -284,10 +284,10 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'updaterLoadState') {
         runLocks.updaterLoadRunningTreeKey = hostMessage.isRunning ? String(hostMessage.treeKey) : null;
-        runLocks.updaterRunKind = hostMessage.isRunning ? ( ['generate', 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew'].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : 'load' ) : '';
+        runLocks.updaterRunKind = hostMessage.isRunning ? ( ['generate', 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew'].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : 'load' ) : '';
         const updaterRunKind = runLocks.updaterRunKind;
         if (updaterRunKind !== 'prepareChild') { runLocks.adapterChildPreparingKey = ''; }
-        runLocks.updaterNewRecordsObjectApiName = updaterRunKind === 'generateNew' && typeof hostMessage.objectApiName === 'string' ? hostMessage.objectApiName : '';
+        runLocks.updaterNewRecordsObjectApiName = (updaterRunKind === 'generateNew' || updaterRunKind === 'insertNew') && typeof hostMessage.objectApiName === 'string' ? hostMessage.objectApiName : '';
         if (updaterRunKind !== 'restore') { runLocks.updaterRestoringSnapshotName = ''; }
         // THE HOST LETS THE LAST LOAD GO WHEN THE NEXT STARTS, AND ITS MARKS AND CHANGES WITH IT
         if (hostMessage.isRunning) {

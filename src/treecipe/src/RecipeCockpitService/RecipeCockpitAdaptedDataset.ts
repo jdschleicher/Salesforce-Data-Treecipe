@@ -10,7 +10,7 @@ import {
 } from '../DatasetSourceService/DatasetSourceService';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
-import { IAdaptedRecipeField, RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
+import { IAdaptedRecipeAddedObject, IAdaptedRecipeField, RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 
 // "<recipe>-adapted-20261025-143005.yml", WITH THE DATA SET'S "-<n>": A SIDE FILE, NEVER A TREE'S RECIPE (#448)
 const ADAPTED_RECIPE_FILE_NAME_PATTERN = /-adapted-\d{8}-\d{6}(?:-(?:[2-9]|[1-9]\d+))?\.ya?ml$/i;
@@ -44,6 +44,8 @@ export interface IAdaptedRunRequest {
     date: Date;
     objects: IAdaptedObjectRecords[];
     adaptedFields: IAdaptedRecipeField[];
+    // AN OBJECT THE RUN INSERTED RECORDS OF THAT THE RECIPE DOES NOT HAVE (#725): ITS BLOCK IS ADDED TO THE ADAPTED RECIPE
+    addedObjects?: IAdaptedRecipeAddedObject[];
     adaptation: Omit<IDatasetSourceAdaptation, 'adaptedRecipeFileName'>;
     orgLabel: string;
 }
@@ -183,7 +185,7 @@ export class RecipeCockpitAdaptedDataset {
             this.writeNewFile(path.join(baseArtifactsFolderPath, `originalRecipe-${path.basename(recipeFilePath)}`), recipeText);
 
             const adaptedComment = RecipeCockpitRecipeWriter.buildAdaptedComment(request.date.toISOString().slice(0, 10), request.orgLabel);
-            const adaptedRecipe = RecipeCockpitRecipeWriter.buildAdaptedRecipe(recipeText, request.adaptedFields, adaptedComment);
+            const adaptedRecipe = RecipeCockpitRecipeWriter.buildAdaptedRecipe(recipeText, request.adaptedFields, adaptedComment, request.addedObjects);
 
             if ( 'refusal' in adaptedRecipe ) {
                 recipeRefusal = adaptedRecipe.refusal.message;

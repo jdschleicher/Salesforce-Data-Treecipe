@@ -583,6 +583,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL = "Generate records";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON = "a lookup: the one to the loaded record above is set to that record's Id, and any other is left empty";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL = "Generating…";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL = "Insert records";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL = "Inserting…";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE = "Insert the records previewed below under the loaded records, in the sandbox or scratch org they were loaded from. You are asked to confirm first.";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON = "Generate records first: only the records previewed here are inserted.";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = "A preview only: nothing is written to the org or the recipe file.";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = "the last load did not read it: the org does not have it, or does not let this user read it";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = "Load records first: new records are added under the records a load read.";
@@ -1185,10 +1189,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     metadataDeployRunningKey: null,
     // THE QUERY TAB'S RUN (#367)
     isTreeQueryRunning: false,
-    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew'
+    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
     updaterLoadRunningTreeKey: null,
     updaterRunKind: "",
-    // THE OBJECT WHOSE "Generate records" (#722) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…"
+    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
     updaterNewRecordsObjectApiName: "",
     // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
     adapterChildPreparingKey: "",
@@ -5976,7 +5980,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: ✎ at the start of a row marks it to update, a marked row's 🎲 makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's 🎲 does it for every marked row), ⌨ opens the cell to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a second tab, Generate new records: tick its fields, give one a value for this run with the pencil if you want, set how many to create per loaded record of the object above it, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview only; nothing is written to the org or the recipe, and a new load lets them go. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from its Add to data set button. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: ✎ at the start of a row marks it to update, a marked row's 🎲 makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's 🎲 does it for every marked row), ⌨ opens the cell to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a second tab, Generate new records: tick its fields, give one a value for this run with the pencil if you want, set how many to create per loaded record of the object above it, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from its Add to data set button. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
       ]
     },
     {
@@ -12535,7 +12539,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const generateElement = createButton("primary", "updaterNewRecordsGenerate", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL, "compact");
     const reasonElement = createElement("span", "updaterNewRecordsReason muted");
     const actionRowElement = createElement("div", "updaterNewRecordsAction");
+    const insertElement = createButton("secondary", "updaterNewRecordsInsert", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL, "compact");
     actionRowElement.appendChild(generateElement);
+    actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement("div", "updaterNewRecordsPreview hidden");
     [headingElement, countRowElement, fieldsElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
@@ -12557,6 +12563,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       countLabelElement,
       refusalElement,
       generateElement,
+      insertElement,
       reasonElement,
       previewElement,
       previewPageIndex: 0,
@@ -12565,6 +12572,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     };
     generateElement.addEventListener("click", function() {
       requestNewRecords(treeState, newRecordsState);
+    });
+    insertElement.addEventListener("click", function() {
+      requestNewRecordsInsert(treeState, newRecordsState);
     });
     countInputElement.addEventListener("keydown", function(event) {
       if (event.key === "Enter") {
@@ -12592,13 +12602,24 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     return "";
   }
+  function findNewRecordsInsertReason(treeState, newRecordsState) {
+    const generateReason = findNewRecordsReason(treeState, newRecordsState);
+    if (generateReason !== "") {
+      return generateReason;
+    }
+    const previewMessage = hasOwnKey(treeState.updaterNewRecordsMessages, newRecordsState.objectApiName) ? treeState.updaterNewRecordsMessages[newRecordsState.objectApiName] : null;
+    return previewMessage && Number(previewMessage.recordCount) > 0 ? "" : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
+  }
   function drawNewRecordsControls(treeState, newRecordsState) {
     const objectApiName = newRecordsState.objectApiName;
     const newRecordsParent = newRecordsState.readParent();
     const parentName = newRecordsParent ? newRecordsParent.parentObjectApiName : "parent";
     const countLabel = objectApiName + " records per loaded " + parentName + " record";
     const reason = findNewRecordsReason(treeState, newRecordsState);
-    const isGenerating = runLocks.updaterRunKind === "generateNew" && runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
+    const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
+    const isGenerating = runLocks.updaterRunKind === "generateNew" && isThisObjectRunning;
+    const isInserting = runLocks.updaterRunKind === "insertNew" && isThisObjectRunning;
+    const insertReason = findNewRecordsInsertReason(treeState, newRecordsState);
     newRecordsState.headingElement.textContent = newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute("aria-label", countLabel);
@@ -12606,7 +12627,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     newRecordsState.generateElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL + " of " + objectApiName);
     newRecordsState.generateElement.disabled = reason !== "";
     newRecordsState.generateElement.setAttribute("title", reason);
-    newRecordsState.reasonElement.textContent = isGenerating ? "" : reason;
+    newRecordsState.reasonElement.textContent = isGenerating || isInserting ? "" : reason;
+    newRecordsState.insertElement.textContent = isInserting ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+    newRecordsState.insertElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL + " of " + objectApiName);
+    newRecordsState.insertElement.disabled = insertReason !== "";
+    newRecordsState.insertElement.setAttribute("title", insertReason || RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE);
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
     newRecordsState.fieldStates.forEach(function(fieldState, fieldIndex) {
       const lockReason = unreadFieldApiNames.indexOf(fieldState.field.fieldApiName) !== -1 ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON : newRecordsState.baseLockReasons[fieldIndex];
@@ -12658,6 +12683,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     vscodeApi13.postMessage({ command: "generateUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, countPerParent, fields });
+  }
+  function requestNewRecordsInsert(treeState, newRecordsState) {
+    if (renderedSequence === null || findNewRecordsInsertReason(treeState, newRecordsState) !== "") {
+      return;
+    }
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "insertNew";
+    runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
+    drawUpdaterLoadButtons();
+    vscodeApi13.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -12716,6 +12751,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     newRecordsState.pagerElements = null;
     if (!previewMessage) {
       setShown(previewElement, false);
+      return;
+    }
+    const insertedRecordCount = Number(previewMessage.insertedRecordCount) || 0;
+    if (insertedRecordCount > 0) {
+      previewElement.appendChild(createElement(
+        "div",
+        "updaterNewRecordsSummary updaterNewRecordsInserted muted",
+        pluralize(insertedRecordCount, "new " + objectApiName + " record was", "new " + objectApiName + " records were") + " inserted into the org. Load records again to see them."
+      ));
+      setShown(previewElement, true);
+      drawNewRecordsControls(treeState, newRecordsState);
       return;
     }
     const columns = Array.isArray(previewMessage.columns) ? previewMessage.columns.map(String) : [];
@@ -13844,12 +13890,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "updaterLoadState") {
       runLocks.updaterLoadRunningTreeKey = hostMessage.isRunning ? String(hostMessage.treeKey) : null;
-      runLocks.updaterRunKind = hostMessage.isRunning ? ["generate", "update", "restore", "retrieve", "apply", "prepareChild", "generateNew"].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : "load" : "";
+      runLocks.updaterRunKind = hostMessage.isRunning ? ["generate", "update", "restore", "retrieve", "apply", "prepareChild", "generateNew", "insertNew"].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : "load" : "";
       const updaterRunKind = runLocks.updaterRunKind;
       if (updaterRunKind !== "prepareChild") {
         runLocks.adapterChildPreparingKey = "";
       }
-      runLocks.updaterNewRecordsObjectApiName = updaterRunKind === "generateNew" && typeof hostMessage.objectApiName === "string" ? hostMessage.objectApiName : "";
+      runLocks.updaterNewRecordsObjectApiName = (updaterRunKind === "generateNew" || updaterRunKind === "insertNew") && typeof hostMessage.objectApiName === "string" ? hostMessage.objectApiName : "";
       if (updaterRunKind !== "restore") {
         runLocks.updaterRestoringSnapshotName = "";
       }

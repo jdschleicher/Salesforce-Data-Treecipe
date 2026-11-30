@@ -854,7 +854,31 @@ export class RecipeCockpitAdapterRecords {
 
         this.showUpdaterUpdateNotification(sendResult, treeTitle, orgLabel, path.basename(attemptFiles.snapshotFilePath), isResultsWritten ? attemptFiles.resultsFilePath : undefined, panelState.workspaceRoot, 'update', adaptedRun, runArtifactsLocation);
 
-        // IN PLACE (#226), ONLY ON THE PANEL AND MODEL THE UPDATE WAS CLICKED ON; THE NEXT RELOAD LISTS IT EITHER WAY
+        this.postAdaptedDataset(hub, cockpitPanel, panelState, clickedRecipeDataMessage, adaptedRun);
+
+        return sendResult.isAnyRequestSent;
+
+    }
+
+    // THE CARD'S ONE RECIPE AND ITS BACKEND, WHICH AN ADAPTED RUN (#448, #725) IS WRITTEN FROM; A CARD WITH NEITHER GETS NO COPY, AND THE NOTIFICATION SAYS SO
+    static resolveAdaptedRunRecipe(panelState: IRecipeCockpitPanelState, treeKey: string): { recipeFilePath: string; generatedRecipesFolderPath: string; fakerService: 'faker-js' | 'snowfakery' } | { refusal: string } {
+
+        const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey);
+        const generatedRecipesFolderPath = path.join(panelState.workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath());
+        const fakerService = recipeFilePath ? VSCodeWorkspaceService.readRecipeFakerService(generatedRecipesFolderPath, recipeFilePath) : undefined;
+
+        return recipeFilePath && fakerService
+            ? { recipeFilePath: recipeFilePath, generatedRecipesFolderPath: generatedRecipesFolderPath, fakerService: fakerService }
+            : { refusal: 'this card has no single recipe file whose backend can be told.' };
+
+    }
+
+    // AN ADAPTED DATA SET IS LISTED IN PLACE (#226), ONLY ON THE PANEL AND MODEL ITS RUN WAS CLICKED ON; THE NEXT RELOAD LISTS IT EITHER WAY
+    static postAdaptedDataset(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
+                              panelState: IRecipeCockpitPanelState,
+                              clickedRecipeDataMessage: NonNullable<IRecipeCockpitPanelState['recipeDataMessage']>,
+                              adaptedRun: RecipeCockpitAdaptedRunWrite | undefined) {
+
         if ( adaptedRun && 'datasetFolderPath' in adaptedRun
                 && hub.recipeCockpitPanel === cockpitPanel
                 && hub.recipeCockpitPanelState === panelState
@@ -862,7 +886,41 @@ export class RecipeCockpitAdapterRecords {
             RecipeCockpitDatasetsHost.postAddedDataset(hub, cockpitPanel, panelState, clickedRecipeDataMessage, adaptedRun.datasetFolderPath);
         }
 
-        return sendResult.isAnyRequestSent;
+    }
+
+    /*
+        What an adapted run adds to its run's ONE notification (#448, #725): the data set and the
+        recipe by name, or why one was not written, the adapted recipe's path for its button, and
+        the "Open data set" action. isWarning says a copy could not be written.
+    */
+    static describeAdaptedRun(adaptedRun: RecipeCockpitAdaptedRunWrite | undefined, workspaceRoot: string): { text: string; isWarning: boolean; adaptedRecipeFilePath?: string; otherActions: INotificationCommandAction[] } {
+
+        if ( !adaptedRun ) {
+            return { text: '', isWarning: false, otherActions: [] };
+        }
+        if ( 'refusal' in adaptedRun ) {
+            return { text: ` No adapted data set was written: ${adaptedRun.refusal}`, isWarning: true, otherActions: [] };
+        }
+
+        const datasetFolderPath = adaptedRun.datasetFolderPath;
+        const adaptedRecipeFilePath = adaptedRun.adaptedRecipeFilePath;
+
+        return {
+            text: ` The adapted data set is ${path.basename(datasetFolderPath)}${adaptedRecipeFilePath ? `, and the adapted recipe ${path.basename(adaptedRecipeFilePath)}` : ''}.`
+                    + ( adaptedRun.recipeRefusal ? ` No adapted recipe was written: ${adaptedRun.recipeRefusal}` : '' ),
+            isWarning: false,
+            ...( adaptedRecipeFilePath ? { adaptedRecipeFilePath: adaptedRecipeFilePath } : {} ),
+            otherActions: [{
+                label: RECIPE_COCKPIT_ADAPTER_OPEN_DATASET_LABEL,
+                run: async () => {
+                    if ( SfdxProjectService.isExistingDirectory(datasetFolderPath) && SfdxProjectService.isPathContainedInWorkspace(path.resolve(datasetFolderPath), path.resolve(workspaceRoot)) ) {
+                        await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(datasetFolderPath));
+                    } else {
+                        VSCodeWorkspaceService.showWarningMessage('The adapted data set no longer exists in this workspace.');
+                    }
+                }
+            }]
+        };
 
     }
 
@@ -886,13 +944,11 @@ export class RecipeCockpitAdapterRecords {
             return undefined;
         }
 
-        const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey);
-        const generatedRecipesFolderPath = path.join(panelState.workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath());
-        const fakerService = recipeFilePath ? VSCodeWorkspaceService.readRecipeFakerService(generatedRecipesFolderPath, recipeFilePath) : undefined;
-
-        if ( !recipeFilePath || !fakerService ) {
-            return { isWritten: false, refusal: 'this card has no single recipe file whose backend can be told.' };
+        const adaptedRunRecipe = this.resolveAdaptedRunRecipe(panelState, treeKey);
+        if ( 'refusal' in adaptedRunRecipe ) {
+            return { isWritten: false, refusal: adaptedRunRecipe.refusal };
         }
+        const { recipeFilePath, generatedRecipesFolderPath, fakerService } = adaptedRunRecipe;
 
         const savedRecordIdsByObjectApiName = new Map(sendResult.objectResults.map(objectResult => [
             objectResult.objectApiName,
@@ -934,7 +990,7 @@ export class RecipeCockpitAdapterRecords {
                 whereText: heldRecords.whereClausesByObjectApiName.get(heldRecords.parentObjectApiName) ?? '',
                 orgUsername: orgDetail.username,
                 updatedFieldsByObject: updatedFieldsByObject,
-                // A NEW CHILD OBJECT'S INSERT (#447, E2) IS NOT BUILT YET, SO AN UPDATE ADDS NONE
+                // AN UPDATE INSERTS NOTHING: THESE TWO ARE FILLED BY AN INSERT OF NEW RECORDS (#725)
                 addedObjectApiNames: [],
                 insertedRecordIdsByObject: {}
             },
@@ -1515,36 +1571,19 @@ export class RecipeCockpitAdapterRecords {
         }
 
         // THE ADAPTED COPY (#448) IS SAID IN THE SAME NOTIFICATION, WITH ITS TWO BUTTONS; A COPY THAT COULD NOT BE WRITTEN SAYS WHY
-        const otherActions: INotificationCommandAction[] = [];
-        let adaptedRecipeFilePath: string | undefined;
-
-        if ( adaptedRun && 'refusal' in adaptedRun ) {
-            notificationText += ` No adapted data set was written: ${adaptedRun.refusal}`;
+        const adaptedRunNote = this.describeAdaptedRun(adaptedRun, workspaceRoot);
+        const { adaptedRecipeFilePath, otherActions } = adaptedRunNote;
+        notificationText += adaptedRunNote.text;
+        if ( adaptedRunNote.isWarning ) {
             severity = severity === 'information' ? 'warning' : severity;
         }
 
         if ( adaptedRun && 'datasetFolderPath' in adaptedRun ) {
-            const datasetFolderPath = adaptedRun.datasetFolderPath;
-            adaptedRecipeFilePath = adaptedRun.adaptedRecipeFilePath;
-            notificationText += ` The adapted data set is ${path.basename(datasetFolderPath)}${adaptedRecipeFilePath ? `, and the adapted recipe ${path.basename(adaptedRecipeFilePath)}` : ''}.`;
-            if ( adaptedRun.recipeRefusal ) {
-                notificationText += ` No adapted recipe was written: ${adaptedRun.recipeRefusal}`;
-            }
             // A REQUEST THAT THREW OR ANSWERED UNREADABLY MAY HAVE BEEN SAVED: THE COPY KEEPS THOSE RECORDS' OLD VALUES, WHICH THE ORG MAY NOT HOLD
             const uncertainRecordCount = sendResult.objectResults.reduce((total, objectResult) => total + objectResult.results.filter(recordResult => recordResult.isUncertain).length, 0);
             if ( uncertainRecordCount > 0 ) {
                 notificationText += ` ${describeRecords(uncertainRecordCount)} the org may have saved ${uncertainRecordCount === 1 ? 'keeps its' : 'keep their'} old values in the adapted data set, so ${uncertainRecordCount === 1 ? 'it' : 'they'} may not match the org.`;
             }
-            otherActions.push({
-                label: RECIPE_COCKPIT_ADAPTER_OPEN_DATASET_LABEL,
-                run: async () => {
-                    if ( SfdxProjectService.isExistingDirectory(datasetFolderPath) && SfdxProjectService.isPathContainedInWorkspace(path.resolve(datasetFolderPath), path.resolve(workspaceRoot)) ) {
-                        await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(datasetFolderPath));
-                    } else {
-                        VSCodeWorkspaceService.showWarningMessage('The adapted data set no longer exists in this workspace.');
-                    }
-                }
-            });
         }
 
         VSCodeWorkspaceService.showNotificationWithWorkspaceFiles(

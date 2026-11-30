@@ -14,6 +14,10 @@ import {
     RECIPE_COCKPIT_UPDATER_EDIT_HEADING,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
@@ -70,6 +74,7 @@ const posted = (panel: any, command: string) => panel.postedHostMessages.filter(
 const tabsOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterRecordTab');
 const newPanelOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterRecordTabPanel-new')[0];
 const generateOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterNewRecordsGenerate')[0];
+const insertOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterNewRecordsInsert')[0];
 
 describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)', () => {
 
@@ -279,6 +284,78 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
         panel.postToPanel({ command: 'updaterLoadState', isRunning: true, treeKey: ACCOUNT_TREE_KEY });
 
         expect(panel.isHidden(panel.findAll(contactObject, 'updaterNewRecordsPreview')[0])).toBe(true);
+
+    });
+
+    describe('Insert records (#725)', () => {
+
+        it('is disabled with its reason until the object has a preview, then posts the object\'s name and nothing of the records', () => {
+
+            const { panel, open } = openAdapter();
+            const contactObject = open('Contact');
+            const stateOf = () => [insertOf(panel, contactObject).disabled, insertOf(panel, contactObject).attributes.title];
+
+            expect(insertOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL);
+            expect(insertOf(panel, contactObject).attributes['aria-label']).toBe('Insert records of Contact');
+            expect(stateOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON]);
+
+            panel.postToPanel(loadedMessage());
+            expect(stateOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON]);
+            insertOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'insertUpdaterNewRecords')).toEqual([]);
+
+            panel.postToPanel(newRecordsMessage());
+            expect(stateOf()).toEqual([false, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE]);
+
+            insertOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'insertUpdaterNewRecords')).toEqual([{ command: 'insertUpdaterNewRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: 1, objectApiName: 'Contact' }]);
+
+        });
+
+        it('reads Inserting… on the object clicked only, holds both buttons while it runs, and gives them back when the host says the run ended', () => {
+
+            const { panel, open } = openAdapter();
+            const contactObject = open('Contact');
+            const otherObject = open('OtherChildObject__c');
+            panel.postToPanel(loadedMessage());
+            panel.postToPanel(newRecordsMessage());
+
+            insertOf(panel, contactObject).dispatch('click');
+
+            expect(insertOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL);
+            expect(insertOf(panel, otherObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL);
+            expect([insertOf(panel, contactObject).disabled, generateOf(panel, contactObject).disabled]).toEqual([true, true]);
+            expect(generateOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL);
+            insertOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'insertUpdaterNewRecords')).toHaveLength(1);
+
+            // A REOPENED PANEL IS TOLD WHICH OBJECT'S RUN IT IS
+            panel.postToPanel({ command: 'updaterLoadState', isRunning: true, treeKey: ACCOUNT_TREE_KEY, runKind: 'insertNew', objectApiName: 'Contact' });
+            expect(insertOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL);
+
+            panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY, runKind: 'insertNew', objectApiName: 'Contact' });
+            expect([insertOf(panel, contactObject).textContent, insertOf(panel, contactObject).disabled]).toEqual([RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL, false]);
+
+        });
+
+        it('says how many were inserted where the preview was, and has nothing left to insert', () => {
+
+            const { panel, open } = openAdapter();
+            const contactObject = open('Contact');
+            panel.postToPanel(loadedMessage());
+            panel.postToPanel(newRecordsMessage());
+
+            panel.postToPanel(newRecordsMessage({ recordCount: 0, pageCount: 0, columns: [], rows: [], insertedRecordCount: 6 }));
+
+            const previewElement = panel.findAll(contactObject, 'updaterNewRecordsPreview')[0];
+            expect(panel.isHidden(previewElement)).toBe(false);
+            expect(panel.findAll(previewElement, 'updaterNewRecordsInserted')[0].textContent).toBe('6 new Contact records were inserted into the org. Load records again to see them.');
+            expect(panel.findAll(previewElement, 'treeQueryRow')).toEqual([]);
+            expect(panel.findAll(previewElement, 'updaterRecordsPageLabel')).toEqual([]);
+            expect([insertOf(panel, contactObject).disabled, insertOf(panel, contactObject).attributes.title]).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON]);
+            expect(generateOf(panel, contactObject).disabled).toBe(false);
+
+        });
 
     });
 

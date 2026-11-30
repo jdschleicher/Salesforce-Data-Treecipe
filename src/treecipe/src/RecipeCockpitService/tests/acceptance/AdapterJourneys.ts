@@ -6,15 +6,17 @@ import {
     ACCOUNT_IDS,
     ADAPTER_TAB_NAME,
     CONTACT_ID,
+    INSERT_ATTEMPTS_FOLDER,
     OLD_CONTACT_TITLE,
     PARENT_WHERE,
     SNAPSHOT_FILE_PATTERN,
     UPDATE_ATTEMPTS_FOLDER,
     chooseParent,
     loadQueriesSent,
-    updatesSent
+    updatesSent,
+    writesSent
 } from './AdapterWorkspace';
-import { TREE_NAME, expectEqual, readWorkspaceFile } from './TreecipeTabWorkspace';
+import { RECIPE_RELATIVE_PATH, TREE_NAME, expectEqual, readWorkspaceFile } from './TreecipeTabWorkspace';
 
 /*
     The Treecipe Adapter's journeys (#580), each on a cockpit of its own: load what an org already holds
@@ -30,7 +32,7 @@ export interface IAdapterJourney {
 
 const ONE_TIME_FRONTDOOR_URI = 'https://acme--qa.sandbox.my.salesforce.com/secur/frontdoor.jsp?otp=ONE-TIME-CODE';
 const TYPED_CONTACT_TITLE = 'Head of Field Trials';
-const ORG_WRITE_CALL = /^connection\.sobject\(.+\)\.(update|insert|create)$/;
+const ORG_WRITE_CALL = /^connection\.sobject\(.+\)\.(update|insert|create|delete)$/;
 const confirmationTitle = (journey: RecipeCockpitJourney) => {
     const screen = journey.screen();
     return [...screen.findAll('dialog'), ...screen.findAll('alertdialog')].map(confirmation => confirmation.name);
@@ -56,6 +58,28 @@ const writtenSnapshotPath = (journey: RecipeCockpitJourney) => {
     }
     return snapshotPaths[0];
 };
+
+// THE Generate new records TAB OF Contact WITH 2 PER LOADED Account PREVIEWED (#722): WHAT AN INSERT (#725) STARTS FROM
+async function previewNewContacts(journey: RecipeCockpitJourney): Promise<void> {
+    await chooseParent(journey);
+    await journey.click('button', 'Load records');
+    await journey.click('tab', 'Generate new records');
+    await journey.type('Contact records per loaded Account record', '2');
+    await journey.click('button', 'Generate records of Contact');
+    await journey.answerConfirmation('Generate records');
+    await journey.waitForNotification(/^Generated \d+ new Contact records/, 0);
+}
+
+const insertResultsOf = (journey: RecipeCockpitJourney) => {
+    const resultsPaths = journey.fileChanges.filter(fileChange => fileChange.relativePath.startsWith(`${INSERT_ATTEMPTS_FOLDER}/`) && fileChange.relativePath.endsWith('-Contact-insert-results.json')).map(fileChange => fileChange.relativePath);
+    const distinctResultsPaths = [...new Set(resultsPaths)];
+    if ( distinctResultsPaths.length !== 1 ) {
+        throw new Error(`expected one insert results file, but found ${JSON.stringify(distinctResultsPaths)}.`);
+    }
+    return { relativePath: distinctResultsPaths[0], results: JSON.parse(readWorkspaceFile(journey, distinctResultsPaths[0])) };
+};
+
+const NEW_CONTACT_COUNT = ACCOUNT_COUNT * 2;
 
 export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
 
@@ -306,6 +330,112 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
             await journey.step('the loaded table is still on the first tab', () => {
                 const screen = journey.screen();
                 screen.get('button', `Mark to update Contact ${CONTACT_ID}`);
+            });
+
+        }
+    },
+
+    {
+        name: 'insert new records: the records previewed are inserted under the loaded parents after a confirmation and the all-or-none question, their Ids written to a results file, and the tab says how many',
+        run: async journey => {
+
+            await previewNewContacts(journey);
+            const recipeTextBefore = readWorkspaceFile(journey, RECIPE_RELATIVE_PATH);
+
+            await journey.step('Insert records is offered once the object has a preview', () => {
+                expectEqual(journey.screen().get('button', 'Insert records of Contact').states.includes('disabled'), false, 'Insert records with a preview');
+            });
+
+            await journey.click('button', 'Insert records of Contact');
+            await journey.waitForConfirmation();
+            await journey.step('the confirmation names the count and the sandbox, and nothing is sent before it is answered', () => {
+                expectEqual(confirmationTitle(journey), [`Insert ${NEW_CONTACT_COUNT} new Contact records into qa · qa@example.com.qa?`], 'The confirmation');
+                expectEqual(writesSent(journey, 'insert'), [], 'Inserts before the confirmation is answered');
+            });
+            await journey.answerConfirmation('Insert records');
+            await journey.answerQuickPick('AllOrNone: FALSE');
+            await journey.waitForNotification(/ were inserted into qa /, 0);
+
+            await journey.step('the records go in requests of at most 200, each under a loaded Account in load order, and nothing is deleted', () => {
+                const inserts = writesSent(journey, 'insert');
+                expectEqual(inserts.map(insert => [insert.objectApiName, insert.records.length]), [['Contact', 200], ['Contact', 200], ['Contact', 2]], 'The insert requests');
+                expectEqual(inserts[0].options, { allowRecursive: false, allOrNone: false }, 'The options of a request');
+                expectEqual(inserts[0].records.slice(0, 3).map(record => (record as Record<string, unknown>).AccountId), [ACCOUNT_IDS[0], ACCOUNT_IDS[0], ACCOUNT_IDS[1]], 'The parents of the first three records');
+                expectEqual(inserts.flatMap(insert => insert.records).every(record => ACCOUNT_IDS.includes(String((record as Record<string, unknown>).AccountId))), true, 'Every record is under a loaded Account');
+                expectEqual(writesSent(journey, 'delete'), [], 'Deletes sent');
+            });
+
+            await journey.step('the results file holds the Id of every record inserted, and the one notification names it, the adapted data set and the adapted recipe', () => {
+                const { relativePath, results } = insertResultsOf(journey);
+                expectEqual([results.outcome, results.insertedRecordIds.length, results.failedRecordCount], ['completed', NEW_CONTACT_COUNT, 0], 'The results');
+                const notification = journey.notifications.slice(-1)[0];
+                expectEqual({ kind: notification?.kind, buttons: notification?.buttons }, { kind: 'information', buttons: ['View results', 'Open adapted recipe', 'Open data set'] }, 'The notification\'s kind and buttons');
+                const expectedText = new RegExp(`^${NEW_CONTACT_COUNT} records of Contact were inserted into qa · qa@example\\.com\\.qa under the loaded Account records\\. Their Ids are in ${path.basename(relativePath).replace(/\./g, '\\.')}\\. Load records again to see them\\. The adapted data set is ${TREE_NAME}-adapted-\\d{8}-\\d{6}, and the adapted recipe \\S+-adapted-\\d{8}-\\d{6}\\.yml\\.$`);
+                expectEqual(expectedText.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
+            });
+
+            await journey.step('the adapted data set holds the loaded Contact and the new ones under their org Ids, and the adapted recipe marks the Contact fields filled', () => {
+                const { results } = insertResultsOf(journey);
+                const writtenPaths = journey.fileChanges.filter(fileChange => fileChange.change === 'written').map(fileChange => fileChange.relativePath);
+                const contactFilePath = writtenPaths.find(relativePath => new RegExp(`^treecipe/FakeDataSets/${TREE_NAME}-adapted-\\d{8}-\\d{6}/DatasetFilesForCollectionsApi/collectionsApi-Contact\\.json$`).test(relativePath));
+                const adaptedRecipePath = writtenPaths.find(relativePath => relativePath.startsWith(`${RECIPE_RELATIVE_PATH.replace(/\.yml$/, '')}-adapted-`));
+                expectEqual([contactFilePath !== undefined, adaptedRecipePath !== undefined], [true, true], 'The adapted Contact file and the adapted recipe were written');
+                const contactRecords = JSON.parse(readWorkspaceFile(journey, contactFilePath!)).records as Array<{ attributes: { referenceId: string } }>;
+                expectEqual(contactRecords.length, 1 + NEW_CONTACT_COUNT, 'Contacts in the adapted data set: the one loaded and the new ones');
+                expectEqual(contactRecords.slice(1).map(record => record.attributes.referenceId.split('__').pop()), results.insertedRecordIds, 'Each new record is keyed by the Id the org gave it');
+                const markedLines = readWorkspaceFile(journey, adaptedRecipePath!).split('\n').filter(recipeLine => / # ADAPTED \d{4}-\d{2}-\d{2} -- qa$/.test(recipeLine));
+                expectEqual(markedLines.length > 0, true, 'Lines marked # ADAPTED in the adapted recipe');
+            });
+
+            await journey.step('the tab says how many were inserted where the preview was, Insert records has nothing left, and the recipe is untouched', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('tabpanel', 'Generate new records of Contact');
+                screen.get('text', `${NEW_CONTACT_COUNT} new Contact records were inserted into the org. Load records again to see them.`, newRecordsPanel);
+                expectEqual(screen.findAll('table', undefined, newRecordsPanel).length, 0, 'Preview tables left');
+                expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), true, 'Insert records with nothing previewed');
+                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH) === recipeTextBefore, true, 'The recipe is byte-identical');
+            });
+
+        }
+    },
+
+    {
+        name: 'insert new records: a request that fails with all-or-none stops the run, every record it had inserted is deleted again, and the preview is kept',
+        run: async journey => {
+
+            await previewNewContacts(journey);
+
+            // THE SECOND REQUEST FAILS WHOLE, AS ALL-OR-NONE ANSWERS: ONE RECORD'S OWN ERROR AND THE REST ROLLED BACK WITH IT
+            let insertRequestCount = 0;
+            journey.org.insertAnswer = (_username, _objectApiName, records) => ++insertRequestCount === 2
+                ? records.map((_record, recordIndex) => ({ success: false, errors: [{ statusCode: recordIndex === 0 ? 'FIELD_CUSTOM_VALIDATION_EXCEPTION' : 'ALL_OR_NONE_OPERATION_ROLLED_BACK', message: 'A contact needs a title.', fields: [] }] }))
+                : undefined;
+
+            await journey.click('button', 'Insert records of Contact');
+            await journey.answerConfirmation('Insert records');
+            await journey.answerQuickPick('AllOrNone: TRUE');
+            await journey.waitForNotification(/^The insert of new Contact records into qa /, 0);
+
+            await journey.step('no third request is sent, and the delete names exactly the Ids the first request was answered with', () => {
+                const inserts = writesSent(journey, 'insert');
+                expectEqual(inserts.map(insert => insert.records.length), [200, 200], 'The insert requests');
+                const { results } = insertResultsOf(journey);
+                const deletes = writesSent(journey, 'delete');
+                expectEqual(deletes.map(deleteRequest => [deleteRequest.objectApiName, deleteRequest.records.length]), [['Contact', 200]], 'The delete requests');
+                expectEqual(deletes[0].records, results.rollback.deletedRecordIds, 'The Ids deleted are the Ids the results file says were rolled back');
+                expectEqual([results.outcome, results.insertedRecordIds, results.failedRecordCount, results.rollback.failedRecords], ['stopped', [], 200, []], 'The results');
+            });
+
+            await journey.step('the one notification is an error that says what was rolled back and offers View errors, and the preview is still there to try again', () => {
+                const notification = journey.notifications.slice(-1)[0];
+                expectEqual({ kind: notification?.kind, text: notification?.text, buttons: notification?.buttons }, {
+                    kind: 'error',
+                    text: 'The insert of new Contact records into qa · qa@example.com.qa stopped at a request the org refused, and all-or-none was chosen: 1 record had errors of its own, and the rest of that request were rolled back with it. The 200 records it had inserted were deleted again, so the org holds none of them.',
+                    buttons: ['View errors']
+                }, 'The notification');
+                const screen = journey.screen();
+                screen.get('text', `${NEW_CONTACT_COUNT} new Contact records, 2 per Account record`, screen.get('tabpanel', 'Generate new records of Contact'));
+                expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), false, 'Insert records with the preview kept');
             });
 
         }

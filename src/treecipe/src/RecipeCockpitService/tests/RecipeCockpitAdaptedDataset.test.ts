@@ -73,7 +73,8 @@ import { FakerJSRecipeFakerService } from '../../RecipeFakerService.ts/FakerJSRe
 import { SnowfakeryRecipeFakerService } from '../../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { PythonTestHarness } from '../../RecipeYamlScalar/tests/mocks/PythonTestHarness';
 import { IAdaptedRunRequest, RecipeCockpitAdaptedDataset } from '../RecipeCockpitAdaptedDataset';
-import { IAdaptedRecipeField, RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
+import { IAdaptedRecipeAddedObject, IAdaptedRecipeField, RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
+import { REFERENCE_ID_REQUIRED_TODO } from '../../RelationshipService/ReferenceIdRequiredTodo';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { RECIPE_COCKPIT_DATASET_ADAPTED_LABEL } from '../RecipeCockpitDatasetsTabConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
@@ -382,6 +383,173 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
                 expect(value.Name).toBe('Acme # 1');
                 expect(value.Description.trim()).toMatch(/^[A-Za-z]{4}$/);
                 expect(value.Region__c).toBe('West');
+            });
+
+        });
+
+    });
+
+    describe('an object the adapt run added (#725)', () => {
+
+        const RECIPE = [
+            '- object: Account',
+            '  nickname: Account_NickName',
+            '  count: 3',
+            '  fields:',
+            '    Name: ${{ faker.company.name() }}',
+            '  friends:',
+            '    - object: Contact',
+            '      nickname: Contact_NickName',
+            '      count: 1',
+            '      fields:',
+            '        LastName: ${{ faker.person.lastName() }}',
+            '        AccountId: Account_NickName',
+            ''
+        ].join('\n');
+
+        const visit = (overrides: Partial<IAdaptedRecipeAddedObject> = {}): IAdaptedRecipeAddedObject => ({
+            objectApiName: 'Visit__c',
+            recordCount: 4,
+            lookup: { fieldApiName: 'Contact__c', parentObjectApiName: 'Contact' },
+            fields: [{ fieldApiName: 'Notes__c', valueText: '"${{ faker.lorem.word() }}"' }, { fieldApiName: 'Minutes__c', valueText: '30' }],
+            ...overrides
+        });
+        const addVisit = (recipeText: string, addedObject: IAdaptedRecipeAddedObject, adaptedFields: IAdaptedRecipeField[] = []) =>
+            RecipeCockpitRecipeWriter.buildAdaptedRecipe(recipeText, adaptedFields, ADAPTED_COMMENT, [addedObject]);
+        const addedText = (recipeText: string, addedObject: IAdaptedRecipeAddedObject, adaptedFields: IAdaptedRecipeField[] = []) => {
+            const adaptedRecipe = addVisit(recipeText, addedObject, adaptedFields);
+            if ( 'refusal' in adaptedRecipe ) { throw new Error(adaptedRecipe.refusal.message); }
+            return adaptedRecipe.recipeText;
+        };
+
+        it('adds its block after the last line, every line of the recipe before it byte-identical, with the lookup naming the parent\'s nickname and each field line marked', () => {
+
+            expect(addedText(RECIPE, visit())).toBe(RECIPE + [
+                '',
+                '# ADAPTED 2026-10-25 -- qa -- Visit__c, added under Contact',
+                '- object: Visit__c',
+                '  nickname: Visit__c_Adapter_NickName',
+                '  count: 4',
+                '  fields:',
+                '    Contact__c: Contact_NickName # ADAPTED 2026-10-25 -- qa',
+                '    Notes__c: "${{ faker.lorem.word() }}" # ADAPTED 2026-10-25 -- qa',
+                '    Minutes__c: 30 # ADAPTED 2026-10-25 -- qa',
+                ''
+            ].join('\n'));
+
+        });
+
+        it('writes the lookup as the recipe\'s own TODO where the backend leaves it for the insert to fill, unmarked so the cockpit still finds it', () => {
+
+            const recipeText = addedText(RECIPE, visit({ lookup: { fieldApiName: 'Contact__c', parentObjectApiName: 'Contact', todoText: REFERENCE_ID_REQUIRED_TODO } }));
+
+            expect(recipeText).toContain(`\n    Contact__c: ${REFERENCE_ID_REQUIRED_TODO}\n`);
+
+        });
+
+        it('keeps the recipe\'s line ending, gives a last line without one its ending first, and marks the other adapted fields in the same file', () => {
+
+            const windowsRecipe = RECIPE.replace(/\n/g, '\r\n').replace(/\r\n$/, '');
+            const recipeText = addedText(windowsRecipe, visit(), [{ objectApiName: 'Account', fieldApiName: 'Name', valueText: '"Acme"' }]);
+
+            expect(recipeText).toContain('    Name: "Acme" # ADAPTED 2026-10-25 -- qa\r\n');
+            expect(recipeText).toContain('        AccountId: Account_NickName\r\n\r\n# ADAPTED 2026-10-25 -- qa -- Visit__c, added under Contact\r\n- object: Visit__c\r\n');
+            expect(recipeText.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+
+        });
+
+        it.each([
+            ['an object the recipe already has', visit({ objectApiName: 'Contact' }), 'duplicate-object'],
+            ['an object name that is not an api name', visit({ objectApiName: 'Visit__c\n- object: Hack' }), 'invalid-object-api-name'],
+            ['a parent the recipe does not have, when the lookup is its nickname', visit({ lookup: { fieldApiName: 'Case__c', parentObjectApiName: 'Case' } }), 'object-not-found'],
+            ['a count that is not a whole number of one or more', visit({ recordCount: 0 }), 'invalid-value'],
+            ['a field named twice', visit({ fields: [{ fieldApiName: 'Notes__c', valueText: '"a"' }, { fieldApiName: 'Notes__c', valueText: '"b"' }] }), 'invalid-field-api-name'],
+            ['a field named as the lookup is', visit({ fields: [{ fieldApiName: 'Contact__c', valueText: '"a"' }] }), 'invalid-field-api-name'],
+            ['a value of more than one line', visit({ fields: [{ fieldApiName: 'Notes__c', valueText: '"a"\n    Hack__c: 1' }] }), 'invalid-value'],
+            ['a TODO text of more than one line', visit({ lookup: { fieldApiName: 'Contact__c', parentObjectApiName: 'Contact', todoText: 'x\n- object: Hack' } }), 'invalid-value']
+        ] as Array<[string, IAdaptedRecipeAddedObject, string]>)('refuses %s', (_caseName, addedObject, refusalReason) => {
+
+            const adaptedRecipe = addVisit(RECIPE, addedObject);
+
+            expect('refusal' in adaptedRecipe && adaptedRecipe.refusal.reason).toBe(refusalReason);
+
+        });
+
+        it('keeps the block one object with exactly its fields when a value is a comment or is not YAML on its own', () => {
+
+            const recipeText = addedText(RECIPE, visit({ fields: [{ fieldApiName: 'Notes__c', valueText: '### TODO' }, { fieldApiName: 'Minutes__c', valueText: '"[1,"' }] }));
+            const scannedBlock = RecipeCockpitRecipeWriter.scanRecipeObjects(RecipeCockpitRecipeWriter.splitRecipeLines(recipeText).lines).at(-1)!;
+
+            expect(scannedBlock.fields.map(scannedField => scannedField.fieldApiName)).toEqual(['Contact__c', 'Notes__c', 'Minutes__c']);
+            expect((yaml.load(recipeText) as any[]).at(-1).fields).toEqual({ Contact__c: 'Contact_NickName', Notes__c: null, Minutes__c: '[1,' });
+
+        });
+
+        it('with faker-js, through the real recipe processor: the tree\'s records and the added object\'s, its lookup a Contact the run generated', async () => {
+
+            const temporaryFolderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'adapted-recipe-added-'));
+
+            try {
+                const recipeFilePath = path.join(temporaryFolderPath, 'recipe-adapted-20261025-143005.yml');
+                fs.writeFileSync(recipeFilePath, addedText(RECIPE, visit()));
+                const records = JSON.parse(await new FakerJSRecipeProcessor().generateFakeDataBySelectedRecipeFile(recipeFilePath)) as Array<{ object: string; fields: Record<string, unknown> }>;
+                const visits = records.filter(record => record.object === 'Visit__c');
+
+                expect(records.filter(record => record.object === 'Account')).toHaveLength(3);
+                expect(visits).toHaveLength(4);
+                visits.forEach(visitRecord => {
+                    // THE PROCESSOR READS THE NICKNAME AS A REFERENCE AND NAMES A CONTACT IT GENERATED
+                    expect(String(visitRecord.fields.Contact__c)).toMatch(/^Contact_\w+_\d+$/);
+                    expect(String(visitRecord.fields.Notes__c)).toMatch(/^\S+$/);
+                    expect(visitRecord.fields.Minutes__c).toBe(30);
+                });
+            } finally {
+                fs.rmSync(temporaryFolderPath, { recursive: true, force: true });
+            }
+
+        });
+
+        PythonTestHarness.testRequiringModules('yaml', 'jinja2', 'faker')('with snowfakery, read with PyYAML and rendered with Jinja and Faker: the block is one more top-level object with a lookup left for the insert', () => {
+
+            const snowfakeryRecipe = [
+                '- object: Account',
+                '  nickname: Account_NickName',
+                '  count: 3',
+                '  fields:',
+                '    Name: ${{fake.company}}',
+                '',
+                '- object: Contact',
+                '  nickname: Contact_NickName',
+                '  count: 1',
+                '  fields:',
+                '    LastName: ${{fake.last_name}}',
+                `    AccountId: ${REFERENCE_ID_REQUIRED_TODO}`,
+                ''
+            ].join('\n');
+            const adaptedRecipeText = addedText(snowfakeryRecipe, visit({
+                lookup: { fieldApiName: 'Contact__c', parentObjectApiName: 'Contact', todoText: REFERENCE_ID_REQUIRED_TODO },
+                fields: [{ fieldApiName: 'Notes__c', valueText: '"${{ fake.pystr(min_chars=4, max_chars=4) }}"' }, { fieldApiName: 'Minutes__c', valueText: '30' }]
+            }));
+
+            const rendered = PythonTestHarness.runPython([
+                'import json, sys, yaml, jinja2',
+                'from faker import Faker',
+                'environment = jinja2.Environment(block_start_string="${%", block_end_string="%}", variable_start_string="${{", variable_end_string="}}")',
+                'environment.globals.update(fake=Faker())',
+                'request = json.load(sys.stdin)',
+                'recipe = yaml.safe_load(request["recipeText"])',
+                'block = recipe[-1]',
+                'values = [{ name: (None if value is None else environment.from_string(str(value)).render()) for name, value in block["fields"].items() } for _ in range(block["count"])]',
+                'print(json.dumps({ "objects": [entry["object"] for entry in recipe], "nickname": block["nickname"], "values": values }))'
+            ].join('\n'), { recipeText: adaptedRecipeText }) as { objects: string[]; nickname: string; values: Array<Record<string, string | null>> };
+
+            expect(rendered.objects).toEqual(['Account', 'Contact', 'Visit__c']);
+            expect(rendered.nickname).toBe('Visit__c_Adapter_NickName');
+            expect(rendered.values).toHaveLength(4);
+            rendered.values.forEach(value => {
+                expect(value.Contact__c).toBeNull();
+                expect(value.Notes__c).toMatch(/^[A-Za-z]{4}$/);
+                expect(value.Minutes__c).toBe('30');
             });
 
         });

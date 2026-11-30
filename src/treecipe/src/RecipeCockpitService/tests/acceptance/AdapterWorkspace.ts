@@ -11,6 +11,7 @@ export const ADAPTER_TAB_NAME = 'Treecipe Adapter';
 export const PARENT_WHERE_BOX = 'WHERE for the parent records (optional), e.g. Name LIKE \'Acme%\'';
 export const PARENT_WHERE = 'Region__c = \'EMEA\'';
 export const UPDATE_ATTEMPTS_FOLDER = `treecipe/GeneratedRecipes/recipe-fakerjs-2026-10-15T09-00-00/${TREE_NAME}/RunArtifacts/UpdateAttempts`;
+export const INSERT_ATTEMPTS_FOLDER = `treecipe/GeneratedRecipes/recipe-fakerjs-2026-10-15T09-00-00/${TREE_NAME}/RunArtifacts/InsertAttempts`;
 export const SNAPSHOT_FILE_PATTERN = new RegExp(`^${UPDATE_ATTEMPTS_FOLDER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/\\d{8}-\\d{6}-before\\.json$`);
 export const ACCOUNT_COUNT = 201;
 export const CONTACT_ID = '003000000000001AAA';
@@ -63,6 +64,12 @@ export async function chooseParent(journey: RecipeCockpitJourney, parentWhere: s
 export const loadQueriesSent = (journey: RecipeCockpitJourney) => journey.org.calls
     .filter(orgCall => orgCall.call === 'connection.query' && !/\bFROM\s+(Organization|RecordType)\b/.test(String(orgCall.args[0])))
     .map(orgCall => String(orgCall.args[0]));
+
+// EACH INSERT OR DELETE SENT (#725), IN ORDER: ITS OBJECT AND ITS RECORDS OR Ids
+export const writesSent = (journey: RecipeCockpitJourney, writeCall: 'insert' | 'delete') => journey.org.calls
+    .map(orgCall => ({ match: new RegExp(`^connection\\.sobject\\((.+)\\)\\.${writeCall}$`).exec(orgCall.call), orgCall }))
+    .filter(entry => entry.match)
+    .map(entry => ({ objectApiName: entry.match![1], records: entry.orgCall.args[0] as Array<Record<string, unknown> | string>, options: entry.orgCall.args[1] }));
 
 // EACH UPDATE SENT, IN ORDER: ITS OBJECT, ITS RECORDS AND ITS OPTIONS
 export const updatesSent = (journey: RecipeCockpitJourney) => journey.org.calls

@@ -1,5 +1,51 @@
 # Change Log
 
+## [3.216.0] - Recipe Cockpit: an insert of new records leaves an adapted data set and an adapted recipe (#725, part 2)
+
+**Insert records** put the new records in the org and left nothing in the workspace but a results file. An update of loaded records already left an adapted data set and recipe; an insert now does too.
+
+### Treecipe Adapter tab
+
+- **An adapted data set.** An insert that completes writes `FakeDataSets/<tree folder>-adapted-<time>`, listed under **Previously Used Data Sets** as **adapted**. It holds every record the load read and the new records the org saved, each keyed by the Id the org gave it, so a later insert of the data set keeps each new record under its parent. `datasetSource.json` lists the inserted Ids.
+- **An adapted recipe** beside the original, which is never changed. For an object the tree has, each field that was filled ends in `# ADAPTED` with the date and the org. A value or expression typed for the run replaces the line; the recipe's own expression keeps it.
+- **A child object only the org has gets a block of its own** in the adapted recipe, after the last line, under a comment that says what it was added under: its nickname, the count inserted, the lookup and each field. A faker-js recipe names the parent's nickname in the lookup; a snowfakery recipe gets the usual `### TODO -- REFERENCE ID REQUIRED`, which the insert fills. `datasetSource.json` names the object as added.
+- **The notification names both** and offers **Open adapted recipe** and **Open data set** beside **View results**.
+- **A run that was rolled back writes neither.** When some records failed without all-or-none, the data set holds only the ones the org saved.
+
+### For contributors
+
+- `RecipeCockpitRecipeWriter.buildAdaptedRecipe` takes `addedObjects` (`IAdaptedRecipeAddedObject`), and no longer needs an adapted field when it is given one.
+- `RecipeCockpitAdapterRecords.resolveAdaptedRunRecipe`, `describeAdaptedRun` and `postAdaptedDataset` are what an update's and an insert's adapted run share. The update's notification text is unchanged.
+- Each held set of new records carries `adaptedRecipeFields` and `isOrgOnlyObject`, recorded at Generate records.
+
+## [3.215.0] - Recipe Cockpit: the Treecipe Adapter inserts the new records it previewed, and deletes them again if the run does not finish (#725, part 1)
+
+**Generate new records** and **Add to data set** stopped at a preview: nothing reached the org. This is slice D of the Adapter record table (#719), and the first Adapter feature that creates and deletes records. Part 2 adds the adapted data set and recipe.
+
+### Treecipe Adapter tab
+
+- **Insert records** sits beside **Generate records** in an object's Generate new records panel, and in the block **Add to data set** opens. It inserts the records previewed, and only those, each under the loaded parent the preview shows, in the sandbox or scratch org they were loaded from. It is disabled, saying why, until the object has a preview.
+- **Checked before anything is sent.** The object is read from the org again. The insert is refused, naming the object and the field, when you cannot create its records, when a field in the preview is not in the org or cannot be set, and when a field the org requires is not in the preview. Another lookup the org requires is refused too: a new record is given only the lookup to its loaded parent.
+- **Only a sandbox or scratch org.** A production org, an org that has not answered that it is a sandbox, and another org than the one the records were loaded from are refused. The org is asked again, on the connection that inserts, after you confirm.
+- **One confirmation, then all-or-none**, as for any insert. Records go 200 to a request, and you can cancel between requests.
+- **A results file.** The Id of each record inserted is written as it lands to the tree's `RunArtifacts/InsertAttempts/<time>-<Object>-insert-results.json`. Nothing is inserted if that file cannot be created, and a run whose file can no longer be written stops and is undone. The org's error text is kept there, capped, rather than quoted in the notification.
+- **A run that does not finish leaves none of its records in the org.** On a cancel, a failure with all-or-none, or a change of the run on screen or its records while it runs, nothing more is sent and every record that run inserted is deleted again, each on its own. Only Ids the org answered that run's requests with are deleted. A record that could not be deleted is listed in the results with the org's reason, and its Id stays there.
+- **Hiding the cockpit while an insert runs does not stop it.** A panel shown again clears the org selection, which the run holds, so it is not compared between requests.
+- **A request the org never answered stops the run**, whatever you chose for all-or-none; the Ids it did name are kept. Before the first request the cockpit reads the records of the object you already have under the run's parents. It then looks for records under that request's parents, created by you, that were not there before, and deletes them only if it finds no more than the request left unnamed. Otherwise it deletes none of them and says to check the object in the org, and when it finds fewer it says the rest could not be confirmed. No clock is compared, so an earlier insert's records under the same parents are never taken for this run's.
+- **One notification**, with **View results**, or **View errors** when a record failed or the run did not finish.
+- **After records are in the org the preview is let go**, so the same records cannot be inserted twice, and the tab says how many were inserted. **Load records** again to see them.
+
+### For contributors
+
+- `RecipeCockpitAdapterNewRecordsInsert.ts` is the run; `RecipeCockpitNewRecordInsert.ts` (no vscode) holds its rules, `NEW_RECORD_INSERT_RULES` among them. Command `insertUpdaterNewRecords`, run kind `insertNew`, artifact kind `InsertAttempts`.
+- `CollectionsApiService.insertCollectionsApiCallout` and `deleteCollectionsApiCallout` refuse more than 200 records before anything is sent. Both callers already sent 200 at most.
+- The journey's fake org answers `sobject(x).delete` (`deleteAnswer`).
+
+### Not in this change
+
+- The adapted data set and the adapted recipe's `# ADAPTED` block: 3.216.0 (#725, part 2).
+- A required lookup other than the one to the loaded parent is refused, not filled.
+
 ## [3.214.0] - Recipe Cockpit: Add to data set opens the same Generate new records panel (#722, part 2)
 
 **Add to data set**, for a child object only the org has, had a block of its own beside the new **Generate new records** tab: its own button, its own confirmation and a preview of 10 rows. Two ways to do one thing.

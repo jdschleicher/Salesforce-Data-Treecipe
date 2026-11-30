@@ -1,7 +1,10 @@
 import * as vscode from 'vscode';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
-import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
+import {
+    IAdaptedRecipeField,
+    RecipeCockpitRecipeWriter
+} from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
@@ -56,6 +59,8 @@ interface IPlannedNewRecordField {
     // THE SCALAR A ONE-OBJECT RECIPE GENERATES FROM; ABSENT FOR A FIXED VALUE, WHICH NO BACKEND RUNS FOR
     valueText?: string;
     fixedValue?: unknown;
+    // THE FIELD AS THE ADAPTED RECIPE WRITES IT ONCE THE RECORDS ARE INSERTED (#725)
+    adaptedRecipeField: Omit<IAdaptedRecipeField, 'objectApiName' | 'fieldApiName'>;
 }
 
 // WHAT NEW RECORDS OF ONE OBJECT GO UNDER AND WHAT EACH FIELD IS HELD TO
@@ -64,6 +69,8 @@ export interface IRecipeCockpitNewRecordsTarget {
     lookupFieldApiName: string;
     parentRecordIds: string[];
     columnPlans: IRecipeCockpitUpdaterColumnPlan[];
+    // THE CHILD Add to data set PREPARED, WHICH THE RECIPE DOES NOT HAVE
+    isOrgOnlyObject?: true;
 }
 
 const SOURCE_LABELS: Record<PlannedFieldSource, string> = {
@@ -119,6 +126,7 @@ export class RecipeCockpitAdapterNewRecords {
             parentObjectApiName: heldChild.parentObjectApiName,
             lookupFieldApiName: heldChild.lookupFieldApiName,
             parentRecordIds: heldChild.parentRecordIds,
+            isOrgOnlyObject: true,
             columnPlans: [...heldChild.fields.values()].map((offeredField): IRecipeCockpitUpdaterColumnPlan => offeredField.lockReason !== undefined
                 ? { fieldApiName: offeredField.fieldViewModel.fieldApiName, lockReason: offeredField.lockReason }
                 : {
@@ -197,9 +205,15 @@ export class RecipeCockpitAdapterNewRecords {
                     refuse(`${fieldLabel}: ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_EXPRESSION_REASON}`);
                     return;
                 }
+                // AS AN UPDATE RECORDS IT (#448): THE RECIPE'S OWN VALUE KEEPS ITS LINES, AN ORG-ONLY FIELD IS ADDED TO THE BLOCK
+                const adaptedRecipeField = {
+                    valueText: generation.recipeValueText ?? generation.valueText,
+                    ...( generation.source === 'orgExpression' ? {} : { isRecipeValue: true as const } ),
+                    ...( columnPlan.typing.isOrgOnly ? { isOrgOnly: true as const } : {} )
+                };
                 plannedFields.push(generation.source === 'recipeFixed'
-                    ? { fieldApiName: columnPlan.fieldApiName, source: 'recipeFixed', shownValue: generation.valueText, fixedValue: generation.fixedValue }
-                    : { fieldApiName: columnPlan.fieldApiName, source: generation.source, shownValue: this.readScalarText(generation.valueText), valueText: generation.valueText });
+                    ? { fieldApiName: columnPlan.fieldApiName, source: 'recipeFixed', shownValue: generation.valueText, fixedValue: generation.fixedValue, adaptedRecipeField: adaptedRecipeField }
+                    : { fieldApiName: columnPlan.fieldApiName, source: generation.source, shownValue: this.readScalarText(generation.valueText), valueText: generation.valueText, adaptedRecipeField: adaptedRecipeField });
                 continue;
             }
 
@@ -217,9 +231,11 @@ export class RecipeCockpitAdapterNewRecords {
                 refuse(`${fieldLabel}: ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_FIXED_ONLY_REFUSAL}`);
                 return;
             }
+            const typedScalar = RecipeCockpitRecipeWriter.toFixedValueScalar({ value: fieldRequest.value, kind: valueKind });
+            const typedRecipeField = { valueText: typedScalar, ...( columnPlan.typing.isOrgOnly ? { isOrgOnly: true as const } : {} ) };
             plannedFields.push(valueKind === 'expression'
-                ? { fieldApiName: columnPlan.fieldApiName, source: 'expression', shownValue: fieldRequest.value, valueText: RecipeCockpitRecipeWriter.toFixedValueScalar({ value: fieldRequest.value, kind: valueKind }) }
-                : { fieldApiName: columnPlan.fieldApiName, source: 'fixed', shownValue: fieldRequest.value, fixedValue: RecipeCockpitAdapterState.toUpdaterFixedValue(fieldRequest.value, valueKind) });
+                ? { fieldApiName: columnPlan.fieldApiName, source: 'expression', shownValue: fieldRequest.value, valueText: typedScalar, adaptedRecipeField: typedRecipeField }
+                : { fieldApiName: columnPlan.fieldApiName, source: 'fixed', shownValue: fieldRequest.value, fixedValue: RecipeCockpitAdapterState.toUpdaterFixedValue(fieldRequest.value, valueKind), adaptedRecipeField: typedRecipeField });
 
         }
 
@@ -323,7 +339,9 @@ export class RecipeCockpitAdapterNewRecords {
             lookupFieldApiName: lookupFieldApiName,
             countPerParent: countPerParent,
             columnFieldApiNames: [lookupFieldApiName, ...plannedFields.map(plannedField => plannedField.fieldApiName)],
-            records: records
+            records: records,
+            adaptedRecipeFields: plannedFields.map(plannedField => ({ objectApiName: objectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField })),
+            isOrgOnlyObject: target.isOrgOnlyObject === true
         });
 
         const firstPage = this.buildPage(objectApiName, 0);
