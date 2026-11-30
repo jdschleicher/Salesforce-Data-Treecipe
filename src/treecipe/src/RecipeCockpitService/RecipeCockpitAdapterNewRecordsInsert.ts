@@ -175,7 +175,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
             return;
         }
 
-        const loadedParentRecordIds = RecipeCockpitAdapterNewRecords.resolveTarget(objectApiName, treeKey)?.parentRecordIds ?? [];
+        const loadedParentRecordIds = RecipeCockpitAdapterNewRecords.resolveTarget(objectApiName, treeKey, lookupFieldApiName)?.parentRecordIds ?? [];
         if ( !RecipeCockpitNewRecordInsert.isEveryParentLoaded(records, lookupFieldApiName, loadedParentRecordIds) ) {
             refuse(`a record's ${lookupFieldApiName} is not the Id of a loaded ${parentObjectApiName} record. Generate the records again.`);
             return;

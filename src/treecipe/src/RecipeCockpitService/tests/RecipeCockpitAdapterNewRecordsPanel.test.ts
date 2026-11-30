@@ -19,18 +19,18 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL,
-    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
+    describeNewRecordsNoParentsReason,
+    describeNewRecordsParentNotReadReason
 } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 
 /*
-    "Generate new records" (#722), the panel half: the two tabs of an object below the chosen
-    parent and what the second one posts and draws. The host half -- what a request generates and
+    "Generate new records" (#722, #735), the panel half: the header button of an object below the
+    chosen parent, the two views it switches between, and what the generate view posts and draws. The host half -- what a request generates and
     holds -- is RecipeCockpitAdapterNewRecords.test.ts.
 */
 
@@ -61,7 +61,7 @@ const loadedMessage = (contactOverrides: Record<string, unknown> = {}) => ({
     objects: [
         { objectApiName: 'Account', totalSize: 3, recordCount: 3, isTruncated: false, hiddenColumnCount: 0, columns: ['Id'], rows: [['001A'], ['001B'], ['001C']], ...NO_EDITS },
         { objectApiName: 'Contact', totalSize: 1, recordCount: 1, isTruncated: false, hiddenColumnCount: 0, columns: ['Id', 'AccountId'], rows: [['003A', '001A']], ...NO_EDITS,
-            newRecordsParent: { parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3 }, ...contactOverrides }
+            newRecordsParents: [{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true }], ...contactOverrides }
     ]
 });
 
@@ -71,53 +71,75 @@ const newRecordsMessage = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const posted = (panel: any, command: string) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === command);
-const tabsOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterRecordTab');
-const newPanelOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterRecordTabPanel-new')[0];
+const headerButtonOf = (panel: any, objectElement: any) => panel.findAll(objectElement.children[0], 'updaterObjectNewRecords')[0];
+const newPanelOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterObjectView-new')[0];
+const editViewOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterObjectView-edit')[0];
+// THE FIELD ROWS ON SCREEN, BY NAME: EACH FIELD SHOULD BE THERE ONCE, WHICHEVER VIEW SHOWS
+const shownFieldNamesOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterFieldName')
+    .filter((nameElement: any) => { for (let element = nameElement; element && element !== objectElement; element = element.parentNode) { if (panel.isHidden(element)) { return false; } } return true; })
+    .map((nameElement: any) => nameElement.textContent);
 const generateOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterNewRecordsGenerate')[0];
 const insertOf = (panel: any, objectElement: any) => panel.findAll(objectElement, 'updaterNewRecordsInsert')[0];
 
 describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)', () => {
 
-    it('gives every object below the chosen parent two tabs, opened on Edit existing records, and the parent none', () => {
+    it('puts a Generate new records button on the header of every object below the chosen parent, and none on the parent', () => {
 
-        const { panel, open } = openAdapter();
-        const accountObject = open('Account');
-        const contactObject = open('Contact');
+        const { panel, objectNamed } = openAdapter();
 
-        expect(tabsOf(panel, accountObject)).toEqual([]);
-        expect(tabsOf(panel, contactObject).map((tabElement: any) => [tabElement.textContent, tabElement.attributes.role, tabElement.attributes['aria-selected']]))
-            .toEqual([[RECIPE_COCKPIT_UPDATER_EDIT_HEADING, 'tab', 'true'], [RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL, 'tab', 'false']]);
-        expect(panel.findAll(contactObject, 'updaterRecordTabStrip')[0].attributes).toMatchObject({ role: 'tablist', 'aria-label': 'Contact records' });
-        expect(panel.isHidden(newPanelOf(panel, contactObject))).toBe(true);
-        expect(newPanelOf(panel, contactObject).attributes).toMatchObject({ role: 'tabpanel', 'aria-label': `${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAB_LABEL} of Contact` });
+        expect(headerButtonOf(panel, objectNamed('Account'))).toBeUndefined();
+        const contactButton = headerButtonOf(panel, objectNamed('Contact'));
+        expect(contactButton.textContent).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL);
+        expect(contactButton.attributes).toMatchObject({ 'aria-pressed': 'false', 'aria-label': `${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL} of Contact` });
+        // THERE IS NO TAB STRIP IN THE SECTION ANY MORE
+        expect(panel.findAll(objectNamed('Contact'), 'updaterRecordTab')).toEqual([]);
 
     });
 
-    it('switches tabs by click and by the arrow keys, keeping the loaded table in the first and what was set in the second', () => {
+    it('opens a closed section on the generate view, and switches between the two views with each field on screen once', () => {
+
+        const { panel, objectNamed } = openAdapter();
+        const contactObject = objectNamed('Contact');
+        const contactButton = headerButtonOf(panel, contactObject);
+
+        contactButton.dispatch('click');
+        expect(panel.isHidden(newPanelOf(panel, contactObject))).toBe(false);
+        expect(panel.isHidden(editViewOf(panel, contactObject))).toBe(true);
+        expect(contactButton.attributes['aria-pressed']).toBe('true');
+        expect(newPanelOf(panel, contactObject).attributes).toMatchObject({ role: 'region', 'aria-label': `${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL} of Contact` });
+        const generateFieldNames = shownFieldNamesOf(panel, contactObject);
+        expect(generateFieldNames).toContain('LastName');
+        expect(new Set(generateFieldNames).size).toBe(generateFieldNames.length);
+
+        contactButton.dispatch('click');
+        expect(panel.isHidden(newPanelOf(panel, contactObject))).toBe(true);
+        expect(panel.isHidden(editViewOf(panel, contactObject))).toBe(false);
+        expect(contactButton.attributes['aria-pressed']).toBe('false');
+        const editFieldNames = shownFieldNamesOf(panel, contactObject);
+        expect(editFieldNames).toContain('LastName');
+        expect(new Set(editFieldNames).size).toBe(editFieldNames.length);
+
+    });
+
+    it('keeps the loaded table in the edit view and what was set in the generate view while switching', () => {
 
         const { panel, open } = openAdapter();
         const contactObject = open('Contact');
         panel.postToPanel(loadedMessage());
-        const [editTab, newTab] = tabsOf(panel, contactObject);
+        const contactButton = headerButtonOf(panel, contactObject);
 
-        newTab.dispatch('click');
-        expect([editTab.attributes['aria-selected'], newTab.attributes['aria-selected']]).toEqual(['false', 'true']);
-        expect(panel.isHidden(panel.findAll(contactObject, 'updaterRecordTabPanel-edit')[0])).toBe(true);
-        expect(panel.isHidden(newPanelOf(panel, contactObject))).toBe(false);
-
+        contactButton.dispatch('click');
         const countInput = panel.findAll(contactObject, 'updaterNewRecordsCountInput')[0];
         countInput.value = '4';
-        newTab.dispatch('keydown', { key: 'ArrowLeft', preventDefault: () => undefined });
-        expect(editTab.attributes['aria-selected']).toBe('true');
-        expect(panel.activeElement()).toBe(editTab);
-        // THE TABLE IS STILL THERE, AND SO IS THE COUNT TYPED
-        expect(panel.findAll(panel.findAll(contactObject, 'updaterRecordTabPanel-edit')[0], 'treeQueryRow')).toHaveLength(1);
-        editTab.dispatch('keydown', { key: 'ArrowRight', preventDefault: () => undefined });
+        contactButton.dispatch('click');
+        expect(panel.findAll(editViewOf(panel, contactObject), 'treeQueryRow')).toHaveLength(1);
+        expect(panel.findAll(editViewOf(panel, contactObject), 'updaterRecordEditHeading')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_EDIT_HEADING);
+        contactButton.dispatch('click');
         expect(countInput.value).toBe('4');
 
     });
 
-    it('says why Generate records cannot run: before a load, for an object the load did not read, and when no parent was loaded', () => {
+    it('says why Generate records cannot run: before a load, when the parent was not read, and when no parent was loaded, naming both objects', () => {
 
         const { panel, open } = openAdapter();
         const contactObject = open('Contact');
@@ -125,16 +147,58 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
         expect(reasonOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON]);
 
-        panel.postToPanel(loadedMessage({ newRecordsParent: undefined }));
-        expect(reasonOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON]);
+        panel.postToPanel(loadedMessage({ newRecordsParents: [{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: false }] }));
+        expect(reasonOf()).toEqual([true, describeNewRecordsParentNotReadReason('Contact', 'Account')]);
 
-        panel.postToPanel(loadedMessage({ newRecordsParent: { parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0 } }));
-        expect(reasonOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON]);
+        panel.postToPanel(loadedMessage({ newRecordsParents: [{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }] }));
+        expect(reasonOf()).toEqual([true, describeNewRecordsNoParentsReason('Contact', 'Account')]);
+        expect(describeNewRecordsNoParentsReason('Contact', 'Account')).toBe('The last load read no Account records, so there is nothing to add Contact records under.');
 
         panel.postToPanel(loadedMessage());
         expect(reasonOf()).toEqual([false, '']);
         expect(panel.findAll(contactObject, 'updaterNewRecordsHeading')[0].textContent).toBe('Add new Contact records under the 3 Account records loaded.');
         expect(panel.findAll(contactObject, 'updaterNewRecordsCountInput')[0].attributes['aria-label']).toBe('Contact records per loaded Account record');
+
+    });
+
+    it('lets an object the load could not read generate under its loaded parent', () => {
+
+        const { panel, open } = openAdapter();
+        const contactObject = open('Contact');
+        panel.postToPanel(loadedMessage({ recordCount: 0, totalSize: 0, rows: [], columns: [], failureMessage: 'No such column \'Foo__c\' on entity \'Contact\'.' }));
+
+        expect(generateOf(panel, contactObject).disabled).toBe(false);
+        generateOf(panel, contactObject).dispatch('click');
+        expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ objectApiName: 'Contact', lookupFieldApiName: 'AccountId' });
+
+    });
+
+    it('offers Under only for two or more parents, and posts the lookup chosen', () => {
+
+        const { panel, open } = openAdapter();
+        const contactObject = open('Contact');
+        const underRow = () => panel.findAll(contactObject, 'updaterNewRecordsUnder')[0];
+        const underSelect = () => panel.findAll(contactObject, 'updaterNewRecordsUnderSelect')[0];
+
+        panel.postToPanel(loadedMessage());
+        expect(panel.isHidden(underRow())).toBe(true);
+
+        panel.postToPanel(loadedMessage({ newRecordsParents: [
+            { parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true },
+            { parentObjectApiName: 'Account', lookupFieldApiName: 'Billing_Account__c', parentRecordCount: 0, isParentRead: true }
+        ] }));
+        expect(panel.isHidden(underRow())).toBe(false);
+        expect(underSelect().children.map((optionElement: any) => [optionElement.value, optionElement.textContent]))
+            .toEqual([['AccountId', 'AccountId → Account (3)'], ['Billing_Account__c', 'Billing_Account__c → Account (0)']]);
+
+        underSelect().value = 'Billing_Account__c';
+        underSelect().dispatch('change');
+        expect(generateOf(panel, contactObject).disabled).toBe(true);
+
+        underSelect().value = 'AccountId';
+        underSelect().dispatch('change');
+        generateOf(panel, contactObject).dispatch('click');
+        expect(posted(panel, 'generateUpdaterNewRecords')[0].lookupFieldApiName).toBe('AccountId');
 
     });
 

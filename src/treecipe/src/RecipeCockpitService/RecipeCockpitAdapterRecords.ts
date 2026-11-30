@@ -45,6 +45,7 @@ import {
 } from './RecipeCockpitRecordUpdate';
 import {
     IRecipeCockpitUpdaterObjectRequest,
+    IRecipeCockpitUpdaterTreeLookup,
     IRecipeCockpitUpdaterTreeObject,
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
@@ -210,6 +211,8 @@ export class RecipeCockpitAdapterRecords {
         const columnFieldApiNamesByObjectApiName = new Map<string, string[]>();
         const lookupFieldApiNamesByObjectApiName = new Map<string, string[]>();
         const columnPlansByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
+        // PLANNED FROM THE RECIPE BEFORE ANY QUERY (#735), SO AN OBJECT THE LOAD COULD NOT READ CAN STILL HAVE NEW RECORDS GENERATED
+        const plannedColumnsByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
         // WHAT IS READ ONCE THE ORG'S DESCRIBES LEFT OUT THE FIELDS IT WOULD REFUSE (#720)
         const readRequests: IRecipeCockpitUpdaterObjectRequest[] = [];
         let queryRefusal: string | undefined;
@@ -255,6 +258,8 @@ export class RecipeCockpitAdapterRecords {
                 treeObjectsByApiName.set(request.objectApiName, readable.treeObject);
                 readRequests.push(readable.request);
                 unreadFieldApiNamesByObjectApiName.set(request.objectApiName, readable.unreadFieldApiNames);
+                plannedColumnsByObjectApiName.set(request.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, request.objectApiName,
+                    RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(readable.treeObject, readable.request.fieldApiNames)));
             }
 
             // ONE RECORD CAP AND ONE VALUE BUDGET FOR THE WHOLE LOAD, SO A TREE OF MANY OBJECTS IS HELD TO WHAT ONE QUERY RUN IS
@@ -390,7 +395,7 @@ export class RecipeCockpitAdapterRecords {
                     const columnFieldApiNames = RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, request.fieldApiNames);
                     const unreadFieldApiNames = unreadFieldApiNamesByObjectApiName.get(request.objectApiName) ?? [];
                     const firstPage = RecipeCockpitQuery.buildTablePage(records, columnFieldApiNames, treeObject.lookupFieldApiNames, 0, RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE);
-                    const columnPlans = RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, request.objectApiName, columnFieldApiNames);
+                    const columnPlans = plannedColumnsByObjectApiName.get(request.objectApiName) ?? [];
                     columnPlansByObjectApiName.set(request.objectApiName, columnPlans);
                     columnFieldApiNamesByObjectApiName.set(request.objectApiName, columnFieldApiNames);
                     lookupFieldApiNamesByObjectApiName.set(request.objectApiName, [...treeObject.lookupFieldApiNames]);
@@ -474,19 +479,30 @@ export class RecipeCockpitAdapterRecords {
             columnPlansByObjectApiName: columnPlansByObjectApiName,
             narrowingLookupsByObjectApiName: new Map(requests.flatMap(request => request.narrowingLookup
                 ? [[request.objectApiName, { fieldApiName: request.narrowingLookup.fieldApiName, parentObjectApiName: request.narrowingLookup.parentObjectApiName }] as const]
-                : []))
+                : [])),
+            newRecordsTargetsByObjectApiName: new Map(requests.flatMap(request => {
+                const plannedColumns = plannedColumnsByObjectApiName.get(request.objectApiName);
+                const treeObject = treeObjectsByApiName.get(request.objectApiName);
+                return request.narrowingLookup && plannedColumns && treeObject
+                    ? [[request.objectApiName, { columnPlans: plannedColumns, parentLookups: this.listNewRecordsParentLookups(treeObject, request.narrowingLookup, requests) }] as const]
+                    : [];
+            }))
         };
         RecipeCockpitAdapterState.heldUpdaterRecords = heldUpdaterRecords;
 
-        // "Generate new records" (#722) IS OFFERED FOR AN OBJECT THE LOAD READ BELOW THE PARENT: WHICH OBJECT ITS NEW RECORDS GO UNDER, BY WHICH LOOKUP, AND HOW MANY OF THAT OBJECT WERE LOADED
+        // "Generate new records" (#722, #735) IS OFFERED FOR EVERY OBJECT BELOW THE PARENT, WHETHER OR NOT ITS OWN QUERY READ ANYTHING: EACH LOOKUP TO AN OBJECT OF THE LOAD, AND HOW MANY OF THAT OBJECT WERE LOADED
         objectViewModels.forEach(objectViewModel => {
-            const narrowingLookup = heldUpdaterRecords.narrowingLookupsByObjectApiName.get(objectViewModel.objectApiName);
-            if ( narrowingLookup && columnPlansByObjectApiName.has(objectViewModel.objectApiName) ) {
-                objectViewModel.newRecordsParent = {
-                    parentObjectApiName: narrowingLookup.parentObjectApiName,
-                    lookupFieldApiName: narrowingLookup.fieldApiName,
-                    parentRecordCount: RecipeCockpitAdapterNewRecords.listParentRecordIds(objectViewModel.objectApiName)?.length ?? 0
-                };
+            const newRecordsTarget = heldUpdaterRecords.newRecordsTargetsByObjectApiName.get(objectViewModel.objectApiName);
+            if ( newRecordsTarget && newRecordsTarget.parentLookups.length > 0 ) {
+                objectViewModel.newRecordsParents = newRecordsTarget.parentLookups.map(parentLookup => {
+                    const parentRecordIds = RecipeCockpitAdapterNewRecords.listParentRecordIds(objectViewModel.objectApiName, parentLookup.fieldApiName);
+                    return {
+                        parentObjectApiName: parentLookup.parentObjectApiName,
+                        lookupFieldApiName: parentLookup.fieldApiName,
+                        parentRecordCount: parentRecordIds?.length ?? 0,
+                        isParentRead: parentRecordIds !== undefined
+                    };
+                });
             }
         });
 
@@ -534,6 +550,20 @@ export class RecipeCockpitAdapterRecords {
 
         VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(`${loadedText}.`));
 
+    }
+
+    /*
+        The lookups new records of an object can go under (#735): each of its tree lookups to another
+        object this load reads, the one its records were narrowed by first. A self-lookup is never
+        one, since the records above it would be the ones being made.
+    */
+    static listNewRecordsParentLookups(treeObject: IRecipeCockpitUpdaterTreeObject, narrowingLookup: IRecipeCockpitUpdaterTreeLookup,
+                                       requests: readonly IRecipeCockpitUpdaterObjectRequest[]): IRecipeCockpitUpdaterTreeLookup[] {
+        const loadedObjectApiNames = new Set(requests.map(request => request.objectApiName));
+        const otherLookups = treeObject.treeLookups.filter(treeLookup => treeLookup.fieldApiName !== narrowingLookup.fieldApiName
+            && treeLookup.parentObjectApiName !== treeObject.objectApiName
+            && loadedObjectApiNames.has(treeLookup.parentObjectApiName));
+        return [{ fieldApiName: narrowingLookup.fieldApiName, parentObjectApiName: narrowingLookup.parentObjectApiName }, ...otherLookups.map(treeLookup => ({ ...treeLookup }))];
     }
 
     /*

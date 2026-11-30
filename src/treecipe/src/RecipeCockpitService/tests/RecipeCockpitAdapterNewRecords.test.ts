@@ -51,7 +51,8 @@ import {
     RecipeCockpitAdapterRecords
 } from '../RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
-import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL } from '../RecipeCockpitAdapterNewRecords';
+import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
+import { describeNewRecordsNoParentsReason } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
@@ -94,6 +95,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
         let postedPanelMessages: any[];
         let workspaceState: { get: jest.Mock; update: jest.Mock };
         let recordCountByObject: Record<string, number>;
+        // AN OBJECT WHOSE QUERY THE FAKED ORG REFUSES, AS IT WOULD A FIELD IT LACKS (#735)
+        let failingQueryObjectApiNames: Set<string>;
         let updateCalls: Array<{ objectApiName: string; records: any[]; options: any }>;
         let updateAnswer: (objectApiName: string, records: any[], callNumber: number) => unknown;
         let organizationAnswers: Array<{ IsSandbox: boolean; OrganizationType: string }>;
@@ -142,6 +145,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
             postedPanelMessages = [];
             recordCountByObject = { Account: 3, Contact: 2, OtherChildObject__c: 0 };
+            failingQueryObjectApiNames = new Set();
             updateCalls = [];
             updateAnswer = (_objectApiName, records) => records.map(record => ({ id: record.Id, success: true, errors: [] }));
             organizationAnswers = [];
@@ -201,6 +205,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                         return { totalSize: 1, done: true, records: [organizationAnswer] };
                     }
                     const objectApiName = /FROM (\w+)/.exec(soql)![1];
+                    if ( failingQueryObjectApiNames.has(objectApiName) ) {
+                        throw new Error(`No such column 'Foo__c' on entity '${objectApiName}'.`);
+                    }
                     const records = Array.from({ length: recordCountByObject[objectApiName] ?? 0 }, (_value, recordIndex) => ({
                         attributes: { type: objectApiName },
                         Id: fakeRecordId(objectApiName, recordIndex),
@@ -301,12 +308,39 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
         describe('what a load says of each object', () => {
 
-            it('offers new records for every object it read below the parent, naming the object they go under, its lookup and how many were loaded, and never for the parent', async () => {
+            it('offers new records for every object below the parent, naming the object they go under, its lookup and how many were loaded, and never for the parent', async () => {
 
                 await openCockpitAndLoad();
 
-                expect(loadedObject('Account').newRecordsParent).toBeUndefined();
-                expect(loadedObject('Contact').newRecordsParent).toEqual({ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3 });
+                expect(loadedObject('Account').newRecordsParents).toBeUndefined();
+                expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true }]);
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toEqual([{ parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', parentRecordCount: 2, isParentRead: true }]);
+
+            });
+
+            it('offers new records for an object whose own query failed, and generates them under its loaded parents (#735)', async () => {
+
+                failingQueryObjectApiNames = new Set(['Contact']);
+                await openCockpitAndLoad();
+
+                expect(loadedObject('Contact').failureMessage).toMatch(/No such column/);
+                expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true }]);
+                // NOTHING UNDER IT WAS READ, AND THE CHILD SAYS SO, AS IT DID BEFORE
+                expect(loadedObject('OtherChildObject__c').newRecordsParents).toEqual([{ parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', parentRecordCount: 0, isParentRead: false }]);
+
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                expect(heldNewRecords('Contact')!.records.map(record => record.AccountId)).toEqual([0, 1, 2].map(recordIndex => fakeRecordId('Account', recordIndex)));
+
+            });
+
+            it('refuses a lookup the load did not offer for the object, and generates nothing (#735)', async () => {
+
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { lookupFieldApiName: 'OwnerId' });
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { lookupFieldApiName: 42 });
+
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(heldNewRecords('Contact')).toBeUndefined();
 
             });
 
@@ -418,9 +452,10 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 recordCountByObject = { Account: 0, Contact: 0, OtherChildObject__c: 0 };
                 await openCockpitAndLoad();
 
-                // NOT READ AT ALL: THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, SO IT OFFERS NO NEW RECORDS FOR IT
-                expect(loadedObject('Contact').newRecordsParent).toBeUndefined();
+                // THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, AND STILL OFFERS THE PARENT: THE PANEL SAYS WHY NOTHING CAN GO UNDER IT (#735)
+                expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }]);
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${describeNewRecordsNoParentsReason('Contact', 'Account')}`);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
 
@@ -520,6 +555,48 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             });
 
         });
+
+    });
+
+});
+
+describe('RecipeCockpitService, the Treecipe Adapter offers every lookup to an object of the load (#735)', () => {
+
+    const opportunityObject = {
+        objectApiName: 'Opportunity',
+        fieldApiNames: ['Name'],
+        lookupFieldApiNames: ['ContactId', 'AccountId', 'CampaignId', 'Parent_Opportunity__c'],
+        treeLookups: [
+            { fieldApiName: 'AccountId', parentObjectApiName: 'Account' },
+            { fieldApiName: 'ContactId', parentObjectApiName: 'Contact' },
+            { fieldApiName: 'CampaignId', parentObjectApiName: 'Campaign' },
+            { fieldApiName: 'Parent_Opportunity__c', parentObjectApiName: 'Opportunity' }
+        ]
+    };
+    const loadRequests = ['Account', 'Contact', 'Opportunity'].map(objectApiName => ({ objectApiName: objectApiName, fieldApiNames: [], whereClause: '' }));
+
+    afterEach(() => {
+        RecipeCockpitAdapterState.heldUpdaterRecords = undefined;
+    });
+
+    it('lists the narrowing lookup first, then each other lookup to an object the load reads, never a self-lookup or one to an object outside the load', () => {
+
+        expect(RecipeCockpitAdapterRecords.listNewRecordsParentLookups(opportunityObject, { fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }, loadRequests))
+            .toEqual([{ fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }, { fieldApiName: 'AccountId', parentObjectApiName: 'Account' }]);
+
+    });
+
+    it('resolves the target by the lookup named, the first when none is, and none for a lookup it was not offered', () => {
+
+        RecipeCockpitAdapterState.heldUpdaterRecords = {
+            recordsByObjectApiName: new Map([['Account', [{ Id: '001000000000001AAA' }]], ['Contact', [{ Id: '003000000000001AAA' }, { Id: '003000000000002AAA' }]]]),
+            newRecordsTargetsByObjectApiName: new Map([['Opportunity', { columnPlans: [], parentLookups: [{ fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }, { fieldApiName: 'AccountId', parentObjectApiName: 'Account' }] }]])
+        } as unknown as typeof RecipeCockpitAdapterState.heldUpdaterRecords;
+
+        expect(RecipeCockpitAdapterNewRecords.resolveTarget('Opportunity', 'any tree')).toMatchObject({ lookupFieldApiName: 'ContactId', parentObjectApiName: 'Contact', parentRecordIds: ['003000000000001AAA', '003000000000002AAA'] });
+        expect(RecipeCockpitAdapterNewRecords.resolveTarget('Opportunity', 'any tree', 'AccountId')).toMatchObject({ lookupFieldApiName: 'AccountId', parentObjectApiName: 'Account', parentRecordIds: ['001000000000001AAA'] });
+        expect(RecipeCockpitAdapterNewRecords.resolveTarget('Opportunity', 'any tree', 'CampaignId')).toBeUndefined();
+        expect(RecipeCockpitAdapterNewRecords.listParentRecordIds('Opportunity', 'CampaignId')).toBeUndefined();
 
     });
 

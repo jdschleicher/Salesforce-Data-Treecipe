@@ -195,7 +195,7 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
         }),
         fixedValues: [],
         // THE BLOCK IS BUILT ONLY FOR PARENTS THE HOST HELD WHEN IT RETRIEVED THE CHILD, AND GOES WHEN THEY DO
-        readParent: function () { return { parentObjectApiName: parentObjectApiName, parentRecordCount: parentRecordCount }; },
+        readParents: function () { return [{ parentObjectApiName: parentObjectApiName, lookupFieldApiName: String(blockMessage.lookupFieldApiName), parentRecordCount: parentRecordCount, isParentRead: true }]; },
         readUnreadFieldApiNames: function () { return []; }
     });
 

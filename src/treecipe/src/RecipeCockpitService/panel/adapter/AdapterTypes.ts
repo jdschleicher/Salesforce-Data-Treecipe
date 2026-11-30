@@ -80,8 +80,8 @@ export interface IUpdaterPreviewObject {
     changedCells?: unknown;
     cutCells?: unknown;
     editSummary?: unknown;
-    // "Generate new records" (#722): THE OBJECT NEW RECORDS GO UNDER AND HOW MANY OF IT WERE LOADED
-    newRecordsParent?: unknown;
+    // "Generate new records" (#722, #735): EACH OBJECT NEW RECORDS CAN GO UNDER, ITS LOOKUP, HOW MANY OF IT WERE LOADED AND WHETHER IT WAS READ
+    newRecordsParents?: unknown;
 }
 
 // AN OBJECT'S MARKS AND CHANGES AS THE HOST COUNTS THEM (#721), ONCE READ
@@ -93,8 +93,16 @@ export interface IUpdaterEditSummary {
 }
 
 // THE EDITS THIS TAB CAN ASK FOR; THE HOST HOLDS EACH TO RECIPE_COCKPIT_UPDATER_EDIT_RULES
-// AN OBJECT'S TWO TABS (#722)
-export type UpdaterRecordTab = 'edit' | 'new';
+// AN OBJECT'S TWO VIEWS (#735): ITS LOADED RECORDS TO EDIT, OR NEW RECORDS TO GENERATE; THE HEADER BUTTON SWITCHES BETWEEN THEM
+export type UpdaterObjectView = 'edit' | 'new';
+
+// ONE OBJECT NEW RECORDS CAN GO UNDER, ONCE READ FROM THE LOAD (OR, FOR AN ORG-ONLY CHILD, ITS BLOCK)
+export interface INewRecordsParent {
+    parentObjectApiName: string;
+    lookupFieldApiName: string;
+    parentRecordCount: number;
+    isParentRead: boolean;
+}
 
 // AN OBJECT'S NEW RECORDS AS THE HOST POSTS THEM: THE COUNTS AND PAGE 0
 export interface IUpdaterNewRecordsMessage {
@@ -124,13 +132,19 @@ export interface IUpdaterNewRecordsPageMessage {
 // THE "Generate new records" TAB OF ONE OBJECT: ITS OWN TICKS, TYPED VALUES AND COUNT, AND THE PAGE OF ITS PREVIEW ON SCREEN
 export interface IUpdaterNewRecordsState {
     objectApiName: string;
-    // WHAT THE NEW RECORDS GO UNDER, AS THE LAST LOAD (OR, FOR AN ORG-ONLY CHILD, ITS BLOCK) SAYS; null WHEN NOTHING DOES
-    readParent: () => { parentObjectApiName: string; parentRecordCount: number } | null;
+    // WHAT THE NEW RECORDS CAN GO UNDER, AS THE LAST LOAD (OR, FOR AN ORG-ONLY CHILD, ITS BLOCK) SAYS; EMPTY BEFORE A LOAD
+    readParents: () => INewRecordsParent[];
     readUnreadFieldApiNames: () => string[];
-    selectedTab: UpdaterRecordTab;
-    // SET FOR A TREE OBJECT, WHICH HAS THE TWO TABS; AN ORG-ONLY CHILD'S BLOCK HAS NONE
-    tabElements?: Record<UpdaterRecordTab, HTMLButtonElement>;
-    panelElements?: Record<UpdaterRecordTab, HTMLElement>;
+    // THE LOOKUP THE READER CHOSE IN Under (#735); null FOLLOWS THE FIRST THE LOAD OFFERS
+    chosenLookupFieldApiName: string | null;
+    underRowElement: HTMLElement;
+    underSelectElement: HTMLSelectElement;
+    // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
+    drawnParentsKey: string;
+    selectedView: UpdaterObjectView;
+    // SET FOR A TREE OBJECT, WHOSE HEADER BUTTON SWITCHES ITS SECTION BETWEEN THE TWO VIEWS; AN ORG-ONLY CHILD'S BLOCK HAS NEITHER
+    headerButtonElement?: HTMLButtonElement;
+    viewElements?: Record<UpdaterObjectView, HTMLElement>;
     fieldTreeState: IUpdaterFieldTreeState;
     fieldStates: IUpdaterFieldRowState[];
     fieldObjectState: IUpdaterFieldObjectState;
@@ -363,7 +377,8 @@ export interface IUpdaterObjectState extends IUpdaterFieldObjectState {
     recordsPagerElements?: { previousElement: HTMLButtonElement; nextElement: HTMLButtonElement; isPreviousAtEnd: boolean; isNextAtEnd: boolean } | null;
     // THE EDIT BUTTON LAST PRESSED (#721): WHERE THE KEYBOARD'S PLACE GOES BACK TO WHEN THE HOST'S ANSWER REDRAWS THE TABLE
     pressedEditKey?: string | null;
-    // SET FOR AN OBJECT BELOW THE CHOSEN PARENT, ONCE ITS SECTION IS BUILT (#722)
+    // SET FOR AN OBJECT BELOW THE CHOSEN PARENT: THE HEADER BUTTON WITH ITS ROW (#735), THE GENERATE PANEL ONCE ITS SECTION IS BUILT (#722)
+    newRecordsButtonElement?: HTMLButtonElement;
     newRecords?: IUpdaterNewRecordsState;
     // THE TABLE'S EDIT BUTTONS (#721), EACH WITH WHETHER THE EDITS THEMSELVES LEAVE IT NOTHING TO DO; ALL ARE HELD WHILE A RUN HOLDS THE RECORDS
     // editKey NAMES THE BUTTON BY WHAT IT DOES AND WHERE, SO THE KEYBOARD'S PLACE SURVIVES THE TABLE BEING REDRAWN
@@ -465,6 +480,6 @@ export type AdapterPanelMessage =
     | { command: 'retrieveAdapterMetadata'; treeKey: string; renderSequence: number; parentObjectApiName: string }
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
-    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; countPerParent: number; fields: IAdapterChildFieldRequest[] }
+    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fields: IAdapterChildFieldRequest[] }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

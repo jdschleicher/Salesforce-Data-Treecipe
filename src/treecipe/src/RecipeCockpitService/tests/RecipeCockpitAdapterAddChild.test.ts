@@ -68,7 +68,7 @@ import {
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL } from '../RecipeCockpitAdapterEdits';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_FIXED_ONLY_REFUSAL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_EXPRESSION_REASON, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON } from '../RecipeCockpitAdapterConstants';
+import { describeNewRecordsNoParentsReason } from '../RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeCockpitRecordCreation } from '../RecipeCockpitRecordCreation';
 import { IOrgStagedFieldDetail, RecipeCockpitOrgChangeDetection } from '../RecipeCockpitOrgChangeDetection';
@@ -823,7 +823,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${CHILD_OBJECT}.Account__c cannot be filled: ${RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_LOOKUP_REASON_PREFIX}Account Id.`);
 
                 await generateDirectly({ countPerParent: 0 });
-                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PARENTS_REASON}`);
+                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${describeNewRecordsNoParentsReason(CHILD_OBJECT, 'Account')}`);
 
                 const warningCount = warnings().length;
                 await generateDirectly({ renderSequence: -1 });
@@ -1058,11 +1058,11 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
                 await openRetrieveAndLoad();
                 // AS IF THE RETRIEVE LISTED IT UNDER ANOTHER PARENT, AND A LATER LOAD READ IT BELOW THIS ONE
-                RecipeCockpitAdapterState.heldUpdaterRecords!.narrowingLookupsByObjectApiName.set(CHILD_OBJECT, { fieldApiName: 'Account__c', parentObjectApiName: 'Account' });
+                RecipeCockpitAdapterState.heldUpdaterRecords!.newRecordsTargetsByObjectApiName.set(CHILD_OBJECT, { columnPlans: [], parentLookups: [{ fieldApiName: 'Account__c', parentObjectApiName: 'Account' }] });
 
                 expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({
                     kind: 'refuseUpdaterLoad',
-                    refusalText: `${CHILD_OBJECT} was not added: the last load read ${CHILD_OBJECT} as part of this treecipe. Use its Generate new records tab.`
+                    refusalText: `${CHILD_OBJECT} was not added: the last load read ${CHILD_OBJECT} as part of this treecipe. Use its Generate new records button.`
                 });
 
             });
@@ -1222,6 +1222,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 treeKey: ACCOUNT_TREE_KEY,
                 renderSequence: 1,
                 objectApiName: CHILD_OBJECT,
+                lookupFieldApiName: 'Account__c',
                 countPerParent: 2,
                 fields: [{ fieldApiName: 'Carrier__c' }, { fieldApiName: 'Mood__c', value: 'Calm' }]
             }]);

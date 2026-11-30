@@ -27,7 +27,9 @@ import {
     RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES,
     RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON,
     RECIPE_COCKPIT_UPDATER_UPDATE_LABEL,
-    RECIPE_COCKPIT_UPDATER_WHERE_PLACEHOLDER
+    RECIPE_COCKPIT_UPDATER_WHERE_PLACEHOLDER,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE
 } from '../../RecipeCockpitAdapterConstants';
 import { buildActionCard, buildTabSearch, buildToggleElement } from '../RecipeCockpitPanelBuilders';
 import { applyAdapterMetadataChanges, drawAdapterFieldOrgChip, drawAdapterObjectOrgOnlyFields, requestAdapterMetadataRetrieve, requestAdapterRetrievedFilesApply } from './AdapterRetrieve';
@@ -53,7 +55,7 @@ import { formatParentLookups } from '../treecipe/fieldRows/FieldRow';
 import { ReadOnlyFields } from '../../../ObjectInfoWrapper/ReadOnlyFields';
 import { StandardDerivedFields } from '../../../ObjectInfoWrapper/StandardDerivedFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../../RecipeCockpitFieldRowsConstants';
-import { buildUpdaterRecordTabs } from './AdapterNewRecords';
+import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
 import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
 import { savePanelPlace } from '../shell/PanelPlace';
@@ -454,11 +456,35 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
     headerElement.appendChild(updaterObjectState.countElement);
     headerElement.appendChild(updaterObjectState.orgChangesChipElement);
 
+    // EVERY OBJECT BELOW THE PARENT LOOKS UP TO AN OBJECT OF THE LOAD, SO EACH HAS THE BUTTON (#735); THE PARENT ITSELF HAS NONE
+    if (object.objectApiName !== treeState.updaterParentObjectApiName) {
+        const newRecordsButtonElement = createButton('secondary', 'updaterObjectNewRecords', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL, 'compact');
+        newRecordsButtonElement.setAttribute('aria-pressed', 'false');
+        newRecordsButtonElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL + ' of ' + object.objectApiName);
+        newRecordsButtonElement.setAttribute('title', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE);
+        newRecordsButtonElement.addEventListener('click', function () { toggleUpdaterNewRecordsView(treeState, updaterObjectState); });
+        updaterObjectState.newRecordsButtonElement = newRecordsButtonElement;
+        headerElement.appendChild(newRecordsButtonElement);
+    }
+
     objectElement.appendChild(headerElement);
     objectElement.appendChild(updaterObjectState.bodyElement);
 
     return updaterObjectState;
 
+}
+
+// THE HEADER BUTTON (#735): A CLOSED SECTION OPENS ON THE GENERATE VIEW; AN OPEN ONE SWITCHES BETWEEN ITS TWO VIEWS
+function toggleUpdaterNewRecordsView(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): void {
+    if (!updaterObjectState.isExpanded) {
+        updaterObjectState.isExpandedByReader = true;
+        treeState.updaterExpandedObjectKeys[updaterObjectState.object.objectApiName] = true;
+        setUpdaterObjectExpanded(treeState, updaterObjectState, true, true);
+        savePanelPlace();
+        if (updaterObjectState.newRecords) { selectUpdaterObjectView(updaterObjectState.newRecords, 'new'); }
+        return;
+    }
+    if (updaterObjectState.newRecords) { selectUpdaterObjectView(updaterObjectState.newRecords, updaterObjectState.newRecords.selectedView === 'new' ? 'edit' : 'new'); }
 }
 
 // A LOAD OPENS EACH OBJECT IT READ RECORDS OF (#721): THE TABLE TO EDIT IS IN THE OBJECT'S SECTION, AND STAYS OPEN AS IF THE READER OPENED IT
@@ -478,18 +504,22 @@ function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectSta
             updaterObjectState.bodyElement.appendChild(buildUpdaterWhereElement(treeState, updaterObjectState));
         }
         updaterObjectState.recordsElement = createElement('div', 'updaterRecords hidden');
-        // AN OBJECT BELOW THE PARENT HAS TWO TABS (#722): ITS LOADED TABLE TO EDIT, AND NEW RECORDS TO GENERATE UNDER THE LOADED PARENTS
-        updaterObjectState.bodyElement.appendChild(updaterObjectState.object.objectApiName === treeState.updaterParentObjectApiName
-            ? updaterObjectState.recordsElement
-            : buildUpdaterRecordTabs(treeState, updaterObjectState, updaterObjectState.recordsElement));
-        drawUpdaterObjectRecords(treeState, updaterObjectState);
+        // AN OBJECT BELOW THE PARENT HAS TWO VIEWS (#735): ITS LOADED TABLE WITH ITS FIELD ROWS, AND NEW RECORDS WITH FIELD ROWS OF THEIR OWN, ONE SHOWN AT A TIME
+        const isParentObject = updaterObjectState.object.objectApiName === treeState.updaterParentObjectApiName;
+        const editViewElement = isParentObject ? updaterObjectState.bodyElement : createElement('div', 'updaterObjectView updaterObjectView-edit');
+        editViewElement.appendChild(updaterObjectState.recordsElement);
         updaterObjectState.fieldStates.forEach(function (fieldState) {
             const rowElement = buildUpdaterFieldRow(treeState, updaterObjectState, fieldState);
             setShown(rowElement, fieldState.isMatch);
-            updaterObjectState.bodyElement.appendChild(rowElement);
+            editViewElement.appendChild(rowElement);
         });
         updaterObjectState.orgOnlyFieldsElement = createElement('div', 'updaterOrgOnlyFields');
-        updaterObjectState.bodyElement.appendChild(updaterObjectState.orgOnlyFieldsElement);
+        editViewElement.appendChild(updaterObjectState.orgOnlyFieldsElement);
+        if (!isParentObject && updaterObjectState.newRecordsButtonElement) {
+            updaterObjectState.bodyElement.appendChild(editViewElement);
+            updaterObjectState.bodyElement.appendChild(buildUpdaterObjectViews(treeState, updaterObjectState, editViewElement, updaterObjectState.newRecordsButtonElement));
+        }
+        drawUpdaterObjectRecords(treeState, updaterObjectState);
         updaterObjectState.isBodyBuilt = true;
         drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
     }
