@@ -592,12 +592,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = "A preview only: nothing is written to the org or the recipe file.";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = "the last load did not read it: the org does not have it, or does not let this user read it";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = "Load records first: new records are added under the records a load read.";
-  function describeNewRecordsNoParentsReason(objectApiName, parentObjectApiName) {
-    return "The last load read no " + parentObjectApiName + " records, so there is nothing to add " + objectApiName + " records under.";
-  }
-  function describeNewRecordsParentNotReadReason(objectApiName, parentObjectApiName) {
-    return "The last load could not read the " + parentObjectApiName + " records, so there is nothing to add " + objectApiName + " records under. Its section says why.";
-  }
+  var NewRecordsReason = class {
+    static describeNoParents(objectApiName, parentObjectApiName) {
+      return "The last load read no " + parentObjectApiName + " records, so there is nothing to add " + objectApiName + " records under.";
+    }
+    static describeParentNotRead(objectApiName, parentObjectApiName) {
+      return "The last load could not read the " + parentObjectApiName + " records, so there is nothing to add " + objectApiName + " records under. Its section says why.";
+    }
+    static describePreviewUnderOtherLookup(previewLookupFieldApiName, chosenLookupFieldApiName) {
+      return "The preview is under " + previewLookupFieldApiName + ", and Under now names " + chosenLookupFieldApiName + ". Generate records again, or choose " + previewLookupFieldApiName + ".";
+    }
+  };
   var RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = "Update";
   var RECIPE_COCKPIT_UPDATER_MARK_GLYPH = "✎";
   var RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH = "🎲";
@@ -12527,7 +12532,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const headingElement = createElement("div", "updaterNewRecordsHeading");
     const underRowElement = createElement("label", "updaterNewRecordsUnder hidden");
     const underSelectElement = createElement("select", "updaterNewRecordsUnderSelect");
-    underRowElement.appendChild(createElement("span", "adapterChildCountText", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL));
+    underRowElement.appendChild(createElement("span", "updaterNewRecordsUnderText", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL));
     underRowElement.appendChild(underSelectElement);
     const countRowElement = createElement("div", "adapterChildCount updaterNewRecordsCount");
     const countInputElement = createElement("input", "adapterChildCountInput updaterNewRecordsCountInput");
@@ -12629,17 +12634,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON;
     }
     if (!chosenParent.isParentRead) {
-      return describeNewRecordsParentNotReadReason(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
+      return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
     }
     if (chosenParent.parentRecordCount === 0) {
-      return describeNewRecordsNoParentsReason(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
+      return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
     }
     return "";
   }
   function drawNewRecordsUnder(newRecordsState) {
     const newRecordsParents = newRecordsState.readParents();
     const parentsKey = newRecordsParents.map(function(newRecordsParent) {
-      return newRecordsParent.lookupFieldApiName + "\\n" + newRecordsParent.parentObjectApiName + "\\n" + newRecordsParent.parentRecordCount;
+      return newRecordsParent.lookupFieldApiName + "\\n" + newRecordsParent.parentObjectApiName + "\\n" + newRecordsParent.parentRecordCount + "\\n" + newRecordsParent.isParentRead;
     }).join("\\n\\n");
     setShown(newRecordsState.underRowElement, newRecordsParents.length > 1);
     if (parentsKey === newRecordsState.drawnParentsKey) {
@@ -12669,7 +12674,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return generateReason;
     }
     const previewMessage = hasOwnKey(treeState.updaterNewRecordsMessages, newRecordsState.objectApiName) ? treeState.updaterNewRecordsMessages[newRecordsState.objectApiName] : null;
-    return previewMessage && Number(previewMessage.recordCount) > 0 ? "" : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
+    if (!previewMessage || Number(previewMessage.recordCount) <= 0) {
+      return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
+    }
+    const chosenParent = findChosenParent(newRecordsState);
+    const previewLookupFieldApiName = typeof previewMessage.lookupFieldApiName === "string" ? previewMessage.lookupFieldApiName : null;
+    return previewLookupFieldApiName !== null && chosenParent && chosenParent.lookupFieldApiName !== previewLookupFieldApiName ? NewRecordsReason.describePreviewUnderOtherLookup(previewLookupFieldApiName, chosenParent.lookupFieldApiName) : "";
   }
   function drawNewRecordsControls(treeState, newRecordsState) {
     const objectApiName = newRecordsState.objectApiName;

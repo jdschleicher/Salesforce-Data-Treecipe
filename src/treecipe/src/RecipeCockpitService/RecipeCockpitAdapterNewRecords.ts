@@ -6,7 +6,7 @@ import {
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
-    describeNewRecordsNoParentsReason,
+    NewRecordsReason,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitQuery } from './RecipeCockpitQuery';
@@ -255,7 +255,7 @@ export class RecipeCockpitAdapterNewRecords {
 
         const parentRecordIdsByRecord = RecipeCockpitRecordCreation.spreadParentIds(parentRecordIds, countPerParent);
         if ( !parentRecordIdsByRecord ) {
-            refuse(describeNewRecordsNoParentsReason(objectApiName, parentObjectApiName));
+            refuse(NewRecordsReason.describeNoParents(objectApiName, parentObjectApiName));
             return;
         }
 
@@ -369,6 +369,7 @@ export class RecipeCockpitAdapterNewRecords {
             treeKey: treeKey,
             objectApiName: objectApiName,
             parentObjectApiName: parentObjectApiName,
+            lookupFieldApiName: lookupFieldApiName,
             countPerParent: countPerParent,
             recordCount: records.length,
             pageCount: Math.ceil(records.length / RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE),

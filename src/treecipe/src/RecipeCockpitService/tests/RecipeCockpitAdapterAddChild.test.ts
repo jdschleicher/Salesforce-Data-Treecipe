@@ -68,7 +68,7 @@ import {
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL } from '../RecipeCockpitAdapterEdits';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_FIXED_ONLY_REFUSAL, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_EXPRESSION_REASON, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { describeNewRecordsNoParentsReason } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason } from '../RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeCockpitRecordCreation } from '../RecipeCockpitRecordCreation';
 import { IOrgStagedFieldDetail, RecipeCockpitOrgChangeDetection } from '../RecipeCockpitOrgChangeDetection';
@@ -823,7 +823,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${CHILD_OBJECT}.Account__c cannot be filled: ${RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_LOOKUP_REASON_PREFIX}Account Id.`);
 
                 await generateDirectly({ countPerParent: 0 });
-                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${describeNewRecordsNoParentsReason(CHILD_OBJECT, 'Account')}`);
+                expect(lastWarning()).toBe(`No new ${CHILD_OBJECT} records were generated: ${NewRecordsReason.describeNoParents(CHILD_OBJECT, 'Account')}`);
 
                 const warningCount = warnings().length;
                 await generateDirectly({ renderSequence: -1 });
@@ -1062,7 +1062,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
                 expect(RecipeCockpitService.routePanelMessage(prepareMessage(), panelState())).toMatchObject({
                     kind: 'refuseUpdaterLoad',
-                    refusalText: `${CHILD_OBJECT} was not added: the last load read ${CHILD_OBJECT} as part of this treecipe. Use its Generate new records button.`
+                    refusalText: `${CHILD_OBJECT} was not added: ${CHILD_OBJECT} is an object of this treecipe below the parent in the last load. Use its Generate new records button.`
                 });
 
             });

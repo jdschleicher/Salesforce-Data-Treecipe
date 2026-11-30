@@ -52,7 +52,7 @@ import {
 } from '../RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { describeNewRecordsNoParentsReason } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
@@ -364,7 +364,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 expect(heldNewRecords('Contact')!.records.map(record => (record.attributes as any).referenceId)).toEqual([1, 2, 3, 4, 5, 6].map(recordNumber => `Contact_Adapter_Reference_${recordNumber}`));
 
                 expect(lastNewRecords()).toEqual({
-                    command: 'updaterNewRecords', renderSequence: lastRenderSequence(), treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', parentObjectApiName: 'Account',
+                    command: 'updaterNewRecords', renderSequence: lastRenderSequence(), treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId',
                     countPerParent: 2, recordCount: 6, pageCount: 1, columns: ['AccountId', 'LastName'],
                     rows: [0, 1, 2, 3, 4, 5].map(recordIndex => [accountIds[Math.floor(recordIndex / 2)], `LastName-new-${recordIndex}`])
                 });
@@ -455,7 +455,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 // THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, AND STILL OFFERS THE PARENT: THE PANEL SAYS WHY NOTHING CAN GO UNDER IT (#735)
                 expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }]);
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
-                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${describeNewRecordsNoParentsReason('Contact', 'Account')}`);
+                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')}`);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
 

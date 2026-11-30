@@ -16,8 +16,7 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
-    describeNewRecordsNoParentsReason,
-    describeNewRecordsParentNotReadReason
+    NewRecordsReason
 } from '../../RecipeCockpitAdapterConstants';
 import { buildRecordTable } from '../RecipeCockpitRecordTable';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
@@ -180,7 +179,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     // Under (#735): WHICH LOADED OBJECT THE RECORDS GO UNDER, SHOWN ONLY WHEN THE LOAD OFFERS TWO OR MORE
     const underRowElement = createElement('label', 'updaterNewRecordsUnder hidden');
     const underSelectElement = createElement('select', 'updaterNewRecordsUnderSelect');
-    underRowElement.appendChild(createElement('span', 'adapterChildCountText', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL));
+    underRowElement.appendChild(createElement('span', 'updaterNewRecordsUnderText', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL));
     underRowElement.appendChild(underSelectElement);
     const countRowElement = createElement('div', 'adapterChildCount updaterNewRecordsCount');
     const countInputElement = createElement('input', 'adapterChildCountInput updaterNewRecordsCountInput');
@@ -274,15 +273,15 @@ function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUp
     if (!treeState.updaterRecordsMessage) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
     const chosenParent = findChosenParent(newRecordsState);
     if (!chosenParent) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
-    if (!chosenParent.isParentRead) { return describeNewRecordsParentNotReadReason(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
-    if (chosenParent.parentRecordCount === 0) { return describeNewRecordsNoParentsReason(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
+    if (!chosenParent.isParentRead) { return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
+    if (chosenParent.parentRecordCount === 0) { return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     return '';
 }
 
 // Under LISTS EACH LOOKUP THE LOAD OFFERS, "ContactId → Contact (12)"; REDRAWN ONLY WHEN A LOAD OFFERS OTHER LOOKUPS, SO THE READER'S CHOICE STAYS
 function drawNewRecordsUnder(newRecordsState: IUpdaterNewRecordsState): void {
     const newRecordsParents = newRecordsState.readParents();
-    const parentsKey = newRecordsParents.map(function (newRecordsParent) { return newRecordsParent.lookupFieldApiName + '\n' + newRecordsParent.parentObjectApiName + '\n' + newRecordsParent.parentRecordCount; }).join('\n\n');
+    const parentsKey = newRecordsParents.map(function (newRecordsParent) { return newRecordsParent.lookupFieldApiName + '\n' + newRecordsParent.parentObjectApiName + '\n' + newRecordsParent.parentRecordCount + '\n' + newRecordsParent.isParentRead; }).join('\n\n');
     setShown(newRecordsState.underRowElement, newRecordsParents.length > 1);
     if (parentsKey === newRecordsState.drawnParentsKey) { return; }
     newRecordsState.drawnParentsKey = parentsKey;
@@ -305,7 +304,13 @@ function findNewRecordsInsertReason(treeState: IAdapterTreeState, newRecordsStat
     const generateReason = findNewRecordsReason(treeState, newRecordsState);
     if (generateReason !== '') { return generateReason; }
     const previewMessage = hasOwnKey(treeState.updaterNewRecordsMessages, newRecordsState.objectApiName) ? treeState.updaterNewRecordsMessages[newRecordsState.objectApiName] : null;
-    return previewMessage && Number(previewMessage.recordCount) > 0 ? '' : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
+    if (!previewMessage || Number(previewMessage.recordCount) <= 0) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON; }
+    // THE HOST INSERTS UNDER THE LOOKUP THE PREVIEW WAS GENERATED UNDER (#735), SO Under NAMING ANOTHER WOULD SAY ONE THING AND DO ANOTHER
+    const chosenParent = findChosenParent(newRecordsState);
+    const previewLookupFieldApiName = typeof previewMessage.lookupFieldApiName === 'string' ? previewMessage.lookupFieldApiName : null;
+    return previewLookupFieldApiName !== null && chosenParent && chosenParent.lookupFieldApiName !== previewLookupFieldApiName
+        ? NewRecordsReason.describePreviewUnderOtherLookup(previewLookupFieldApiName, chosenParent.lookupFieldApiName)
+        : '';
 }
 
 // THE HEADING, THE COUNT'S LABEL AND THE BUTTONS, AS THE LAST LOAD AND THE RUN IN FLIGHT LEAVE THEM; drawUpdaterLoadButtons CALLS THIS FOR EVERY OBJECT

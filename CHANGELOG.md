@@ -10,6 +10,7 @@
 - **Each field is on screen once.** The edit view holds the loaded table and the object's field rows; the generate view holds its own field rows. Switching keeps the ticks, typed values, count and preview of each.
 - **An object the load could not read still generates**, under the loaded records of the object it looks up to. Its column plans are made from the recipe before any query.
 - **Under** lists every lookup of the object to an object of the load, with how many of each were loaded, when there are two or more. The new records set only the lookup chosen, and the insert and the adapted recipe use it.
+- **Insert records follows the preview, not Under.** Records are inserted under the lookup they were generated under; while **Under** names another, **Insert records** is disabled and says to generate again or choose the first lookup.
 - **Generate records says why it is disabled, naming both objects**: *"The last load read no Account records, so there is nothing to add Contact records under."*, or that the Account records could not be read.
 - **A child object only the org has** (after **Retrieve latest metadata**) has the same **Generate new records** button on its row, where it read **Add to data set**.
 
@@ -17,7 +18,7 @@
 
 - `heldUpdaterRecords.newRecordsTargetsByObjectApiName`: each object below the parent's column plans and parent lookups (`RecipeCockpitAdapterRecords.listNewRecordsParentLookups`). `resolveTarget` and `listParentRecordIds` take a lookup; `generateUpdaterNewRecords` carries `lookupFieldApiName`, checked by the router.
 - The load's object view carries `newRecordsParents[]` (`isParentRead` included) where it carried `newRecordsParent`.
-- `buildUpdaterRecordTabs` is `buildUpdaterObjectViews`; `selectUpdaterObjectView` switches them. `RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON` and `_NO_PARENTS_REASON` are `describeNewRecordsParentNotReadReason` and `describeNewRecordsNoParentsReason`.
+- `buildUpdaterRecordTabs` is `buildUpdaterObjectViews`; `selectUpdaterObjectView` switches them. `RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_READ_REASON` and `_NO_PARENTS_REASON` are `NewRecordsReason.describeParentNotRead` and `.describeNoParents`. `updaterNewRecords` carries `lookupFieldApiName`. `heldUpdaterRecords.narrowingLookupsByObjectApiName`, which nothing read any more, is gone.
 - The acceptance screen reports `aria-pressed` as `[pressed]`; the baselines record it for the Treecipe tab's include buttons too.
 
 ### Not in this change

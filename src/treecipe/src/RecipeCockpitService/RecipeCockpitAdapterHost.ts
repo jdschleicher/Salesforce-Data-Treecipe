@@ -5,7 +5,7 @@ import {
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
-    describeNewRecordsNoParentsReason
+    NewRecordsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
@@ -181,6 +181,8 @@ export interface IRecipeCockpitUpdaterNewRecordsMessage {
     treeKey: string;
     objectApiName: string;
     parentObjectApiName: string;
+    // THE LOOKUP THE RECORDS WERE GENERATED UNDER (#735): THE PANEL REFUSES TO INSERT THEM WHILE Under NAMES ANOTHER
+    lookupFieldApiName: string;
     countPerParent: number;
     recordCount: number;
     pageCount: number;
@@ -657,10 +659,10 @@ export class RecipeCockpitAdapterHost {
                 if ( ( heldRecords.recordsByObjectApiName.get(parentObjectApiName) ?? [] ).length === 0 ) {
                     return refuse(RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON);
                 }
-                // A RETRIEVE LISTS A CHILD AGAINST THE PARENT CHOSEN THEN. AFTER ANOTHER PARENT AND A LOAD, THE SAME OBJECT CAN BE ONE THE LOAD READ:
-                // ITS NEW RECORDS ARE ITS OWN TAB'S, UNDER THE RECORDS IT WAS LOADED UNDER, AND ONE NAME CANNOT MEAN BOTH (#722)
+                // A RETRIEVE LISTS A CHILD AGAINST THE PARENT CHOSEN THEN. AFTER ANOTHER PARENT AND A LOAD, THE SAME OBJECT CAN BE ONE OF THE LOAD'S:
+                // ITS NEW RECORDS ARE ITS OWN HEADER BUTTON'S, UNDER THE LOAD'S RECORDS, AND ONE NAME CANNOT MEAN BOTH (#722, #735)
                 if ( heldRecords.columnPlansByObjectApiName.has(childObjectApiName) || heldRecords.newRecordsTargetsByObjectApiName.has(childObjectApiName) ) {
-                    return refuse(`the last load read ${childObjectApiName} as part of this treecipe. Use its ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL} button.`);
+                    return refuse(`${childObjectApiName} is an object of this treecipe below the parent in the last load. Use its ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL} button.`);
                 }
 
                 // THE CHILD IS READ FROM THE SANDBOX ITS PARENTS CAME FROM, AND NO OTHER
@@ -718,7 +720,7 @@ export class RecipeCockpitAdapterHost {
                     return refuse('the count per parent record must be a whole number of one or more.');
                 }
                 if ( parentRecordCount === 0 ) {
-                    return refuse(describeNewRecordsNoParentsReason(objectApiName, target.parentObjectApiName));
+                    return refuse(NewRecordsReason.describeNoParents(objectApiName, target.parentObjectApiName));
                 }
                 if ( countPerParent * parentRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
                     return refuse(`${countPerParent} per record under ${parentRecordCount} ${target.parentObjectApiName} records is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one block generates.`);

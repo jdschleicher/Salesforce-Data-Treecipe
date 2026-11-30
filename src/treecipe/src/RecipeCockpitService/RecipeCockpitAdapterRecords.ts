@@ -477,9 +477,6 @@ export class RecipeCockpitAdapterRecords {
             // PAGE 0 OF EVERY OBJECT READ GOES WITH THE MESSAGE BELOW
             postedPageIndexesByObjectApiName: new Map([...columnFieldApiNamesByObjectApiName.keys()].map(objectApiName => [objectApiName, new Set([0])] as const)),
             columnPlansByObjectApiName: columnPlansByObjectApiName,
-            narrowingLookupsByObjectApiName: new Map(requests.flatMap(request => request.narrowingLookup
-                ? [[request.objectApiName, { fieldApiName: request.narrowingLookup.fieldApiName, parentObjectApiName: request.narrowingLookup.parentObjectApiName }] as const]
-                : [])),
             newRecordsTargetsByObjectApiName: new Map(requests.flatMap(request => {
                 const plannedColumns = plannedColumnsByObjectApiName.get(request.objectApiName);
                 const treeObject = treeObjectsByApiName.get(request.objectApiName);

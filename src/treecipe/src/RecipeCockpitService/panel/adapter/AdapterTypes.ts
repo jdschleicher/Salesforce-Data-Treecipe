@@ -111,6 +111,7 @@ export interface IUpdaterNewRecordsMessage {
     treeKey: unknown;
     objectApiName: unknown;
     parentObjectApiName?: unknown;
+    lookupFieldApiName?: unknown;
     countPerParent?: unknown;
     recordCount?: unknown;
     pageCount?: unknown;

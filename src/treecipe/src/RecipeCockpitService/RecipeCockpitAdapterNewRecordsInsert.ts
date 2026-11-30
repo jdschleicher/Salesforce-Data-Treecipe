@@ -319,6 +319,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                 treeKey: treeKey,
                 objectApiName: objectApiName,
                 parentObjectApiName: parentObjectApiName,
+                lookupFieldApiName: lookupFieldApiName,
                 countPerParent: countPerParent,
                 recordCount: 0,
                 pageCount: 0,

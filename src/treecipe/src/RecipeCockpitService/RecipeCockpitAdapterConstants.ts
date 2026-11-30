@@ -93,12 +93,17 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = 'A preview only: 
 // A FIELD THE LAST LOAD LEFT OUT OF ITS QUERY (#720) CANNOT BE FILLED ON A NEW RECORD EITHER: THE ORG DOES NOT HAVE IT, OR DOES NOT LET THIS USER SEE IT
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = 'the last load did not read it: the org does not have it, or does not let this user read it';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = 'Load records first: new records are added under the records a load read.';
-// WHY NO NEW RECORD CAN GO UNDER THE CHOSEN PARENT (#735): IT NAMES BOTH OBJECTS, AND THE PANEL AND THE HOST SAY THE SAME
-export function describeNewRecordsNoParentsReason(objectApiName: string, parentObjectApiName: string): string {
-    return 'The last load read no ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under.';
-}
-export function describeNewRecordsParentNotReadReason(objectApiName: string, parentObjectApiName: string): string {
-    return 'The last load could not read the ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under. Its section says why.';
+// WHY NO NEW RECORD CAN GO UNDER THE CHOSEN PARENT (#735), OR WHY THE PREVIEW CANNOT BE INSERTED: EACH NAMES THE OBJECTS OR LOOKUPS, AND THE PANEL AND THE HOST SAY THE SAME
+export class NewRecordsReason {
+    static describeNoParents(objectApiName: string, parentObjectApiName: string): string {
+        return 'The last load read no ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under.';
+    }
+    static describeParentNotRead(objectApiName: string, parentObjectApiName: string): string {
+        return 'The last load could not read the ' + parentObjectApiName + ' records, so there is nothing to add ' + objectApiName + ' records under. Its section says why.';
+    }
+    static describePreviewUnderOtherLookup(previewLookupFieldApiName: string, chosenLookupFieldApiName: string): string {
+        return 'The preview is under ' + previewLookupFieldApiName + ', and Under now names ' + chosenLookupFieldApiName + '. Generate records again, or choose ' + previewLookupFieldApiName + '.';
+    }
 }
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
 export const RECIPE_COCKPIT_UPDATER_MARK_GLYPH = '✎';

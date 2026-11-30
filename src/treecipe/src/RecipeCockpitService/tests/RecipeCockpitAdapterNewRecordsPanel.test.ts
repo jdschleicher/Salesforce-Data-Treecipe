@@ -21,8 +21,7 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
-    describeNewRecordsNoParentsReason,
-    describeNewRecordsParentNotReadReason
+    NewRecordsReason
 } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
@@ -148,11 +147,11 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
         expect(reasonOf()).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON]);
 
         panel.postToPanel(loadedMessage({ newRecordsParents: [{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: false }] }));
-        expect(reasonOf()).toEqual([true, describeNewRecordsParentNotReadReason('Contact', 'Account')]);
+        expect(reasonOf()).toEqual([true, NewRecordsReason.describeParentNotRead('Contact', 'Account')]);
 
         panel.postToPanel(loadedMessage({ newRecordsParents: [{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }] }));
-        expect(reasonOf()).toEqual([true, describeNewRecordsNoParentsReason('Contact', 'Account')]);
-        expect(describeNewRecordsNoParentsReason('Contact', 'Account')).toBe('The last load read no Account records, so there is nothing to add Contact records under.');
+        expect(reasonOf()).toEqual([true, NewRecordsReason.describeNoParents('Contact', 'Account')]);
+        expect(NewRecordsReason.describeNoParents('Contact', 'Account')).toBe('The last load read no Account records, so there is nothing to add Contact records under.');
 
         panel.postToPanel(loadedMessage());
         expect(reasonOf()).toEqual([false, '']);
@@ -199,6 +198,36 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
         underSelect().dispatch('change');
         generateOf(panel, contactObject).dispatch('click');
         expect(posted(panel, 'generateUpdaterNewRecords')[0].lookupFieldApiName).toBe('AccountId');
+
+    });
+
+    it('refuses to insert a preview while Under names another lookup than the one it was generated under, and redraws a parent that is read again', () => {
+
+        const { panel, open } = openAdapter();
+        const contactObject = open('Contact');
+        const underSelect = () => panel.findAll(contactObject, 'updaterNewRecordsUnderSelect')[0];
+        const twoParents = (isBillingRead: boolean, billingCount: number) => loadedMessage({ newRecordsParents: [
+            { parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true },
+            { parentObjectApiName: 'Account', lookupFieldApiName: 'Billing_Account__c', parentRecordCount: billingCount, isParentRead: isBillingRead }
+        ] });
+
+        panel.postToPanel(twoParents(false, 0));
+        expect(underSelect().children[1].textContent).toBe('Billing_Account__c → Account (not read)');
+        panel.postToPanel(twoParents(true, 0));
+        expect(underSelect().children[1].textContent).toBe('Billing_Account__c → Account (0)');
+        panel.postToPanel(twoParents(true, 2));
+
+        panel.postToPanel(newRecordsMessage({ lookupFieldApiName: 'AccountId' }));
+        expect(insertOf(panel, contactObject).disabled).toBe(false);
+
+        underSelect().value = 'Billing_Account__c';
+        underSelect().dispatch('change');
+        expect(insertOf(panel, contactObject).disabled).toBe(true);
+        expect(insertOf(panel, contactObject).attributes.title).toBe(NewRecordsReason.describePreviewUnderOtherLookup('AccountId', 'Billing_Account__c'));
+
+        underSelect().value = 'AccountId';
+        underSelect().dispatch('change');
+        expect(insertOf(panel, contactObject).disabled).toBe(false);
 
     });
 
