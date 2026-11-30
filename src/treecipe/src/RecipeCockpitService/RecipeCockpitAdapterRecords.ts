@@ -213,6 +213,8 @@ export class RecipeCockpitAdapterRecords {
         const columnPlansByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
         // PLANNED FROM THE RECIPE BEFORE ANY QUERY (#735), SO AN OBJECT THE LOAD COULD NOT READ CAN STILL HAVE NEW RECORDS GENERATED
         const plannedColumnsByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
+        // THE FIELDS EACH OBJECT'S DESCRIBE DID NOT HAVE (#720): KEPT FOR AN OBJECT WHOSE QUERY FAILED OR WAS SKIPPED TOO, SINCE ITS NEW RECORDS LOCK THEM (#735)
+        const unreadFieldApiNamesByObjectApiName = new Map<string, string[]>();
         // WHAT IS READ ONCE THE ORG'S DESCRIBES LEFT OUT THE FIELDS IT WOULD REFUSE (#720)
         const readRequests: IRecipeCockpitUpdaterObjectRequest[] = [];
         let queryRefusal: string | undefined;
@@ -241,7 +243,6 @@ export class RecipeCockpitAdapterRecords {
                 return;
             }
 
-            const unreadFieldApiNamesByObjectApiName = new Map<string, string[]>();
 
             // EVERY QUERY IS CHECKED WHOLE BEFORE ANY RECORD IS READ; A CHILD'S WITH A PLACEHOLDER Id, SINCE ITS PARENT Ids COME FROM THE LOAD
             for ( const request of requests ) {
@@ -490,6 +491,10 @@ export class RecipeCockpitAdapterRecords {
         // "Generate new records" (#722, #735) IS OFFERED FOR EVERY OBJECT BELOW THE PARENT, WHETHER OR NOT ITS OWN QUERY READ ANYTHING: EACH LOOKUP TO AN OBJECT OF THE LOAD, AND HOW MANY OF THAT OBJECT WERE LOADED
         objectViewModels.forEach(objectViewModel => {
             const newRecordsTarget = heldUpdaterRecords.newRecordsTargetsByObjectApiName.get(objectViewModel.objectApiName);
+            const unreadFieldApiNames = unreadFieldApiNamesByObjectApiName.get(objectViewModel.objectApiName) ?? [];
+            if ( newRecordsTarget && objectViewModel.unreadFieldApiNames === undefined && unreadFieldApiNames.length > 0 ) {
+                objectViewModel.unreadFieldApiNames = unreadFieldApiNames;
+            }
             if ( newRecordsTarget && newRecordsTarget.parentLookups.length > 0 ) {
                 objectViewModel.newRecordsParents = newRecordsTarget.parentLookups.map(parentLookup => {
                     const parentRecordIds = RecipeCockpitAdapterNewRecords.listParentRecordIds(objectViewModel.objectApiName, parentLookup.fieldApiName);

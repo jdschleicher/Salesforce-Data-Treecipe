@@ -330,6 +330,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
                 expect(heldNewRecords('Contact')!.records.map(record => record.AccountId)).toEqual([0, 1, 2].map(recordIndex => fakeRecordId('Account', recordIndex)));
+                // A FIELD THE ORG'S DESCRIBE LACKS IS NAMED FOR IT TOO, SO THE PANEL LOCKS IT RATHER THAN HAVE THE WHOLE REQUEST REFUSED
+                expect(loadedObject('Contact').unreadFieldApiNames).toEqual(['AccountId']);
+                expect(loadedObject('Contact').unreadFieldApiNames).not.toContain('LastName');
 
             });
 

@@ -8,7 +8,7 @@
 
 - **A Generate new records button on the header** of every object below the parent, beside its name and count. Pressed, it opens the object's section on the generate view; pressed again, it goes back to **Edit existing records**. The parent has none.
 - **Each field is on screen once.** The edit view holds the loaded table and the object's field rows; the generate view holds its own field rows. Switching keeps the ticks, typed values, count and preview of each.
-- **An object the load could not read still generates**, under the loaded records of the object it looks up to. Its column plans are made from the recipe before any query.
+- **An object the load could not read still generates**, under the loaded records of the object it looks up to. Its column plans are made from the recipe before any query. A field its describe did not have is locked and unticked in the generate view, as for an object the load read, rather than having the whole request refused.
 - **Under** lists every lookup of the object to an object of the load, with how many of each were loaded, when there are two or more. The new records set only the lookup chosen, and the insert and the adapted recipe use it.
 - **Insert records follows the preview, not Under.** Records are inserted under the lookup they were generated under; while **Under** names another, **Insert records** is disabled and says to generate again or choose the first lookup.
 - **Generate records says why it is disabled, naming both objects**: *"The last load read no Account records, so there is nothing to add Contact records under."*, or that the Account records could not be read.
