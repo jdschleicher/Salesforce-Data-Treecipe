@@ -242,6 +242,7 @@ src/
     │   ├── RecipeCockpitFakerValueExample.ts # Which field rows get "Test faker value" (#718): one rule list the panel and the Treecipe host share; host-free, so the panel bundles it
     │   ├── RecipeCockpitCustomTreecipeHost.ts # "Customize and create new recipe" (#677): the modal's preview and Save as new Treecipe; RecipeCockpitCustomTreecipe.ts (no vscode) holds the custom- folder and customTreecipe.json rules the hub's run loading reads too
     │   ├── RecipeCockpitValidationRuleList.ts # Validation Rules sub-tab list (#327); no vscode
+    │   ├── RecipeCockpitPageLayouts.ts       # The fields the project's page layouts mark Required (#746), read for the objects on cards when the model is built; no vscode
     │   ├── RecipeCockpitMetadataRetrieve.ts  # Troubleshooting retrieves (#326, #382): org listing, package.xml, CLI answer; no vscode
     │   ├── RecipeCockpitMetadataRetrievePackage.ts # Retrieves without the CLI (#506): jsforce retrieve, zip read, source-format write; no vscode
     │   ├── RecipeCockpitRecordTypeRecipe.ts  # The record types ticked at Generate fake data and insert (#623): the in-memory recipe built for them and where a card's settings land in it

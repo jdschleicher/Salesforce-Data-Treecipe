@@ -90,6 +90,7 @@ export interface IFieldRowField extends ITreecipeField {
     validationRules?: IFieldValidationRules;
     formula?: string;
     requiredBy?: RequiredBy;
+    requiredByLayoutNames?: string[];
 }
 
 export interface IFieldRowObject extends ITreecipeObject, IRecordTypeObject {

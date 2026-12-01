@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.227.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
+## [3.228.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
 
 Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.
 
@@ -23,7 +23,7 @@ Slice 3 of #751, which completes it. A preview made with **Generate prerequisite
 - Three Adapter journeys: a chain generated and inserted, a refused child request that rolls back parents and children, and a prerequisite the user cannot create. One rendered baseline changes, `help-section`.
 - Generate Treecipe output is unchanged; the golden files do not change.
 
-## [3.226.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
+## [3.227.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
 
 Slice 2 of #751. An object whose new records need parents the load does not have no longer stops at the list of them: its **Generate new records** view lists them with a count each, and one button generates the whole chain. Inserting it is the next slice.
 
@@ -35,7 +35,7 @@ Slice 2 of #751. An object whose new records need parents the load does not have
 - **Every lookup the chain needs is set:** to a loaded record's Id, or to a new record of the same run, shown by its reference (`Opportunity_Adapter_Reference_3`) until it is inserted.
 - **The preview** shows each prerequisite's new records, the first 50, above the object's own.
 - **Insert records is disabled for a preview made with prerequisites**, saying so. The next slice inserts the chain, parents first, and rolls back the whole run.
-- **Changed from 3.225.0:** an object with a chain that can be created is no longer disabled with the chain as its reason. The four things that stop a chain still are the reason.
+- **Changed from 3.226.0:** an object with a chain that can be created is no longer disabled with the chain as its reason. The four things that stop a chain still are the reason.
 - **Unchanged:** an object whose parents are loaded generates and inserts as before, and posts nothing new.
 - The **?** help and the full guide describe the list. A picture of the generate view with **Created first** is to be taken for the guide.
 
@@ -47,7 +47,7 @@ Slice 2 of #751. An object whose new records need parents the load does not have
 - A new Adapter journey generates Contact and Visit__c from a load with no Contact. One rendered baseline changes, `help-section`.
 - Generate Treecipe output is unchanged; the golden files do not change.
 
-## [3.225.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
+## [3.226.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
 
 Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say only that the load read no records of the one parent chosen, and a second lookup the org requires was found out when the insert was refused. It now says, before anything is generated, every parent object that has to have records first, in the order to create them. Generating and inserting that chain in one run are the next two slices.
 
@@ -66,6 +66,23 @@ Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say o
 - `RecipeCockpitNewRecordPrerequisites.ts` (imports only the Adapter's constants): `findChain`, `findReason`, `describeChain`, `readGraph`, and `PREREQUISITE_LOOKUP_RULES`, the named list of what stops a chain. It already takes ticked optional lookups, which slice 2 draws.
 - `RecipeCockpitAdapterRecords.listPrerequisiteObjects` builds the tree as the load left it; `updaterRecords` carries it as `prerequisiteGraph`, and `heldUpdaterRecords` holds the copy the `generateUpdaterNewRecords` router case checks.
 - One rendered baseline changes, `help-section`: the help gains the sentence about prerequisites.
+## [3.225.0] - Recipe Cockpit: fields a page layout makes required, with the layouts named (#746)
+
+Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a field a layout marks **Required** shows the outlined **R** too, and its title names the layouts.
+
+### Treecipe tab
+
+- **Required by a page layout:** a field whose item on any layout of its object says `<behavior>Required</behavior>` carries the outlined **R**, titled, for example, "Rating is required by layout: Account Layout, Partner Account Layout". Which layout a profile or record type uses is not worked out: one layout is enough.
+- A field already required by its own definition (solid **R**) or by Salesforce (outlined **R**) keeps its marker, and its title adds "also required by layout: …".
+- **Required** now counts and shows these fields as well.
+- Layouts are read from the `layouts` folders of the package directories `sfdx-project.json` names, only for the objects your cards show, each time the cockpit loads a run, so a layout you edit shows without running Generate Treecipe again. A project without layouts shows exactly what it did. A layout file that is too large, linked from elsewhere, outside the workspace or not a whole layout is skipped.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- `RecipeCockpitService/RecipeCockpitPageLayouts.ts` (new, no vscode): `readLayoutRequiredFields`, `findLayoutsDirectoryPaths`, `listLayoutFiles`, `readRequiredFieldApiNames` (one linear `indexOf` pass over whole `layoutItems` blocks, comments dropped: about 1 ms per 47 KB layout where xml2js took 25 ms, and under 15 ms on crafted 1 MB files), `readLayoutFile` (opened once, no link, sized from the open handle), `readLayoutName`. Caps: 1 MB per file, 200 layouts per object, 32 MB per model build, 5,000 folders searched, folder depth 6.
+- `REQUIRED_BY_SOURCES` gains `layout` (precedence field, standard, layout); `IRecipeCockpitFieldViewModel.requiredByLayoutNames`; `RecipeCockpitModelBuild.attachLayoutRequirements`.
+- `jest.config.js`: the ignore pattern `out/*` is now `<rootDir>/out/`. As a regex it skipped every test whose path holds "out", so a test file named `...Layouts.test.ts` never ran; no existing test was affected.
 - Generate Treecipe output is unchanged; the golden files do not change.
 
 ## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)

@@ -124,6 +124,70 @@ describe('RecipeCockpitModelBuild, a required field (#745)', () => {
 
     });
 
+    // #746: THE PROJECT'S PAGE LAYOUTS, READ WHEN THE MODEL IS BUILT
+    describe('a field a page layout makes required (#746)', () => {
+
+        const writeLayouts = (layoutXmlByFileName: Record<string, string>) => {
+            const layoutsDirectoryPath = path.join(workspaceRoot, 'force-app', 'main', 'default', 'layouts');
+            fs.mkdirSync(layoutsDirectoryPath, { recursive: true });
+            fs.writeFileSync(path.join(workspaceRoot, 'sfdx-project.json'), JSON.stringify({ packageDirectories: [{ path: 'force-app', default: true }] }));
+            Object.entries(layoutXmlByFileName).forEach(([fileName, layoutXml]) => fs.writeFileSync(path.join(layoutsDirectoryPath, fileName), layoutXml));
+        };
+        const layoutRequiring = (...fieldApiNames: string[]) => '<Layout xmlns="http://soap.sforce.com/2006/04/metadata"><layoutSections><layoutColumns>'
+            + fieldApiNames.map(fieldApiName => `<layoutItems><behavior>Required</behavior><field>${fieldApiName}</field></layoutItems>`).join('')
+            + '</layoutColumns></layoutSections></Layout>';
+
+        beforeEach(() => writeLayouts({
+            'Account-Partner Account Layout.layout-meta.xml': layoutRequiring('Rating', 'Site', 'Name', 'Ghost__c'),
+            'Account-Account Layout.layout-meta.xml': layoutRequiring('Rating'),
+            'Account-Broken Layout.layout-meta.xml': '<Layout><layoutSections>'
+        }));
+
+        test('a field only a layout requires is required by "layout", naming every layout that does, sorted', () => {
+
+            const ratingField = accountField(RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot), 'Rating');
+
+            expect(ratingField.requiredBy).toBe('layout');
+            expect(ratingField.requiredByLayoutNames).toEqual(['Account Layout', 'Partner Account Layout']);
+
+        });
+
+        test.each([
+            ['Site', 'field'],
+            ['Name', 'standard']
+        ])('%s keeps "%s", and carries the layout names beside it', (fieldApiName, expectedRequiredBy) => {
+
+            const fieldViewModel = accountField(RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot), fieldApiName);
+
+            expect(fieldViewModel.requiredBy).toBe(expectedRequiredBy);
+            expect(fieldViewModel.requiredByLayoutNames).toEqual(['Partner Account Layout']);
+
+        });
+
+        test('a layout naming a field the object does not have adds no row, and a field no layout requires has no names', () => {
+
+            const recipeViewModel = RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot);
+
+            expect(accountField(recipeViewModel, 'Ghost__c')).toBeUndefined();
+            expect(accountField(recipeViewModel, 'Contract_Code__c')).not.toHaveProperty('requiredByLayoutNames');
+            expect(accountField(recipeViewModel, 'Contract_Code__c')).not.toHaveProperty('requiredBy');
+
+        });
+
+        test('a project with no layouts folder builds exactly the model it built before layouts were read', () => {
+
+            const withLayouts = RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot);
+            fs.rmSync(path.join(workspaceRoot, 'force-app'), { recursive: true, force: true });
+            const withoutLayouts = RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot);
+
+            expect(JSON.stringify(withoutLayouts)).not.toContain('requiredByLayoutNames');
+            expect(accountField(withoutLayouts, 'Rating')).not.toHaveProperty('requiredBy');
+            expect(accountField(withLayouts, 'Rating').requiredBy).toBe('layout');
+
+        });
+
+    });
+
     test('an iteration-only row of a standard required field is required by "standard"; any other has no key', () => {
 
         const objectViewModel = { objectApiName: 'Account', fields: [] } as unknown as IRecipeCockpitObjectViewModel;

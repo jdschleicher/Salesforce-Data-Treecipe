@@ -2382,6 +2382,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
   var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
   var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
+  var RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = " is required by layout: ";
+  var RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = "; also required by layout: ";
   var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
   var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
   var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
@@ -3386,6 +3388,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
+  function readLayoutNames(field) {
+    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter((layoutName) => typeof layoutName === "string" && layoutName.length > 0) : [];
+  }
+  function describeAlsoRequiredByLayouts(layoutNames) {
+    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") : "";
+  }
   function readValidationRuleNames(field) {
     const validationRules = field.validationRules;
     if (!validationRules) {
@@ -3397,8 +3405,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   var FIELD_MARKER_RULE_BY_KIND = {
     required: {
-      reason: 'the host posts requiredBy only on a required field (#745); "field" is the field XML, any other source is drawn outlined',
-      resolve: (field) => field.requiredBy === "field" ? { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX } : field.requiredBy === "standard" ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX } : void 0
+      reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
+      resolve: (field) => {
+        const layoutNames = readLayoutNames(field);
+        if (field.requiredBy === "field") {
+          return { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+        }
+        if (field.requiredBy === "standard") {
+          return { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+        }
+        return field.requiredBy === "layout" && layoutNames.length > 0 ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") } : void 0;
+      }
     },
     validationRule: {
       reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
@@ -6639,7 +6656,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       items: [
         "Excluded objects (the chain link): the object and its children are left out. A child that another included parent keeps shows a half-broken link and names the excluded parent: it is still generated, without its lookup to that parent.",
         "Unticked fields: the field is left out. All fields, above an object's fields, ticks or unticks them all, and Standard fields beside it does the same for the fields whose name does not end in __c. Hide unselected beside them hides that object's unticked fields, and TODOs only shows its fields with a TODO. The insert's confirmation lists what is left out, object by object.",
-        "R, VR and F: at the right end of a field's row, a solid R marks a field its own definition requires (a master-detail field is always one), an outlined R a field Salesforce requires on every record, VR a field an active validation rule names, and F a formula field; point at one to read why. Required, VR and Formula, after TODOs only, show only that object's fields carrying any box you tick, and Hide unselected and TODOs only narrow them further. They change nothing that is generated, and a box no field matches cannot be ticked.",
+        "R, VR and F: at the right end of a field's row, a solid R marks a field its own definition requires (a master-detail field is always one), an outlined R a field Salesforce requires on every record or a page layout in your project requires (its title names the layouts), VR a field an active validation rule names, and F a formula field; point at one to read why. Required, VR and Formula, after TODOs only, show only that object's fields carrying any box you tick, and Hide unselected and TODOs only narrow them further. They change nothing that is generated, and a box no field matches cannot be ticked.",
         "No fields selected: an object with every field unticked generates no records. Its row shows NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED in red in place of its nickname, friends and count, and its chain link turns red and cannot be clicked. Its children are left out with it, as for an excluded object. Tick any field to bring it back.",
         "Removed lookup: an unticked lookup field is no link to its parent. An object whose only lookup into the tree is unticked is cut off with its children, and its row says cut off — ‹Object›.‹Field› removed. Its boxes stay clickable: tick the lookup again to bring it back. An object that keeps another lookup to an included parent stays.",
         "Record counts: each object's row says what is created, such as Create 5 Contact record(s) per Account, the 5 drawn with a pencil (a friend's count is record(s) per parent record). Click the count to change it: Enter keeps it, Escape cancels. A count that differs from the recipe's says changed.",
