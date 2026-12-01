@@ -64,6 +64,7 @@ npx vsce package
 5. Check that existing functionality is not broken
 6. Follow the established code patterns in the project
 7. **After a change to any Recipe Cockpit list, table or row**, run `/cockpit-row-style` (#558)
+8. **After a change under a `panel/` folder or to a cockpit host file**, run `/cockpit-section-modules` before committing: a new section of the screen, a new run and a rule the panel and host share each get a module of their own
 
 ### Testing Requirements
 
@@ -105,6 +106,7 @@ Someone who knows Salesforce metadata, Treecipe recipes and VS Code, but not thi
 ```
 .claude/skills/cockpit-help-sync/            # Keeps the cockpit's ? help and docs/RECIPE-COCKPIT-GUIDE.md in step, names screenshots that no longer match
 .claude/skills/cockpit-row-style/            # Holds every cockpit list to the row presentation standard (#558): two-line row header, bordered row box, column table
+.claude/skills/cockpit-section-modules/      # Holds cockpit front-end work to its module architecture: one section one panel module, one run one host file, shared rules host-free, nothing redone per redraw; audits a plan or a diff and extracts when asked
 .claude/skills/merge-when-green/             # Takes a PR to merged: updates it from its base, solves conflicts (CHANGELOG and version renumbered), waits for the build, squash-merges when green, repeats
 .claude/skills/readable-code/                # Readability review of a diff for a human and an agent: CLAUDE.md's Human-Readable Code rules, token cost of where code and guidance are added (from salesforce-to-git)
 .claude/skills/readability-gauge/            # Scores a file or area for a human and an agent on nine dimensions (read size and feedback loop included) plus a guidance budget, measures tokens and seconds per change, and proposes refactors (from salesforce-to-git)
@@ -418,6 +420,7 @@ The rules below hold for a change in ANY area. Each service's design notes, with
 - **A run's outcome is one notification**, its file the notification's button, never a line in the panel. Run locks are per window and replayed to a reopened panel.
 - **A recipe is written by patching lines (`RecipeCockpitRecipeWriter`, imports nothing), never by a YAML round trip**; every untouched line stays byte-identical.
 - **Every colour comes from the one `--sdt-*` palette; every button from `createButton(kind, …)`; every edit from `createPencilButton` and every faker sample from `createFakerSampleButton` (`CockpitKit/DESIGN.md`, Icons); every list row from one of the three row types (`/cockpit-row-style`)**; a new text/background pair goes into the contrast test.
+- **One section of the screen is one panel module, one run is one host file, and a rule the panel and the host both hold is one host-free file** (`/cockpit-section-modules`). A file that would gain a second section, a second run or about 150 lines gets a new module instead; a redraw derives what it needs once.
 - **The ? help and `docs/RECIPE-COCKPIT-GUIDE.md` say the same thing** (`/cockpit-help-sync`).
 
 The cockpit's design notes, grouped by tab and concern, are `src/treecipe/src/RecipeCockpitService/DESIGN.md`.
@@ -501,6 +504,7 @@ When implementing a new feature or fixing a bug:
 
 - [ ] Start with `/next-task <N>`: post the plan and wait for the person to confirm it before changing `src/`; run `/pr-flow` Phase 1 before pushing
 - [ ] Read the relevant service file(s), and the `DESIGN.md` beside each, before making changes
+- [ ] For cockpit UI work, name in the plan the module each new section and run gets, and run `/cockpit-section-modules` before committing
 - [ ] Put a new design note in that service's `DESIGN.md`, not here: `CLAUDE.md` stays under 100 KB (`/docs-check`)
 - [ ] Add or update tests in the service's `tests/` folder
 - [ ] If adding a new Salesforce field type handler, implement it in **both** `FakerJSRecipeFakerService` and `SnowfakeryRecipeFakerService`

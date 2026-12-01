@@ -65,6 +65,10 @@ cat src/treecipe/src/<ServiceName>/<ServiceName>.ts
 cat src/treecipe/src/<ServiceName>/tests/<ServiceName>.test.ts
 ```
 
+If the issue changes the Recipe Cockpit's screen or host (anything under a `panel/` folder, a `RecipeCockpit*Host.ts` file or a file beside one):
+- Read `.claude/skills/cockpit-section-modules/SKILL.md`: its patterns table and its "When a file should split" signals
+- Note the size of each module the change would touch (`wc -l`), so the plan can say whether the new work is a branch of an existing section or a section of its own
+
 If the issue involves a new Salesforce field type handler:
 - Read `FakerJSRecipeFakerService.ts` to understand the existing handler pattern
 - Read `SnowfakeryRecipeFakerService.ts` for the equivalent
@@ -90,6 +94,9 @@ Before writing any code, output a plan. It opens with a **Before / After** visua
 | File | Change |
 |------|--------|
 | <path> | <what and why> |
+
+### Cockpit modules
+<Only for a change to the Recipe Cockpit's screen or host. From `/cockpit-section-modules` Step 0: each new section of the screen and the panel module it gets, each new run and the host file it gets, each rule the panel and host both hold and its host-free file, and what a redraw derives once. Every one of these is also a row in Files to change. Otherwise: "Not a cockpit change".>
 
 ### Test plan
 | Test file | What to add |
@@ -192,6 +199,7 @@ npm run lint 2>&1
 ```
 
 Then verify:
+- For a change under a `panel/` folder or to a cockpit host file: run `/cockpit-section-modules` BEFORE the commit. A section, run or shared rule it says should have a module of its own is extracted now (its Step 4), while the code is fresh and unreviewed, and the checks above are run again
 - All acceptance criteria from the issue are met (run `/criteria-check` mentally or explicitly)
 - CHANGELOG.md has a new entry for this change under the appropriate version
 - Both faker backends are updated if required

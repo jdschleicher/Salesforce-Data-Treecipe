@@ -33,6 +33,7 @@ Match each comment's first line against known skill headings. Use the **most rec
 | `## ✅ Criteria Check` | Criteria Check | ✅ |
 | `## 📦 Deploy Check` | Deploy Check | 📦 |
 | `## 📋 Contract Test` | Contract Test | 📋 |
+| `## 🧩 Cockpit section modules` | Section Modules | 🧩 |
 | `## 🔒 Security Review` | Security Review | 🔒 |
 | `## 📊 PR Diagrams` | PR Diagrams | 📊 |
 | `## Review findings addressed in` | (resolution, not a row: see Step 3) | |
