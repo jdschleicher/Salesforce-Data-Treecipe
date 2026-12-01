@@ -74,7 +74,11 @@ export type RecipeWriterRefusalReason =
     | 'todo-already-back'
     | 'todo-structure-changed'
     | 'invalid-adapted-comment'
-    | 'no-adapted-fields';
+    | 'no-adapted-fields'
+    | 'self-lookup-field-not-found'
+    | 'self-reference-already-exists'
+    | 'self-reference-not-found'
+    | 'unsupported-self-reference-layout';
 
 export interface IRecipeWriterRefusal {
     reason: RecipeWriterRefusalReason;
@@ -561,8 +565,8 @@ const OBJECT_HEADER_PATTERN = /^( *)- object:\s*(\S+)\s*$/;
 const TODO_COMMENT_START_PATTERN = /^#+[ \t]*TODO\b/;
 // WHAT MAY STAND BEFORE A YAML QUOTED SCALAR'S OPENING QUOTE: NOTHING, A KEY'S ":", A LIST ITEM'S "-", OR A FLOW COLLECTION
 const QUOTED_SCALAR_LEAD_CHARACTERS = new Set(['', ':', '-', ',', '[', '{']);
-const FRIENDS_INDENT_STEP = 4;
-const API_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+export const FRIENDS_INDENT_STEP = 4;
+export const API_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 const RECORD_TYPE_ID_FIELD_API_NAME = 'RecordTypeId';
 const RECORD_TYPE_SECTION_MARKER = '### TODO: -- RecordType Options -- ';
 // WHAT ExtensionCommandService AND hasRecordTypeSections BOTH START A RECORD TYPE SECTION'S TODO WITH (#391)
@@ -1359,7 +1363,7 @@ export class RecipeCockpitRecipeWriter {
     }
 
     // "_NickName" BECOMES "_child_NickName", ANYTHING ELSE GAINS "_child" -- OR undefined WHEN THAT IS NOT A NAME
-    private static buildFriendCopyBaseNickname(sourceNickname: string): string | undefined {
+    static buildFriendCopyBaseNickname(sourceNickname: string): string | undefined {
 
         const baseNickname = /_NickName$/.test(sourceNickname)
             ? sourceNickname.replace(/_NickName$/, '_child_NickName')
@@ -2831,7 +2835,7 @@ export class RecipeCockpitRecipeWriter {
         with every comment in it, and not its friends: block, which belongs to the objects beneath it.
         Trailing blank lines are the gap before whatever follows, not part of the object.
     */
-    private static collectOwnBlockLineIndexes(lines: string[], scannedObject: IScannedObject): number[] {
+    static collectOwnBlockLineIndexes(lines: string[], scannedObject: IScannedObject): number[] {
 
         const layout = this.getObjectLayout(scannedObject.objectIndent);
         const blockLineIndexes = [scannedObject.headerIndex];
@@ -3842,7 +3846,7 @@ export class RecipeCockpitRecipeWriter {
     }
 
     // THE "# Object (...)" COMMENT LINES DIRECTLY ABOVE AN OBJECT'S HEADER, AT ITS COLUMN, BELONG TO IT
-    private static findHeaderCommentStartIndex(lines: string[], scannedObject: IScannedObject): number {
+    static findHeaderCommentStartIndex(lines: string[], scannedObject: IScannedObject): number {
 
         let startIndex = scannedObject.headerIndex;
 
@@ -3857,7 +3861,7 @@ export class RecipeCockpitRecipeWriter {
     }
 
     // THE LAST NON-BLANK LINE OF THE OBJECT, ITS friends: BLOCK AND EVERYTHING NESTED IN IT INCLUDED
-    private static findLastLineIndexOfObject(lines: string[], scannedObject: IScannedObject): number {
+    static findLastLineIndexOfObject(lines: string[], scannedObject: IScannedObject): number {
 
         let lastLineIndex = scannedObject.headerIndex;
 

@@ -294,6 +294,7 @@ src/
     │       └── mocks/
     ├── RecipeWriter/
     │   ├── RecipeCockpitRecipeWriter.ts     # Pure line-level recipe patcher; imports nothing (class keeps its cockpit name)
+    │   ├── RecipeSelfReferenceWriter.ts     # "Set up self-reference" (#733): writes, edits and removes an object's self-lookup copy and its friends, nested or flat; imports only the writer
     │   └── tests/                           # Its recipe fixtures are RecipeCockpitService/tests/mocks/recipeWriter/
     ├── RecordTypeSelectionService/
     │   ├── SavedRecordTypeSelection.ts      # A record type selection saved in treecipe.config.json (#196); no vscode

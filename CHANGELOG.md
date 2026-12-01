@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.219.0] - Generate Treecipe no longer writes a self-lookup copy; a writer sets one up, edits and removes it in both backends (#733, part 1)
+
+An object with a lookup to its own type (`Account.ParentId`, `Contact.ReportsToId`, `Case.ParentId`) was always generated with a nested `<Object>_child_NickName` copy of itself under `friends:` (#188). Nobody asked for it, it added records nobody chose, and its friends had to be added one click at a time. This part stops generating the copy and adds the writer that will set one up when a person asks. The Recipe Cockpit's **Set up self-reference** button and modal follow in part 2.
+
+### What you get differently
+
+- **faker-js:** Generate Treecipe writes no `<Object>_child_NickName` copy. The self-lookup stays `### TODO -- REFERENCE ID REQUIRED` on the object's block. Each object with a self-lookup now generates its own records only: for the mock metadata, Account, Contact and Example_Everything__c each go from 2 records to 1 at `count: 1` (13 records to 10 in the tree). The copy took its parent's count, and a friend's count is records per parent record, so at `count: 3` it added 9 records. An object whose only relationship is its self-lookup is written flat, like any tree with nothing to nest.
+- **snowfakery:** unchanged, byte for byte. It never wrote a copy.
+- **Recipes written before this change** keep their copy, and it still generates and inserts as before, its per-occurrence fields, counts and fixed values (#467) included.
+
+### For contributors
+
+- `RelationshipService.buildNestedFriendsTreeRecipe` and `buildBlockPlacer` no longer write a self-lookup iteration. `buildBlockPlacer` still reserves `<Object>_child_NickName`, so a #622 record type copy never takes it.
+- `RecipeWriter/RecipeSelfReferenceWriter` (new): `setUpSelfReference`, `editSelfReference`, `removeSelfReference` and `readSelfReference`, for the `nested` (faker-js) and `flat` (snowfakery) layouts. Each is a line patch read back before it is returned, and set up then remove gives the file back byte for byte. The copy carries `count: 1`. The chosen friends are copied one level deep, with distinct nicknames and their lookups wired to the copy by bare nickname, as `wireLookups` writes them. In a flat recipe every copy names the first parent record. `RecipeWriter/DESIGN.md` has the rules.
+- `RecipeCockpitRecipeWriter` exports `API_NAME_PATTERN` and `FRIENDS_INDENT_STEP`, makes `collectOwnBlockLineIndexes`, `findHeaderCommentStartIndex`, `findLastLineIndexOfObject` and `buildFriendCopyBaseNickname` public, and adds four refusal reasons.
+- The faker-js golden files under `ExtensionCommandService/tests/golden/faker-js/` are rewritten; the snowfakery ones did not change. The Recipe Cockpit's writer fixtures keep their copies as recipes written before #733. The generation suites now check that today's output is that fixture once **Remove self-reference** has taken each copy out.
+
+### Not in this change
+
+- The Recipe Cockpit's **Set up self-reference** / **Edit self-reference treecipe** button, its modal, and hiding the copy rows and #197's **+ Add friend** (#733, part 2).
+
 ## [3.218.0] - Recipe Cockpit: a "Faker?" button beside a field's ✎ lists faker functions that fit its type and name, with an example of each (#734, part 1)
 
 To give a field a more realistic value you had to know the faker function's name in your recipe's backend and type `${{ ... }}` by hand, and faker-js and snowfakery name the same function differently. **Faker?** lists the ones that fit. This part covers the Treecipe tab; the Treecipe Adapter's **Generate new records** and record table follow in part 2.
