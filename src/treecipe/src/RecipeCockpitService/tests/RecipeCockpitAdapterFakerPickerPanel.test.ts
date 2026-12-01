@@ -78,7 +78,7 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
             return { ...adapter, contactObject, rowNamed };
         };
 
-        it('puts "Faker?" right after ✎ on a field whose type has entries, and none on a locked lookup', () => {
+        it('puts "Faker?" right after the pencil on a field whose type has entries, and none on a locked lookup', () => {
 
             const { panel, rowNamed } = openGenerateView();
             const headerButtons = panel.findAll(rowNamed('LastName'), 'updaterFieldHeader')[0].children.filter((childElement: any) => /^button$/i.test(childElement.tagName));
@@ -133,7 +133,7 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
 
         });
 
-        it('fills ✎\'s box with the pick and keeps nothing until Save, which Generate records then posts as a typed expression is', () => {
+        it('fills the pencil\'s box with the pick and keeps nothing until Save, which Generate records then posts as a typed expression is', () => {
 
             const { panel, contactObject, rowNamed } = openGenerateView();
             panel.findAll(rowNamed('LastName'), 'updaterFieldFakerPicker')[0].dispatch('click');
@@ -192,7 +192,7 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
         const editsPosted = (panel: any) => posted(panel, 'editUpdaterRecords');
         const position = { command: 'editUpdaterRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: 1, objectApiName: 'Account', pageIndex: 0 };
 
-        it('puts "Faker?" right after ⌨ in a marked row\'s cell whose column type has entries, and nowhere else', () => {
+        it('puts "Faker?" right after the pencil in a marked row\'s cell whose column type has entries, and nowhere else', () => {
 
             const { panel, accountObject } = openLoadedTable();
             const fakerButtons = panel.findAll(accountObject, 'updaterCellFakerPicker');
