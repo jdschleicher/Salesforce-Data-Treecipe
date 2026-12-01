@@ -105,6 +105,13 @@ export class NewRecordsReason {
         return 'The preview is under ' + previewLookupFieldApiName + ', and Under now names ' + chosenLookupFieldApiName + '. Generate records again, or choose ' + previewLookupFieldApiName + '.';
     }
 }
+// THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM IN Generate new records, EACH WITH A COUNT
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = 'Created first';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked.';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = 'Also fill';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = 'Generate prerequisites and records';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON = 'a preview made with the records it needs first cannot be inserted yet. Insert each object\'s records from its own Generate new records, parents first, loading again after each.';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = 'The preview was made for other prerequisites than the ones listed now. Generate records again.';
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
 export const RECIPE_COCKPIT_UPDATER_RESET_GLYPH = '↺';
 // THE CELL SHOWS ONLY PART OF A LONG VALUE, OR ONE WITH LINE BREAKS, SO ITS EDITOR STARTS EMPTY AND SAYS WHAT SAVING DOES

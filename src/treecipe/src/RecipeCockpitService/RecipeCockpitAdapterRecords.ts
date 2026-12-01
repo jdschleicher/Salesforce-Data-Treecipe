@@ -489,6 +489,10 @@ export class RecipeCockpitAdapterRecords {
                     ? [[request.objectApiName, { columnPlans: plannedColumns, parentLookups: this.listNewRecordsParentLookups(treeObject, request.narrowingLookup, requests) }] as const]
                     : [];
             })),
+            prerequisiteColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.values()]
+                .filter(treeObject => !requests.some(request => request.objectApiName === treeObject.objectApiName))
+                .map(treeObject => [treeObject.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObject.objectApiName,
+                    RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, treeObject.fieldApiNames))] as const)),
             prerequisiteGraph: {
                 loadParentObjectApiName: requests[0].objectApiName,
                 objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName)

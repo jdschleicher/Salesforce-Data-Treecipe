@@ -602,6 +602,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return "The preview is under " + previewLookupFieldApiName + ", and Under now names " + chosenLookupFieldApiName + ". Generate records again, or choose " + previewLookupFieldApiName + ".";
     }
   };
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = "Created first";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = "Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked.";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = "Also fill";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = "Generate prerequisites and records";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON = "a preview made with the records it needs first cannot be inserted yet. Insert each object's records from its own Generate new records, parents first, loading again after each.";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = "The preview was made for other prerequisites than the ones listed now. Generate records again.";
   var RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = "Update";
   var RECIPE_COCKPIT_UPDATER_RESET_GLYPH = "↺";
   var RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER = "Replaces the whole value, which is longer than shown";
@@ -6668,7 +6674,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields, give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), Generate records is disabled and lists the objects to create records of first, parents before children, each with 0 loaded or not in this load. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields, give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. The preview shows each object's new records, and cannot be inserted yet. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
       ]
     },
     {
@@ -13220,14 +13226,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const chain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
       const placedObjectApiNames = /* @__PURE__ */ new Set();
       const objectApiNamesAbove = [];
-      const followLookups = (object, underLookupFieldApiName) => {
+      const followLookups = (object, underLookupFieldApiName2) => {
         objectApiNamesAbove.push(object.objectApiName);
         const wiredLookups = [];
         for (const lookup of object.lookups.filter((objectLookup) => objectLookup.parentObjectApiName !== object.objectApiName)) {
           const parentObject = lookup.parentObjectApiName === void 0 ? void 0 : objectsByApiName.get(lookup.parentObjectApiName);
           const isTicked = tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
-          const isNeeded = lookup.fieldApiName === underLookupFieldApiName || lookup.isRequired || isTicked;
-          if (!lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
+          const isNeeded = lookup.fieldApiName === underLookupFieldApiName2 || lookup.isRequired || isTicked;
+          if (!lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName2 && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
             chain.optionalLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: parentObject.objectApiName, isTicked });
           }
           if (!isNeeded) {
@@ -13251,17 +13257,70 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
             return void 0;
           }
           placedObjectApiNames.add(neededParent.objectApiName);
-          chain.prerequisites.push({ objectApiName: neededParent.objectApiName, loadState: neededParent.loadState, lookups: parentWiredLookups });
+          chain.prerequisites.push({
+            objectApiName: neededParent.objectApiName,
+            loadState: neededParent.loadState,
+            lookups: parentWiredLookups,
+            ...this.findPrimaryLookup(parentWiredLookups, neededParent.narrowingLookupFieldApiName)
+          });
         }
         objectApiNamesAbove.pop();
         return wiredLookups;
       };
-      chain.objectLookups = followLookups(askedObject, prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName) ?? [];
+      const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
+      chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
+      if (underLookupFieldApiName !== void 0 && chain.objectLookups.some((objectLookup) => objectLookup.fieldApiName === underLookupFieldApiName)) {
+        chain.underLookupFieldApiName = underLookupFieldApiName;
+      }
       if (chain.blocker) {
         chain.prerequisites = [];
         chain.optionalLookups = [];
       }
       return chain;
+    }
+    static findPrimaryLookup(wiredLookups, narrowingLookupFieldApiName) {
+      const primaryLookup = wiredLookups.find((wiredLookup) => wiredLookup.fieldApiName === narrowingLookupFieldApiName) ?? wiredLookups[0];
+      return primaryLookup ? { primaryLookupFieldApiName: primaryLookup.fieldApiName } : {};
+    }
+    // THE CHAIN'S OBJECTS IN THE ORDER THEIR RECORDS ARE CREATED: EACH PREREQUISITE, THEN THE OBJECT ASKED ABOUT
+    static listSteps(objectApiName, chain) {
+      return [...chain.prerequisites, {
+        objectApiName,
+        loadState: "read",
+        lookups: chain.objectLookups,
+        ...chain.underLookupFieldApiName === void 0 ? {} : { primaryLookupFieldApiName: chain.underLookupFieldApiName }
+      }];
+    }
+    /*
+        How many records each step gets, parents first, so a step under a prerequisite counts the
+        records planned for it. Undefined when a step has no count, or one that is not a whole
+        number of one or more.
+    */
+    static planRecordCounts(steps, objects, countsPerParentByObjectApiName) {
+      const recordCountsByObjectApiName = new Map(objects.map((object) => [object.objectApiName, object.loadedRecordCount]));
+      const stepCounts = [];
+      for (const step of steps) {
+        const countPerParent = countsPerParentByObjectApiName.get(step.objectApiName);
+        if (countPerParent === void 0 || !Number.isSafeInteger(countPerParent) || countPerParent < 1) {
+          return void 0;
+        }
+        const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
+        const parentRecordCount = primaryParentObjectApiName === void 0 ? void 0 : recordCountsByObjectApiName.get(primaryParentObjectApiName) ?? 0;
+        const recordCount = parentRecordCount === void 0 ? countPerParent : countPerParent * parentRecordCount;
+        recordCountsByObjectApiName.set(step.objectApiName, recordCount);
+        stepCounts.push({
+          objectApiName: step.objectApiName,
+          countPerParent,
+          ...primaryParentObjectApiName === void 0 ? {} : { primaryParentObjectApiName, parentRecordCount },
+          recordCount
+        });
+      }
+      return stepCounts;
+    }
+    // WHAT A STEP'S COUNT BOX IS A COUNT OF: "Opportunity records per Account record", OR "Claim__c records" FOR AN OBJECT THAT NEEDS NO PARENT
+    static describeStepCount(step) {
+      const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
+      return primaryParentObjectApiName === void 0 ? \`\${step.objectApiName} records\` : \`\${step.objectApiName} records per \${primaryParentObjectApiName} record\`;
     }
     // "Quote needs records the last load does not have. Create them first, in this order: Claim · not in this load → Opportunity · 0 loaded."
     // NO PARENTHESES: A NOTIFICATION ESCAPES THEM
@@ -13463,7 +13522,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement("div", "updaterNewRecordsPreview hidden");
-    [headingElement, underRowElement, countRowElement, fieldsElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+    const prerequisitesElement = createElement("div", "updaterPrerequisites hidden");
+    prerequisitesElement.setAttribute("role", "group");
+    prerequisitesElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ", before " + objectApiName);
+    [headingElement, underRowElement, prerequisitesElement, countRowElement, fieldsElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
       panelOptions.containerElement.appendChild(childElement);
     });
     const newRecordsState = {
@@ -13474,6 +13536,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       underRowElement,
       underSelectElement,
       drawnParentsKey: "",
+      prerequisitesElement,
+      prerequisiteControlElements: [],
+      prerequisiteCountTexts: /* @__PURE__ */ Object.create(null),
+      tickedOptionalLookupKeys: /* @__PURE__ */ Object.create(null),
+      drawnPrerequisitesKey: "",
       selectedView: "edit",
       fieldTreeState,
       fieldStates,
@@ -13524,10 +13591,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!chosenParent) {
       return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON;
     }
-    const prerequisiteGraph = RecipeCockpitNewRecordPrerequisites.readGraph(treeState.updaterRecordsMessage.prerequisiteGraph);
-    const prerequisiteReason = prerequisiteGraph ? RecipeCockpitNewRecordPrerequisites.findReason({ ...prerequisiteGraph, objectApiName: newRecordsState.objectApiName, chosenLookupFieldApiName: chosenParent.lookupFieldApiName }) : void 0;
-    if (prerequisiteReason !== void 0) {
-      return prerequisiteReason;
+    const chain = findPrerequisiteChain(treeState, newRecordsState);
+    if (chain && chain.blocker) {
+      return chain.blocker.reason;
+    }
+    if (chain && chain.prerequisites.length > 0) {
+      return "";
     }
     if (!chosenParent.isParentRead) {
       return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
@@ -13536,6 +13605,105 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName);
     }
     return "";
+  }
+  function findPrerequisiteChain(treeState, newRecordsState) {
+    const chosenParent = findChosenParent(newRecordsState);
+    const prerequisiteGraph = treeState.updaterRecordsMessage ? RecipeCockpitNewRecordPrerequisites.readGraph(treeState.updaterRecordsMessage.prerequisiteGraph) : void 0;
+    if (!chosenParent || !prerequisiteGraph) {
+      return void 0;
+    }
+    return RecipeCockpitNewRecordPrerequisites.findChain({
+      ...prerequisiteGraph,
+      objectApiName: newRecordsState.objectApiName,
+      chosenLookupFieldApiName: chosenParent.lookupFieldApiName,
+      tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
+    });
+  }
+  var PREREQUISITE_LOAD_STATE_LABELS = { read: "0 loaded", notRead: "not read", notInLoad: "not in this load" };
+  function drawNewRecordsPrerequisites(treeState, newRecordsState, chain) {
+    const prerequisites = chain && !chain.blocker ? chain.prerequisites : [];
+    const optionalLookups = chain && !chain.blocker ? chain.optionalLookups : [];
+    const prerequisitesElement = newRecordsState.prerequisitesElement;
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    const prerequisitesKey = JSON.stringify([prerequisites, optionalLookups]);
+    setShown(prerequisitesElement, prerequisites.length > 0 || optionalLookups.length > 0);
+    if (prerequisitesKey !== newRecordsState.drawnPrerequisitesKey) {
+      newRecordsState.drawnPrerequisitesKey = prerequisitesKey;
+      newRecordsState.prerequisiteControlElements = [];
+      prerequisitesElement.textContent = "";
+      if (prerequisites.length > 0) {
+        prerequisitesElement.appendChild(createElement("div", "updaterPrerequisitesHeading", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING));
+        prerequisitesElement.appendChild(createElement(
+          "div",
+          "updaterPrerequisitesNote muted",
+          RecipeCockpitNewRecordPrerequisites.describeChain(newRecordsState.objectApiName, prerequisites) + " " + RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE
+        ));
+        const boxElement = createElement("div", "treeFieldsBox updaterPrerequisitesBox");
+        prerequisites.forEach(function(prerequisite) {
+          const rowElement = createElement("div", "treeField updaterPrerequisite");
+          const countLabel = RecipeCockpitNewRecordPrerequisites.describeStepCount(prerequisite);
+          const countInputElement = createElement("input", "adapterChildCountInput updaterPrerequisiteCountInput");
+          countInputElement.setAttribute("type", "text");
+          countInputElement.setAttribute("inputmode", "numeric");
+          countInputElement.setAttribute("maxlength", "6");
+          countInputElement.setAttribute("aria-label", countLabel);
+          countInputElement.setAttribute("data-object-api-name", prerequisite.objectApiName);
+          countInputElement.value = hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisite.objectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] : "1";
+          countInputElement.addEventListener("input", function() {
+            newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] = countInputElement.value;
+          });
+          countInputElement.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              requestNewRecords(treeState, newRecordsState);
+            }
+          });
+          newRecordsState.prerequisiteControlElements.push(countInputElement);
+          rowElement.appendChild(createElement("span", "updaterPrerequisiteName", prerequisite.objectApiName));
+          rowElement.appendChild(createElement("span", "updaterPrerequisiteState muted", PREREQUISITE_LOAD_STATE_LABELS[prerequisite.loadState]));
+          rowElement.appendChild(createElement("span", "adapterChildCountText", "Create"));
+          rowElement.appendChild(countInputElement);
+          rowElement.appendChild(createElement("span", "adapterChildCountText", countLabel));
+          boxElement.appendChild(rowElement);
+        });
+        prerequisitesElement.appendChild(boxElement);
+      }
+      if (optionalLookups.length > 0) {
+        const optionalElement = createElement("div", "updaterPrerequisitesOptional");
+        optionalElement.appendChild(createElement("span", "updaterPrerequisitesOptionalHeading", RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING));
+        optionalLookups.forEach(function(optionalLookup) {
+          const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName);
+          const labelElement = createElement("label", "updaterPrerequisitesOptionalLookup");
+          const boxElement = createElement("input", "updaterPrerequisitesOptionalBox");
+          boxElement.setAttribute("type", "checkbox");
+          boxElement.checked = optionalLookup.isTicked;
+          boxElement.addEventListener("change", function() {
+            if (boxElement.checked) {
+              newRecordsState.tickedOptionalLookupKeys[lookupKey] = true;
+            } else {
+              delete newRecordsState.tickedOptionalLookupKeys[lookupKey];
+            }
+            drawUpdaterLoadButtons();
+          });
+          newRecordsState.prerequisiteControlElements.push(boxElement);
+          labelElement.appendChild(boxElement);
+          labelElement.appendChild(createElement("span", "updaterPrerequisitesOptionalText", lookupKey + " → new " + optionalLookup.parentObjectApiName + " records"));
+          optionalElement.appendChild(labelElement);
+        });
+        prerequisitesElement.appendChild(optionalElement);
+      }
+    }
+    Object.keys(newRecordsState.tickedOptionalLookupKeys).forEach(function(lookupKey) {
+      const isOffered = optionalLookups.some(function(optionalLookup) {
+        return RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName) === lookupKey;
+      });
+      if (!isOffered) {
+        delete newRecordsState.tickedOptionalLookupKeys[lookupKey];
+      }
+    });
+    newRecordsState.prerequisiteControlElements.forEach(function(controlElement) {
+      controlElement.disabled = isHeld;
+    });
   }
   function drawNewRecordsUnder(newRecordsState) {
     const newRecordsParents = newRecordsState.readParents();
@@ -13573,26 +13741,59 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!previewMessage || Number(previewMessage.recordCount) <= 0) {
       return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON;
     }
+    const previewPrerequisiteNames = readPreviewPrerequisites(previewMessage).map(function(previewPrerequisite) {
+      return previewPrerequisite.objectApiName;
+    });
+    const chain = findPrerequisiteChain(treeState, newRecordsState);
+    const chainPrerequisiteNames = chain && !chain.blocker ? chain.prerequisites.map(function(prerequisite) {
+      return prerequisite.objectApiName;
+    }) : [];
+    if (previewPrerequisiteNames.join("\\n") !== chainPrerequisiteNames.join("\\n")) {
+      return RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON;
+    }
+    if (previewPrerequisiteNames.length > 0) {
+      return "Not yet: " + RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON;
+    }
     const chosenParent = findChosenParent(newRecordsState);
     const previewLookupFieldApiName = typeof previewMessage.lookupFieldApiName === "string" ? previewMessage.lookupFieldApiName : null;
     return previewLookupFieldApiName !== null && chosenParent && chosenParent.lookupFieldApiName !== previewLookupFieldApiName ? NewRecordsReason.describePreviewUnderOtherLookup(previewLookupFieldApiName, chosenParent.lookupFieldApiName) : "";
+  }
+  function readPreviewPrerequisites(previewMessage) {
+    const candidatePrerequisites = Array.isArray(previewMessage.prerequisites) ? previewMessage.prerequisites : [];
+    return candidatePrerequisites.flatMap(function(candidatePrerequisite) {
+      const prerequisiteRecord = candidatePrerequisite && typeof candidatePrerequisite === "object" ? candidatePrerequisite : {};
+      return typeof prerequisiteRecord.objectApiName === "string" ? [{
+        objectApiName: prerequisiteRecord.objectApiName,
+        recordCount: Number(prerequisiteRecord.recordCount) || 0,
+        countText: typeof prerequisiteRecord.countText === "string" ? prerequisiteRecord.countText : "",
+        columns: Array.isArray(prerequisiteRecord.columns) ? prerequisiteRecord.columns.map(String) : [],
+        rows: Array.isArray(prerequisiteRecord.rows) ? prerequisiteRecord.rows : []
+      }] : [];
+    });
   }
   function drawNewRecordsControls(treeState, newRecordsState) {
     const objectApiName = newRecordsState.objectApiName;
     drawNewRecordsUnder(newRecordsState);
     const newRecordsParent = findChosenParent(newRecordsState);
     const parentName = newRecordsParent ? newRecordsParent.parentObjectApiName : "parent";
-    const countLabel = objectApiName + " records per loaded " + parentName + " record";
+    const chain = findPrerequisiteChain(treeState, newRecordsState);
+    const hasPrerequisites = !!chain && !chain.blocker && chain.prerequisites.length > 0;
+    const isParentCreatedFirst = hasPrerequisites && !!chain && chain.prerequisites.some(function(prerequisite) {
+      return prerequisite.objectApiName === parentName;
+    });
+    const countLabel = objectApiName + " records per " + (isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
+    const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
+    drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
     const reason = findNewRecordsReason(treeState, newRecordsState);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
     const isGenerating = runLocks.updaterRunKind === "generateNew" && isThisObjectRunning;
     const isInserting = runLocks.updaterRunKind === "insertNew" && isThisObjectRunning;
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState);
-    newRecordsState.headingElement.textContent = newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
+    newRecordsState.headingElement.textContent = isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute("aria-label", countLabel);
-    newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
-    newRecordsState.generateElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL + " of " + objectApiName);
+    newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : generateLabel;
+    newRecordsState.generateElement.setAttribute("aria-label", generateLabel + " of " + objectApiName);
     newRecordsState.generateElement.disabled = reason !== "";
     newRecordsState.generateElement.setAttribute("title", reason);
     newRecordsState.reasonElement.textContent = isGenerating || isInserting ? "" : reason;
@@ -13636,6 +13837,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     newRecordsState.refusalElement.textContent = "";
     setShown(newRecordsState.refusalElement, false);
+    const chain = findPrerequisiteChain(treeState, newRecordsState);
+    const chainPrerequisites = chain && !chain.blocker ? chain.prerequisites : [];
+    const prerequisites = [];
+    for (let prerequisiteIndex = 0; prerequisiteIndex < chainPrerequisites.length; prerequisiteIndex++) {
+      const prerequisiteObjectApiName = chainPrerequisites[prerequisiteIndex].objectApiName;
+      const prerequisiteCountText = (hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisiteObjectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisiteObjectApiName] : "1").trim();
+      if (!/^[1-9][0-9]*$/.test(prerequisiteCountText) || !Number.isSafeInteger(Number(prerequisiteCountText))) {
+        newRecordsState.refusalElement.textContent = "The count of " + prerequisiteObjectApiName + " records to create first must be a whole number of one or more.";
+        setShown(newRecordsState.refusalElement, true);
+        return;
+      }
+      prerequisites.push({ objectApiName: prerequisiteObjectApiName, countPerParent: Number(prerequisiteCountText) });
+    }
     const fields = [];
     newRecordsState.fieldStates.forEach(function(fieldState) {
       if (fieldState.lockReason || !hasOwnKey(newRecordsState.fieldTreeState.updaterChosenFieldKeys, fieldState.fieldKey)) {
@@ -13652,7 +13866,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi14.postMessage({ command: "generateUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : void 0, countPerParent, fields });
+    vscodeApi14.postMessage({
+      command: "generateUpdaterNewRecords",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      objectApiName,
+      lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : void 0,
+      countPerParent,
+      ...prerequisites.length > 0 ? { prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {},
+      fields
+    });
   }
   function requestNewRecordsInsert(treeState, newRecordsState) {
     if (renderedSequence === null || findNewRecordsInsertReason(treeState, newRecordsState) !== "") {
@@ -13739,6 +13962,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const rows = newRecordsState.previewRows || (Array.isArray(previewMessage.rows) ? previewMessage.rows : []);
     const recordCount = Number(previewMessage.recordCount) || 0;
     const pageCount = Math.max(Number(previewMessage.pageCount) || 0, 1);
+    readPreviewPrerequisites(previewMessage).forEach(function(previewPrerequisite) {
+      const shownRowCount = previewPrerequisite.rows.length;
+      previewElement.appendChild(createElement(
+        "div",
+        "updaterNewRecordsSummary updaterPrerequisiteSummary muted",
+        pluralize(previewPrerequisite.recordCount, "new " + previewPrerequisite.objectApiName + " record", "new " + previewPrerequisite.objectApiName + " records") + ", " + previewPrerequisite.countText + (shownRowCount < previewPrerequisite.recordCount ? ", the first " + shownRowCount + " shown" : "")
+      ));
+      if (previewPrerequisite.columns.length > 0) {
+        previewElement.appendChild(buildRecordTable(previewPrerequisite.columns, previewPrerequisite.rows));
+      }
+    });
     previewElement.appendChild(createElement(
       "div",
       "updaterNewRecordsSummary muted",

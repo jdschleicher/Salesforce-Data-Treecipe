@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.226.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
+
+Slice 2 of #751. An object whose new records need parents the load does not have no longer stops at the list of them: its **Generate new records** view lists them with a count each, and one button generates the whole chain. Inserting it is the next slice.
+
+### Treecipe Adapter
+
+- **Created first:** the objects to create records of before this one, parents before children, in a bordered box. Each row has the object, **0 loaded** or **not in this load**, and a count: per record of the object above it (`Opportunity records per Account record`), or in all for an object that needs no parent.
+- **Also fill:** a box for each lookup the metadata does not require whose object has no loaded records, unticked. Ticking one adds that object, and whatever it needs, to the list.
+- **Generate prerequisites and records** replaces **Generate records** while the list has an object. One confirmation counts every object and lists each one's fields; one run generates them, parents first, with the recipe's own backend. A prerequisite gets the fields its own view starts ticked; the object itself gets the fields ticked here.
+- **Every lookup the chain needs is set:** to a loaded record's Id, or to a new record of the same run, shown by its reference (`Opportunity_Adapter_Reference_3`) until it is inserted.
+- **The preview** shows each prerequisite's new records, the first 50, above the object's own.
+- **Insert records is disabled for a preview made with prerequisites**, saying so. The next slice inserts the chain, parents first, and rolls back the whole run.
+- **Changed from 3.225.0:** an object with a chain that can be created is no longer disabled with the chain as its reason. The four things that stop a chain still are the reason.
+- **Unchanged:** an object whose parents are loaded generates and inserts as before, and posts nothing new.
+- The **?** help and the full guide describe the list. A picture of the generate view with **Created first** is to be taken for the guide.
+
+### For contributors
+
+- `RecipeCockpitNewRecordPrerequisites`: `listSteps`, `planRecordCounts`, `describeStepCount`, and `primaryLookupFieldApiName` on a step.
+- `generateUpdaterNewRecords` takes `prerequisites` and `optionalLookupKeys`; `RecipeCockpitAdapterNewRecords.performGenerateWithPrerequisites` runs the chain and holds it on the object (`prerequisiteRun`); `updaterNewRecords` carries `prerequisites[]`.
+- The load plans columns for tree objects it does not reach (`prerequisiteColumnPlansByObjectApiName`).
+- A new Adapter journey generates Contact and Visit__c from a load with no Contact. One rendered baseline changes, `help-section`.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.225.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
 
 Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say only that the load read no records of the one parent chosen, and a second lookup the org requires was found out when the insert was refused. It now says, before anything is generated, every parent object that has to have records first, in the order to create them. Generating and inserting that chain in one run are the next two slices.

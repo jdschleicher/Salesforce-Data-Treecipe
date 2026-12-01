@@ -41,6 +41,17 @@ export interface INewRecordPrerequisiteStep {
     objectApiName: string;
     loadState: PrerequisiteLoadState;
     lookups: INewRecordPrerequisiteWiredLookup[];
+    // THE LOOKUP ITS COUNT IS PER RECORD OF: THE ONE THE LOAD NARROWED IT BY, ELSE ITS FIRST; NONE FOR AN OBJECT THAT NEEDS NO PARENT
+    primaryLookupFieldApiName?: string;
+}
+
+// HOW MANY RECORDS ONE OBJECT OF A CHAIN GETS: countPerParent FOR EACH RECORD ABOVE ITS PRIMARY LOOKUP, OR countPerParent IN ALL
+export interface INewRecordPrerequisiteStepCount {
+    objectApiName: string;
+    countPerParent: number;
+    primaryParentObjectApiName?: string;
+    parentRecordCount?: number;
+    recordCount: number;
 }
 
 // A LOOKUP THE METADATA DOES NOT REQUIRE, TO A TREE OBJECT WITH NO LOADED RECORDS: THE READER MAY TICK IT
@@ -56,6 +67,8 @@ export interface INewRecordPrerequisiteChain {
     prerequisites: INewRecordPrerequisiteStep[];
     // THE LOOKUPS THE OBJECT'S OWN NEW RECORDS ARE GIVEN
     objectLookups: INewRecordPrerequisiteWiredLookup[];
+    // THE ONE OF THEM ITS RECORDS GO UNDER: THE LOOKUP CHOSEN IN Under
+    underLookupFieldApiName?: string;
     optionalLookups: INewRecordPrerequisiteOptionalLookup[];
     // WHY THE CHAIN CANNOT BE CREATED AT ALL: THE FIRST RULE BROKEN
     blocker?: { ruleName: string; reason: string };
@@ -198,7 +211,8 @@ export class RecipeCockpitNewRecordPrerequisites {
                     return undefined;
                 }
                 placedObjectApiNames.add(neededParent.objectApiName);
-                chain.prerequisites.push({ objectApiName: neededParent.objectApiName, loadState: neededParent.loadState, lookups: parentWiredLookups });
+                chain.prerequisites.push({ objectApiName: neededParent.objectApiName, loadState: neededParent.loadState, lookups: parentWiredLookups,
+                    ...this.findPrimaryLookup(parentWiredLookups, neededParent.narrowingLookupFieldApiName) });
 
             }
 
@@ -207,7 +221,11 @@ export class RecipeCockpitNewRecordPrerequisites {
 
         };
 
-        chain.objectLookups = followLookups(askedObject, prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName) ?? [];
+        const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
+        chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
+        if ( underLookupFieldApiName !== undefined && chain.objectLookups.some(objectLookup => objectLookup.fieldApiName === underLookupFieldApiName) ) {
+            chain.underLookupFieldApiName = underLookupFieldApiName;
+        }
         if ( chain.blocker ) {
             chain.prerequisites = [];
             chain.optionalLookups = [];
@@ -215,6 +233,63 @@ export class RecipeCockpitNewRecordPrerequisites {
 
         return chain;
 
+    }
+
+    private static findPrimaryLookup(wiredLookups: readonly INewRecordPrerequisiteWiredLookup[], narrowingLookupFieldApiName: string | undefined): { primaryLookupFieldApiName?: string } {
+        const primaryLookup = wiredLookups.find(wiredLookup => wiredLookup.fieldApiName === narrowingLookupFieldApiName) ?? wiredLookups[0];
+        return primaryLookup ? { primaryLookupFieldApiName: primaryLookup.fieldApiName } : {};
+    }
+
+    // THE CHAIN'S OBJECTS IN THE ORDER THEIR RECORDS ARE CREATED: EACH PREREQUISITE, THEN THE OBJECT ASKED ABOUT
+    static listSteps(objectApiName: string, chain: INewRecordPrerequisiteChain): INewRecordPrerequisiteStep[] {
+        return [...chain.prerequisites, {
+            objectApiName: objectApiName,
+            loadState: 'read',
+            lookups: chain.objectLookups,
+            ...( chain.underLookupFieldApiName === undefined ? {} : { primaryLookupFieldApiName: chain.underLookupFieldApiName } )
+        }];
+    }
+
+    /*
+        How many records each step gets, parents first, so a step under a prerequisite counts the
+        records planned for it. Undefined when a step has no count, or one that is not a whole
+        number of one or more.
+    */
+    static planRecordCounts(steps: readonly INewRecordPrerequisiteStep[], objects: readonly INewRecordPrerequisiteObject[],
+                            countsPerParentByObjectApiName: ReadonlyMap<string, number>): INewRecordPrerequisiteStepCount[] | undefined {
+
+        const recordCountsByObjectApiName = new Map(objects.map(object => [object.objectApiName, object.loadedRecordCount] as const));
+        const stepCounts: INewRecordPrerequisiteStepCount[] = [];
+
+        for ( const step of steps ) {
+
+            const countPerParent = countsPerParentByObjectApiName.get(step.objectApiName);
+            if ( countPerParent === undefined || !Number.isSafeInteger(countPerParent) || countPerParent < 1 ) {
+                return undefined;
+            }
+
+            const primaryParentObjectApiName = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
+            const parentRecordCount = primaryParentObjectApiName === undefined ? undefined : recordCountsByObjectApiName.get(primaryParentObjectApiName) ?? 0;
+            const recordCount = parentRecordCount === undefined ? countPerParent : countPerParent * parentRecordCount;
+            // THE RECORDS PLANNED ARE WHAT A STEP BELOW GOES UNDER; A PREREQUISITE HAD NONE LOADED
+            recordCountsByObjectApiName.set(step.objectApiName, recordCount);
+            stepCounts.push({
+                objectApiName: step.objectApiName,
+                countPerParent: countPerParent,
+                ...( primaryParentObjectApiName === undefined ? {} : { primaryParentObjectApiName: primaryParentObjectApiName, parentRecordCount: parentRecordCount } ),
+                recordCount: recordCount
+            });
+
+        }
+
+        return stepCounts;
+
+    }
+
+    // WHAT A STEP'S COUNT BOX IS A COUNT OF: "Opportunity records per Account record", OR "Claim__c records" FOR AN OBJECT THAT NEEDS NO PARENT
+    static describeStepCount(step: INewRecordPrerequisiteStep): string {
+        const primaryParentObjectApiName = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
+        return primaryParentObjectApiName === undefined ? `${step.objectApiName} records` : `${step.objectApiName} records per ${primaryParentObjectApiName} record`;
     }
 
     // "Quote needs records the last load does not have. Create them first, in this order: Claim · not in this load → Opportunity · 0 loaded."

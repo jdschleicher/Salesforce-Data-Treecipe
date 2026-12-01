@@ -21,6 +21,10 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON,
     NewRecordsReason
 } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
@@ -160,28 +164,120 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
     });
 
-    it('names the parents to create first, in order, from the tree the load posted, and ignores a graph of another shape (#751)', () => {
+    describe('the parents its records need first (#751)', () => {
 
-        const { panel, open } = openAdapter();
-        const contactObject = open('Contact');
-        const reasonOf = () => [generateOf(panel, contactObject).disabled, panel.findAll(contactObject, 'updaterNewRecordsReason')[0].textContent];
-        const graphObjects = [
+        const graphObjects = (campaignOverrides: Record<string, unknown> = {}, isCampaignRequired = true) => [
             { objectApiName: 'Account', loadState: 'read', loadedRecordCount: 3, isExcluded: false, lookups: [] },
-            { objectApiName: 'Campaign', loadState: 'notInLoad', loadedRecordCount: 0, isExcluded: false, lookups: [] },
+            { objectApiName: 'Campaign', loadState: 'notInLoad', loadedRecordCount: 0, isExcluded: false, lookups: [], ...campaignOverrides },
             { objectApiName: 'Contact', loadState: 'read', loadedRecordCount: 1, narrowingLookupFieldApiName: 'AccountId', isExcluded: false,
-                lookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: false }, { fieldApiName: 'Campaign__c', parentObjectApiName: 'Campaign', isRequired: true }] }
+                lookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: false }, { fieldApiName: 'Campaign__c', parentObjectApiName: 'Campaign', isRequired: isCampaignRequired }] }
         ];
+        const loadedWithGraph = (objects: unknown) => ({ ...loadedMessage(), prerequisiteGraph: { loadParentObjectApiName: 'Account', objects: objects } });
+        const openContact = () => {
+            const { panel, open } = openAdapter();
+            const contactObject = open('Contact');
+            const reasonOf = () => [generateOf(panel, contactObject).disabled, panel.findAll(contactObject, 'updaterNewRecordsReason')[0].textContent];
+            const blockOf = () => panel.findAll(contactObject, 'updaterPrerequisites')[0];
+            const rowsOf = () => panel.findAll(contactObject, 'updaterPrerequisite').map((rowElement: any) => rowElement.children.map((childElement: any) => String(childElement.className).includes('updaterPrerequisiteCountInput') ? '[' + childElement.value + ']' : childElement.textContent));
+            return { panel, contactObject, reasonOf, blockOf, rowsOf };
+        };
 
-        // THE PARENT CHOSEN IN Under HAS RECORDS, AND A SECOND LOOKUP THE METADATA REQUIRES HAS NONE TO POINT AT
-        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { loadParentObjectApiName: 'Account', objects: graphObjects } });
-        expect(reasonOf()).toEqual([true, 'Contact needs records the last load does not have. Create them first, in this order: Campaign · not in this load.']);
-        expect(insertOf(panel, contactObject).disabled).toBe(true);
+        it('lists each object to create first in a bordered box with a count, and Generate records makes them too', () => {
 
-        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { loadParentObjectApiName: 'Account', objects: graphObjects.map(graphObject => ({ ...graphObject, loadState: 'read', loadedRecordCount: 2 })) } });
-        expect(reasonOf()).toEqual([false, '']);
+            const { panel, contactObject, reasonOf, blockOf, rowsOf } = openContact();
+            expect(panel.isHidden(blockOf())).toBe(true);
 
-        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { objects: 'Campaign' } });
-        expect(reasonOf()).toEqual([false, '']);
+            // THE PARENT CHOSEN IN Under HAS RECORDS, AND A SECOND LOOKUP THE METADATA REQUIRES HAS NONE TO POINT AT
+            panel.postToPanel(loadedWithGraph(graphObjects()));
+            expect(reasonOf()).toEqual([false, '']);
+            expect(panel.isHidden(blockOf())).toBe(false);
+            expect(blockOf().attributes.role).toBe('group');
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesNote')[0].textContent)
+                .toBe('Contact needs records the last load does not have. Create them first, in this order: Campaign · not in this load. ' + RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE);
+            // THE ROW PRESENTATION STANDARD'S BORDERED ROW BOX (#558): ONE treeField PER OBJECT TO CREATE FIRST
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesBox')[0].className.split(' ')).toContain('treeFieldsBox');
+            panel.findAll(contactObject, 'updaterPrerequisitesBox')[0].children.forEach((rowElement: any) => expect(rowElement.className.split(' ')).toContain('treeField'));
+            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records']]);
+            expect(generateOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL);
+
+            const countInput = panel.findAll(contactObject, 'updaterPrerequisiteCountInput')[0];
+            countInput.value = '4';
+            countInput.dispatch('input');
+            generateOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ objectApiName: 'Contact', lookupFieldApiName: 'AccountId', countPerParent: 1, prerequisites: [{ objectApiName: 'Campaign', countPerParent: 4 }], optionalLookupKeys: [] });
+
+        });
+
+        it('refuses a prerequisite count that is no whole number before posting, and posts none for an object that needs no parent created', () => {
+
+            const { panel, contactObject } = openContact();
+            panel.postToPanel(loadedWithGraph(graphObjects()));
+            const countInput = panel.findAll(contactObject, 'updaterPrerequisiteCountInput')[0];
+            countInput.value = '0';
+            countInput.dispatch('input');
+            generateOf(panel, contactObject).dispatch('click');
+
+            expect(posted(panel, 'generateUpdaterNewRecords')).toEqual([]);
+            expect(panel.findAll(contactObject, 'updaterNewRecordsRefusal')[0].textContent).toBe('The count of Campaign records to create first must be a whole number of one or more.');
+
+            panel.postToPanel(loadedWithGraph(graphObjects({ loadState: 'read', loadedRecordCount: 2 })));
+            expect(generateOf(panel, contactObject).textContent).toBe('Generate records');
+            generateOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')[0].prerequisites).toBeUndefined();
+
+        });
+
+        it('offers an optional lookup as a box, unticked, and adds its object to the list once ticked', () => {
+
+            const { panel, contactObject, rowsOf, blockOf } = openContact();
+            panel.postToPanel(loadedWithGraph(graphObjects({}, false)));
+
+            expect(rowsOf()).toEqual([]);
+            expect(panel.isHidden(blockOf())).toBe(false);
+            const optionalBox = panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0];
+            expect(optionalBox.checked).toBe(false);
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalText')[0].textContent).toBe('Contact.Campaign__c → new Campaign records');
+
+            optionalBox.checked = true;
+            optionalBox.dispatch('change');
+            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records']]);
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(true);
+
+            generateOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ prerequisites: [{ objectApiName: 'Campaign', countPerParent: 1 }], optionalLookupKeys: ['Contact.Campaign__c'] });
+
+        });
+
+        it('gives the rule that stops a chain as the reason, and ignores a graph of another shape', () => {
+
+            const { panel, reasonOf, blockOf } = openContact();
+
+            panel.postToPanel(loadedWithGraph(graphObjects({ isExcluded: true })));
+            expect(reasonOf()).toEqual([true, 'Contact needs Campaign records, and Campaign is excluded on the Treecipe tab. Include it there, then load again.']);
+            expect(panel.isHidden(blockOf())).toBe(true);
+
+            panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { objects: 'Campaign' } });
+            expect(reasonOf()).toEqual([false, '']);
+
+        });
+
+        it('draws each prerequisite\'s new records above the object\'s own, and does not insert a preview made with them yet', () => {
+
+            const { panel, contactObject } = openContact();
+            panel.postToPanel(loadedWithGraph(graphObjects()));
+            panel.postToPanel(newRecordsMessage({ prerequisites: [{ objectApiName: 'Campaign', recordCount: 80, countText: '80 in all', columns: ['Name'], rows: [['Spring'], ['Summer']] }, { recordCount: 3 }] }));
+
+            expect(panel.findAll(contactObject, 'updaterNewRecordsSummary').map((summaryElement: any) => summaryElement.textContent))
+                .toEqual(['80 new Campaign records, 80 in all, the first 2 shown', '6 new Contact records, 2 per Account record']);
+            expect(insertOf(panel, contactObject).disabled).toBe(true);
+            expect(insertOf(panel, contactObject).attributes.title).toBe('Not yet: ' + RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON);
+
+            // THE LIST CHANGED UNDER THE PREVIEW: WHAT IT SHOWS IS NO LONGER WHAT WOULD BE CREATED
+            panel.postToPanel(loadedWithGraph(graphObjects({ loadState: 'read', loadedRecordCount: 2 })));
+            panel.postToPanel(newRecordsMessage({ prerequisites: [{ objectApiName: 'Campaign', recordCount: 1, countText: '1 in all', columns: [], rows: [] }] }));
+            expect(insertOf(panel, contactObject).attributes.title).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON);
+
+        });
 
     });
 

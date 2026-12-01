@@ -46,7 +46,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         const objects = [ACCOUNT, treeObject('Opportunity', 3, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity')])];
 
-        expect(findChain(objects)).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }], optionalLookups: [] });
+        expect(findChain(objects)).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }], underLookupFieldApiName: 'OpportunityId', optionalLookups: [] });
         expect(findReason(objects)).toBeUndefined();
 
     });
@@ -55,7 +55,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         const objects = [ACCOUNT, treeObject('Opportunity', 0, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity')])];
 
-        expect(findChain(objects)?.prerequisites).toEqual([{ objectApiName: 'Opportunity', loadState: 'read', lookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account' }] }]);
+        expect(findChain(objects)?.prerequisites).toEqual([{ objectApiName: 'Opportunity', loadState: 'read', lookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account' }], primaryLookupFieldApiName: 'AccountId' }]);
         expect(findReason(objects)).toBe('Quote needs records the last load does not have. Create them first, in this order: Opportunity · 0 loaded.');
 
     });
@@ -88,7 +88,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
         const objects = [ACCOUNT, treeObject('Contact', 4, [lookup('AccountId', 'Account')]), treeObject('Opportunity', 0, [lookup('AccountId', 'Account')]),
             treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), lookup('ContactId', 'Contact')])];
 
-        expect(findChain(objects, [], 'ContactId')).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }],
+        expect(findChain(objects, [], 'ContactId')).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }], underLookupFieldApiName: 'ContactId',
             optionalLookups: [{ objectApiName: 'Quote', fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity', isTicked: false }] });
 
     });
@@ -112,7 +112,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         const objects = [ACCOUNT, treeObject('Opportunity', 1, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), lookup('ParentQuote__c', 'Quote', true)])];
 
-        expect(findChain(objects)).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }], optionalLookups: [] });
+        expect(findChain(objects)).toEqual({ prerequisites: [], objectLookups: [{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }], underLookupFieldApiName: 'OpportunityId', optionalLookups: [] });
 
     });
 
@@ -166,6 +166,48 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         expect(findChain([ACCOUNT])).toBeUndefined();
         expect(findReason([ACCOUNT])).toBeUndefined();
+
+    });
+
+    describe('the order records are created in and how many of each', () => {
+
+        const objects = [
+            ACCOUNT,
+            notInLoad('Claim__c'),
+            notInLoad('Case', [lookup('Claim__c', 'Claim__c', true)]),
+            treeObject('Opportunity', 0, [lookup('AccountId', 'Account'), lookup('Case__c', 'Case', true)]),
+            treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity')])
+        ];
+        const steps = () => RecipeCockpitNewRecordPrerequisites.listSteps('Quote', findChain(objects)!);
+
+        it('lists each prerequisite, then the object asked about, with the lookup each count is per record of', () => {
+
+            expect(steps().map(step => [step.objectApiName, step.primaryLookupFieldApiName])).toEqual([['Claim__c', undefined], ['Case', 'Claim__c'], ['Opportunity', 'AccountId'], ['Quote', 'OpportunityId']]);
+            expect(steps().map(step => RecipeCockpitNewRecordPrerequisites.describeStepCount(step)))
+                .toEqual(['Claim__c records', 'Case records per Claim__c record', 'Opportunity records per Account record', 'Quote records per Opportunity record']);
+
+        });
+
+        it('counts a step under a prerequisite by the records planned for it, and one under a loaded object by the records loaded', () => {
+
+            const counts = new Map([['Claim__c', 2], ['Case', 3], ['Opportunity', 1], ['Quote', 2]]);
+
+            expect(RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps(), objects, counts)).toEqual([
+                { objectApiName: 'Claim__c', countPerParent: 2, recordCount: 2 },
+                { objectApiName: 'Case', countPerParent: 3, primaryParentObjectApiName: 'Claim__c', parentRecordCount: 2, recordCount: 6 },
+                { objectApiName: 'Opportunity', countPerParent: 1, primaryParentObjectApiName: 'Account', parentRecordCount: 12, recordCount: 12 },
+                { objectApiName: 'Quote', countPerParent: 2, primaryParentObjectApiName: 'Opportunity', parentRecordCount: 12, recordCount: 24 }
+            ]);
+
+        });
+
+        it('plans nothing when a step has no count, or one that is not a whole number of one or more', () => {
+
+            expect(RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps(), objects, new Map([['Claim__c', 1], ['Case', 1], ['Quote', 1]]))).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps(), objects, new Map([['Claim__c', 1], ['Case', 0], ['Opportunity', 1], ['Quote', 1]]))).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps(), objects, new Map([['Claim__c', 1.5], ['Case', 1], ['Opportunity', 1], ['Quote', 1]]))).toBeUndefined();
+
+        });
 
     });
 

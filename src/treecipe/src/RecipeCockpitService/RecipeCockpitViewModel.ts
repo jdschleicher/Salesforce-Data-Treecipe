@@ -755,6 +755,9 @@ export interface IRecipeCockpitPanelMessage {
     childObjectApiName?: unknown;
     lookupFieldApiName?: unknown;
     countPerParent?: unknown;
+    // "Generate new records" FOR AN OBJECT THAT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH OBJECT TO CREATE FIRST, AND THE OPTIONAL LOOKUPS TICKED AS "<Object>.<Field>"
+    prerequisites?: unknown;
+    optionalLookupKeys?: unknown;
     fields?: unknown;
     // A RECORD Id OPENED FROM A PREVIEW (#556): WHICH PREVIEW, AND WHICH OF ITS ROWS
     recordLinkSequence?: unknown;

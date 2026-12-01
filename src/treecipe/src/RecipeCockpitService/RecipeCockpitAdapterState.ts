@@ -52,6 +52,23 @@ import type {
     IRecipeCockpitTreeViewModel
 } from './RecipeCockpitViewModel';
 
+export interface IRecipeCockpitHeldPrerequisiteLookup {
+    fieldApiName: string;
+    parentObjectApiName: string;
+    // TRUE WHEN THE PARENT'S RECORDS ARE NEW ONES OF THE SAME RUN, NOT LOADED ONES
+    isNewParent: boolean;
+}
+
+// ONE PREREQUISITE OBJECT'S NEW RECORDS (#751), HELD WITH THE OBJECT THEY WERE GENERATED FOR
+export interface IRecipeCockpitHeldPrerequisiteStep {
+    objectApiName: string;
+    countPerParent: number;
+    lookups: IRecipeCockpitHeldPrerequisiteLookup[];
+    columnFieldApiNames: string[];
+    records: Record<string, unknown>[];
+    adaptedRecipeFields: IAdaptedRecipeField[];
+}
+
 /*
     What the Treecipe Adapter holds between clicks (moved out of the hub by #668): the one load per
     window and its replay, the records, values and child block a run left, and the reads the router
@@ -91,6 +108,8 @@ export class RecipeCockpitAdapterState {
         newRecordsTargetsByObjectApiName: Map<string, { columnPlans: IRecipeCockpitUpdaterColumnPlan[]; parentLookups: { fieldApiName: string; parentObjectApiName: string }[] }>;
         // EVERY OBJECT OF THE TREE AS THE LOAD LEFT IT (#751): WHAT THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST ARE FOUND FROM
         prerequisiteGraph: INewRecordPrerequisiteGraph;
+        // THE COLUMN PLANS OF EACH TREE OBJECT THE LOAD DID NOT REACH, MADE FROM THE RECIPE AS THE LOAD'S OWN ARE: WHAT ITS NEW RECORDS ARE GENERATED FROM AS A PREREQUISITE (#751)
+        prerequisiteColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
     } | undefined;
 
     /*
@@ -110,6 +129,12 @@ export class RecipeCockpitAdapterState {
             adaptedRecipeFields: IAdaptedRecipeField[];
             // AN OBJECT ONLY THE ORG HOLDS (#447): THE ADAPTED RECIPE GETS A BLOCK FOR IT, SINCE THE RECIPE HAS NONE
             isOrgOnlyObject: boolean;
+            // SET ONLY FOR RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751): THOSE PARENTS' NEW RECORDS, IN THE ORDER TO INSERT THEM,
+            // AND EVERY LOOKUP OF THE OBJECT'S OWN RECORDS. A LOOKUP TO A NEW PARENT HOLDS THAT RECORD'S referenceId UNTIL THE INSERT GIVES IT AN Id
+            prerequisiteRun?: {
+                steps: IRecipeCockpitHeldPrerequisiteStep[];
+                objectLookups: IRecipeCockpitHeldPrerequisiteLookup[];
+            };
         }>;
     } | undefined;
 

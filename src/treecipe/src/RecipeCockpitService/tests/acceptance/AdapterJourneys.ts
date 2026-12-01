@@ -561,6 +561,50 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
             });
 
         }
+    },
+    {
+        name: 'generate the parents an object needs first (#751): Visit__c with no Contact loaded lists Contact to create first, and one Generate makes the Contacts and the Visits under them',
+        run: async journey => {
+
+            // THE ORG HOLDS NO Contact UNDER THE LOADED Accounts, SO THE LOAD READS NONE AND SKIPS Visit__c BELOW IT
+            const adapterLoadAnswer = journey.org.queryAnswer;
+            journey.org.queryAnswer = (username, soql) => /\bFROM Contact\b/.test(soql) ? { totalSize: 0, done: true, records: [] } : adapterLoadAnswer(username, soql);
+
+            await chooseParent(journey);
+            await journey.click('button', 'Load records');
+            await journey.click('button', 'Generate new records of Visit__c');
+
+            await journey.step('the generate view says Visit__c goes under new Contacts, lists Contact to create first with a count, and offers one button for both', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Visit__c');
+                screen.get('text', 'Add new Visit__c records under new Contact records, created first.', newRecordsPanel);
+                const prerequisites = screen.get('group', 'Created first, before Visit__c', newRecordsPanel);
+                screen.get('text', 'Contact', prerequisites);
+                screen.get('text', '0 loaded', prerequisites);
+                screen.get('textbox', 'Contact records per Account record', prerequisites);
+                expectEqual(screen.get('button', 'Generate prerequisites and records of Visit__c').states.includes('disabled'), false, 'Generate with a parent to create first');
+            });
+
+            await journey.type('Visit__c records per new Contact record', '2');
+            await journey.click('button', 'Generate prerequisites and records of Visit__c');
+
+            await journey.step('one confirmation counts both objects, parents first', () => {
+                expectEqual(confirmationTitle(journey), [`Generate ${ACCOUNT_COUNT * 3} new records of 2 objects: Visit__c and the records it needs first?`], 'The confirmation');
+            });
+
+            await journey.answerConfirmation('Generate records');
+            await journey.waitForNotification(/^Generated \d+ new records/, 0);
+
+            await journey.step('the preview shows the new Contacts, each under a loaded Account, then the Visits under them; nothing reached the org', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Visit__c');
+                screen.get('text', `${ACCOUNT_COUNT} new Contact records, 1 per Account record, the first 50 shown`, newRecordsPanel);
+                screen.get('text', `${ACCOUNT_COUNT * 2} new Visit__c records, 2 per Contact record`, newRecordsPanel);
+                expectEqual(journey.notifications.slice(-1)[0]?.text, `Generated ${ACCOUNT_COUNT * 3} new records: ${ACCOUNT_COUNT} Contact, ${ACCOUNT_COUNT * 2} Visit__c. Nothing was written to the org.`, 'The notification');
+                expectEqual(journey.org.calls.filter(orgCall => ORG_WRITE_CALL.test(orgCall.call)).length, 0, 'Org writes');
+            });
+
+        }
     }
 
 ];
