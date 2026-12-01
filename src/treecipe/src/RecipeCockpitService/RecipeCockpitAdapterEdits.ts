@@ -70,7 +70,7 @@ export const RECIPE_COCKPIT_UPDATER_EDIT_RULES = Object.freeze({
     resetObject: { needsRow: false, needsColumn: false, needsGeneration: false, needsValue: false }
 });
 
-export const RECIPE_COCKPIT_UPDATER_TYPED_EXPRESSION_REFUSAL = 'a cell takes a value, not a faker expression. Use 🎲 for a generated one.';
+export const RECIPE_COCKPIT_UPDATER_TYPED_EXPRESSION_REFUSAL = 'a cell takes a value, not a faker expression. Use the cell\'s sample die for a generated one.';
 // A WHOLE-STRING NICKNAME IS A REFERENCE TO faker-js AND THE INSERT'S Id SWAP, NEVER TEXT, AND THE ADAPTED RECIPE (#448) WOULD HOLD IT
 export const RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL = 'is a nickname in this recipe, which a recipe reads as a reference to a record, not as text.';
 

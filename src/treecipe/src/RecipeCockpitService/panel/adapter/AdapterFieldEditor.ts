@@ -1,7 +1,7 @@
 import { createButton, createElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT } from '../../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH } from '../../RecipeCockpitTreecipeFieldEditorConstants';
-import { buildPencilGlyph } from '../RecipeCockpitPanelBuilders';
+import { createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { buildFieldEditorInput, describeFixedValueForm } from '../treecipe/fieldEditor/FieldEditor';
 import type { IAdapterField, IAdapterObjectName, IAdapterTreeKey, IUpdaterFieldObjectState, IUpdaterFieldRowState, IUpdaterFieldTreeState } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
@@ -22,8 +22,7 @@ import { RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL, RECIPE_COCKPIT_FIXED_VALU
 */
 export function buildUpdaterFieldEditElement(treeState: IUpdaterFieldTreeState, updaterObjectState: IUpdaterFieldObjectState, fieldState: IUpdaterFieldRowState): HTMLButtonElement {
 
-    const buttonElement = createButton('icon', 'updaterFieldEdit');
-    buttonElement.appendChild(buildPencilGlyph('default'));
+    const buttonElement = createPencilButton('updaterFieldEdit');
     buttonElement.setAttribute('aria-expanded', 'false');
 
     buttonElement.addEventListener('click', function () {

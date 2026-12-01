@@ -1,5 +1,28 @@
 # Change Log
 
+## [3.220.0] - Recipe Cockpit: one pencil for every edit or typed value and one faker sample die, kept as icon tokens in the cockpit kit with a style guide (#738)
+
+The cockpit drew its edit actions four ways: an outlined pencil on the record count, a borderless pencil on a field, a text `✎` to mark a Treecipe Adapter row and a `⌨` to type into its cell. Showing a sample faker value was a `▶` on the Treecipe tab and a `🎲` in the Adapter. Now one action looks the same wherever it is.
+
+### What you see
+
+- **The pencil, the record count's way, on every edit.** A field's edit, a tree card's and a data set's rename, the Generate new records field edit, and the Treecipe Adapter's row mark and cell typing all draw the same pencil in the same outlined compact button as **Create [5 ✎]**. A marked row's pencil is filled, as a field's is while it holds an edit; a locked one is dashed and grey.
+- **The faker sample die.** **Test faker value** and the Adapter's cell and column generate buttons draw one icon: a white play triangle with a dark border on a mint die.
+- **☆ beside a pencil is the same compact size**, on a tree card's header and a data set row, so the pair lines up.
+- The help, the Adapter's notes and the full guide name *the pencil* and *the sample die* instead of the characters.
+
+### For contributors
+
+- `CockpitKit/CockpitGlyphs.ts` (imports nothing): `COCKPIT_GLYPHS` (each icon's action and paths) and `COCKPIT_GLYPH_SIZES`, written into `:root` as `--sdt-glyph-size` and `--sdt-glyph-size-large`. `CockpitKit/panel/CockpitGlyphPanel.ts`: `buildCockpitGlyph`, `createPencilButton`, `createFakerSampleButton`. `CockpitKit/panel/CockpitGlyphs.css` holds every icon rule, pressed, disabled and changed included; the per-button pencil rules in `RecipeCockpitPanel.css` are gone.
+- `CockpitKit/DESIGN.md` has an **Icons** section, the style guide. `RecipeCockpitGlyphs.test.ts` fails on a pencil or sample button drawn any other way, or on a button labelled with a retired character.
+- Removed: `buildPencilGlyph`, `RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH`, `RECIPE_COCKPIT_UPDATER_MARK_GLYPH`, `RECIPE_COCKPIT_UPDATER_TYPE_GLYPH`, `RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH`, `RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH`.
+- The contrast test holds the die's pips and triangle border to 3:1 on its face.
+
+### Not in this change
+
+- What any button posts, its locks and confirmations; no golden file changed.
+- ↺, 🔒, ☆, the chain link and the other glyphs.
+- The guide's screenshots are not retaken: *Changes without editing the YAML* and *What edits the YAML* show field rows whose pencil now has a box.
 ## [3.219.0] - Generate Treecipe no longer writes a self-lookup copy; a writer sets one up, edits and removes it in both backends (#733, part 1)
 
 An object with a lookup to its own type (`Account.ParentId`, `Contact.ReportsToId`, `Case.ParentId`) was always generated with a nested `<Object>_child_NickName` copy of itself under `friends:` (#188). Nobody asked for it, it added records nobody chose, and its friends had to be added one click at a time. This part stops generating the copy and adds the writer that will set one up when a person asks. The Recipe Cockpit's **Set up self-reference** button and modal follow in part 2.

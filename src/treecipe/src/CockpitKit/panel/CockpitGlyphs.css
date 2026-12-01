@@ -1,0 +1,18 @@
+    /*
+        THE ACTION ICONS (#738): the only rules that colour or size a cockpitGlyph. A button's own
+        class places it; its pressed, disabled and changed looks are here, keyed on the icon, so
+        every pencil looks the same whichever button holds it.
+    */
+    .cockpitGlyph { display: block; flex: 0 0 auto; width: var(--sdt-glyph-size); height: var(--sdt-glyph-size); }
+    .cockpitGlyph-large { width: var(--sdt-glyph-size-large); height: var(--sdt-glyph-size-large); }
+    .cockpitPencilButton { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; }
+    .cockpitGlyph-pencil path { fill: none; stroke: var(--sdt-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    [aria-pressed="true"] > .cockpitGlyph-pencil path { fill: var(--sdt-accent); }
+    .sdtButton:disabled > .cockpitGlyph-pencil path { fill: none; stroke: var(--sdt-disabled-text); stroke-dasharray: 2 2.5; }
+    .cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }
+    .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
+    .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-accent); }
+    .cockpitGlyph-fakerSample .cockpitGlyphPlay { fill: var(--sdt-surface); stroke: var(--sdt-text); stroke-width: 1.5; stroke-linejoin: round; }
+    .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-disabled-bg); stroke: var(--sdt-disabled-text); }
+    .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-disabled-text); }
+    .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPlay { stroke: var(--sdt-disabled-text); }

@@ -232,7 +232,7 @@ tabpanel "Treecipe"
   button "Edit values of Rating__c" [collapsed]
   checkbox "Region__c: Ticked — click to leave this field out" [checked]
   button "Region__c: Edit the faker expression, or give the field a fixed value" [expanded]
-  button "Faker? Region__c: Pick a faker function that fits this field’s type and name, with an example of each. It fills ✎’s box; Save writes it." [collapsed]
+  button "Faker? Region__c: Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save writes it." [collapsed]
   text "Region__c"
   text "Text(40)"
   button "↗ yml"

@@ -29,7 +29,7 @@ import {
     RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON,
     RECIPE_COCKPIT_FIELD_CONTROLS_REASON_PREFIX
 } from '../RecipeCockpitFieldRowsConstants';
-import { RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH } from '../RecipeCockpitPanelConstants';
+import { COCKPIT_GLYPHS } from '../../CockpitKit/CockpitGlyphs';
 import { RECIPE_COCKPIT_UNGROUPED_TREE_TITLE } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
@@ -1466,7 +1466,7 @@ describe('RecipeCockpitService -- fixed values (#262)', () => {
             expect(headerChildren[1]).toBe(pin);
             expect(pin.tagName).toBe('button');
             expect(pin.children[0].namespaceURI).toBe('http://www.w3.org/2000/svg');
-            expect(pin.children[0].children[0].attributes.d).toBe(RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH);
+            expect(pin.children[0].children[0].attributes.d).toBe(COCKPIT_GLYPHS.pencil.paths[0].d);
             expect(pin.attributes['aria-pressed']).toBe('false');
             expect(pin.disabled).toBeFalse();
             expect(pin.attributes.title).toBe('Edit the faker expression, or give the field a fixed value');

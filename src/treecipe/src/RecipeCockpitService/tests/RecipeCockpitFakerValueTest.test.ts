@@ -24,7 +24,6 @@ import { RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecip
 import { SnowfakeryRecipeProcessor } from '../../FakerRecipeProcessor/SnowfakeryRecipeProcessor/SnowfakeryRecipeProcessor';
 import {
     RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX,
-    RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH,
     RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX
 } from '../RecipeCockpitFieldRowsConstants';
 import { RECIPE_COCKPIT_PANEL_STYLESHEET } from '../RecipeCockpitPanelStylesheet.generated';
@@ -202,7 +201,8 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
                 expect(expressionRow.children[expressionRow.children.length - 1]).toBe(buttonElement);
                 expect(buttonElement.tagName).toBe('button');
                 expect(buttonElement.classList.contains('sdtButton-icon')).toBeTrue();
-                expect(buttonElement.textContent).toBe(RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH);
+                expect(buttonElement.textContent).toBe('');
+                expect(buttonElement.children.map((childElement: any) => childElement.attributes.class)).toEqual(['cockpitGlyph cockpitGlyph-fakerSample']);
                 expect(buttonElement.attributes['aria-label']).toBe(`${RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX}Gizmo__c.${fieldApiName}`);
                 expect(panel.isHidden(exampleOf(panel, fieldApiName))).toBeTrue();
             });

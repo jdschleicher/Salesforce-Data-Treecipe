@@ -503,7 +503,7 @@ describe('RecipeCockpitService', () => {
             const smallRowButtonRule = ruleFor(styleSheet, '\\.treeResetSelection, \\.treeWireLookup, \\.treeWireAllLookups, \\.treeAddParentObject');
             expect(smallRowButtonRule).toContain('min-height: 1.9rem;');
             expect(smallRowButtonRule).not.toMatch(/color|border|font/);
-            expect(ruleFor(styleSheet, '\\.treeFavorite, \\.treeRename')).toContain('font-size: 1.1em;');
+            expect(ruleFor(styleSheet, '\\.treeFavorite')).toContain('font-size: var(--sdt-glyph-size-large);');
             // #263: THE ⟳ GLYPH DRAWS SMALL IN MOST FONTS, SO IT IS SIZED ABOVE THE BUTTON'S OWN 1.1em
             expect(ruleFor(styleSheet, '\\.dataOrgRefreshIcon')).toContain('font-size: 1.5em;');
             // #343: ALL / NONE ARE HIDDEN, WITH THEIR RULES
@@ -725,7 +725,9 @@ describe('RecipeCockpitService', () => {
                 // #612: THE RED REFRESH ARROW ON "Get latest detail", ON THE SECONDARY BUTTON'S SURFACE INSIDE A ROW
                 ['removed', 'surface'], ['removed', 'rowHover'],
                 // THE SELECTED TAB'S OUTLINE AND ITS PANEL'S BORDER, AND A TICKED BOX'S EDGE
-                ['actionEdge', 'surface'], ['actionEdge', 'rowHover']
+                ['actionEdge', 'surface'], ['actionEdge', 'rowHover'],
+                // #738: THE FAKER SAMPLE DIE'S PIPS AND ITS PLAY TRIANGLE'S BORDER ON THE DIE'S MINT FACE (THE TRIANGLE'S WHITE FILL IS ITS BORDER'S INSIDE, NOT HOW IT IS SEEN), AND A DISABLED PENCIL OR DIE
+                ['accent', 'chipBg'], ['text', 'chipBg'], ['disabledText', 'disabledBg']
             ];
 
             it.each(ICON_ON_BACKGROUND_PAIRS)('draws the icon in --sdt-%s on --sdt-%s at 3:1 or more', (iconToken, backgroundToken) => {
@@ -4079,7 +4081,7 @@ describe('RecipeCockpitService', () => {
                     const actionGroup = headerOf(leadCard).children[0];
 
                     expect(actionGroup.classList.contains('treeHeaderActions')).toBe(true);
-                    expect(actionGroup.children.map((actionElement: any) => actionElement.className)).toEqual(['sdtButton sdtButton-secondary treeFavorite', 'sdtButton sdtButton-secondary treeRename']);
+                    expect(actionGroup.children.map((actionElement: any) => actionElement.className)).toEqual(['sdtButton sdtButton-secondary sdtButton-compact treeFavorite', 'sdtButton sdtButton-secondary sdtButton-compact cockpitPencilButton treeRename']);
                     expect(panel.findAll(panel.cockpitBodyElement, 'treeScope')).toEqual([]);
 
                     expandCard(panel, 'Lead-ONLY');

@@ -13,7 +13,7 @@ import {
     RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON,
     RecipeCockpitDatasetInsertStatus
 } from '../../RecipeCockpitDatasetsTabConstants';
-import { buildPencilGlyph } from '../RecipeCockpitPanelBuilders';
+import { createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { buildDatasetJourneyToggle, setDatasetJourneyExpanded } from './DatasetJourney';
 import { IDataset, IDatasetRecordCount, IDatasetRecordCountsMessage, IDatasetRecordTypes, IDatasetRowState, IDatasetsTreeState, INameEditor } from './DatasetTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
@@ -130,14 +130,13 @@ export function buildDatasetRowState(treeState: IDatasetsTreeState, dataset: IDa
     // FILLED IN BELOW IN THE ORDER THE ROW IS DRAWN; THE NAME EDITOR AND THE JOURNEY TOGGLE CLOSE OVER IT
     const rowState = { element: datasetElement, dataset: dataset, searchText: '', nameElement: null, favoriteElement: null, renameElement: null } as unknown as IDatasetRowState;
 
-    rowState.favoriteElement = createButton('secondary', 'historyAction treeDatasetFavorite');
+    rowState.favoriteElement = createButton('secondary', 'historyAction treeDatasetFavorite', undefined, 'compact');
     rowState.favoriteElement.addEventListener('click', function () {
         vscodeApi.postMessage({ command: 'toggleFavoriteDataset', datasetFolderName: dataset.datasetFolderName });
     });
     primaryLineElement.appendChild(rowState.favoriteElement);
 
-    rowState.renameElement = createButton('secondary', 'historyAction treeDatasetRename');
-    rowState.renameElement.appendChild(buildPencilGlyph('default'));
+    rowState.renameElement = createPencilButton('historyAction treeDatasetRename');
     primaryLineElement.appendChild(rowState.renameElement);
 
     rowState.nameElement = createElement('span', 'treeDatasetName');

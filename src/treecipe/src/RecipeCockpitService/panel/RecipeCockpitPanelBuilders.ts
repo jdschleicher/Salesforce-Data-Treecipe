@@ -2,7 +2,6 @@ import { SVG_NAMESPACE, createButton, createElement } from '../../CockpitKit/pan
 import {
     IRecipeCockpitActionCard,
     RECIPE_COCKPIT_ACTION_VERB_EMOJI,
-    RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH,
     RECIPE_COCKPIT_SEARCH_GLYPH_PATH,
     RECIPE_COCKPIT_STANDALONE_ACTION_CARDS,
     RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH,
@@ -250,22 +249,3 @@ export function buildTreeGlyph(treeObjectState: { glyphPathElement?: SVGPathElem
 
 }
 
-/*
-    The ONE pencil every edit button draws (#540), built node by node like the chain link. Its
-    size is a class: 'default' on a row's buttons, 'large' on a tree card's rename.
-*/
-export function buildPencilGlyph(size: 'default' | 'large'): SVGSVGElement {
-
-    const glyphElement = document.createElementNS(SVG_NAMESPACE, 'svg');
-    const pathElement = document.createElementNS(SVG_NAMESPACE, 'path');
-
-    glyphElement.setAttribute('class', size === 'large' ? 'fixedValueGlyph fixedValueGlyph-large' : 'fixedValueGlyph');
-    glyphElement.setAttribute('viewBox', RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX);
-    glyphElement.setAttribute('aria-hidden', 'true');
-    glyphElement.setAttribute('focusable', 'false');
-    pathElement.setAttribute('d', RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH);
-    glyphElement.appendChild(pathElement);
-
-    return glyphElement;
-
-}
