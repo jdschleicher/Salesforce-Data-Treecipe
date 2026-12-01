@@ -288,22 +288,25 @@ export function buildTreeFieldRow(treeObjectState: IFieldRowObjectState, fieldSt
     }
 
     // THE SEARCH BOX MATCHES A FIELD BY ITS FAKER EXPRESSION, SO THE EXPRESSION IS ON SCREEN WITH THE ROW
+    let expressionRowElement: HTMLElement | null = null;
     if (field.recipeValue) {
-        const expressionRowElement = createElement('div', 'expressionRow');
+        expressionRowElement = createElement('div', 'expressionRow');
         fieldState.expressionElement = createElement('pre', 'expression', field.recipeValue);
         expressionRowElement.appendChild(fieldState.expressionElement);
         fieldRowElement.appendChild(expressionRowElement);
-        if (canTestFakerValue(treeObjectState, fieldState)) {
-            const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
-            fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
-            fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
-            expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
-            fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
-        }
     }
 
+    // AN EDIT SHOWS IN THE EXPRESSION'S PLACE, SO "Test faker value" (#739) SITS AT THE RIGHT OF WHICHEVER OF THE TWO IS SHOWN
     fieldState.fixedValueElement = createElement('pre', 'fixedValue hidden');
-    fieldRowElement.appendChild(fieldState.fixedValueElement);
+    ( expressionRowElement ?? fieldRowElement ).appendChild(fieldState.fixedValueElement);
+
+    if (expressionRowElement && canTestFakerValue(treeObjectState, fieldState)) {
+        const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
+        fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
+        fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
+        expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
+        fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
+    }
 
     // A PICKLIST'S EDIT VALUES SITS UNDER ITS FAKER VALUE, NOT IN THE HEADER, SO NO ROW KEEPS A SLOT FOR IT (#398, #465)
     let setPicklistExpanded: ((isExpanding: boolean, isAnimated?: boolean) => void) | null = null;

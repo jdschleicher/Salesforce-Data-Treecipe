@@ -20,6 +20,7 @@ import { closeFieldEditor, toggleFieldEditor } from '../fieldEditor/FieldEditor'
 import { findObjectExclusion, findObjectFieldSelection, isSameOccurrence, occurrenceNicknameOf } from './SelectionCascade';
 import type { ITreeFieldState, ITreeObjectState } from '../fieldEditor/FieldEditorTypes';
 import { drawFakerPickerLock } from '../fakerPicker/FakerPicker';
+import { drawFakerValueTestForEdit } from './FieldRowFakerValueTest';
 import type { IFixedValueOrgRecord, ISelectionTree } from './FieldRowTypes';
 
 /*
@@ -159,14 +160,8 @@ export function drawFieldRowFixedValue(treeObjectState: ITreeObjectState, fieldS
     if (fieldState.expressionElement) {
         if (isFixed) { fieldState.expressionElement.classList.add('hidden'); } else { fieldState.expressionElement.classList.remove('hidden'); }
     }
-    // THE BUTTON TESTS THE EXPRESSION THE ROW SHOWS, SO AN EDIT IN ITS PLACE HIDES IT AND THE LAST EXAMPLE
-    if (fieldState.fakerValueTestElement) {
-        setShown(fieldState.fakerValueTestElement, !isFixed);
-    }
-    if (fieldState.fakerValueExampleElement && isFixed) {
-        fieldState.fakerValueExampleElement.textContent = '';
-        fieldState.fakerValueExampleElement.classList.add('hidden');
-    }
+    // THE BUTTON TESTS THE VALUE THE ROW SHOWS (#739): AN EXPRESSION EDIT KEEPS IT, A LITERAL ONE HIDES IT
+    drawFakerValueTestForEdit(treeObjectState, fieldState, fixedValue);
     const buttonElement = fieldState.fixedValueButtonElement;
     if (!buttonElement) { return; }
 

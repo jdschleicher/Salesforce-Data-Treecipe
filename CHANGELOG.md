@@ -1,5 +1,27 @@
 # Change Log
 
+## [3.221.0] - Recipe Cockpit: "Test faker value" also runs a field's edited expression, so an expression picked with Faker? or typed in ✎ can be tried (#739)
+
+Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Test faker value** button, so you could not see what the new expression generates without running the whole recipe.
+
+### Treecipe tab
+
+- **A field whose saved edit is an expression** (badge **edited**) keeps its **Test faker value** button (the sample die), now beside the edited expression. A click shows one example under it, generated from the edit by the card's own backend, faker-js or snowfakery.
+- **Clear** puts the recipe's expression back. The button stays, the edit's example goes, and the next click runs the original.
+- An example disappears when the value the row shows changes, and an answer that arrives for the edit shown before is not drawn.
+- **Unchanged:** a field with a literal fixed value (badge **fixed**) or an org record's Id has no button. Read-only, derived and dependent-picklist fields have none either. An edited expression that fails to run ends in one warning naming `<Object>.<Field>`, and the button is pressable again.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- `RecipeCockpitFakerValueExample`: `IFakerValueExampleField.savedEditValue`, a new rule `isNotFixedLiteral`, and `hasExpression` reads `readShownValue` (the edit, else the recipe value).
+- The `testFakerValue` router reads the occurrence's edit from the drawn tree's `fixedValues` and runs its first expression line. The message is still names only.
+- Panel: `drawFakerValueTestForEdit` shows or hides the button for the row's current edit; the edit's `pre.fixedValue` now sits inside `.expressionRow`.
+
+### Not in this change
+
+- A play button inside the open ✎ editor, before Save.
+- The Treecipe Adapter's ✎ and record table (#734, part 2). No golden file changed.
 ## [3.220.0] - Recipe Cockpit: one pencil for every edit or typed value and one faker sample die, kept as icon tokens in the cockpit kit with a style guide (#738)
 
 The cockpit drew its edit actions four ways: an outlined pencil on the record count, a borderless pencil on a field, a text `✎` to mark a Treecipe Adapter row and a `⌨` to type into its cell. Showing a sample faker value was a `▶` on the Treecipe tab and a `🎲` in the Adapter. Now one action looks the same wherever it is.
