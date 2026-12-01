@@ -120,19 +120,15 @@ describe.each([
 
     });
 
-    test('Account.ParentId and Case.ParentId are self-lookups: an iteration wired to the record above for faker-js, a TODO for snowfakery', () => {
+    test('Account.ParentId and Case.ParentId are self-lookups, written once as a TODO in either backend (#733)', () => {
 
         const objectRecipes = flattenObjectRecipes(yaml.load(accountTreeRecipe) as LoadedObjectRecipe[]);
         const parentIdsByObject = (objectApiName: string) => objectRecipes
             .filter(objectRecipe => objectRecipe.object === objectApiName)
             .map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields?.ParentId ?? null]);
 
-        expect(parentIdsByObject('Account')).toEqual(isNestingBackend
-            ? [['Account_NickName', null], ['Account_child_NickName', 'Account_NickName']]
-            : [['Account_NickName', null]]);
-        expect(parentIdsByObject('Case')).toEqual(isNestingBackend
-            ? [['Case_NickName', null], ['Case_child_NickName', 'Case_NickName']]
-            : [['Case_NickName', null]]);
+        expect(parentIdsByObject('Account')).toEqual([['Account_NickName', null]]);
+        expect(parentIdsByObject('Case')).toEqual([['Case_NickName', null]]);
 
     });
 
@@ -158,13 +154,7 @@ describe.each([
         const templateObjectApiNames = new Set(Object.keys(RecipeCockpitModelBuild.getParentObjectTemplates(isNestingBackend ? 'faker-js' : 'snowfakery')));
         const additions = RecipeCockpitRecipeWriter.listAddableParentObjects(accountTreeRecipe, wiringContext, templateObjectApiNames);
 
-        // A faker-js Case IS WRITTEN TWICE (ITS SELF-LOOKUP ITERATION), AND EACH OCCURRENCE IS OFFERED BY ITS NICKNAME, AS FOR ANY LOOKUP
-        expect(additions.filter(addition => addition.fieldApiName === 'ContactId')).toEqual(isNestingBackend
-            ? [
-                { objectApiName: 'Case', objectNickname: 'Case_NickName', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' },
-                { objectApiName: 'Case', objectNickname: 'Case_child_NickName', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }
-            ]
-            : [{ objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }]);
+        expect(additions.filter(addition => addition.fieldApiName === 'ContactId')).toEqual([{ objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }]);
         expect(accountTreeRecipe).toMatch(new RegExp(`^ +ContactId: ${RelationshipService.referenceIdRequiredTodo}( -- Contact)?$`, 'm'));
 
     });

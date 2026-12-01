@@ -567,11 +567,9 @@ export class RelationshipService {
     a second parent that is not an ancestor is wired too when that parent has a recipe at a lower
     level, and resolved round-robin to one of its records (#189); any other keeps a TODO naming it.
 
-    An object with a SELF-lookup (Account.ParentId) gets one more friend, written last: a second
-    iteration of itself named <Object>_child_NickName, whose every self-lookup holds the parent
-    iteration's nickname -- it is an ancestor of itself, so wireLookupsToParents wires it -- while the
-    top iteration keeps its TODO, a cycle (#188). The iteration carries no friends of its own, so nothing
-    recurses. With isChildTreeCopiedPerRecordTypeBlock on, each record type block carries its own copy
+    An object with a SELF-lookup (Account.ParentId) keeps its TODO and gets no second iteration of
+    itself (#733): the Recipe Cockpit's "Set up self-reference" writes one when a person asks for it,
+    where #188 wrote one into every tree. With isChildTreeCopiedPerRecordTypeBlock on, each record type block carries its own copy
     of the friends (#622, buildBlockPlacer). undefined when nothing in the tree nests, so a tree without relationships is written
     by buildCombinedTreeRecipe exactly as before.
   */
@@ -583,14 +581,14 @@ export class RelationshipService {
     const objectNamesInInsertOrder = recipeInfosInInsertOrder.map(recipeInfo => recipeInfo.objectName);
 
     const friendsParentByObjectName = RelationshipService.selectFriendsParentByObjectName(objectNamesInInsertOrder, objectInfoWrapper);
-    const selfLookupObjectNames = new Set(objectNamesInInsertOrder.filter(objectName => RelationshipService.hasSelfLookup(objectName, objectInfoWrapper)));
-    if ( friendsParentByObjectName.size === 0 && selfLookupObjectNames.size === 0 ) {
+    if ( friendsParentByObjectName.size === 0 ) {
       return undefined;
     }
 
     const recipeInfoByObjectName = new Map(recipeInfosInInsertOrder.map(recipeInfo => [recipeInfo.objectName, recipeInfo]));
     const blockNicknamesByObjectName = RelationshipService.buildRecordTypeBlockNicknamesByObjectName(recipeInfosInInsertOrder);
     const firstNicknameByObjectName = RelationshipService.buildFirstNicknameByObjectName(recipeInfosInInsertOrder);
+    const selfLookupObjectNames = new Set(objectNamesInInsertOrder.filter(objectName => RelationshipService.hasSelfLookup(objectName, objectInfoWrapper)));
     const placeObject = this.buildBlockPlacer(recipeInfosInInsertOrder, friendsParentByObjectName, selfLookupObjectNames, isChildTreeCopiedPerRecordTypeBlock, objectInfoWrapper);
 
     const renderBlock = (placement: RecordTypeBlockPlacement, depth: number): string[] => {
@@ -628,14 +626,6 @@ export class RelationshipService {
           ...renderPlacements(friend.objectName, friend.placements, depth + 1)
         ]);
 
-        if ( placement.selfLookupIteration ) {
-          const selfLookupFieldNames = RelationshipService.getWritableSelfLookupFieldNames(objectName, objectInfoWrapper);
-          friendLines.push(
-            `${friendIndentation}# ${objectName} (Child iteration of the ${objectName} above, through ${selfLookupFieldNames.join(', ')})`,
-            ...renderBlock(placement.selfLookupIteration, depth + 1)
-          );
-        }
-
         return friendLines.length === 0
           ? blockLines
           : [...blockLines, `${indentation}  friends:`, ...friendLines];
@@ -661,10 +651,8 @@ export class RelationshipService {
   /*
     Where each record type block of a tree is written, and under which ancestor blocks: one walk
     for both layouts, so a copy is the same copy in a faker-js and a snowfakery recipe. An object's
-    friends -- and its self-lookup iteration (#188) -- go under its FIRST block; with
-    isChildTreeCopiedPerRecordTypeBlock on (#622), every later block carries its own copy of those
-    friends too, though never a second self-lookup iteration: that iteration is the object's own
-    parent-and-child pair, not part of the record type's children.
+    friends go under its FIRST block; with isChildTreeCopiedPerRecordTypeBlock on (#622), every
+    later block carries its own copy of those friends too.
 
     A copy renames every nickname it writes to <nickname stem>_<copying block's stem>_NickName --
     Contact_NickName under Account_Partner_NickName is Contact_Account_Partner_NickName -- so
@@ -692,6 +680,7 @@ export class RelationshipService {
         .filter((nickname): nickname is string => nickname !== undefined)
         .forEach(nickname => takenNicknames.add(nickname));
     });
+    // HELD FOR THE COPY "Set up self-reference" WRITES (#733), SO A RECORD TYPE COPY NEVER TAKES ITS NAME
     selfLookupObjectNames.forEach(objectName => takenNicknames.add(RelationshipService.buildSelfLookupIterationNickname(objectName)));
 
     // ONE NAME PER (COPY, NICKNAME): THE BLOCK THAT WRITES IT AND EVERY LOOKUP THAT NAMES IT MUST AGREE
@@ -781,19 +770,6 @@ export class RelationshipService {
           objectName: friendObjectName,
           placements: placeObject(friendObjectName, friendAncestorNicknameByObjectName, friendCopyContexts)
         }));
-
-        if ( blockIndex === 0 && selfLookupObjectNames.has(objectName) ) {
-          const selfLookupIterationNickname = nicknameInCopy(RelationshipService.buildSelfLookupIterationNickname(objectName), copyContexts);
-          placement.selfLookupIteration = {
-            objectName,
-            nickname: selfLookupIterationNickname,
-            blockRecipe: RelationshipService.renameRecipeNickname(recipeInfo.recipe, selfLookupIterationNickname),
-            ancestorNicknameByObjectName: friendAncestorNicknameByObjectName,
-            resolveLowerLevelParentNickname,
-            resolveBlockNicknamesByObjectName,
-            friends: []
-          };
-        }
 
         return placement;
 
@@ -1193,7 +1169,6 @@ interface RecordTypeBlockPlacement {
   resolveLowerLevelParentNickname: (parentName: string) => string | undefined;
   resolveBlockNicknamesByObjectName: (blockNicknamesByObjectName: Map<string, string[]>) => Map<string, string[]>;
   friends: { objectName: string; placements: RecordTypeBlockPlacement[] }[];
-  selfLookupIteration?: RecordTypeBlockPlacement;
 }
 
 // Every record type block of an object, placed under the given ancestor blocks inside the given copies

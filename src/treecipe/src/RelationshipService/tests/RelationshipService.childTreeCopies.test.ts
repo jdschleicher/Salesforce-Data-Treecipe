@@ -173,18 +173,18 @@ describe('RelationshipService copies an object\'s children into each record type
 
     });
 
-    test('a self-lookup iteration stays under the object\'s first block; a copied child keeps its own, wired to the copy', () => {
+    test('no block of a self-lookup object, and no copied child, gets a self-lookup copy (#733); each self-lookup stays a TODO', () => {
 
         const recipeEntries = yaml.load(generateRecipe([
             { objectApiName: 'Account', recordTypeNames: ['Business', 'Partner'], lookups: { ParentId: 'Account' } },
             { objectApiName: 'Contact', lookups: { AccountId: 'Account', ReportsToId: 'Contact' } }
         ], true)) as LoadedRecipeEntry[];
 
-        expect(recipeEntries[0].friends.map(friend => friend.nickname)).toEqual(['Contact_NickName', 'Account_child_NickName']);
+        expect(recipeEntries[0].friends.map(friend => friend.nickname)).toEqual(['Contact_NickName']);
         expect(recipeEntries[1].friends.map(friend => friend.nickname)).toEqual(['Contact_Account_Partner_NickName']);
-        expect(describeFriends(recipeEntries[1].friends[0], ['AccountId', 'ReportsToId'])).toEqual([
-            ['Contact_child_Account_Partner_NickName', 'Account_Partner_NickName', 'Contact_Account_Partner_NickName']
-        ]);
+        expect([recipeEntries[0].fields.ParentId, recipeEntries[1].fields.ParentId]).toEqual([null, null]);
+        expect(recipeEntries[1].friends[0].fields.ReportsToId).toBeNull();
+        expect(recipeEntries[1].friends[0].friends).toBeUndefined();
 
     });
 

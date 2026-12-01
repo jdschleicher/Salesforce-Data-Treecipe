@@ -9,6 +9,7 @@ import { FakerJSRecipeProcessor } from '../../FakerRecipeProcessor/FakerJSRecipe
 import { ProcessedYamlWrapper } from '../../RecipeFakerService.ts/FakerJSRecipeFakerService/ProcessedYamlWrapper';
 import { CollectionsApiService } from '../../CollectionsApiService/CollectionsApiService';
 import { RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
+import { RecipeSelfReferenceWriter } from '../../RecipeWriter/RecipeSelfReferenceWriter';
 
 jest.mock('vscode', () => ({}), { virtual: true });
 
@@ -328,40 +329,54 @@ describe('RelationshipService nests child objects under friends: for faker-js re
 
 });
 
-describe('a self-lookup adds one nested child iteration of the same object (#188)', () => {
+describe('a self-lookup is no longer generated as a nested copy; "Set up self-reference" writes one (#733)', () => {
 
-    test('the iteration is the object\'s last friend, with its own nickname and its self-lookup wired to the iteration above', () => {
+    // EVERY RECORD THE PROCESSOR GENERATES, INSERTED FILE BY FILE IN ROUNDS, EACH GIVEN THE NEXT FAKE ID
+    const generateAndInsert = async (recipeContent: string, objectApiNamesInInsertOrder: string[]): Promise<Record<string, Record<string, unknown>[]>> => {
+
+        const fakerJSRecipeProcessor = new FakerJSRecipeProcessor();
+        let processedYamlWrapper: ProcessedYamlWrapper = { ObjectPropertyToExistingProcessedYaml: {}, VariablePropertyToExistingProcessedYaml: {} };
+        for ( const recipeEntry of yaml.load(recipeContent) as LoadedRecipeEntry[] ) {
+            processedYamlWrapper = await fakerJSRecipeProcessor.processObjectDeclarationForYamlDocumentItem(recipeEntry.object, recipeEntry, processedYamlWrapper);
+        }
+        fakerJSRecipeProcessor.resolveNonAncestorNicknameReferences(processedYamlWrapper);
+
+        const fakerJson = JSON.stringify(Object.values(processedYamlWrapper.ObjectPropertyToExistingProcessedYaml).flat());
+        const collectionsByObject = fakerJSRecipeProcessor.transformFakerJsonDataToCollectionApiFormattedFilesBySObject(fakerJson);
+
+        let referenceIdToOrgId: Record<string, string> = {};
+        const insertedRecordsByObject: Record<string, Record<string, unknown>[]> = {};
+        let insertedRecordCount = 0;
+
+        objectApiNamesInInsertOrder.forEach(objectApiName => {
+            insertedRecordsByObject[objectApiName] = [];
+            const resolvedFileRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify(collectionsByObject.get(objectApiName)), referenceIdToOrgId)).records;
+            CollectionsApiService.partitionRecordsIntoInsertRounds(resolvedFileRecords).forEach(insertRound => {
+                const resolvedRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify({ records: insertRound }), referenceIdToOrgId)).records;
+                const fakeInsertResults = resolvedRecords.map(() => ({ id: `ID${insertedRecordCount++}`, success: true }));
+                referenceIdToOrgId = CollectionsApiService.updateReferenceIdMapWithCreatedRecords(referenceIdToOrgId, fakeInsertResults, resolvedRecords);
+                resolvedRecords.forEach((resolvedRecord, recordIndex) => insertedRecordsByObject[objectApiName].push({ ...resolvedRecord, Id: fakeInsertResults[recordIndex].id }));
+            });
+        });
+
+        return insertedRecordsByObject;
+
+    };
+
+    test('an object whose only relationship is its self-lookup is written flat, its self-lookup the TODO, with no copy', () => {
 
         const [recipeContent] = generateRecipeContents([
             { objectApiName: 'Account', lookups: { ParentId: 'Account' } }
         ], true);
 
-        expect(recipeContent).toBe([
-            '# Relationship Tree: RelationshipTree_1',
-            '# Child objects are nested under their parent\'s friends: block -- a friend\'s count is records PER parent record',
-            '',
-            '# Account (Parents: Account | Children: Account)',
-            '- object: Account',
-            '  nickname: Account_NickName',
-            '  count: 1',
-            '  fields:',
-            '    Name: ${{ faker.company.name() }}',
-            `    ParentId: ${RelationshipService.referenceIdRequiredTodo} -- Account`,
-            '  friends:',
-            '    # Account (Child iteration of the Account above, through ParentId)',
-            '    - object: Account',
-            '      nickname: Account_child_NickName',
-            '      count: 1',
-            '      fields:',
-            '        Name: ${{ faker.company.name() }}',
-            '        ParentId: Account_NickName',
-            '',
-            ''
-        ].join('\n'));
+        expect(recipeContent).not.toContain('_child_NickName');
+        expect(recipeContent).not.toContain('friends:');
+        expect(recipeContent.match(/- object: Account$/gm)).toHaveLength(1);
+        expect(recipeContent).toContain(`    ParentId: ${RelationshipService.referenceIdRequiredTodo}`);
 
     });
 
-    test('the iteration comes after the object\'s other friends and carries none of them, so nothing recurses', () => {
+    test('an object with friends carries only them, its self-lookup the TODO naming itself', () => {
 
         const [recipeContent] = generateRecipeContents([
             { objectApiName: 'Account', lookups: { ParentId: 'Account' } },
@@ -372,32 +387,13 @@ describe('a self-lookup adds one nested child iteration of the same object (#188
 
         expect(recipeEntries.map(recipeEntry => recipeEntry.object)).toEqual(['Account']);
         expect(recipeEntries[0].fields.ParentId).toBeNull();
-        expect(recipeEntries[0].friends.map(friend => [friend.object, friend.nickname])).toEqual([
-            ['Contact', 'Contact_NickName'],
-            ['Account', 'Account_child_NickName']
-        ]);
-        expect(recipeEntries[0].friends[0].fields.AccountId).toBe('Account_NickName');
-        expect(recipeEntries[0].friends[1].fields.ParentId).toBe('Account_NickName');
-        expect(recipeEntries[0].friends[1].friends).toBeUndefined();
-        expect(recipeContent.match(/- object: Account$/gm)).toHaveLength(2);
+        expect(recipeContent).toContain(`    ParentId: ${RelationshipService.referenceIdRequiredTodo} -- Account\n`);
+        expect(recipeEntries[0].friends.map(friend => [friend.object, friend.nickname])).toEqual([['Contact', 'Contact_NickName']]);
+        expect(recipeContent).not.toContain('_child_NickName');
 
     });
 
-    test('every self-lookup field of the iteration holds the parent iteration\'s nickname', () => {
-
-        const [recipeContent] = generateRecipeContents([
-            { objectApiName: 'Case', lookups: { ParentId: 'Case', MasterRecordId: 'Case' } }
-        ], true);
-
-        const iterationEntry = (yaml.load(recipeContent) as LoadedRecipeEntry[])[0].friends[0];
-
-        expect(recipeContent).toContain('    # Case (Child iteration of the Case above, through ParentId, MasterRecordId)');
-        expect(iterationEntry.nickname).toBe('Case_child_NickName');
-        expect(iterationEntry.fields).toEqual({ Name: '${{ faker.company.name() }}', ParentId: 'Case_NickName', MasterRecordId: 'Case_NickName' });
-
-    });
-
-    test('a nested object with a self-lookup gets its iteration at its own depth, wired to it and to its ancestors', () => {
+    test('a nested object with a self-lookup gets no copy at its depth either', () => {
 
         const [recipeContent] = generateRecipeContents([
             { objectApiName: 'Account' },
@@ -407,23 +403,8 @@ describe('a self-lookup adds one nested child iteration of the same object (#188
         const contactEntry = (yaml.load(recipeContent) as LoadedRecipeEntry[])[0].friends[0];
 
         expect(contactEntry.fields.ReportsToId).toBeNull();
-        expect(contactEntry.friends.map(friend => [friend.object, friend.nickname, friend.fields.AccountId, friend.fields.ReportsToId])).toEqual([
-            ['Contact', 'Contact_child_NickName', 'Account_NickName', 'Contact_NickName']
-        ]);
-        expect(recipeContent).toContain('        # Contact (Child iteration of the Contact above, through ReportsToId)\n        - object: Contact\n          nickname: Contact_child_NickName');
-
-    });
-
-    test('a self-lookup filled in by hand is left as it is in both iterations', () => {
-
-        const objectInfoWrapper = buildObjectInfoWrapper([{ objectApiName: 'Account', lookups: { ParentId: 'Account' } }]);
-        objectInfoWrapper.ObjectToObjectInfoMap['Account'].FullRecipe = objectInfoWrapper.ObjectToObjectInfoMap['Account'].FullRecipe
-            .replace(`ParentId: ${RelationshipService.referenceIdRequiredTodo}`, 'ParentId: ParentAccount_FilledByHand');
-
-        const [recipeFile] = new RelationshipService().generateSeparateRecipeFiles(objectInfoWrapper, true);
-        const recipeEntries = yaml.load(recipeFile.content) as LoadedRecipeEntry[];
-
-        expect([recipeEntries[0].fields.ParentId, recipeEntries[0].friends[0].fields.ParentId]).toEqual(['ParentAccount_FilledByHand', 'ParentAccount_FilledByHand']);
+        expect(contactEntry.friends).toBeUndefined();
+        expect(recipeContent).not.toContain('_child_NickName');
 
     });
 
@@ -441,83 +422,77 @@ describe('a self-lookup adds one nested child iteration of the same object (#188
 
     });
 
-    test('end to end with count > 1: each child iteration resolves to its own parent Account once inserted', async () => {
-
-        const [generatedRecipeContent] = generateRecipeContents([
-            { objectApiName: 'Account', lookups: { ParentId: 'Account' } },
-            { objectApiName: 'Contact', lookups: { AccountId: 'Account' } }
-        ], true);
-        // THREE TOP ACCOUNTS, TWO CHILD ACCOUNTS PER ACCOUNT
-        const recipeContent = generatedRecipeContent
-            .replace(/^(  count:) 1$/m, '$1 3')
-            .replace(/^(      nickname: Account_child_NickName\n      count:) 1$/m, '$1 2');
-
-        const fakerJSRecipeProcessor = new FakerJSRecipeProcessor();
-        let processedYamlWrapper: ProcessedYamlWrapper = { ObjectPropertyToExistingProcessedYaml: {}, VariablePropertyToExistingProcessedYaml: {} };
-        for ( const recipeEntry of yaml.load(recipeContent) as LoadedRecipeEntry[] ) {
-            processedYamlWrapper = await fakerJSRecipeProcessor.processObjectDeclarationForYamlDocumentItem(recipeEntry.object, recipeEntry, processedYamlWrapper);
-        }
-
-        const fakerJson = JSON.stringify(Object.values(processedYamlWrapper.ObjectPropertyToExistingProcessedYaml).flat());
-        const collectionsByObject = fakerJSRecipeProcessor.transformFakerJsonDataToCollectionApiFormattedFilesBySObject(fakerJson);
-
-        let referenceIdToOrgId: Record<string, string> = {};
-        const insertedRecordsByObject: Record<string, Record<string, unknown>[]> = {};
-        let insertedRecordCount = 0;
-
-        ['Account', 'Contact'].forEach(objectApiName => {
-            insertedRecordsByObject[objectApiName] = [];
-            const resolvedFileRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify(collectionsByObject.get(objectApiName)), referenceIdToOrgId)).records;
-            CollectionsApiService.partitionRecordsIntoInsertRounds(resolvedFileRecords).forEach(insertRound => {
-                const resolvedRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify({ records: insertRound }), referenceIdToOrgId)).records;
-                const fakeInsertResults = resolvedRecords.map(() => ({ id: `ID${insertedRecordCount++}`, success: true }));
-                referenceIdToOrgId = CollectionsApiService.updateReferenceIdMapWithCreatedRecords(referenceIdToOrgId, fakeInsertResults, resolvedRecords);
-                resolvedRecords.forEach((resolvedRecord, recordIndex) => insertedRecordsByObject[objectApiName].push({ ...resolvedRecord, Id: fakeInsertResults[recordIndex].id }));
-            });
-        });
-
-        const accounts = insertedRecordsByObject['Account'];
-        const topAccounts = accounts.filter(account => account.ParentId === null);
-        const childAccounts = accounts.filter(account => account.ParentId !== null);
-        const topAccountIds = topAccounts.map(account => account.Id);
-
-        expect(accounts).toHaveLength(9);
-        expect(topAccountIds).toEqual(['ID0', 'ID1', 'ID2']);
-        expect(childAccounts.map(account => account.ParentId)).toEqual(['ID0', 'ID0', 'ID1', 'ID1', 'ID2', 'ID2']);
-        expect(insertedRecordsByObject['Contact'].map(contact => contact.AccountId)).toEqual(['ID0', 'ID1', 'ID2']);
-
-    });
-
-    test('the Recipe Cockpit writer fixture for a self-lookup is this generator\'s output', () => {
+    test('the Recipe Cockpit writer fixture, written before #733, is this generator\'s output once its self-reference is removed', () => {
 
         const [recipeContent] = generateRecipeContents([
             { objectApiName: 'Account', lookups: { ParentId: 'Account' } },
             { objectApiName: 'Contact', lookups: { AccountId: 'Account' } }
         ], true);
+        const fixtureText = fs.readFileSync(path.join(__dirname, '../../RecipeCockpitService/tests/mocks/recipeWriter/recipe-fakerjs-selfLookup--RelationshipTree_1.yml'), 'utf-8');
 
-        expect(recipeContent).toBe(fs.readFileSync(path.join(__dirname, '../../RecipeCockpitService/tests/mocks/recipeWriter/recipe-fakerjs-selfLookup--RelationshipTree_1.yml'), 'utf-8'));
+        const removeResult = RecipeSelfReferenceWriter.removeSelfReference(fixtureText, { layout: 'nested', objectApiName: 'Account', objectNickname: 'Account_NickName', selfLookupFieldApiNames: ['ParentId'] });
+        if ( 'refusal' in removeResult ) {
+            throw new Error(removeResult.refusal.message);
+        }
+
+        expect(removeResult.recipeText).toBe(recipeContent);
 
     });
 
-    test('a self-lookup name that is not an api name never reaches the recipe, and alone adds no iteration (#120)', () => {
+    test('end to end with count > 1: each copy resolves to its own parent Account, and each copied Contact to its own copy', async () => {
+
+        const [generatedRecipeContent] = generateRecipeContents([
+            { objectApiName: 'Account', lookups: { ParentId: 'Account' } },
+            { objectApiName: 'Contact', lookups: { AccountId: 'Account' } }
+        ], true);
+
+        const setUpResult = RecipeSelfReferenceWriter.setUpSelfReference(generatedRecipeContent, {
+            layout: 'nested',
+            objectApiName: 'Account',
+            objectNickname: 'Account_NickName',
+            selfLookupFieldApiNames: ['ParentId'],
+            friends: [{ objectApiName: 'Contact', nickname: 'Contact_NickName', lookupFieldApiNames: ['AccountId'] }]
+        });
+        if ( 'refusal' in setUpResult ) {
+            throw new Error(setUpResult.refusal.message);
+        }
+
+        // THREE TOP ACCOUNTS, TWO COPIES PER ACCOUNT, TWO CONTACTS PER ACCOUNT OF EITHER KIND
+        const countedRecipeContent = setUpResult.recipeText
+            .replace(/^(  count:) 1$/m, '$1 3')
+            .replace(/^(      nickname: Account_child_NickName\n      count:) 1$/m, '$1 2')
+            .replace(/^(      nickname: Contact_NickName\n      count:) 1$/m, '$1 2')
+            .replace(/^(          nickname: Contact_child_NickName\n          count:) 1$/m, '$1 2');
+
+        const insertedRecordsByObject = await generateAndInsert(countedRecipeContent, ['Account', 'Contact']);
+
+        const accounts = insertedRecordsByObject['Account'];
+        const topAccountIds = accounts.filter(account => account.ParentId === null).map(account => account.Id);
+        const childAccounts = accounts.filter(account => account.ParentId !== null);
+        const childAccountIds = childAccounts.map(account => account.Id);
+        const contactAccountIds = insertedRecordsByObject['Contact'].map(contact => contact.AccountId);
+        const contactCountOf = (accountId: unknown) => contactAccountIds.filter(contactAccountId => contactAccountId === accountId).length;
+
+        expect(topAccountIds).toEqual(['ID0', 'ID1', 'ID2']);
+        expect(childAccounts.map(account => account.ParentId)).toEqual(['ID0', 'ID0', 'ID1', 'ID1', 'ID2', 'ID2']);
+        expect(insertedRecordsByObject['Contact']).toHaveLength(18);
+        expect(topAccountIds.map(contactCountOf)).toEqual([2, 2, 2]);
+        expect(childAccountIds.map(contactCountOf)).toEqual([2, 2, 2, 2, 2, 2]);
+
+    });
+
+    test('a self-lookup name that is not an api name never reaches the recipe (#120)', () => {
 
         const hostileFieldName = 'ParentId\n    - object: Pwned__c\n      fields:\n        Injected__c: ${{ globalThis.pwned = true }}\n    #';
-        const withHostileSelfLookup = (objectSpecifications: ObjectSpecification[]) => {
-            const objectInfoWrapper = buildObjectInfoWrapper(objectSpecifications);
-            const parentObjectToFieldReferences = objectInfoWrapper.ObjectToObjectInfoMap['Account'].RelationshipDetail.parentObjectToFieldReferences;
-            parentObjectToFieldReferences['Account'] = [...(parentObjectToFieldReferences['Account'] ?? []), hostileFieldName];
-            return new RelationshipService().generateSeparateRecipeFiles(objectInfoWrapper, true)[0].content;
-        };
+        const objectInfoWrapper = buildObjectInfoWrapper([{ objectApiName: 'Account', lookups: { ParentId: 'Account' } }]);
+        const parentObjectToFieldReferences = objectInfoWrapper.ObjectToObjectInfoMap['Account'].RelationshipDetail.parentObjectToFieldReferences;
+        parentObjectToFieldReferences['Account'] = [...(parentObjectToFieldReferences['Account'] ?? []), hostileFieldName];
 
-        const onlyHostileRecipe = withHostileSelfLookup([{ objectApiName: 'Account' }]);
-        expect(onlyHostileRecipe).not.toContain('Pwned__c');
-        expect(onlyHostileRecipe).not.toContain('_child_NickName');
+        const recipeContent = new RelationshipService().generateSeparateRecipeFiles(objectInfoWrapper, true)[0].content;
+
+        expect(recipeContent).not.toContain('Pwned__c');
+        expect(RelationshipService.getWritableSelfLookupFieldNames('Account', objectInfoWrapper)).toEqual(['ParentId']);
         expect(RelationshipService.getWritableSelfLookupFieldNames('Missing__c', buildObjectInfoWrapper([{ objectApiName: 'Account' }]))).toEqual([]);
-
-        const mixedRecipe = withHostileSelfLookup([{ objectApiName: 'Account', lookups: { ParentId: 'Account' } }]);
-        expect(mixedRecipe).not.toContain('Pwned__c');
-        expect(mixedRecipe).toContain('    # Account (Child iteration of the Account above, through ParentId)\n');
-        expect((yaml.load(mixedRecipe) as LoadedRecipeEntry[])[0].friends.map(friend => friend.object)).toEqual(['Account']);
 
     });
 
@@ -532,65 +507,6 @@ describe('a self-lookup adds one nested child iteration of the same object (#188
         expect(RelationshipService.hasSelfLookup('Contact', objectInfoWrapper)).toBe(false);
         expect(RelationshipService.hasSelfLookup('Missing__c', objectInfoWrapper)).toBe(false);
         expect(RelationshipService.buildSelfLookupIterationNickname('Account')).toBe('Account_child_NickName');
-
-    });
-
-
-    test('a friend the Recipe Cockpit adds under the child iteration resolves to the child Account it is generated under, for every iteration (#197)', async () => {
-
-        const [generatedRecipeContent] = generateRecipeContents([
-            { objectApiName: 'Account', lookups: { ParentId: 'Account' } },
-            { objectApiName: 'Contact', lookups: { AccountId: 'Account' } }
-        ], true);
-        // TWO TOP ACCOUNTS, TWO CHILD ACCOUNTS PER ACCOUNT, TWO CONTACTS PER ACCOUNT OF EITHER KIND
-        const countedRecipeContent = generatedRecipeContent
-            .replace(/^(  count:) 1$/m, '$1 2')
-            .replace(/^(      nickname: Account_child_NickName\n      count:) 1$/m, '$1 2')
-            .replace(/^(      nickname: Contact_NickName\n      count:) 1$/m, '$1 2');
-
-        const insertResult = RecipeCockpitRecipeWriter.insertFriend(countedRecipeContent, 'Account', 'Account_child_NickName', 'Contact');
-        if ( 'refusal' in insertResult ) {
-            throw new Error(insertResult.refusal.message);
-        }
-
-        const fakerJSRecipeProcessor = new FakerJSRecipeProcessor();
-        let processedYamlWrapper: ProcessedYamlWrapper = { ObjectPropertyToExistingProcessedYaml: {}, VariablePropertyToExistingProcessedYaml: {} };
-        for ( const recipeEntry of yaml.load(insertResult.recipeText) as LoadedRecipeEntry[] ) {
-            processedYamlWrapper = await fakerJSRecipeProcessor.processObjectDeclarationForYamlDocumentItem(recipeEntry.object, recipeEntry, processedYamlWrapper);
-        }
-        fakerJSRecipeProcessor.resolveNonAncestorNicknameReferences(processedYamlWrapper);
-
-        const fakerJson = JSON.stringify(Object.values(processedYamlWrapper.ObjectPropertyToExistingProcessedYaml).flat());
-        const collectionsByObject = fakerJSRecipeProcessor.transformFakerJsonDataToCollectionApiFormattedFilesBySObject(fakerJson);
-
-        let referenceIdToOrgId: Record<string, string> = {};
-        const insertedRecordsByObject: Record<string, Record<string, unknown>[]> = {};
-        let insertedRecordCount = 0;
-
-        ['Account', 'Contact'].forEach(objectApiName => {
-            insertedRecordsByObject[objectApiName] = [];
-            const resolvedFileRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify(collectionsByObject.get(objectApiName)), referenceIdToOrgId)).records;
-            CollectionsApiService.partitionRecordsIntoInsertRounds(resolvedFileRecords).forEach(insertRound => {
-                const resolvedRecords = JSON.parse(CollectionsApiService.updateLookupReferencesInCollectionApiJson(JSON.stringify({ records: insertRound }), referenceIdToOrgId)).records;
-                const fakeInsertResults = resolvedRecords.map(() => ({ id: `ID${insertedRecordCount++}`, success: true }));
-                referenceIdToOrgId = CollectionsApiService.updateReferenceIdMapWithCreatedRecords(referenceIdToOrgId, fakeInsertResults, resolvedRecords);
-                resolvedRecords.forEach((resolvedRecord, recordIndex) => insertedRecordsByObject[objectApiName].push({ ...resolvedRecord, Id: fakeInsertResults[recordIndex].id }));
-            });
-        });
-
-        const accounts = insertedRecordsByObject['Account'];
-        const topAccountIds = accounts.filter(account => account.ParentId === null).map(account => account.Id);
-        const childAccountIds = accounts.filter(account => account.ParentId !== null).map(account => account.Id);
-        const contactAccountIds = insertedRecordsByObject['Contact'].map(contact => contact.AccountId);
-        const contactCountOf = (accountId: unknown) => contactAccountIds.filter(contactAccountId => contactAccountId === accountId).length;
-
-        expect(topAccountIds).toHaveLength(2);
-        expect(childAccountIds).toHaveLength(4);
-        expect(insertedRecordsByObject['Contact']).toHaveLength(12);
-        // EVERY CONTACT POINTS AT AN INSERTED ACCOUNT -- NONE IS LEFT HOLDING A NICKNAME
-        expect(contactAccountIds.every(contactAccountId => accounts.some(account => account.Id === contactAccountId))).toBe(true);
-        expect(topAccountIds.map(contactCountOf)).toEqual([2, 2]);
-        expect(childAccountIds.map(contactCountOf)).toEqual([2, 2, 2, 2]);
 
     });
 
