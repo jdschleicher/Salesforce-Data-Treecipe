@@ -1,5 +1,28 @@
 # Change Log
 
+## [3.227.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
+
+Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.
+
+### Treecipe Adapter
+
+- **Insert records sends the whole chain**, one object at a time in the order under **Created first**, the object itself last. Each child is sent with the Id the org gave its new parent, in place of the reference the preview showed.
+- **Every object is checked with the org before anything is sent:** that you can create it, that the org has every field sent and lets you set it, and that no required field is missing. An object the org will not take is named in the refusal, and nothing is inserted.
+- **One confirmation** counts every object, lists each one's fields and where each lookup's Id comes from, and says how the run is undone.
+- **No all-or-none question.** Every request is all-or-none. If you cancel, the org refuses a record of any object, or a request is never answered, every record the run inserted is deleted again, children first, and the preview is kept for another try.
+- **One results file per object** in `RunArtifacts/InsertAttempts`. An object that was inserted and then deleted with the run says `rolledBack`.
+- **One notification** for the run: how many of each object were inserted, or which object it stopped at and why, with whether the org still holds any of the run's records.
+- **A completed run writes the adapted data set and adapted recipe** with every object of the chain: the loaded records, each object's new records under their org Ids, and the fields filled marked `# ADAPTED`.
+- **Unchanged:** an object whose parents are loaded is inserted as before, with the all-or-none question.
+- The **?** help and the full guide describe the insert.
+
+### For contributors
+
+- `RecipeCockpitAdapterPrerequisiteInsert.ts`: `performInsert`, `findLookupReason`, `swapNewParentIds`, `writeAdaptedRun`, `showNotification`. `RecipeCockpitAdapterNewRecordsInsert.performInsert` hands it a set with a `prerequisiteRun` and its own steps (`IRecipeCockpitNewRecordInsertSteps`); `readRecordsBeforeRun` and `rollBack` are no longer private.
+- `NewRecordInsertOutcome` gains `rolledBack`.
+- Three Adapter journeys: a chain generated and inserted, a refused child request that rolls back parents and children, and a prerequisite the user cannot create. One rendered baseline changes, `help-section`.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.226.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
 
 Slice 2 of #751. An object whose new records need parents the load does not have no longer stops at the list of them: its **Generate new records** view lists them with a count each, and one button generates the whole chain. Inserting it is the next slice.

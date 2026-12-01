@@ -18,7 +18,7 @@ import {
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON,
@@ -430,7 +430,7 @@ function findNewRecordsInsertReason(treeState: IAdapterTreeState, newRecordsStat
     const chain = findPrerequisiteChain(treeState, newRecordsState);
     const chainPrerequisiteNames = chain && !chain.blocker ? chain.prerequisites.map(function (prerequisite) { return prerequisite.objectApiName; }) : [];
     if (previewPrerequisiteNames.join('\n') !== chainPrerequisiteNames.join('\n')) { return RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON; }
-    if (previewPrerequisiteNames.length > 0) { return 'Not yet: ' + RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON; }
+    // THE OBJECT CHOSEN IN Under MAY BE ONE CREATED FIRST, SO Under NAMING ANOTHER LOOKUP IS STILL CHECKED BELOW
     // THE HOST INSERTS UNDER THE LOOKUP THE PREVIEW WAS GENERATED UNDER (#735), SO Under NAMING ANOTHER WOULD SAY ONE THING AND DO ANOTHER
     const chosenParent = findChosenParent(newRecordsState);
     const previewLookupFieldApiName = typeof previewMessage.lookupFieldApiName === 'string' ? previewMessage.lookupFieldApiName : null;
@@ -491,7 +491,7 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     newRecordsState.insertElement.textContent = isInserting ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
     newRecordsState.insertElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL + ' of ' + objectApiName);
     newRecordsState.insertElement.disabled = insertReason !== '';
-    newRecordsState.insertElement.setAttribute('title', insertReason || RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE);
+    newRecordsState.insertElement.setAttribute('title', insertReason || (hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE));
     newRecordsState.underSelectElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
 
     // A FIELD THE LAST LOAD LEFT OUT IS LOCKED AND UNTICKED UNTIL A LOAD READS IT: THE HOST WOULD REFUSE THE WHOLE REQUEST FOR IT

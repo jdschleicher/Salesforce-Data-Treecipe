@@ -211,6 +211,21 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
     });
 
+    describe('readGraph', () => {
+
+        it('reads the load\'s parent and its objects, and answers undefined for a message with no graph', () => {
+
+            const graph = { loadParentObjectApiName: 'Account', objects: [ACCOUNT] };
+
+            expect(RecipeCockpitNewRecordPrerequisites.readGraph(JSON.parse(JSON.stringify(graph)))).toEqual(graph);
+            expect(RecipeCockpitNewRecordPrerequisites.readGraph({ loadParentObjectApiName: 'Account', objects: 'none' })).toEqual({ loadParentObjectApiName: 'Account', objects: [] });
+            expect(RecipeCockpitNewRecordPrerequisites.readGraph(undefined)).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.readGraph({ objects: [ACCOUNT] })).toBeUndefined();
+
+        });
+
+    });
+
     describe('readObjects', () => {
 
         it('keeps a well-formed graph as it is', () => {

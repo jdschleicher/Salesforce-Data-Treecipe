@@ -52,7 +52,7 @@ import {
 } from '../RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { NewRecordsReason, RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
@@ -522,11 +522,6 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 // NO Contact SET OF ITS OWN IS HELD: ITS RECORDS ARE THE CHAIN'S, INSERTED WITH IT
                 expect(heldNewRecords('Contact')).toBeUndefined();
 
-                // A LOOKUP THAT HOLDS A referenceId IS NOT SENT BY THE ONE-OBJECT INSERT
-                await send({ command: 'insertUpdaterNewRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'OtherChildObject__c' });
-                expect(warnings().at(-1)).toBe(`No new OtherChildObject__c records were inserted: ${RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON}`);
-                expect(heldNewRecords('OtherChildObject__c')).toBe(held);
-
             });
 
             it('refuses counts for other objects than the chain\'s, a count that is no whole number, a lookup the chain does not offer, and counts for an object that needs none (#751)', async () => {
@@ -550,6 +545,62 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
                 expect(RecipeCockpitAdapterState.heldUpdaterNewRecords).toBeUndefined();
+
+            });
+
+            describe('a chain that does not finish keeps none of its records (#751)', () => {
+
+                const generateChain = async () => {
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                };
+                const expectNothingKept = () => {
+                    expect(RecipeCockpitAdapterState.heldUpdaterNewRecords).toBeUndefined();
+                    expect(postedNamed('updaterNewRecords')).toEqual([]);
+                    expect((RecipeCockpitAdapterState as any).isUpdaterLoadInFlight).toBe(false);
+                };
+
+                it('asks nothing of the backend when the confirmation is not answered Generate records', async () => {
+
+                    confirmationAnswers = {};
+                    await generateChain();
+
+                    expect(generateSpy).not.toHaveBeenCalled();
+                    expectNothingKept();
+
+                });
+
+                it('names the object the backend refused, and the one it answered another number of records for', async () => {
+
+                    generateSpy.mockResolvedValueOnce({ refusal: 'snowfakery is not installed.' });
+                    await generateChain();
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact could not be generated. snowfakery is not installed.');
+
+                    generateSpy.mockResolvedValueOnce({ records: [{ LastName: 'Only one' }] });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: snowfakery generated 1 Contact records where 3 were asked for.');
+
+                    expectNothingKept();
+
+                });
+
+                it('says so when it is cancelled, and when the model on screen changed while it ran', async () => {
+
+                    generateSpy.mockResolvedValueOnce({ isCancelled: true });
+                    await generateChain();
+                    expect(warnings().at(-1)).toBe('Generating the new OtherChildObject__c records and the records they need first was cancelled, so none were kept.');
+
+                    generateSpy.mockImplementationOnce(async (_hub: unknown, _fakerService: unknown, objectApiName: string, valueCount: number) => {
+                        panelState().recipeDataMessage = { ...panelState().recipeDataMessage! };
+                        return { records: Array.from({ length: valueCount }, () => ({ attributes: { type: objectApiName }, LastName: 'New' })) };
+                    });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                    expect(warnings().at(-1)).toBe('The new OtherChildObject__c records were not kept: the run on screen or its records changed while they were generated. Generate them again.');
+
+                    expectNothingKept();
+
+                });
 
             });
 

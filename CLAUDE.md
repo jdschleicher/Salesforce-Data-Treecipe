@@ -228,6 +228,7 @@ src/
     │   ├── RecipeCockpitRecordUpdate.ts      # Treecipe Adapter update (#418) and restore snapshots (#419); no vscode
     │   ├── RecipeCockpitNewRecordInsert.ts   # Treecipe Adapter insert of new records (#725): readiness rules, answers read back, results file; no vscode
     │   ├── RecipeCockpitNewRecordPrerequisites.ts # The parents an object's new records need first (#751): the tree as a load left it, the chain in insert order, the named rules that stop it; host-free, so the panel bundles it
+    │   ├── RecipeCockpitAdapterPrerequisiteInsert.ts # Insert records for a set generated with its prerequisites (#751): every object of the chain parents first, all-or-none, the whole run rolled back children first; handed #725's insert steps
     │   ├── RecipeCockpitQuery.ts             # Query tab (#367): queries, query check, paging, preview, exports; no vscode
     │   ├── RecipeCockpitQueryHost.ts         # The Query tab's host half (#665): its router cases, actions and state, handed its commands by the hub; tests/RecipeCockpitTabHosts.test.ts holds each tab host to the pattern
     │   ├── RecipeCockpitTroubleshootingHost.ts # The Troubleshooting tab's host half (#666): router cases and actions; RecipeCockpitTroubleshootingRuns.ts (deploys, retrieves, permission sets) and RecipeCockpitTroubleshootingViews.ts (summary, Validation Rules, History) are the rest of it

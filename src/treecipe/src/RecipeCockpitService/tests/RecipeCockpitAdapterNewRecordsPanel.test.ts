@@ -22,7 +22,7 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON,
     NewRecordsReason
@@ -261,7 +261,7 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
         });
 
-        it('draws each prerequisite\'s new records above the object\'s own, and does not insert a preview made with them yet', () => {
+        it('draws each prerequisite\'s new records above the object\'s own, and inserts the preview only while it lists the same objects', () => {
 
             const { panel, contactObject } = openContact();
             panel.postToPanel(loadedWithGraph(graphObjects()));
@@ -269,12 +269,16 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
             expect(panel.findAll(contactObject, 'updaterNewRecordsSummary').map((summaryElement: any) => summaryElement.textContent))
                 .toEqual(['80 new Campaign records, 80 in all, the first 2 shown', '6 new Contact records, 2 per Account record']);
-            expect(insertOf(panel, contactObject).disabled).toBe(true);
-            expect(insertOf(panel, contactObject).attributes.title).toBe('Not yet: ' + RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON);
+            expect(insertOf(panel, contactObject).disabled).toBe(false);
+            expect(insertOf(panel, contactObject).attributes.title).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE);
+            insertOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'insertUpdaterNewRecords')).toEqual([{ command: 'insertUpdaterNewRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: 1, objectApiName: 'Contact' }]);
+            panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY, runKind: 'insertNew', objectApiName: 'Contact' });
 
             // THE LIST CHANGED UNDER THE PREVIEW: WHAT IT SHOWS IS NO LONGER WHAT WOULD BE CREATED
             panel.postToPanel(loadedWithGraph(graphObjects({ loadState: 'read', loadedRecordCount: 2 })));
             panel.postToPanel(newRecordsMessage({ prerequisites: [{ objectApiName: 'Campaign', recordCount: 1, countText: '1 in all', columns: [], rows: [] }] }));
+            expect(insertOf(panel, contactObject).disabled).toBe(true);
             expect(insertOf(panel, contactObject).attributes.title).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON);
 
         });

@@ -5,8 +5,7 @@ import {
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
-    NewRecordsReason,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON
+    NewRecordsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
@@ -902,11 +901,6 @@ export class RecipeCockpitAdapterHost {
                         || heldRecords.renderSequence !== renderSequence
                         || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
-                }
-
-                // RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751) HOLD referenceIds WHERE AN Id GOES: ONLY AN INSERT THAT CREATES THE PARENTS FIRST CAN SEND THEM
-                if ( objectNewRecords.prerequisiteRun ) {
-                    return { kind: 'refuseUpdaterLoad', refusalText: `No new ${objectApiName} records were inserted: ${RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_REASON}`, hostMessage: notRunning };
                 }
 
                 if ( panelState.insertStateMessage

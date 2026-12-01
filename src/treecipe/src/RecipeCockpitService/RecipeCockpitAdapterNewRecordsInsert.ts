@@ -27,6 +27,7 @@ import {
 } from './RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
+import { RecipeCockpitAdapterPrerequisiteInsert } from './RecipeCockpitAdapterPrerequisiteInsert';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
     RECIPE_COCKPIT_INSERT_VIEW_RESULTS_LABEL
@@ -78,7 +79,7 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDO_LINES = [
 // THE Ids A NOTIFICATION LISTS WHEN THE RESULTS FILE THAT SHOULD HOLD THEM COULD NOT BE WRITTEN
 const UNRECORDED_ID_LIST_LIMIT = 10;
 
-type InsertNewRecordsAction = Extract<RecipeCockpitAdapterPanelAction, { kind: 'insertUpdaterNewRecords' }>;
+export type InsertNewRecordsAction = Extract<RecipeCockpitAdapterPanelAction, { kind: 'insertUpdaterNewRecords' }>;
 // THE ONE REQUEST THE ORG DID NOT ANSWER WHOLE: HOW MANY OF ITS RECORDS HAVE NO KNOWN Id, AND THE PARENT OF EACH
 interface IUncertainRequest {
     requestNumber: number;
@@ -103,6 +104,14 @@ export interface IRecipeCockpitNewRecordInsertPlan {
     saveResults: (results: INewRecordInsertResults) => boolean;
     // THE USER THE RUN IS AUTHORIZED AS AND THE RECORDS OF THE OBJECT IT HAD CREATED UNDER THE RUN'S PARENTS BEFORE THE FIRST REQUEST; undefined WHEN THEY COULD NOT BE READ
     recordsBeforeRun?: { createdByUserId: string; recordIds: ReadonlySet<string> };
+}
+
+// WHAT ONE OBJECT'S INSERT IS MADE OF, HANDED TO THE RUN THAT INSERTS SEVERAL IN A ROW (#751), SO THAT FILE LOADS NOTHING OF THIS ONE
+export interface IRecipeCockpitNewRecordInsertSteps {
+    resultsFileRefusal: string;
+    readRecordsBeforeRun: typeof RecipeCockpitAdapterNewRecordsInsert.readRecordsBeforeRun;
+    sendInsertRequests: typeof RecipeCockpitAdapterNewRecordsInsert.sendInsertRequests;
+    rollBack: typeof RecipeCockpitAdapterNewRecordsInsert.rollBack;
 }
 
 export class RecipeCockpitAdapterNewRecordsInsert {
@@ -151,6 +160,17 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                 || !heldNewRecords
                 || !objectNewRecords
                 || objectNewRecords.records.length === 0 ) {
+            return;
+        }
+
+        // RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751) ARE INSERTED WITH THEM, PARENTS FIRST: A RUN OF ITS OWN
+        if ( objectNewRecords.prerequisiteRun ) {
+            await RecipeCockpitAdapterPrerequisiteInsert.performInsert(hub, cockpitPanel, panelState, insertAction, {
+                resultsFileRefusal: RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL,
+                readRecordsBeforeRun: this.readRecordsBeforeRun.bind(this),
+                sendInsertRequests: this.sendInsertRequests.bind(this),
+                rollBack: this.rollBack.bind(this)
+            });
             return;
         }
 
@@ -548,7 +568,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         records leaves out. undefined when the user or any page cannot be read, or the list is cut
         at the query cap -- then no record of an unanswered request is deleted.
     */
-    private static async readRecordsBeforeRun(connection: Connection,
+    static async readRecordsBeforeRun(connection: Connection,
                                               orgUsername: string,
                                               objectApiName: string,
                                               lookupFieldApiName: string,
@@ -600,7 +620,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         more than the request left unnamed, since anything more is not this run's alone. Each
         record is deleted on its own, so one that cannot be does not keep the others.
     */
-    private static async rollBack(connection: Connection,
+    static async rollBack(connection: Connection,
                                   insertPlan: IRecipeCockpitNewRecordInsertPlan,
                                   insertedRecordIds: readonly string[],
                                   uncertainRequest: IUncertainRequest | undefined): Promise<INewRecordInsertRollback> {

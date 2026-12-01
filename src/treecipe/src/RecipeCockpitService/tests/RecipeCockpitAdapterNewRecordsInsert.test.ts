@@ -1097,6 +1097,285 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
         });
 
+        /*
+            Records generated with the parents they need first (#751): the load read 3 Accounts and
+            no Contact, so OtherChildObject__c needs Contacts created first. One Contact per
+            Account and one child per new Contact: 3 and 3, each object in one request.
+        */
+        describe('an object generated with the parents it needs first (#751)', () => {
+
+            const CHILD = 'OtherChildObject__c';
+            const resultsOf = (objectApiName: string) => {
+                const resultsFilePaths = findResultsFilePaths().filter(resultsFilePath => resultsFilePath.endsWith(`-${objectApiName}-insert-results.json`));
+                expect(resultsFilePaths).toHaveLength(1);
+                return JSON.parse(fs.readFileSync(resultsFilePaths[0], 'utf8'));
+            };
+            const contactIds = () => [0, 1, 2].map(recordIndex => insertedId(1, recordIndex));
+            const expectNothingSent = () => {
+                expect(insertCalls).toEqual([]);
+                expect(deleteCalls).toEqual([]);
+                expect(heldNewRecords(CHILD)!.prerequisiteRun!.steps[0].records).toHaveLength(3);
+            };
+
+            const openLoadAndGenerateChain = async () => {
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                describeAnswers[CHILD] = { name: CHILD, createable: true, fields: [{ name: 'Contact__c', type: 'reference', referenceTo: ['Contact'], nillable: true, createable: true }] };
+                confirmationAnswers['Generate '] = 'Generate records';
+                confirmationAnswers['Insert '] = RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+                await openCockpitAndLoad();
+                await generate(CHILD, 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                expect(heldNewRecords(CHILD)!.prerequisiteRun!.steps.map(step => step.objectApiName)).toEqual(['Contact']);
+                (vscode.window.showInformationMessage as jest.Mock).mockClear();
+            };
+
+            it('inserts the parents first, all-or-none and with no all-or-none question, then the object under the Ids the org gave its new parents', async () => {
+
+                await openLoadAndGenerateChain();
+                await insert(CHILD);
+
+                expect(insertConfirmations()).toHaveLength(1);
+                expect(insertConfirmations()[0][0]).toBe('Insert 6 new records of 2 objects into qa · qa@example.com.qa?');
+                expect(insertConfirmations()[0][1].detail).toContain('Inserted in this order, parents first: OtherChildObject__c last.');
+                expect(CollectionsApiService.promptForAllOrNoneInsertDecision).not.toHaveBeenCalled();
+
+                expect(insertCalls.map(insertCall => [insertCall.objectApiName, insertCall.records.length, insertCall.options.allOrNone])).toEqual([['Contact', 3, true], [CHILD, 3, true]]);
+                expect(insertCalls[0].records.map(record => record.AccountId)).toEqual(accountIds());
+                expect(insertCalls[1].records.map(record => record.Contact__c)).toEqual(contactIds());
+                expect(deleteCalls).toEqual([]);
+
+                expect([resultsOf('Contact').outcome, resultsOf('Contact').insertedRecordIds]).toEqual(['completed', contactIds()]);
+                expect([resultsOf(CHILD).outcome, resultsOf(CHILD).insertedRecordIds.length, resultsOf(CHILD).allOrNone]).toEqual(['completed', 3, true]);
+                expect(informations().at(-1)).toContain('6 records were inserted into qa · qa@example.com.qa, parents first: 3 Contact, 3 OtherChildObject__c. Their Ids are in RunArtifacts/InsertAttempts, one file per object.');
+                expect(notificationButtons(vscode.window.showInformationMessage)).toContain('View results');
+
+                // THE ORG HOLDS THEM, SO THEY ARE NO LONGER A PREVIEW; THE HELD RECORDS KEPT THEIR REFERENCES WHILE THE RUN SENT COPIES
+                expect(heldNewRecords(CHILD)).toBeUndefined();
+                expect(lastNewRecords()).toMatchObject({ objectApiName: CHILD, recordCount: 0, insertedRecordCount: 3 });
+
+            });
+
+            it('writes one adapted data set holding the new records of every object under their org Ids', async () => {
+
+                await openLoadAndGenerateChain();
+                await insert(CHILD);
+
+                const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
+                const adaptedFolderName = fs.readdirSync(fakeDataSetsFolderPath).find(folderName => folderName.includes('-adapted-'))!;
+                const adaptedRecordsOf = (objectApiName: string) => JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, adaptedFolderName, 'DatasetFilesForCollectionsApi', `collectionsApi-${objectApiName}.json`), 'utf8')).records;
+
+                expect(adaptedRecordsOf('Contact').map((record: any) => record.attributes.referenceId.split('__').pop())).toEqual(contactIds());
+                expect(adaptedRecordsOf(CHILD)).toHaveLength(3);
+                const source = JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, adaptedFolderName, 'BaseArtifactFiles', 'datasetSource.json'), 'utf8'));
+                expect(Object.keys(source.adaptation.insertedRecordIdsByObject)).toEqual(['Contact', CHILD]);
+
+            });
+
+            it('deletes the parents it inserted, each record on its own, when the object itself is refused, and keeps the preview for another try', async () => {
+
+                await openLoadAndGenerateChain();
+                insertAnswer = (records, callNumber) => callNumber === 2
+                    ? records.map((_record, recordIndex) => ({ success: false, errors: [{ statusCode: recordIndex === 0 ? 'FIELD_CUSTOM_VALIDATION_EXCEPTION' : 'ALL_OR_NONE_OPERATION_ROLLED_BACK', message: 'Needs a date', fields: [] }] }))
+                    : records.map((_record, recordIndex) => ({ id: insertedId(callNumber, recordIndex), success: true, errors: [] }));
+                await insert(CHILD);
+
+                expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: contactIds() }]);
+                expect([resultsOf(CHILD).outcome, resultsOf(CHILD).insertedRecordIds]).toEqual(['stopped', []]);
+                expect(resultsOf('Contact')).toMatchObject({ outcome: 'rolledBack', insertedRecordIds: [], rollback: { deletedRecordIds: contactIds(), failedRecords: [] } });
+                expect(errors().at(-1)).toMatch(/^The insert of new OtherChildObject__c records and the records they need first into qa · qa@example\.com\.qa stopped at OtherChildObject__c: the org refused a record\. The errors are in \d{8}-\d{6}-OtherChildObject__c-insert-results\.json\. The 3 records this run had inserted were deleted again, so the org holds none of them\./);
+                expect(notificationButtons(vscode.window.showErrorMessage)).toEqual(['View errors']);
+
+                expect(heldNewRecords(CHILD)!.records.map(record => record.Contact__c)).toEqual([1, 2, 3].map(recordNumber => `Contact_Adapter_Reference_${recordNumber}`));
+                const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
+                expect(fs.existsSync(fakeDataSetsFolderPath) ? fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-')) : []).toEqual([]);
+
+            });
+
+            it('says nothing had been inserted when the first object is refused, and sends no other', async () => {
+
+                await openLoadAndGenerateChain();
+                insertAnswer = records => records.map(() => ({ success: false, errors: [{ statusCode: 'REQUIRED_FIELD_MISSING', message: 'Missing', fields: ['Email'] }] }));
+                await insert(CHILD);
+
+                expect(insertCalls.map(insertCall => insertCall.objectApiName)).toEqual(['Contact']);
+                expect(deleteCalls).toEqual([]);
+                expect(errors().at(-1)).toContain('stopped at Contact: the org refused a record.');
+                expect(errors().at(-1)).toContain('Nothing had been inserted.');
+                // ITS FILE WAS CREATED BEFORE THE FIRST REQUEST AND NEVER GOT ONE
+                expect(resultsOf(CHILD)).toMatchObject({ outcome: 'running', requests: [] });
+
+            });
+
+            it('warns when it is cancelled after the parents landed, and deletes them', async () => {
+
+                await openLoadAndGenerateChain();
+                cancelAfterRequests = 1;
+                await insert(CHILD);
+
+                expect(insertCalls.map(insertCall => insertCall.objectApiName)).toEqual(['Contact']);
+                expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: contactIds() }]);
+                expect(warnings().at(-1)).toContain('stopped at OtherChildObject__c: it was cancelled. The 3 records this run had inserted were deleted again, so the org holds none of them.');
+                expect(errors()).toEqual([]);
+
+            });
+
+            it('names the parents a rollback could not delete with their file, as an error, and lets the preview go since the org holds them', async () => {
+
+                await openLoadAndGenerateChain();
+                cancelAfterRequests = 1;
+                deleteAnswer = recordIds => recordIds.map((recordId, recordIndex) => recordIndex === 0
+                    ? { id: recordId, success: false, errors: [{ statusCode: 'DELETE_FAILED', message: 'A trigger blocked the delete', fields: [] }] }
+                    : { id: recordId, success: true, errors: [] });
+                await insert(CHILD);
+
+                expect(resultsOf('Contact')).toMatchObject({ outcome: 'rolledBack', insertedRecordIds: [contactIds()[0]] });
+                expect(errors().at(-1)).toMatch(/2 records this run had inserted were deleted again, and 1 record could not be: 1 Contact in \d{8}-\d{6}-Contact-insert-results\.json\./);
+                expect(heldNewRecords(CHILD)).toBeUndefined();
+                expect(lastNewRecords()).toMatchObject({ objectApiName: CHILD, insertedRecordCount: 1 });
+
+            });
+
+            it('stops at a request of the object the org never answered, says it could not confirm its records, and still deletes the parents', async () => {
+
+                await openLoadAndGenerateChain();
+                insertAnswer = (records, callNumber) => callNumber === 2
+                    ? new Error('socket hang up')
+                    : records.map((_record, recordIndex) => ({ id: insertedId(callNumber, recordIndex), success: true, errors: [] }));
+                // THE FAKED ORG ANSWERS A SEARCH WITH EVERY RECORD THE RUN'S USER MADE, WHATEVER THE OBJECT: THE Contacts ARE NOT RECORDS UNDER THE NEW Contacts
+                beforeInsertRequest = callNumber => { if ( callNumber === 2 ) { orgOwnRecordIds.length = 0; } };
+                await insert(CHILD);
+
+                expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: contactIds() }]);
+                // THE Contacts UNDER THE LOADED Accounts WERE READ BEFORE THE RUN; NOTHING CAN HAVE BEEN UNDER A Contact THE RUN JUST CREATED, SO THAT OBJECT IS ONLY SEARCHED AFTER, UNDER THE NEW Ids
+                const ownRecordSearches = queries.filter(soql => /CreatedById/.test(soql));
+                expect(ownRecordSearches.map(soql => /FROM (\w+)/.exec(soql)![1])).toEqual(['Contact', 'OtherChildObject__c']);
+                expect(contactIds().every(contactId => ownRecordSearches[1].includes(contactId))).toBe(true);
+                expect(resultsOf(CHILD).rollback.uncertainRequest).toMatchObject({ requestNumber: 1, uncertainRecordCount: 3, foundRecordCount: 0 });
+                expect(errors().at(-1)).toContain('stopped at OtherChildObject__c: the org gave no readable answer for 3 records of request 1.');
+                expect(errors().at(-1)).toContain('check OtherChildObject__c in the org.');
+
+            });
+
+            it('refuses, before any request, another org, a lookup that names no loaded record or no new record of the run, and an org that cannot be connected to', async () => {
+
+                await openLoadAndGenerateChain();
+                const refusalStart = 'No new OtherChildObject__c records, and none of the records they need first, were inserted: ';
+
+                selectOrg({ targetOrgIdentifier: 'uat', username: 'uat@example.com.uat', alias: 'uat' });
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain(`${refusalStart}they were generated under records loaded from qa@example.com.qa, not uat · uat@example.com.uat.`);
+                selectOrg(SANDBOX_ORG);
+
+                const contactStep = heldNewRecords(CHILD)!.prerequisiteRun!.steps[0];
+                const loadedAccountId = contactStep.records[1].AccountId;
+                contactStep.records[1].AccountId = fakeRecordId('Account', 9);
+                await insert(CHILD);
+                expect(warnings().at(-1)).toBe(`${refusalStart}a Contact record's AccountId is not the Id of a loaded Account record. Generate the records again.`);
+                contactStep.records[1].AccountId = loadedAccountId;
+
+                heldNewRecords(CHILD)!.records[0].Contact__c = 'Contact_Adapter_Reference_9';
+                await insert(CHILD);
+                expect(warnings().at(-1)).toBe(`${refusalStart}a OtherChildObject__c record's Contact__c is not a new Contact record of this run. Generate the records again.`);
+                heldNewRecords(CHILD)!.records[0].Contact__c = 'Contact_Adapter_Reference_1';
+
+                (SalesforceOrgService.getConnection as jest.Mock).mockRejectedValueOnce(new Error('expired access token 00D!secret'));
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain(`${refusalStart}qa · qa@example.com.qa could not be connected to.`);
+                expect(warnings().at(-1)).not.toContain('secret');
+
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+                expect(findResultsFilePaths()).toEqual([]);
+
+            });
+
+            it('refuses a parent this user cannot create, and a field of the object the org lacks, on a fresh describe of every object, before the confirmation', async () => {
+
+                await openLoadAndGenerateChain();
+                describeAnswers.Contact = { ...( describeAnswers.Contact as object ), createable: false };
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the Contact records. Contact records cannot be created by this user in the org.');
+
+                describeAnswers.Contact = { ...( describeAnswers.Contact as object ), createable: true };
+                describeAnswers[CHILD] = { name: CHILD, createable: true, fields: [] };
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the OtherChildObject__c records. OtherChildObject__c.Contact__c is not in the org.');
+
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('sends nothing when the confirmation is not answered, when the org answers that it is not a sandbox after it, and when a results file cannot be created', async () => {
+
+                await openLoadAndGenerateChain();
+                confirmationAnswers['Insert '] = undefined;
+                await insert(CHILD);
+                expect(postedNamed('updaterLoadState').at(-1)).toMatchObject({ isRunning: false, runKind: 'insertNew' });
+
+                confirmationAnswers['Insert '] = RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+                organizationAnswers = [{ IsSandbox: false, OrganizationType: 'Enterprise Edition' }];
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain('the Treecipe Adapter inserts only into a sandbox or scratch org.');
+
+                // THE SECOND OBJECT'S FILE CANNOT BE CREATED: NOT EVEN THE FIRST OBJECT IS SENT
+                const createResultsFile = RecipeCockpitNewRecordInsert.createResultsFile.bind(RecipeCockpitNewRecordInsert);
+                jest.spyOn(RecipeCockpitNewRecordInsert, 'createResultsFile').mockImplementation((runArtifactsLocation, results, date) => results.objectApiName === CHILD ? undefined : createResultsFile(runArtifactsLocation, results, date));
+                await insert(CHILD);
+                expect(warnings().at(-1)).toContain(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL);
+
+                expectNothingSent();
+
+            });
+
+            it('sends nothing when the records were generated again while the confirmation was open', async () => {
+
+                await openLoadAndGenerateChain();
+                (vscode.window.showWarningMessage as jest.Mock).mockImplementation((message: string, options?: { inPanel?: boolean }) => {
+                    if ( options?.inPanel && message.startsWith('Insert ') ) {
+                        const heldByObject = RecipeCockpitAdapterState.heldUpdaterNewRecords!.byObjectApiName;
+                        heldByObject.set(CHILD, { ...heldByObject.get(CHILD)! });
+                        return Promise.resolve(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL);
+                    }
+                    return Promise.resolve(undefined);
+                });
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('the run, the org selection or the generated records changed after qa · qa@example.com.qa was confirmed.');
+                expect(insertCalls).toEqual([]);
+
+            });
+
+            it('holds its own guards when the run is started past the router: a stale model and a selection that is not a sandbox', async () => {
+
+                await openLoadAndGenerateChain();
+                const cockpitPanel = (RecipeCockpitService as any).recipeCockpitPanel;
+                const insertAction = { kind: 'insertUpdaterNewRecords' as const, treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: CHILD };
+
+                await RecipeCockpitAdapterNewRecordsInsert.insertFromPanel(RecipeCockpitService, cockpitPanel, panelState(), { ...insertAction, treeKey: 'No-such-tree' });
+                expect(warnings()).toEqual([]);
+
+                panelState().dataOrgSelection = { ...panelState().dataOrgSelection!, orgTypeDetail: { isSandbox: false, organizationType: 'Enterprise Edition' } };
+                await RecipeCockpitAdapterNewRecordsInsert.insertFromPanel(RecipeCockpitService, cockpitPanel, panelState(), insertAction);
+                expect(warnings().at(-1)).toContain('the org selected in Target Org Manager has not answered that it is a sandbox or scratch org.');
+
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('warns when the tree\'s RunArtifacts folder is not ignored by git, since the results hold org record Ids', async () => {
+
+                await openLoadAndGenerateChain();
+                jest.spyOn(RecipeCockpitRunArtifacts, 'isGitIgnored').mockReturnValue(false);
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('6 records were inserted into qa · qa@example.com.qa, parents first');
+                expect(warnings().at(-1)).toContain(RECIPE_COCKPIT_RUN_ARTIFACTS_NOT_GIT_IGNORED_NOTE);
+
+            });
+
+        });
+
     });
 
 });
