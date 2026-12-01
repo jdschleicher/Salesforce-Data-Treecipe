@@ -48,7 +48,8 @@ export class RecipeCockpitFieldExample {
         turn (isStillWanted false) does not run and answers nothing. A refusal is cut as an example is,
         since a backend's error can be long.
     */
-    static async exampleCatalogEntry(fakerService: RecipeCockpitFakerService | undefined, objectApiName: string, fieldApiName: string, catalogEntryId: string,
+    // THE BACKEND IS READ WHEN THE RUN'S TURN COMES, SO A RECIPE FILE CHANGED WHILE IT WAITED IS READ AS IT IS THEN
+    static async exampleCatalogEntry(readFakerService: () => RecipeCockpitFakerService | undefined, objectApiName: string, fieldApiName: string, catalogEntryId: string,
                                      isStillWanted: () => boolean): Promise<RecipeCockpitFieldExampleAnswer | undefined> {
 
         const runExample = async (): Promise<RecipeCockpitFieldExampleAnswer | undefined> => {
@@ -56,6 +57,7 @@ export class RecipeCockpitFieldExample {
             if ( !isStillWanted() ) {
                 return undefined;
             }
+            const fakerService = readFakerService();
             if ( fakerService === undefined ) {
                 return { refusal: RECIPE_COCKPIT_FIELD_EXAMPLE_NO_BACKEND_REFUSAL };
             }

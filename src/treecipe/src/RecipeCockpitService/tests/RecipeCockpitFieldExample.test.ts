@@ -21,7 +21,7 @@ describe('RecipeCockpitFieldExample', () => {
 
         const generateSpy = jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords').mockResolvedValue({ records: [{ website__c: 'https://example.test' }] });
 
-        const example = await RecipeCockpitFieldExample.exampleCatalogEntry('snowfakery', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
+        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(() => 'snowfakery', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
 
         expect(example).toEqual({ exampleText: 'https://example.test' });
         const [, fakerService, objectApiName, recordCount, recipeText] = generateSpy.mock.calls[0];
@@ -38,7 +38,7 @@ describe('RecipeCockpitFieldExample', () => {
 
         const generateSpy = jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords');
 
-        expect(await RecipeCockpitFieldExample.exampleCatalogEntry(fakerService, 'Account', 'Website__c', catalogEntryId, alwaysWanted)).toEqual({ refusal: expectedRefusal });
+        expect(await RecipeCockpitFieldExample.exampleCatalogEntry(() => fakerService, 'Account', 'Website__c', catalogEntryId, alwaysWanted)).toEqual({ refusal: expectedRefusal });
         expect(generateSpy).not.toHaveBeenCalled();
 
     });
@@ -47,7 +47,7 @@ describe('RecipeCockpitFieldExample', () => {
 
         const generateSpy = jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords');
 
-        expect(await RecipeCockpitFieldExample.exampleCatalogEntry('faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, () => false)).toBeUndefined();
+        expect(await RecipeCockpitFieldExample.exampleCatalogEntry(() => 'faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, () => false)).toBeUndefined();
         expect(generateSpy).not.toHaveBeenCalled();
 
     });
@@ -56,7 +56,7 @@ describe('RecipeCockpitFieldExample', () => {
 
         jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords').mockResolvedValue({ refusal: 'x'.repeat(5000) });
 
-        const example = await RecipeCockpitFieldExample.exampleCatalogEntry('faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
+        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(() => 'faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
 
         expect(example).toHaveProperty('refusal');
         expect((example as { refusal: string }).refusal.length).toBeLessThan(5000);
@@ -74,6 +74,18 @@ describe('RecipeCockpitFieldExample', () => {
 
     });
 
+    test('reads the backend when the run\'s turn comes, not when it was asked', async () => {
+
+        jest.spyOn(RecipeCockpitFakerValueGeneration, 'generateObjectRecords').mockResolvedValue({ records: [{ Website__c: 'x' }] });
+        const readFakerService = jest.fn().mockReturnValue('faker-js');
+
+        const example = RecipeCockpitFieldExample.exampleCatalogEntry(readFakerService, 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
+        expect(readFakerService).not.toHaveBeenCalled();
+        await example;
+        expect(readFakerService).toHaveBeenCalledTimes(1);
+
+    });
+
     test('runs one example at a time, in the order asked', async () => {
 
         const runOrder: string[] = [];
@@ -85,8 +97,8 @@ describe('RecipeCockpitFieldExample', () => {
             return { records: [{ Website__c: objectApiName }] };
         });
 
-        const firstExample = RecipeCockpitFieldExample.exampleCatalogEntry('faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
-        const secondExample = RecipeCockpitFieldExample.exampleCatalogEntry('faker-js', 'Contact', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
+        const firstExample = RecipeCockpitFieldExample.exampleCatalogEntry(() => 'faker-js', 'Account', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
+        const secondExample = RecipeCockpitFieldExample.exampleCatalogEntry(() => 'faker-js', 'Contact', 'Website__c', URL_ENTRY.entryId, alwaysWanted);
         await new Promise(resolve => setImmediate(resolve));
         expect(runOrder).toEqual(['start Account']);
 

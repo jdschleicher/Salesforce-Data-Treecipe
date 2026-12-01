@@ -15,7 +15,8 @@ Part 1 put **Faker?** beside a field's pencil on the Treecipe tab. The Treecipe 
 
 - `RecipeCockpitFieldExample` (new) holds `generateFieldExample` and `exampleCatalogEntry`, which chains every example run. The Treecipe and Adapter hosts both call it; `RecipeCockpitTreecipeHost` no longer holds its own copy.
 - New edit kind `catalogCell` in `RECIPE_COCKPIT_UPDATER_EDIT_RULES` (`needsCatalogEntry`). It posts `catalogEntryId` and no value. The router checks it with `RecipeFakerCatalog.canFillField` against the column plan, and the host makes one value through `takeGeneratedValues`, from a pool for that entry. `takeGeneratedValues` now takes a field name, a generation and a pool key.
-- New command `exampleAdapterFakerCatalogEntry`, routed only for the load on screen and a column the Adapter sets. The host answers the same `fakerCatalogExample` as the Treecipe tab.
+- New command `exampleAdapterFakerCatalogEntry`, routed only for the load on screen and a column the Adapter sets. The host answers the same `fakerCatalogExample` as the Treecipe tab. A request for the model on screen that it cannot run, because the records were let go since the list opened, is answered with a refusal ("No example") rather than dropped, so the panel's one-at-a-time queue never stalls.
+- `RecipeCockpitFieldExample.exampleCatalogEntry` reads the card's backend when the run's turn comes. The Adapter's value pools are keyed `valuePoolsByKey`.
 - `columnEdits` carries `fieldType` for a column that can be changed, and `IRecipeCockpitAdapterChildFieldViewModel` carries `fieldType`. `FakerPicker` takes `exampleSurface` and hands `onPick` the entry's id.
 - Generate Treecipe output is unchanged; the golden files do not change.
 

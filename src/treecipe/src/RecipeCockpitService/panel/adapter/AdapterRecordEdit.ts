@@ -144,7 +144,7 @@ export function describeEditSummary(editSummary: IUpdaterEditSummary): string {
     says shows only part of its value starts empty: saving its text would cut the record's value.
     Opened by a "Faker?" pick (#734) it starts from the expression, which Save hands over as it is.
 */
-function openCellEditor(cellElement: HTMLElement, typeElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string, saveTypedValue: (typedValue: string) => void,
+function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string, saveTypedValue: (typedValue: string) => void,
                         isStartTextSavable = false): void {
 
     const cellChildren = Array.from(cellElement.children);
@@ -158,7 +158,7 @@ function openCellEditor(cellElement: HTMLElement, typeElement: HTMLButtonElement
     const close = function (): void {
         cellElement.removeChild(editorElement);
         cellChildren.forEach(function (cellChild) { cellChild.classList.remove('hidden'); });
-        focusElement(typeElement);
+        focusElement(openerElement);
     };
     const save = function (): void {
         // WHILE A RUN HOLDS THE RECORDS NOTHING CAN BE SAVED: THE TEXT TYPED STAYS IN ITS INPUT
@@ -240,6 +240,12 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     toolbarElement.appendChild(resetAllElement);
     sectionElement.appendChild(toolbarElement);
 
+    // WHICH COLUMNS OFFER "Faker?" (#734) DEPENDS ON THE COLUMN ONLY, SO IT IS ASKED ONCE PER COLUMN, NOT PER CELL
+    const fakerPickerFields = columns.map(function (column, columnIndex) {
+        const pickerField = { objectApiName: objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
+        return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
+    });
+
     const rowTable = buildRowTable({
         className: 'treeQueryTable',
         columns: [{ key: 'mark', label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function (column, columnIndex) { return { key: String(columnIndex), label: column }; }))
@@ -302,10 +308,11 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
                             });
                         });
                     cellElement.appendChild(typeElement);
-                    const pickerField = { objectApiName: objectApiName, fieldApiName: column, fieldType: columnEdit.fieldType };
-                    if (canOfferAdapterFakerPicker(treeState.tree, pickerField)) {
-                        const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function (expression, entryId) {
-                            openCellEditor(cellElement, typeElement, expression, '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
+                    const pickerField = fakerPickerFields[columnIndex];
+                    if (pickerField) {
+                        // A PICK'S EDITOR GIVES THE KEYBOARD BACK TO "Faker?", WHERE THE READER STARTED
+                        const fakerElement: HTMLButtonElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function (expression, entryId) {
+                            openCellEditor(cellElement, fakerElement, expression, '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
                                 // THE PICK AS PICKED IS THE ENTRY'S ID; AN EXPRESSION CHANGED BY HAND IS TYPED TEXT, WHICH A CELL REFUSES
                                 if (typedValue === expression) {
                                     requestUpdaterEdit(treeState, updaterObjectState, 'catalogCell', { rowIndex: rowIndex, columnIndex: columnIndex, catalogEntryId: entryId });

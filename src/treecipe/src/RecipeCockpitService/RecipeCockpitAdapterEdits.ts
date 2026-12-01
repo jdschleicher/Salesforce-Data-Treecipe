@@ -123,7 +123,8 @@ export interface IRecipeCockpitUpdaterObjectEdits {
     changedValuesByRecordId: Map<string, Map<string, unknown>>;
     // THE TEXT TYPED INTO A CELL THAT STILL HOLDS IT, OR THE "Faker?" EXPRESSION ITS VALUE WAS MADE FROM, AS THE ADAPTED RECIPE WOULD WRITE IT: fieldApiName → SCALAR, PER RECORD
     typedScalarsByRecordId: Map<string, Map<string, string>>;
-    valuePoolsByFieldApiName: Map<string, unknown[]>;
+    // BY FIELD API NAME FOR THE COLUMN'S SAMPLE DIE, BY "<field> <entryId>" FOR A "Faker?" ENTRY (#734)
+    valuePoolsByKey: Map<string, unknown[]>;
 }
 
 // HOW MANY ROWS ARE MARKED, HOW MANY OF THEM AN UPDATE WOULD WRITE, AND WHICH FIELDS IT WOULD WRITE
@@ -279,7 +280,7 @@ export class RecipeCockpitAdapterEdits {
         const editsByObjectApiName = RecipeCockpitAdapterState.heldUpdaterEdits.editsByObjectApiName;
         let objectEdits = editsByObjectApiName.get(objectApiName);
         if ( !objectEdits ) {
-            objectEdits = { markedRecordIds: new Set(), changedValuesByRecordId: new Map(), typedScalarsByRecordId: new Map(), valuePoolsByFieldApiName: new Map() };
+            objectEdits = { markedRecordIds: new Set(), changedValuesByRecordId: new Map(), typedScalarsByRecordId: new Map(), valuePoolsByKey: new Map() };
             editsByObjectApiName.set(objectApiName, objectEdits);
         }
 
@@ -632,8 +633,8 @@ export class RecipeCockpitAdapterEdits {
             return Array.from({ length: valueCount }, () => generation.fixedValue);
         }
 
-        const valuePool = objectEdits.valuePoolsByFieldApiName.get(valuePoolKey) ?? [];
-        objectEdits.valuePoolsByFieldApiName.set(valuePoolKey, valuePool);
+        const valuePool = objectEdits.valuePoolsByKey.get(valuePoolKey) ?? [];
+        objectEdits.valuePoolsByKey.set(valuePoolKey, valuePool);
 
         if ( valuePool.length < valueCount ) {
 

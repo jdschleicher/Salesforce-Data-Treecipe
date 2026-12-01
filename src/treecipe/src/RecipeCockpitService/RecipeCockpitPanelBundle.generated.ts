@@ -8006,7 +8006,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
       });
     });
-    fieldState.fakerPickerButtonElement = buttonElement;
     return buttonElement;
   }
   function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
@@ -13459,7 +13458,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
     return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with its sample die or its pencil." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
   }
-  function openCellEditor(cellElement, typeElement, startText, placeholder, cellLabel, saveTypedValue, isStartTextSavable = false) {
+  function openCellEditor(cellElement, openerElement, startText, placeholder, cellLabel, saveTypedValue, isStartTextSavable = false) {
     const cellChildren = Array.from(cellElement.children);
     const editorElement = createElement("div", "updaterCellEditor");
     const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
@@ -13471,7 +13470,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       cellChildren.forEach(function(cellChild) {
         cellChild.classList.remove("hidden");
       });
-      focusElement(typeElement);
+      focusElement(openerElement);
     };
     const save = function() {
       if (runLocks.updaterLoadRunningTreeKey !== null) {
@@ -13565,6 +13564,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: "resetObject" });
     toolbarElement.appendChild(resetAllElement);
     sectionElement.appendChild(toolbarElement);
+    const fakerPickerFields = columns.map(function(column, columnIndex) {
+      const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
+      return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
+    });
     const rowTable = buildRowTable({
       className: "treeQueryTable",
       columns: [{ key: "mark", label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function(column, columnIndex) {
@@ -13649,10 +13652,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
               }
             );
             cellElement.appendChild(typeElement);
-            const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdit.fieldType };
-            if (canOfferAdapterFakerPicker(treeState.tree, pickerField)) {
+            const pickerField = fakerPickerFields[columnIndex];
+            if (pickerField) {
               const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
-                openCellEditor(cellElement, typeElement, expression, "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
+                openCellEditor(cellElement, fakerElement, expression, "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
                   if (typedValue === expression) {
                     requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: entryId });
                   } else {

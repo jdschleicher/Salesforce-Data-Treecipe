@@ -116,6 +116,23 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
 
         });
 
+        it('draws the host\'s "No example" on the entry and asks for the next example, so a list never waits on an answer that will not come', () => {
+
+            const { panel, rowNamed } = openGenerateView();
+            panel.findAll(rowNamed('LastName'), 'updaterFieldFakerPicker')[0].dispatch('click');
+            const pickerElement = panel.findAll(rowNamed('LastName'), 'fakerPicker')[0];
+            const otherEntryRow = panel.findAll(pickerElement, 'fakerPickerEntry').find((entryElement: any) => panel.findAll(entryElement, 'fakerPickerPick')[0].textContent !== LAST_NAME_ENTRY.label);
+            const otherPick = panel.findAll(otherEntryRow, 'fakerPickerPick')[0];
+            otherPick.dispatch('focus');
+            expect(posted(panel, 'exampleAdapterFakerCatalogEntry').map((request: any) => request.catalogEntryId)).toEqual([LAST_NAME_ENTRY.entryId]);
+
+            panel.postToPanel({ command: 'fakerCatalogExample', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', fieldApiName: 'LastName', catalogEntryId: LAST_NAME_ENTRY.entryId, refusal: 'the loaded records changed since this list opened. Load records, then open the list again.' });
+
+            expect(panel.findAll(entryRowOf(panel, pickerElement, LAST_NAME_ENTRY.label), 'fakerPickerExample')[0].textContent).toBe('No example: the loaded records changed since this list opened. Load records, then open the list again.');
+            expect(posted(panel, 'exampleAdapterFakerCatalogEntry').map((request: any) => request.catalogEntryId)).toEqual([LAST_NAME_ENTRY.entryId, RecipeFakerCatalog.entries.find(entry => entry.label === otherPick.textContent)!.entryId]);
+
+        });
+
         it('fills ✎\'s box with the pick and keeps nothing until Save, which Generate records then posts as a typed expression is', () => {
 
             const { panel, contactObject, rowNamed } = openGenerateView();

@@ -335,6 +335,8 @@ export const RECIPE_COCKPIT_ADAPTER_RETRIEVE_BUSY_REFUSAL = 'Nothing was retriev
 export const RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT = 50000;
 export const RECIPE_COCKPIT_UPDATER_BUSY_REFUSAL = 'Records were not loaded: another run is changing the org selection. Try again when it ends.';
 export const RECIPE_COCKPIT_UPDATER_UPDATE_BUSY_REFUSAL = 'Nothing was updated: another run is using the org selection. Try again when it ends.';
+// "Faker?" (#734): AN EXAMPLE ASKED FOR A FIELD THE RECORDS HELD NOW DO NOT SET -- A LOAD, Change parent OR AN UPDATE LET THEM GO SINCE THE LIST OPENED
+export const RECIPE_COCKPIT_ADAPTER_FAKER_EXAMPLE_STALE_REFUSAL = 'the loaded records changed since this list opened. Load records, then open the list again.';
 export const RECIPE_COCKPIT_UPDATER_RESTORE_BUSY_REFUSAL = 'Nothing was restored: another run is using the org selection. Try again when it ends.';
 
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE NAMES IT
@@ -370,7 +372,8 @@ export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
     'loadUpdaterSnapshots',
     'restoreUpdaterSnapshot',
     'refuseUpdaterLoad',
-    'exampleAdapterFakerCatalogEntry'
+    'exampleAdapterFakerCatalogEntry',
+    'refuseAdapterFakerCatalogExample'
 ] as const;
 
 export type RecipeCockpitAdapterPanelAction =
@@ -389,7 +392,8 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'restoreUpdaterSnapshot'; treeKey: string; snapshotName: string }
     | { kind: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: RecipeCockpitUpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string; catalogEntryId?: string }
     // "Faker?" (#734): A FIELD OF THE LOAD ON SCREEN THE ADAPTER CAN SET, AND A CATALOG ENTRY THAT FILLS ITS <type>
-    | { kind: 'exampleAdapterFakerCatalogEntry'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; catalogEntryId: string };
+    | { kind: 'exampleAdapterFakerCatalogEntry'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; catalogEntryId: string }
+    | { kind: 'refuseAdapterFakerCatalogExample'; hostMessage: IRecipeCockpitFakerCatalogExampleMessage };
 
 export class RecipeCockpitAdapterHost {
 
@@ -917,8 +921,10 @@ export class RecipeCockpitAdapterHost {
                 "Faker?" (#734) on the Adapter posts a catalog entry's id and the field's names. The
                 field must be one the load on screen holds a column of that the Adapter can set -- a
                 loaded object's record table, or the object Generate new records makes records of --
-                and the entry must fill its <type>. A forged id, or an entry for another type, routes
-                nothing, so nothing runs.
+                and the entry must fill its <type>; only then does anything run. The panel asks one
+                example at a time and waits for its answer, so a request for the model on screen that
+                fails those checks (the records were let go since the list opened) is answered "No
+                example", never dropped; one for another model, or not text, is dropped.
             */
             case 'exampleAdapterFakerCatalogEntry': {
 
@@ -926,22 +932,26 @@ export class RecipeCockpitAdapterHost {
                 const recordsMessage = panelState.updaterRecordsMessage;
                 const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
 
-                if ( typeof treeKey !== 'string' || typeof objectApiName !== 'string' || typeof fieldApiName !== 'string'
-                        || !recordsMessage
-                        || !heldRecords
-                        || recordsMessage.treeKey !== treeKey
-                        || recordsMessage.renderSequence !== renderSequence
+                if ( typeof treeKey !== 'string' || typeof objectApiName !== 'string' || typeof fieldApiName !== 'string' || typeof catalogEntryId !== 'string'
+                        || typeof renderSequence !== 'number'
                         || renderSequence !== panelState.recipeDataMessage?.renderSequence
-                        || heldRecords.workspaceRoot !== panelState.workspaceRoot
-                        || heldRecords.renderSequence !== renderSequence
                         || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
                     return undefined;
                 }
 
                 const catalogEntry = RecipeFakerCatalog.findEntry(catalogEntryId);
-                const columnPlan = this.listSettableColumnPlans(heldRecords, objectApiName, treeKey).find(candidatePlan => candidatePlan.fieldApiName === fieldApiName);
+                const isLoadOnScreen = !!heldRecords && !!recordsMessage
+                    && recordsMessage.treeKey === treeKey
+                    && recordsMessage.renderSequence === renderSequence
+                    && heldRecords.workspaceRoot === panelState.workspaceRoot
+                    && heldRecords.renderSequence === renderSequence;
+                const columnPlan = isLoadOnScreen ? this.listSettableColumnPlans(heldRecords, objectApiName, treeKey).find(candidatePlan => candidatePlan.fieldApiName === fieldApiName) : undefined;
+
                 if ( !catalogEntry || !columnPlan?.typing || !RecipeFakerCatalog.canFillField(catalogEntry, { fieldType: columnPlan.typing.fieldViewModel.fieldType, fieldApiName: fieldApiName }) ) {
-                    return undefined;
+                    return {
+                        kind: 'refuseAdapterFakerCatalogExample',
+                        hostMessage: { command: 'fakerCatalogExample', renderSequence: renderSequence, treeKey: treeKey, objectApiName: objectApiName, fieldApiName: fieldApiName, catalogEntryId: catalogEntryId, refusal: RECIPE_COCKPIT_ADAPTER_FAKER_EXAMPLE_STALE_REFUSAL }
+                    };
                 }
 
                 return { kind: 'exampleAdapterFakerCatalogEntry', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, fieldApiName: columnPlan.fieldApiName, catalogEntryId: catalogEntry.entryId };
@@ -1151,6 +1161,11 @@ export class RecipeCockpitAdapterHost {
                 await this.exampleFakerCatalogEntry(hub, cockpitPanel, panelState, panelAction);
                 return;
 
+            case 'refuseAdapterFakerCatalogExample':
+
+                hub.postToPanel(cockpitPanel, panelAction.hostMessage);
+                return;
+
             case 'refuseUpdaterLoad':
 
                 if ( panelAction.refusalText ) {
@@ -1188,7 +1203,7 @@ export class RecipeCockpitAdapterHost {
         const { treeKey, renderSequence, objectApiName, fieldApiName, catalogEntryId } = exampleAction;
         const isPanelStillOpen = () => hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState === panelState;
 
-        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(hub.readTreeFakerService(panelState, treeKey), objectApiName, fieldApiName, catalogEntryId, isPanelStillOpen);
+        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(() => hub.readTreeFakerService(panelState, treeKey), objectApiName, fieldApiName, catalogEntryId, isPanelStillOpen);
         if ( example === undefined || !isPanelStillOpen() ) {
             return;
         }

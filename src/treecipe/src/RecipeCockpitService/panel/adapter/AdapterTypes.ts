@@ -313,8 +313,6 @@ export interface IUpdaterFieldRowState {
     rowElement: HTMLElement | null;
     chooseElement: HTMLButtonElement | null;
     editButtonElement: HTMLButtonElement | null;
-    // "Faker?" (#734) AFTER THE PENCIL, ON A ROW WHOSE TYPE HAS CATALOG ENTRIES
-    fakerPickerButtonElement?: HTMLButtonElement | null;
     editBadgeElement: HTMLElement | null;
     editedValueElement: HTMLElement | null;
     expressionRowElement: HTMLElement | null;

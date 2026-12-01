@@ -56,7 +56,6 @@ export function buildUpdaterFieldFakerPickerElement(treeState: IUpdaterFieldTree
             onPick: function (expression) { openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression); }
         });
     });
-    fieldState.fakerPickerButtonElement = buttonElement;
 
     return buttonElement;
 

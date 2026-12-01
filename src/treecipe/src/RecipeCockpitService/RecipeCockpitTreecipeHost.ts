@@ -1141,7 +1141,7 @@ export class RecipeCockpitTreecipeHost {
         // A RUN QUEUED FOR A PANEL CLOSED OR REDRAWN SINCE HAS NO ONE TO ANSWER, SO IT DOES NOT RUN
         const isPanelStillOpen = () => hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState === panelState;
 
-        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(hub.readTreeFakerService(panelState, treeKey), objectApiName, fieldApiName, catalogEntryId, isPanelStillOpen);
+        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(() => hub.readTreeFakerService(panelState, treeKey), objectApiName, fieldApiName, catalogEntryId, isPanelStillOpen);
         if ( example === undefined || !isPanelStillOpen() ) {
             return;
         }

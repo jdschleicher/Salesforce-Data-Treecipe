@@ -1027,18 +1027,50 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
 
             });
 
+            const STALE_REFUSAL = 'the loaded records changed since this list opened. Load records, then open the list again.';
+
             it.each([
                 ['a forged entry id', { catalogEntryId: 'internet.urlz' }],
+                ['an entry id named after an object\'s own property', { catalogEntryId: '__proto__' }],
                 ['an entry for another <type>', { fieldApiName: 'Rating__c', catalogEntryId: 'number.int.rating' }],
                 ['a locked column', { fieldApiName: 'ParentId' }],
                 ['the Id column', { fieldApiName: 'Id' }],
                 ['a field the load did not read', { fieldApiName: 'Hologram__c' }],
-                ['an object the load did not read', { objectApiName: 'Lead' }],
-                ['another card', { treeKey: 'Lead-ONLY' }],
-                ['another model', { renderSequence: -1 }]
-            ])('drops %s without a word, and runs nothing', async (_description: string, overrides: Record<string, unknown>) => {
+                ['an object the load did not read', { objectApiName: 'Lead' }]
+            ])('answers %s with "No example" and runs nothing, so the panel can ask for the next', async (_description: string, overrides: Record<string, unknown>) => {
 
                 describeWideAccount();
+                await openCockpitAndLoad();
+                const exampleSpy = jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample');
+
+                expect(RecipeCockpitService.routePanelMessage(exampleMessage(overrides) as any, panelState())).toMatchObject({ kind: 'refuseAdapterFakerCatalogExample' });
+                await send(exampleMessage(overrides));
+                expect(exampleSpy).not.toHaveBeenCalled();
+                expect(postedNamed('fakerCatalogExample')).toEqual([{ ...exampleMessage(overrides), command: 'fakerCatalogExample', refusal: STALE_REFUSAL }]);
+
+            });
+
+            // A LIST OPEN IN GENERATE NEW RECORDS WAITS FOR ITS NEXT EXAMPLE WHILE A LOAD LETS THE RECORDS GO: A DROPPED ASK WOULD STALL EVERY LIST
+            it('answers "No example" for a field of records let go since the list opened', async () => {
+
+                await openCockpitAndLoad();
+                RecipeCockpitAdapterState.clearHeldUpdaterRecords();
+                const exampleSpy = jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample');
+
+                await send(exampleMessage());
+
+                expect(exampleSpy).not.toHaveBeenCalled();
+                expect(postedNamed('fakerCatalogExample')).toEqual([expect.objectContaining({ fieldApiName: 'Legacy_Code__c', catalogEntryId: 'internet.url', refusal: STALE_REFUSAL })]);
+
+            });
+
+            it.each([
+                ['another model', { renderSequence: -1 }],
+                ['a card that is not on screen', { treeKey: 'Nope-ONLY' }],
+                ['an entry id that is not text', { catalogEntryId: 7 }],
+                ['a field name that is not text', { fieldApiName: ['Legacy_Code__c'] }]
+            ])('drops %s without a word, and runs nothing', async (_description: string, overrides: Record<string, unknown>) => {
+
                 await openCockpitAndLoad();
                 const exampleSpy = jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample');
 
