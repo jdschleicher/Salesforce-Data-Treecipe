@@ -299,6 +299,8 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
                     const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, createPencilButton('updaterCellType'), 'Type a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
                         function () {
                             openCellEditor(cellElement, typeElement, isCut ? '' : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
+                                // A BROWSER CAN BLUR THE BOX WHILE ANOTHER PAGE OR LOAD REPLACES THIS TABLE: ITS POSITION WOULD THEN NAME ANOTHER RECORD
+                                if (updaterObjectState.loadedRecords !== loadedRecords || updaterObjectState.loadedRecordsPageIndex !== pageIndex) { return; }
                                 requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
                             });
                         });

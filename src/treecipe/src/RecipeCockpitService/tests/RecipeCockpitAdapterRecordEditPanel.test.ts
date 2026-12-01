@@ -59,8 +59,27 @@ const openLoadedTable = (edits?: Record<string, unknown>) => {
     return { panel, updaterPanel, accountObject };
 };
 
-const postPage = (panel: any, edits: Record<string, unknown>, rows: unknown[][] = accountRecords().rows) =>
-    panel.postToPanel({ command: 'updaterRecordsPage', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', pageIndex: 0, rows: rows, ...edits });
+const postPage = (panel: any, edits: Record<string, unknown>, rows: unknown[][] = accountRecords().rows, pageIndex = 0) =>
+    panel.postToPanel({ command: 'updaterRecordsPage', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', pageIndex: pageIndex, rows: rows, ...edits });
+
+// PAGE 2 HAS A MARKED ROW 0 TOO, SO A STALE POSITION WOULD NAME ITS RECORD
+const ONE_MARKED_PAGE_TWO = { edits: { markedRowIndexes: [0], changedCells: [], editSummary: { markedRecordCount: 1, updatableRecordCount: 0, changedFieldApiNames: [], hasUnmarkedChanges: false } }, rows: [['001C', 'Umbrella', '', '']] };
+
+// AS CHROMIUM DOES: THE FIRST TIME AN ANCESTOR OF THE BOX IS CLEARED, THE BOX IS BLURRED FIRST, STILL IN THE PAGE
+const blurBeforeRemoval = (inputElement: any) => {
+    inputElement.blurCount = 0;
+    for (let ancestor = inputElement.parentNode; ancestor; ancestor = ancestor.parentNode) {
+        const textContentSetter = Object.getOwnPropertyDescriptor(ancestor, 'textContent')!.set!;
+        Object.defineProperty(ancestor, 'textContent', {
+            configurable: true,
+            get() { return this.ownTextContent; },
+            set(nextTextContent: string) {
+                if (inputElement.blurCount === 0 && inputElement.isConnected) { inputElement.blurCount++; inputElement.dispatch('blur'); }
+                textContentSetter.call(this, nextTextContent);
+            }
+        });
+    }
+};
 
 const editsPosted = (panel: any) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'editUpdaterRecords');
 const labelsOf = (panel: any, containerElement: any, className: string) => panel.findAll(containerElement, className).map((element: any) => element.attributes['aria-label']);
@@ -321,6 +340,24 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
             postPage(panel, ONE_MARKED);
             editor.inputElement.dispatch('blur');
 
+            expect(editsPosted(panel)).toEqual([]);
+
+        });
+
+        // CHROMIUM CAN FIRE blur AS IT REMOVES THE FOCUSED BOX, WHILE IT IS STILL IN THE PAGE: THE NEW PAGE OR LOAD IS ALREADY HELD BY THEN
+        it.each([
+            ['another page', (panel: any) => postPage(panel, ONE_MARKED_PAGE_TWO.edits, ONE_MARKED_PAGE_TWO.rows, 1)],
+            ['a new load', (panel: any) => panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [accountRecords(ONE_MARKED)] })]
+        ])('posts nothing when the box is blurred while %s replaces the table, before it leaves the page', (_replacement, replaceTable) => {
+
+            const { panel, accountObject } = openLoadedTable(ONE_MARKED);
+            const { inputElement } = openEditor(panel, accountObject, 0);
+            inputElement.value = 'Initech';
+            blurBeforeRemoval(inputElement);
+
+            replaceTable(panel);
+
+            expect(inputElement.blurCount).toBe(1);
             expect(editsPosted(panel)).toEqual([]);
 
         });

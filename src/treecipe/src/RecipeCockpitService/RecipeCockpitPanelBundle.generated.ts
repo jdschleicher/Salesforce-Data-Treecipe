@@ -13592,6 +13592,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
               false,
               function() {
                 openCellEditor(cellElement, typeElement, isCut ? "" : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
+                  if (updaterObjectState.loadedRecords !== loadedRecords || updaterObjectState.loadedRecordsPageIndex !== pageIndex) {
+                    return;
+                  }
                   requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
                 });
               }
