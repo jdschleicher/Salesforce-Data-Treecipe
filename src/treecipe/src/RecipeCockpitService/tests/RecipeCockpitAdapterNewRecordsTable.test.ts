@@ -27,7 +27,7 @@ const ACCOUNT_TREE_KEY = 'Account-thru-OtherChildObject__c';
 const NO_EDITS = { columnEdits: [], markedRowIndexes: [], changedCells: [], cutCells: [], editSummary: { markedRecordCount: 0, updatableRecordCount: 0, changedFieldApiNames: [], hasUnmarkedChanges: false } };
 
 // Contact HOLDS LastName (STANDARD, REQUIRED, A RECIPE LINE) AND THE LOCKED AccountId; A CUSTOM Email__c A RULE NAMES IS ADDED AS THE HOST WOULD POST IT
-const loadTreeRecipe = (): IRecipeCockpitRecipeViewModel => {
+const loadTreeRecipe = (adjustTree?: (tree: any, recipeViewModel: IRecipeCockpitRecipeViewModel) => void): IRecipeCockpitRecipeViewModel => {
     const recipeRuns = RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(TREE_WORKSPACE_ROOT, 'treecipe', 'GeneratedRecipes'));
     const recipeViewModel = RecipeCockpitModelBuild.loadRecipeRunByRuns(recipeRuns, TREE_WORKSPACE_ROOT, 'recipe-2026-09-20T10-00-00').recipeViewModel;
     const contactObject = recipeViewModel.objects.find(objectViewModel => objectViewModel.objectApiName === 'Contact');
@@ -35,12 +35,13 @@ const loadTreeRecipe = (): IRecipeCockpitRecipeViewModel => {
         fieldApiName: 'Email__c', fieldLabel: 'Email', fieldType: 'Email', fieldTypeWithSize: 'Email', recipeValue: '${{fake.Email}}', controllingField: '', isOnlyInRecipeFile: false,
         validationRules: { appliedRuleNames: ['Email_Format'], notAppliedRules: [], sourceRuleNames: [] }
     } as any);
+    if (adjustTree) { adjustTree(recipeViewModel.trees.find(tree => tree.treeKey === ACCOUNT_TREE_KEY), recipeViewModel); }
     return recipeViewModel;
 };
 
-const openGenerateNewRecords = () => {
+const openGenerateNewRecords = (adjustTree?: (tree: any, recipeViewModel: IRecipeCockpitRecipeViewModel) => void) => {
     const panel = runPanelScript();
-    panel.postToPanel({ command: 'recipeData', recipe: loadTreeRecipe(), renderSequence: 1 });
+    panel.postToPanel({ command: 'recipeData', recipe: loadTreeRecipe(adjustTree), renderSequence: 1 });
     panel.postToPanel({ command: 'rendered' });
     panel.expandAllTrees();
     const accountCard = panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeObjectName').some((nameElement: any) => nameElement.textContent.includes('OtherChildObject__c')));
@@ -164,6 +165,41 @@ describe('the Treecipe Adapter\'s Generate new records, on the Treecipe tab\'s f
         panel.findAll(rowNamed('LastName'), 'fieldEditorInput')[0].value = 'Okafor';
         panel.findAll(rowNamed('LastName'), 'fieldEditorSave')[0].dispatch('click');
         expect(panel.isHidden(dieElement)).toBe(true);
+
+    });
+
+    // #757 review: THE HOST REFUSES THESE RUNS WITHOUT AN ANSWER, SO A DIE DRAWN FOR THEM WOULD SPIN FOR GOOD
+    it('draws no sample die for a field the card fixes to a literal value, nor for any field of an object written twice with no nickname', () => {
+
+        const withLiteral = openGenerateNewRecords(tree => { tree.fixedValues = [{ objectApiName: 'Contact', fieldApiName: 'LastName', value: 'Okafor', kind: 'text' }]; });
+        expect(withLiteral.panel.findAll(withLiteral.rowNamed('LastName'), 'fakerValueTest')).toHaveLength(0);
+        expect(withLiteral.panel.findAll(withLiteral.rowNamed('LastName'), 'treeFieldSource')).toHaveLength(1);
+
+        const indistinct = openGenerateNewRecords((tree, recipeViewModel) => { recipeViewModel.objects.find(objectViewModel => objectViewModel.objectApiName === 'Contact').hasIndistinctOccurrences = true; });
+        expect(indistinct.panel.findAll(indistinct.newPanel, 'fakerValueTest')).toHaveLength(0);
+        expect(indistinct.panel.findAll(indistinct.rowNamed('LastName'), 'treeFieldSource')).toHaveLength(1);
+
+    });
+
+    it('a second press of the same field\'s die while its run is pending waits for that answer instead of asking again', () => {
+
+        const { rowNamed, panel } = openGenerateNewRecords();
+        const [dieElement] = panel.findAll(rowNamed('LastName'), 'fakerValueTest');
+
+        dieElement.dispatch('click');
+        dieElement.dispatch('click');
+
+        expect(panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'testFakerValue')).toHaveLength(1);
+
+    });
+
+    it('Hide unselected is drawn as on the Treecipe tab: its box, label title and count of what it hides', () => {
+
+        const { control, rowNamed, panel } = openGenerateNewRecords();
+        panel.findAll(rowNamed('Email__c'), 'updaterFieldChoose')[0].dispatch('click');
+
+        expect(control('treeHideUnselectedCheck')).toBeDefined();
+        expect(control('treeHideUnselectedLabel').attributes.title).toBe('Hide the 1 unticked field of Contact');
 
     });
 

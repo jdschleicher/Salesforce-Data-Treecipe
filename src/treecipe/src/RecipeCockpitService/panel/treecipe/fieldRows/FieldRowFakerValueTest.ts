@@ -101,7 +101,10 @@ export function buildFakerValueTestElements(treeObjectState: IFakerValueTestObje
 
         const askedEdit = shownEditByButton.get(buttonElement) ?? null;
         const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
-        if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) { pendingExampleRowsByKey[exampleKey] = []; }
+        // A RUN FOR THE SAME FIELD IS ALREADY ASKED (THE TREECIPE TAB'S ROW AND THE ADAPTER'S, #748): THIS ROW WAITS FOR ITS ANSWER RATHER THAN ASKING AGAIN,
+        // SINCE THE HOST REFUSES A SECOND RUN WITH AN EMPTY ANSWER THAT WOULD CLEAR BOTH ROWS (#757 review)
+        const isAlreadyAsked = hasOwnKey(pendingExampleRowsByKey, exampleKey);
+        if (!isAlreadyAsked) { pendingExampleRowsByKey[exampleKey] = []; }
         pendingExampleRowsByKey[exampleKey].push(function (exampleText) {
             setBusy(false);
             if (exampleText === undefined || ( shownEditByButton.get(buttonElement) ?? null ) !== askedEdit) { return; }
@@ -110,6 +113,7 @@ export function buildFakerValueTestElements(treeObjectState: IFakerValueTestObje
         });
 
         setBusy(true);
+        if (isAlreadyAsked) { return; }
         const message: ITestFakerValueMessage = { command: 'testFakerValue', treeKey: tree.treeKey, objectApiName: object.objectApiName, fieldApiName: field.fieldApiName };
         if (object.nickname) { message.nickname = object.nickname; }
         vscodeApi.postMessage(message);

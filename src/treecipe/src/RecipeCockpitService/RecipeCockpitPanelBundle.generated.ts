@@ -3718,21 +3718,26 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!toggleElement) {
       return;
     }
-    const state = hideUnselectedState || readHideUnselectedState(treeObjectState);
-    const reason = state.reason;
-    const unselectedCount = state.unselectedCount;
-    const isChecked = isObjectHidingUnselectedIn(treeObjectState);
-    const title = reason || (isChecked ? "Hiding " + pluralize(unselectedCount, "unticked field", "unticked fields") + " of " + treeObjectState.object.objectApiName + " — click to show them" : "Hide the " + pluralize(unselectedCount, "unticked field", "unticked fields") + " of " + treeObjectState.object.objectApiName);
-    toggleElement.textContent = isChecked ? "✓" : "";
-    toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
-    toggleElement.disabled = !!reason;
-    toggleElement.setAttribute("title", title);
-    treeObjectState.hideUnselectedLabelElement.setAttribute("title", title);
-    const checkElement = treeObjectState.hideUnselectedCheckElement;
+    drawHideUnselectedCheck(
+      { toggleElement, labelElement: treeObjectState.hideUnselectedLabelElement, checkElement: treeObjectState.hideUnselectedCheckElement },
+      treeObjectState.object.objectApiName,
+      hideUnselectedState || readHideUnselectedState(treeObjectState),
+      isObjectHidingUnselectedIn(treeObjectState)
+    );
+  }
+  function drawHideUnselectedCheck(checkElements, objectApiName, hideUnselectedState, isChecked) {
+    const reason = hideUnselectedState.reason;
+    const unselectedCount = hideUnselectedState.unselectedCount;
+    const title = reason || (isChecked ? "Hiding " + pluralize(unselectedCount, "unticked field", "unticked fields") + " of " + objectApiName + " — click to show them" : "Hide the " + pluralize(unselectedCount, "unticked field", "unticked fields") + " of " + objectApiName);
+    checkElements.toggleElement.textContent = isChecked ? "✓" : "";
+    checkElements.toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
+    checkElements.toggleElement.disabled = !!reason;
+    checkElements.toggleElement.setAttribute("title", title);
+    checkElements.labelElement.setAttribute("title", title);
     if (reason) {
-      checkElement.classList.add("disabled");
+      checkElements.checkElement.classList.add("disabled");
     } else {
-      checkElement.classList.remove("disabled");
+      checkElements.checkElement.classList.remove("disabled");
     }
   }
   function refreshHideUnselectedFields(treeObjectState) {
@@ -6186,7 +6191,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       const askedEdit = shownEditByButton.get(buttonElement) ?? null;
       const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
-      if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) {
+      const isAlreadyAsked = hasOwnKey(pendingExampleRowsByKey, exampleKey);
+      if (!isAlreadyAsked) {
         pendingExampleRowsByKey[exampleKey] = [];
       }
       pendingExampleRowsByKey[exampleKey].push(function(exampleText) {
@@ -6198,6 +6204,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         setShown(exampleElement, true);
       });
       setBusy(true);
+      if (isAlreadyAsked) {
+        return;
+      }
       const message = { command: "testFakerValue", treeKey: tree.treeKey, objectApiName: object.objectApiName, fieldApiName: field.fieldApiName };
       if (object.nickname) {
         message.nickname = object.nickname;
@@ -13301,7 +13310,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }),
       fixedValues: treeState.tree.fixedValues,
       recipeFilePath: updaterObjectState.object.recipeFilePath,
-      fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object, canSelectFields: true },
+      // THE HOST RUNS A DIE ONLY FOR A FIELD IT OFFERS: NONE OF AN OBJECT WITH INDISTINCT OCCURRENCES, AS ON THE TREECIPE TAB (#757 review)
+      fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object, canSelectFields: !updaterObjectState.object.hasIndistinctOccurrences },
+      readCardEditValue: function(fieldApiName) {
+        return findFixedValue(treeState.tree, objectApiName, fieldApiName, updaterObjectState.object.nickname) ?? void 0;
+      },
       readParents: function() {
         return readLoadedParents(updaterObjectState);
       },
@@ -13368,11 +13381,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const selectStandard = buildScopeCheckElement("updaterNewRecordsSelectStandard", "treeFieldSelectStandardLabel", RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, function() {
       chooseFieldScope(newRecordsState, "standard");
     });
-    const hideUnselected = buildScopeCheckElement("updaterNewRecordsHideUnselected", "treeHideUnselectedLabel", RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function() {
+    const hideUnselected = buildScopeCheckElement("treeHideUnselectedToggle updaterNewRecordsHideUnselected", "treeHideUnselectedLabel", RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function() {
       newRecordsState.isHidingUnselected = !newRecordsState.isHidingUnselected;
       drawNewRecordsFieldTable(newRecordsState);
     });
     hideUnselected.toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL + " (" + objectApiName + ")");
+    hideUnselected.checkElement.classList.add("treeHideUnselectedCheck");
     [selectAll.checkElement, selectStandard.checkElement, hideUnselected.checkElement].forEach(function(checkElement) {
       controlsRowElement.appendChild(checkElement);
     });
@@ -13425,6 +13439,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       selectStandardCheckedState: null,
       hideUnselectedCheckElement: hideUnselected.checkElement,
       hideUnselectedElement: hideUnselected.toggleElement,
+      hideUnselectedLabelElement: hideUnselected.labelElement,
       isHidingUnselected: false,
       markerFilterKinds: [],
       emptyNoteElement
@@ -13564,7 +13579,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function appendNewRecordsFieldTrailing(panelOptions, fieldState, rowElement) {
     const field = fieldState.field;
     let fakerValueButtonElement = null;
-    if (panelOptions.fakerValueTestObject && field.recipeValue && canTestFakerValue(panelOptions.fakerValueTestObject, fieldState)) {
+    const cardEditValue = panelOptions.readCardEditValue ? panelOptions.readCardEditValue(field.fieldApiName) : void 0;
+    if (panelOptions.fakerValueTestObject && field.recipeValue && canTestFakerValue(panelOptions.fakerValueTestObject, fieldState, cardEditValue)) {
       const fakerValueTestElements = buildFakerValueTestElements(panelOptions.fakerValueTestObject, fieldState);
       fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
       fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
@@ -13626,16 +13642,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (unselectedCount === 0) {
       newRecordsState.isHidingUnselected = false;
     }
-    const hideUnselectedTitle = unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE : (newRecordsState.isHidingUnselected ? "Hiding " : "Hide ") + pluralize(unselectedCount, "unticked field", "unticked fields") + " of " + objectApiName;
-    newRecordsState.hideUnselectedElement.textContent = newRecordsState.isHidingUnselected ? "✓" : "";
-    newRecordsState.hideUnselectedElement.setAttribute("aria-checked", newRecordsState.isHidingUnselected ? "true" : "false");
-    newRecordsState.hideUnselectedElement.disabled = unselectedCount === 0;
-    newRecordsState.hideUnselectedElement.setAttribute("title", hideUnselectedTitle);
-    if (unselectedCount === 0) {
-      newRecordsState.hideUnselectedCheckElement.classList.add("disabled");
-    } else {
-      newRecordsState.hideUnselectedCheckElement.classList.remove("disabled");
-    }
+    drawHideUnselectedCheck(
+      { toggleElement: newRecordsState.hideUnselectedElement, labelElement: newRecordsState.hideUnselectedLabelElement, checkElement: newRecordsState.hideUnselectedCheckElement },
+      objectApiName,
+      { reason: unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE : "", unselectedCount },
+      newRecordsState.isHidingUnselected
+    );
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
     let shownFieldCount = 0;

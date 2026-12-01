@@ -278,21 +278,27 @@ export function drawHideUnselectedToggle(treeObjectState: IFieldRowObjectState, 
     const toggleElement = treeObjectState.hideUnselectedToggleElement;
     if (!toggleElement) { return; }
 
-    const state = hideUnselectedState || readHideUnselectedState(treeObjectState);
-    const reason = state.reason;
-    const unselectedCount = state.unselectedCount;
-    const isChecked = isObjectHidingUnselectedIn(treeObjectState);
-    const title = reason || ( isChecked
-        ? 'Hiding ' + pluralize(unselectedCount, 'unticked field', 'unticked fields') + ' of ' + treeObjectState.object.objectApiName + ' — click to show them'
-        : 'Hide the ' + pluralize(unselectedCount, 'unticked field', 'unticked fields') + ' of ' + treeObjectState.object.objectApiName );
+    drawHideUnselectedCheck({ toggleElement: toggleElement, labelElement: treeObjectState.hideUnselectedLabelElement as HTMLElement, checkElement: treeObjectState.hideUnselectedCheckElement as HTMLElement },
+        treeObjectState.object.objectApiName, hideUnselectedState || readHideUnselectedState(treeObjectState), isObjectHidingUnselectedIn(treeObjectState));
 
-    toggleElement.textContent = isChecked ? '✓' : '';
-    toggleElement.setAttribute('aria-checked', isChecked ? 'true' : 'false');
-    toggleElement.disabled = !!reason;
-    toggleElement.setAttribute('title', title);
-    ( treeObjectState.hideUnselectedLabelElement as HTMLElement ).setAttribute('title', title);
-    const checkElement = treeObjectState.hideUnselectedCheckElement as HTMLElement;
-    if (reason) { checkElement.classList.add('disabled'); } else { checkElement.classList.remove('disabled'); }
+}
+
+// ONE "Hide unselected" BOX, DRAWN THE SAME ON THE TREECIPE TAB AND IN THE ADAPTER'S GENERATE NEW RECORDS (#748): OFF AND DISABLED WITH A REASON, OR COUNTING WHAT IT HIDES
+export function drawHideUnselectedCheck(checkElements: { toggleElement: HTMLButtonElement; labelElement: HTMLElement; checkElement: HTMLElement }, objectApiName: string,
+                                        hideUnselectedState: IHideUnselectedState, isChecked: boolean): void {
+
+    const reason = hideUnselectedState.reason;
+    const unselectedCount = hideUnselectedState.unselectedCount;
+    const title = reason || ( isChecked
+        ? 'Hiding ' + pluralize(unselectedCount, 'unticked field', 'unticked fields') + ' of ' + objectApiName + ' — click to show them'
+        : 'Hide the ' + pluralize(unselectedCount, 'unticked field', 'unticked fields') + ' of ' + objectApiName );
+
+    checkElements.toggleElement.textContent = isChecked ? '✓' : '';
+    checkElements.toggleElement.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+    checkElements.toggleElement.disabled = !!reason;
+    checkElements.toggleElement.setAttribute('title', title);
+    checkElements.labelElement.setAttribute('title', title);
+    if (reason) { checkElements.checkElement.classList.add('disabled'); } else { checkElements.checkElement.classList.remove('disabled'); }
 
 }
 

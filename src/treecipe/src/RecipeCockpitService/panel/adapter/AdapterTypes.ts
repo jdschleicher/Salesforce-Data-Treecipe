@@ -58,6 +58,9 @@ export interface IAdapterObject extends IAdapterObjectName {
     fields: IAdapterField[];
     recipeFilePath: string;
     lineNumber: number;
+    // THE TREECIPE MODEL'S OWN (#748): WHICH OCCURRENCE A FIELD'S SAMPLE DIE RUNS, AND WHETHER THE HOST OFFERS ITS FIELDS AT ALL
+    nickname?: string;
+    hasIndistinctOccurrences?: boolean;
 }
 
 // ONE OF THE TREECIPE TAB'S OBJECT STATES, AS THE ADAPTER READS IT
@@ -183,6 +186,7 @@ export interface IUpdaterNewRecordsState {
     selectStandardCheckedState: FieldScopeCheckedState;
     hideUnselectedCheckElement: HTMLElement;
     hideUnselectedElement: HTMLButtonElement;
+    hideUnselectedLabelElement: HTMLElement;
     isHidingUnselected: boolean;
     markerFilterKinds: FieldMarkerFilterKind[];
     markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;

@@ -22,7 +22,7 @@ import { buildRecordTable } from '../RecipeCockpitRecordTable';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount } from './AdapterTab';
 import { findFixedValue, isExpressionValue } from '../treecipe/fieldRows/FieldRowFixedValue';
-import { buildScopeCheckElement, drawFieldScopeCheck, isStandardFieldApiName } from '../treecipe/fieldRows/FieldScope';
+import { buildScopeCheckElement, drawFieldScopeCheck, drawHideUnselectedCheck, isStandardFieldApiName } from '../treecipe/fieldRows/FieldScope';
 import { buildFieldMarkerFilterChecks, describeNoFilteredFields, drawFieldMarkerFilterChecks, hasAnyFieldMarker, isFieldMarkerFilterMatch, readActiveMarkerFilterKinds } from '../treecipe/fieldRows/FieldMarkerFilters';
 import { buildFieldRowTrailing } from '../treecipe/fieldRows/FieldRowTrailing';
 import { buildFakerValueTestElements, canTestFakerValue } from '../treecipe/fieldRows/FieldRowFakerValueTest';
@@ -139,7 +139,9 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
         }),
         fixedValues: treeState.tree.fixedValues,
         recipeFilePath: updaterObjectState.object.recipeFilePath,
-        fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object as { objectApiName: string; nickname?: string }, canSelectFields: true },
+        // THE HOST RUNS A DIE ONLY FOR A FIELD IT OFFERS: NONE OF AN OBJECT WITH INDISTINCT OCCURRENCES, AS ON THE TREECIPE TAB (#757 review)
+        fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object, canSelectFields: !updaterObjectState.object.hasIndistinctOccurrences },
+        readCardEditValue: function (fieldApiName: string) { return findFixedValue(treeState.tree, objectApiName, fieldApiName, updaterObjectState.object.nickname) ?? undefined; },
         readParents: function () { return readLoadedParents(updaterObjectState); },
         readUnreadFieldApiNames: function () {
             const loadedRecords = updaterObjectState.loadedRecords;
@@ -167,6 +169,8 @@ export interface INewRecordsPanelOptions {
     // A TREE OBJECT'S OWN (#748): ITS RECIPE FILE FOR ↗ yml AND THE TREE OBJECT ITS DIE RUNS; AN ORG-ONLY CHILD HAS NEITHER, SO NO ROW OF IT DRAWS EITHER
     recipeFilePath?: string;
     fakerValueTestObject?: IFakerValueTestObject;
+    // THE CARD'S SAVED EDIT OF A FIELD ON THE TREECIPE TAB: A LITERAL ONE IS NOTHING THE DIE CAN RUN, SO ITS ROW DRAWS NONE
+    readCardEditValue?: (fieldApiName: string) => string | undefined;
 }
 
 /*
@@ -227,11 +231,12 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     const controlsRowElement = createElement('div', 'treeFieldSelectAllRow updaterNewRecordsControls');
     const selectAll = buildScopeCheckElement('treeFieldInclude updaterNewRecordsSelectAll', 'treeFieldSelectAllLabel', RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, function () { chooseFieldScope(newRecordsState, 'all'); });
     const selectStandard = buildScopeCheckElement('updaterNewRecordsSelectStandard', 'treeFieldSelectStandardLabel', RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, function () { chooseFieldScope(newRecordsState, 'standard'); });
-    const hideUnselected = buildScopeCheckElement('updaterNewRecordsHideUnselected', 'treeHideUnselectedLabel', RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function () {
+    const hideUnselected = buildScopeCheckElement('treeHideUnselectedToggle updaterNewRecordsHideUnselected', 'treeHideUnselectedLabel', RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function () {
         newRecordsState.isHidingUnselected = !newRecordsState.isHidingUnselected;
         drawNewRecordsFieldTable(newRecordsState);
     });
     hideUnselected.toggleElement.setAttribute('aria-label', RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL + ' (' + objectApiName + ')');
+    hideUnselected.checkElement.classList.add('treeHideUnselectedCheck');
     [selectAll.checkElement, selectStandard.checkElement, hideUnselected.checkElement].forEach(function (checkElement) { controlsRowElement.appendChild(checkElement); });
     const emptyNoteElement = createElement('div', 'treeMarkerFilterEmptyNote muted hidden');
 
@@ -282,6 +287,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         selectStandardCheckedState: null,
         hideUnselectedCheckElement: hideUnselected.checkElement,
         hideUnselectedElement: hideUnselected.toggleElement,
+        hideUnselectedLabelElement: hideUnselected.labelElement,
         isHidingUnselected: false,
         markerFilterKinds: [],
         emptyNoteElement: emptyNoteElement
@@ -415,7 +421,8 @@ function appendNewRecordsFieldTrailing(panelOptions: INewRecordsPanelOptions, fi
 
     const field = fieldState.field;
     let fakerValueButtonElement: HTMLButtonElement | null = null;
-    if (panelOptions.fakerValueTestObject && field.recipeValue && canTestFakerValue(panelOptions.fakerValueTestObject, fieldState)) {
+    const cardEditValue = panelOptions.readCardEditValue ? panelOptions.readCardEditValue(field.fieldApiName) : undefined;
+    if (panelOptions.fakerValueTestObject && field.recipeValue && canTestFakerValue(panelOptions.fakerValueTestObject, fieldState, cardEditValue)) {
         const fakerValueTestElements = buildFakerValueTestElements(panelOptions.fakerValueTestObject, fieldState);
         fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
         fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
@@ -486,13 +493,8 @@ function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): voi
     // WITH NOTHING UNTICKED IT HIDES NOTHING, SO IT TURNS ITSELF OFF AND WAITS, AS THE TREECIPE TAB'S DOES
     const unselectedCount = counts.all.untickable - counts.all.ticked;
     if (unselectedCount === 0) { newRecordsState.isHidingUnselected = false; }
-    const hideUnselectedTitle = unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE
-        : ( newRecordsState.isHidingUnselected ? 'Hiding ' : 'Hide ' ) + pluralize(unselectedCount, 'unticked field', 'unticked fields') + ' of ' + objectApiName;
-    newRecordsState.hideUnselectedElement.textContent = newRecordsState.isHidingUnselected ? '✓' : '';
-    newRecordsState.hideUnselectedElement.setAttribute('aria-checked', newRecordsState.isHidingUnselected ? 'true' : 'false');
-    newRecordsState.hideUnselectedElement.disabled = unselectedCount === 0;
-    newRecordsState.hideUnselectedElement.setAttribute('title', hideUnselectedTitle);
-    if (unselectedCount === 0) { newRecordsState.hideUnselectedCheckElement.classList.add('disabled'); } else { newRecordsState.hideUnselectedCheckElement.classList.remove('disabled'); }
+    drawHideUnselectedCheck({ toggleElement: newRecordsState.hideUnselectedElement, labelElement: newRecordsState.hideUnselectedLabelElement, checkElement: newRecordsState.hideUnselectedCheckElement },
+        objectApiName, { reason: unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE : '', unselectedCount: unselectedCount }, newRecordsState.isHidingUnselected);
 
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
