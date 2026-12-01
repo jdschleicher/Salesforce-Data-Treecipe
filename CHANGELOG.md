@@ -1,5 +1,24 @@
 # Change Log
 
+## [3.225.0] - Recipe Cockpit: fields a page layout makes required, with the layouts named (#746)
+
+Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a field a layout marks **Required** shows the outlined **R** too, and its title names the layouts.
+
+### Treecipe tab
+
+- **Required by a page layout:** a field whose item on any layout of its object says `<behavior>Required</behavior>` carries the outlined **R**, titled, for example, "Rating is required by layout: Account Layout, Partner Account Layout". Which layout a profile or record type uses is not worked out: one layout is enough.
+- A field already required by its own definition (solid **R**) or by Salesforce (outlined **R**) keeps its marker, and its title adds "also required by layout: …".
+- **Required** now counts and shows these fields as well.
+- Layouts are read from the `layouts` folders of the package directories `sfdx-project.json` names, only for the objects your cards show, each time the cockpit loads a run, so a layout you edit shows without running Generate Treecipe again. A project without layouts shows exactly what it did. A layout file that is too large, linked from elsewhere, outside the workspace or not a whole layout is skipped.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- `RecipeCockpitService/RecipeCockpitPageLayouts.ts` (new, no vscode): `readLayoutRequiredFields`, `findLayoutsDirectoryPaths`, `listLayoutFiles`, `readRequiredFieldApiNames` (a scan of whole `layoutItems` blocks, about 1 ms per 47 KB layout where xml2js took 25 ms), `readLayoutName`. Caps: 1 MB per file, 200 layouts per object, folder depth 6.
+- `REQUIRED_BY_SOURCES` gains `layout` (precedence field, standard, layout); `IRecipeCockpitFieldViewModel.requiredByLayoutNames`; `RecipeCockpitModelBuild.attachLayoutRequirements`.
+- `jest.config.js`: the ignore pattern `out/*` is now `<rootDir>/out/`. As a regex it skipped every test whose path holds "out", so a test file named `...Layouts.test.ts` never ran; no existing test was affected.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)
 
 Slice B of epic #744. The Treecipe tab now shows, on every field row, whether the field is required, named by a validation rule or a formula, and each object can filter to those fields.

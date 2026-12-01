@@ -82,6 +82,9 @@ export const RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = 'Example: ';
 */
 export const RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = ' is required by its field definition';
 export const RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = ' is required by Salesforce (standard field)';
+// A PAGE LAYOUT (#746): THE TITLE NAMES EVERY LAYOUT THAT REQUIRES THE FIELD, AND SO DOES A FIELD REQUIRED ANOTHER WAY TOO
+export const RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = ' is required by layout: ';
+export const RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = '; also required by layout: ';
 export const RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = ' is named by ';
 export const RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = ' is a formula field: Salesforce calculates it';
 

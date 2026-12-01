@@ -3,12 +3,14 @@
     - field     its own XML says so: <required>true</required>, or a MasterDetail field
     - standard  a standard field Salesforce requires on every record, which its source-format file
                 does not say (Account.Name has no <required> tag)
-    A field required both ways is required by "field". Slice #746 adds "layout".
+    - layout    a page layout of the object marks it Required (#746); the Recipe Cockpit reads the
+                layouts and keeps their names beside whichever source wins
+    A field required more than one way is required by "field", then "standard", then "layout".
 
     The standard list is keyed by "<Object>.<Field>", with no prototype and an own-key check, and
     each entry carries the reason it is listed. Imports nothing, so the panel bundle can read it.
 */
-export const REQUIRED_BY_SOURCES = ['field', 'standard'] as const;
+export const REQUIRED_BY_SOURCES = ['field', 'standard', 'layout'] as const;
 export type RequiredBy = typeof REQUIRED_BY_SOURCES[number];
 
 export class StandardRequiredFields {

@@ -25,6 +25,7 @@ import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { XMLFieldDetail } from '../XMLProcessingService/XMLFieldDetail';
 import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
+import { RecipeCockpitPageLayouts } from './RecipeCockpitPageLayouts';
 import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON } from './RecipeCockpitAdapterConstants';
 import {
     ICustomTreecipeDefinition,
@@ -302,6 +303,38 @@ export class RecipeCockpitModelBuild {
                 fieldApiName: wiring.fieldApiName,
                 candidateNicknames: wiring.candidateNicknames
             }));
+
+    }
+
+    /*
+        A field a page layout makes required (#746): the layouts of the objects the cards show are
+        read now, from the project, so recipes and the objects wrapper never change and a layout
+        edit shows on the next load. A field the model does not hold is ignored. requiredBy keeps
+        "field" or "standard" when either applies, and the layout names ride beside it.
+    */
+    static attachLayoutRequirements(objects: IRecipeCockpitObjectViewModel[], workspaceRoot: string) {
+
+        if ( objects.length === 0 ) {
+            return;
+        }
+
+        const requiredFieldsByObject = RecipeCockpitPageLayouts.readLayoutRequiredFields(workspaceRoot, [...new Set(objects.map(objectViewModel => objectViewModel.objectApiName))]);
+
+        objects.forEach(objectViewModel => {
+            const layoutNamesByFieldApiName = requiredFieldsByObject.get(objectViewModel.objectApiName);
+            if ( !layoutNamesByFieldApiName ) {
+                return;
+            }
+            objectViewModel.fields.forEach(fieldViewModel => {
+                if ( !Object.prototype.hasOwnProperty.call(layoutNamesByFieldApiName, fieldViewModel.fieldApiName) ) {
+                    return;
+                }
+                fieldViewModel.requiredByLayoutNames = [...layoutNamesByFieldApiName[fieldViewModel.fieldApiName]];
+                if ( !fieldViewModel.requiredBy ) {
+                    fieldViewModel.requiredBy = 'layout';
+                }
+            });
+        });
 
     }
 
@@ -593,6 +626,7 @@ export class RecipeCockpitModelBuild {
                                         && ( !selectedCustomTreeFolderName || !!objectViewModel.recipeFilePath ));
         this.applyGeneratedRecordTypes(recipeViewModel.objects, recipeSourceRead.recordTypeBlocks);
         this.attachValidationRuleSources(recipeViewModel.objects, workspaceRoot);
+        this.attachLayoutRequirements(recipeViewModel.objects, workspaceRoot);
 
         const recipeTreeBuild = this.buildRecipeTreeViewModels(
             normalizedObjectsWrapper,
