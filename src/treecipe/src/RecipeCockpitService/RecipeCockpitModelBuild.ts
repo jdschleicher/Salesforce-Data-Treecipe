@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ConfigurationService } from '../ConfigurationService/ConfigurationService';
 import { IFieldSize } from '../ObjectInfoWrapper/FieldInfo';
+import { StandardRequiredFields } from '../ObjectInfoWrapper/StandardRequiredFields';
 import { FakerJSRecipeFakerService } from '../RecipeFakerService.ts/FakerJSRecipeFakerService/FakerJSRecipeFakerService';
 import { SnowfakeryRecipeFakerService } from '../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { RecipeService } from '../RecipeService/RecipeService';
@@ -801,6 +802,11 @@ export class RecipeCockpitModelBuild {
                 // WORKSPACE TEXT: A STRING, AND NO LONGER THAN SALESFORCE ALLOWS A FORMULA
                 if ( typeof wrapperFieldRecord.formula === 'string' && wrapperFieldRecord.formula.length <= RECIPE_COCKPIT_READ_ONLY_FORMULA_MAXIMUM_LENGTH ) {
                     fieldViewModel.formula = wrapperFieldRecord.formula;
+                }
+
+                const requiredBy = StandardRequiredFields.resolveRequiredBy(wrapperFieldRecord.requiredBy, objectApiName, fieldApiName);
+                if ( requiredBy ) {
+                    fieldViewModel.requiredBy = requiredBy;
                 }
 
                 if ( RECIPE_COCKPIT_PICKLIST_FIELD_TYPES.includes(fieldType) ) {
@@ -1629,6 +1635,7 @@ export class RecipeCockpitModelBuild {
                     return;
                 }
 
+                const standardRequiredBy = StandardRequiredFields.resolveStandardRequiredBy(objectViewModel.objectApiName, fieldApiName);
                 recipeFileOnlyFields.push({
                     fieldApiName: fieldApiName,
                     fieldLabel: '',
@@ -1638,6 +1645,7 @@ export class RecipeCockpitModelBuild {
                     controllingField: '',
                     isOnlyInRecipeFile: true,
                     lineNumber: fieldEntry.lineNumber,
+                    ...( standardRequiredBy ? { requiredBy: standardRequiredBy } : {} ),
                     ...( fieldEntry.todos ? { todos: this.buildFieldTodoViewModels(fieldEntry.todos, fieldEntry.valueText) } : {} )
                 });
 

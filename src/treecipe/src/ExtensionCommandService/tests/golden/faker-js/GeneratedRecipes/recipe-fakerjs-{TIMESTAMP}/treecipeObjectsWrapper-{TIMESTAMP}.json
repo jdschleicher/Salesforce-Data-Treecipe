@@ -1329,7 +1329,8 @@
           "fieldLabel": "Order Id",
           "type": "Text",
           "recipeValue": "${{ faker.lorem.text(18).substring(0, 18) }}",
-          "length": 18
+          "length": 18,
+          "requiredBy": "field"
         },
         {
           "objectName": "Manufacturing_Event__e",
@@ -1337,7 +1338,8 @@
           "fieldLabel": "Status",
           "type": "Text",
           "recipeValue": "${{ faker.lorem.text(255).substring(0, 255) }}",
-          "length": 255
+          "length": 255,
+          "requiredBy": "field"
         }
       ]
     },
@@ -1374,7 +1376,8 @@
           "fieldLabel": "MD MegaMapMadness",
           "type": "MasterDetail",
           "referenceTo": "MegaMapMadness__c",
-          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED",
+          "requiredBy": "field"
         }
       ]
     },
@@ -1631,7 +1634,8 @@
           "fieldLabel": "Reseller Order",
           "type": "MasterDetail",
           "referenceTo": "Order__c",
-          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED",
+          "requiredBy": "field"
         },
         {
           "objectName": "Order_Item__c",
@@ -1705,7 +1709,8 @@
           "fieldLabel": "Account",
           "type": "Lookup",
           "referenceTo": "Account",
-          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED",
+          "requiredBy": "field"
         },
         {
           "objectName": "Order__c",
@@ -1738,7 +1743,8 @@
               "isActive": true
             }
           ],
-          "recipeValue": "${{ faker.helpers.arrayElement([`Draft`,`Submitted to Manufacturing`,`Approved by Manufacturing`,`In Production`]) }}"
+          "recipeValue": "${{ faker.helpers.arrayElement([`Draft`,`Submitted to Manufacturing`,`Approved by Manufacturing`,`In Production`]) }}",
+          "requiredBy": "field"
         },
         {
           "objectName": "Order__c",

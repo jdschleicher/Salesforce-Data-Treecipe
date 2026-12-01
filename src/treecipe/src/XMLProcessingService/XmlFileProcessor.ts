@@ -56,6 +56,10 @@ export class XmlFileProcessor {
         xmlFieldDetail.formula = typeof formulaElement[0] === 'string' ? formulaElement[0] : '';
       }
 
+      if ( this.isRequiredByFieldXml(typeValue, fieldXML.CustomField.required) ) {
+        xmlFieldDetail.isRequiredByFieldXml = true;
+      }
+
       // Parse precision, scale, and length properties (only if they exist in XML)
       const precision = fieldXML?.CustomField?.precision?.[0];
       if (precision !== undefined && precision !== null) {
@@ -150,6 +154,25 @@ export class XmlFileProcessor {
       
     }
     
+
+  }
+
+  /*
+    Salesforce always requires a MasterDetail field, whatever its file says. Any other field is
+    required only by exactly one <required> holding "true" in any case, as the permission set
+    generator reads it: an empty, "yes" or repeated tag is a file Salesforce would not have
+    written, so it is read as not required rather than guessed at.
+  */
+  static isRequiredByFieldXml(fieldType: string, requiredElement: unknown): boolean {
+
+    if ( fieldType === 'MasterDetail' ) {
+      return true;
+    }
+
+    return Array.isArray(requiredElement)
+            && requiredElement.length === 1
+            && typeof requiredElement[0] === 'string'
+            && requiredElement[0].trim().toLowerCase() === 'true';
 
   }
 
