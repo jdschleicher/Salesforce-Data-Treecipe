@@ -8878,28 +8878,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var PINNED_BARS_MAX_PANEL_SHARE = 0.5;
   var PINNED_BARS_MEASURING_CLASS = "pinnedMeasuring";
   var PINNED_BARS_SCROLL_GAP_PIXELS = 8;
-  var PINNED_BARS_SCROLL_PADDING_PROPERTY = "--sdt-pinned-org-section-scroll-padding";
   var readBarElement = null;
   var isDrawScheduled = false;
   var isRemeasureDue = false;
   var drawnBarElements = [];
   var barResizeObserver = null;
   var observedBarElements = [];
-  var writtenPropertyValues = /* @__PURE__ */ Object.create(null);
+  var writtenStylesByElement = /* @__PURE__ */ new Map();
   var stickyTopsByBarName = /* @__PURE__ */ Object.create(null);
+  var drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
   var restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
-  function buildPinnedBarTopProperty(barName) {
-    return "--sdt-pinned-" + barName + "-top";
-  }
-  function buildPinnedBarSlackProperty(barName) {
-    return "--sdt-pinned-" + barName + "-slack";
-  }
   function startPinnedBars(readElement) {
     readBarElement = readElement;
     window.addEventListener("scroll", schedulePinnedBarsDraw);
-    if (typeof window.ResizeObserver !== "function") {
-      window.addEventListener("resize", schedulePinnedBarsRemeasure);
-    }
+    window.addEventListener("resize", typeof window.ResizeObserver === "function" ? schedulePinnedBarsDraw : schedulePinnedBarsRemeasure);
   }
   function schedulePinnedBarsDraw() {
     if (typeof window.requestAnimationFrame !== "function") {
@@ -8932,26 +8924,22 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     PINNED_BAR_NAMES.forEach(function(barName) {
       const barElement = readBarElement(barName);
       if (!barElement || !isRendered(barElement)) {
-        if (barName !== PINNED_BAR_AT_PANEL_TOP) {
-          writeProperty(buildPinnedBarTopProperty(barName), null);
-        }
-        writeProperty(buildPinnedBarSlackProperty(barName), null);
         return;
-      }
-      if (barName !== PINNED_BAR_AT_PANEL_TOP) {
-        writeProperty(buildPinnedBarTopProperty(barName), stickyTop + "px");
       }
       stickyTopsByBarName[barName] = stickyTop;
       isStackFull = isStackFull || barName !== PINNED_BAR_AT_PANEL_TOP && stickyTop + readHeight(barElement) > window.innerHeight * PINNED_BARS_MAX_PANEL_SHARE;
       if (isStackFull) {
         barElement.classList.add(PINNED_BAR_RELEASED_CLASS);
         barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-        writeProperty(buildPinnedBarTopProperty(barName), null);
-        writeProperty(buildPinnedBarSlackProperty(barName), null);
+        writeStyle(barElement, "top", null);
+        writeStyle(barElement, "margin-bottom", null);
         releasedBarElements.push(barElement);
         return;
       }
       barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+      if (barName !== PINNED_BAR_AT_PANEL_TOP) {
+        writeStyle(barElement, "top", stickyTop + "px");
+      }
       const isDrawnCompact = barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
       const isCompact = isDrawnCompact || remeasuredBarElements.indexOf(barElement) !== -1;
       const distancePastRest = stickyTop - readRestingTop(barElement, stickyTop, isDrawnCompact);
@@ -8960,18 +8948,21 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         const fullHeight = readHeight(barElement);
         document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
         barElement.classList.add(PINNED_BAR_COMPACT_CLASS);
-        writeProperty(buildPinnedBarSlackProperty(barName), Math.max(0, fullHeight - readHeight(barElement)) + "px");
+        writeSlack(barElement, fullHeight - readHeight(barElement));
       }
       if (!shouldBeCompact && isCompact) {
         barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-        writeProperty(buildPinnedBarSlackProperty(barName), null);
+        writeStyle(barElement, "margin-bottom", null);
       }
+      const barHeight = readHeight(barElement);
+      drawnHeightsByBarElement.set(barElement, barHeight);
       barElements.push(barElement);
-      stickyTop += readHeight(barElement);
+      stickyTop += barHeight;
     });
     drawnBarElements.forEach(function(barElement) {
       if (barElements.indexOf(barElement) === -1) {
         barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeStyle(barElement, "margin-bottom", null);
       }
       if (barElements.indexOf(barElement) === -1 && releasedBarElements.indexOf(barElement) === -1) {
         barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
@@ -8979,7 +8970,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     drawnBarElements = barElements.concat(releasedBarElements);
     document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
-    writeProperty(PINNED_BARS_SCROLL_PADDING_PROPERTY, barElements.length > 0 ? stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
+    writeStyle(document.documentElement, "scroll-padding-top", barElements.length > 0 ? stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
     observeBarSizes(barElements);
   }
   function scrollPinnedBarToRest(barName) {
@@ -8998,14 +8989,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     isRemeasureDue = false;
     restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
+    drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
     drawnBarElements = [];
     if (barResizeObserver) {
       barResizeObserver.disconnect();
     }
     observedBarElements = [];
-    Object.keys(writtenPropertyValues).forEach(function(propertyName) {
-      writeProperty(propertyName, null);
+    Array.from(writtenStylesByElement.keys()).forEach(function(styledElement) {
+      Object.keys(writtenStylesByElement.get(styledElement) || {}).forEach(function(propertyName) {
+        writeStyle(styledElement, propertyName, null);
+      });
     });
+    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
   }
   function clearCompactBars() {
     const compactBarElements = drawnBarElements.filter(function(barElement) {
@@ -9016,9 +9011,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     compactBarElements.forEach(function(barElement) {
       barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-    });
-    PINNED_BAR_NAMES.forEach(function(barName) {
-      writeProperty(buildPinnedBarSlackProperty(barName), null);
+      writeStyle(barElement, "margin-bottom", null);
     });
     return compactBarElements;
   }
@@ -9042,19 +9035,48 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return siblingElement.getBoundingClientRect().bottom;
       }
     }
-    return barElement.parentElement ? barElement.parentElement.getBoundingClientRect().top : 0;
+    for (let holderElement = barElement.parentElement; holderElement; holderElement = holderElement.parentElement) {
+      if (isRendered(holderElement)) {
+        return holderElement.getBoundingClientRect().top;
+      }
+    }
+    return 0;
   }
-  function writeProperty(propertyName, propertyValue) {
-    if ((writtenPropertyValues[propertyName] || null) === propertyValue) {
+  function writeSlack(barElement, slackPixels) {
+    if (!(slackPixels > 0)) {
+      writeStyle(barElement, "margin-bottom", null);
+      return;
+    }
+    writeStyle(barElement, "margin-bottom", slackPixels + readFollowingTopMargin(barElement) + "px");
+  }
+  function readFollowingTopMargin(barElement) {
+    if (typeof window.getComputedStyle !== "function") {
+      return 0;
+    }
+    for (let siblingElement = barElement.nextElementSibling; siblingElement; siblingElement = siblingElement.nextElementSibling) {
+      if (isRendered(siblingElement)) {
+        return parseFloat(window.getComputedStyle(siblingElement).marginTop) || 0;
+      }
+    }
+    return 0;
+  }
+  function writeStyle(styledElement, propertyName, propertyValue) {
+    const writtenStyles = writtenStylesByElement.get(styledElement) || /* @__PURE__ */ Object.create(null);
+    if ((writtenStyles[propertyName] || null) === propertyValue) {
       return;
     }
     if (propertyValue === null) {
-      delete writtenPropertyValues[propertyName];
-      document.documentElement.style.removeProperty(propertyName);
-      return;
+      delete writtenStyles[propertyName];
+      styledElement.style.removeProperty(propertyName);
+    } else {
+      writtenStyles[propertyName] = propertyValue;
+      styledElement.style.setProperty(propertyName, propertyValue);
     }
-    writtenPropertyValues[propertyName] = propertyValue;
-    document.documentElement.style.setProperty(propertyName, propertyValue);
+    if (Object.keys(writtenStyles).length > 0) {
+      writtenStylesByElement.set(styledElement, writtenStyles);
+    } else {
+      writtenStylesByElement.delete(styledElement);
+    }
   }
   function observeBarSizes(barElements) {
     if (typeof window.ResizeObserver !== "function") {
@@ -9065,9 +9087,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return;
       }
       observedBarElements.push(barElement);
-      barResizeObserver = barResizeObserver || new window.ResizeObserver(schedulePinnedBarsRemeasure);
+      barResizeObserver = barResizeObserver || new window.ResizeObserver(hearBarResizes);
       barResizeObserver.observe(barElement);
     });
+  }
+  function hearBarResizes(resizeEntries) {
+    const isEveryHeightAsDrawn = Array.isArray(resizeEntries) && resizeEntries.every(function(resizeEntry) {
+      const drawnHeight = drawnHeightsByBarElement.get(resizeEntry.target);
+      return drawnHeight !== void 0 && Math.abs(resizeEntry.target.getBoundingClientRect().height - drawnHeight) < 0.5;
+    });
+    if (!isEveryHeightAsDrawn) {
+      schedulePinnedBarsRemeasure();
+    }
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitCustomTreecipeConstants.ts
@@ -10445,6 +10476,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       isBodyBuilt: false,
       isExpanded: false,
       element: treeElement,
+      headerElement: treeHeaderElement,
       bodyElement: createElement("div", "treeBody hidden"),
       searchQueries: { treecipe: "", datasets: "", troubleshooting: "", query: "", updater: "" },
       // WHAT THE READER TYPED IN EACH BOX, AS TYPED -- searchQueries IS ITS TRIMMED, LOWERCASED FORM
@@ -11782,7 +11814,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!shownTreeState) {
       return null;
     }
-    return barName === "header" ? shownTreeState.element.firstElementChild : shownTreeState.tabsElement || null;
+    return barName === "header" ? shownTreeState.headerElement : shownTreeState.tabsElement || null;
   }
   function buildStaticCockpitSection(sectionId, title) {
     const sectionElement = createElement("section", "cockpitSection");

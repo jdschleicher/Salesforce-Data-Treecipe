@@ -16,9 +16,9 @@ Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the
 
 ### For contributors
 
-- `panel/shell/PinnedBars.ts` measures the bars and writes their offsets, slack and the scroll padding as custom properties on `<html>`; the shell writes `0px` for each into `:root`. This is the panel's one script-side style write, and the test that forbids inline style names it as the only one.
+- `panel/shell/PinnedBars.ts` measures the bars and writes each one's `top` and, while it is compact, its slack as `margin-bottom`, on the bar itself; `<html>` gets only `scroll-padding-top`. This is the panel's one script-side style write, and the test that forbids inline style names it as the only one. Written as custom properties on `<html>` they restyled the whole document: 290 ms a change on a 25,882-node card, 7 ms on the bars.
 - `.treeCard` is `overflow: clip` (was `hidden`) and `.treecipesControls` is `display: contents`, both so their bars can stick; `html.pinnedMeasuring` turns scroll anchoring off while a bar is measured. `RecipeCockpitService/DESIGN.md` has the reasons.
-- `RecipeCockpitPanelHarness.ts` hears every window listener of a type, not only the last one added.
+- `RecipeCockpitPanelHarness.ts` hears every window listener of a type, not only the last one added, and `hasWindowListener` is `countWindowListeners`: the pinned bars always listen for `resize`, since a shorter panel changes which bars fit.
 - No host change: no message, action or allow-list is new. Generate Treecipe output is unchanged; the golden files do not change.
 
 ## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)

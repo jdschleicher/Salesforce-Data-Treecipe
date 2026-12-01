@@ -172,7 +172,7 @@ export function readPinnedBarElement(barName: PinnedBarName): HTMLElement | null
     const shownTreeState = treeStates.find(function (treeState) { return !treeState.element.classList.contains('hidden'); });
     if (!shownTreeState) { return null; }
 
-    return barName === 'header' ? shownTreeState.element.firstElementChild as HTMLElement | null : shownTreeState.tabsElement || null;
+    return barName === 'header' ? shownTreeState.headerElement : shownTreeState.tabsElement || null;
 
 }
 

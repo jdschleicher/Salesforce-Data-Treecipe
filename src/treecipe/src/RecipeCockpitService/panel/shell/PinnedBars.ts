@@ -13,6 +13,9 @@
     panel, where the bars wrap, they would otherwise leave the reader almost nothing to read. The
     org section is always held, as it has been since #364.
 
+    Every measurement is written on the bar it belongs to, never as a custom property on <html>:
+    that restyles the whole document, a third of a second on a card with 1,600 field rows open.
+
     Imports nothing: the panel says where each bar is, and a test hands in elements of its own.
 */
 
@@ -39,10 +42,8 @@ export const PINNED_BARS_MAX_PANEL_SHARE = 0.5;
 */
 export const PINNED_BARS_MEASURING_CLASS = 'pinnedMeasuring';
 
-// THE ROW A JUMP SCROLLS TO STOPS THIS FAR BELOW THE LAST BAR
+// THE ROW A JUMP SCROLLS TO STOPS THIS FAR BELOW THE LAST BAR; UNTIL THE BARS ARE MEASURED THE KIT'S FIXED PADDING STANDS (#364)
 export const PINNED_BARS_SCROLL_GAP_PIXELS = 8;
-// THE KIT'S SCROLL PADDING (#364), A FIXED GUESS IN :root UNTIL THE BARS ARE MEASURED
-export const PINNED_BARS_SCROLL_PADDING_PROPERTY = '--sdt-pinned-org-section-scroll-padding';
 
 export type ReadPinnedBarElement = (barName: PinnedBarName) => HTMLElement | null;
 
@@ -53,22 +54,21 @@ let isRemeasureDue = false;
 let drawnBarElements: HTMLElement[] = [];
 let barResizeObserver: ResizeObserver | null = null;
 let observedBarElements: HTMLElement[] = [];
-// WHAT IS WRITTEN ON <html> NOW, SO A SCROLL THAT CHANGES NOTHING WRITES NOTHING
-const writtenPropertyValues: Record<string, string> = Object.create(null);
+// WHAT IS WRITTEN ON EACH ELEMENT NOW, SO A SCROLL THAT CHANGES NOTHING WRITES NOTHING
+const writtenStylesByElement: Map<HTMLElement, Record<string, string>> = new Map();
 const stickyTopsByBarName: Record<string, number> = Object.create(null);
+// EACH BAR'S HEIGHT AS THE LAST DRAW LEFT IT, SO THE OBSERVER CAN TELL A SIZE THIS MODULE SET FROM ONE THAT ARRIVED
+let drawnHeightsByBarElement: WeakMap<Element, number> = new WeakMap();
 // HOW FAR UNDER WHAT IS DRAWN BEFORE IT EACH BAR RESTS -- THE MARGIN BETWEEN THEM -- READ WHILE THE BAR IS RESTING
 let restingGapsByBarElement: WeakMap<HTMLElement, number> = new WeakMap();
-
-export function buildPinnedBarTopProperty(barName: PinnedBarName): string { return '--sdt-pinned-' + barName + '-top'; }
-export function buildPinnedBarSlackProperty(barName: PinnedBarName): string { return '--sdt-pinned-' + barName + '-slack'; }
 
 export function startPinnedBars(readElement: ReadPinnedBarElement): void {
 
     readBarElement = readElement;
 
     window.addEventListener('scroll', schedulePinnedBarsDraw);
-    // AN OBSERVER, WHERE THERE IS ONE, ALREADY HEARS A NEW WIDTH AS A BAR'S NEW SIZE
-    if (typeof window.ResizeObserver !== 'function') { window.addEventListener('resize', schedulePinnedBarsRemeasure); }
+    // A NEW HEIGHT CHANGES WHICH BARS FIT; A NEW WIDTH CAN WRAP ONE, WHICH AN OBSERVER, WHERE THERE IS ONE, HEARS AS THE BAR'S NEW SIZE
+    window.addEventListener('resize', typeof window.ResizeObserver === 'function' ? schedulePinnedBarsDraw : schedulePinnedBarsRemeasure);
 
 }
 
@@ -115,13 +115,8 @@ export function drawPinnedBars(): void {
         const barElement = ( readBarElement as ReadPinnedBarElement )(barName);
 
         // A BAR NOT ON SCREEN -- NO ORG TO PICK, A CARD NEVER OPENED -- HOLDS NO PLACE IN THE STACK
-        if (!barElement || !isRendered(barElement)) {
-            if (barName !== PINNED_BAR_AT_PANEL_TOP) { writeProperty(buildPinnedBarTopProperty(barName), null); }
-            writeProperty(buildPinnedBarSlackProperty(barName), null);
-            return;
-        }
+        if (!barElement || !isRendered(barElement)) { return; }
 
-        if (barName !== PINNED_BAR_AT_PANEL_TOP) { writeProperty(buildPinnedBarTopProperty(barName), stickyTop + 'px'); }
         stickyTopsByBarName[barName] = stickyTop;
 
         isStackFull = isStackFull || (barName !== PINNED_BAR_AT_PANEL_TOP && stickyTop + readHeight(barElement) > window.innerHeight * PINNED_BARS_MAX_PANEL_SHARE);
@@ -129,13 +124,14 @@ export function drawPinnedBars(): void {
         if (isStackFull) {
             barElement.classList.add(PINNED_BAR_RELEASED_CLASS);
             barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-            writeProperty(buildPinnedBarTopProperty(barName), null);
-            writeProperty(buildPinnedBarSlackProperty(barName), null);
+            writeStyle(barElement, 'top', null);
+            writeStyle(barElement, 'margin-bottom', null);
             releasedBarElements.push(barElement);
             return;
         }
 
         barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+        if (barName !== PINNED_BAR_AT_PANEL_TOP) { writeStyle(barElement, 'top', stickyTop + 'px'); }
 
         const isDrawnCompact = barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
         const isCompact = isDrawnCompact || remeasuredBarElements.indexOf(barElement) !== -1;
@@ -146,28 +142,33 @@ export function drawPinnedBars(): void {
             const fullHeight = readHeight(barElement);
             document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
             barElement.classList.add(PINNED_BAR_COMPACT_CLASS);
-            writeProperty(buildPinnedBarSlackProperty(barName), Math.max(0, fullHeight - readHeight(barElement)) + 'px');
+            writeSlack(barElement, fullHeight - readHeight(barElement));
         }
 
         if (!shouldBeCompact && isCompact) {
             barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-            writeProperty(buildPinnedBarSlackProperty(barName), null);
+            writeStyle(barElement, 'margin-bottom', null);
         }
 
+        const barHeight = readHeight(barElement);
+        drawnHeightsByBarElement.set(barElement, barHeight);
         barElements.push(barElement);
-        stickyTop += readHeight(barElement);
+        stickyTop += barHeight;
 
     });
 
     // A BAR NO LONGER SHOWN -- ANOTHER TREECIPE WAS CHOSEN -- IS FULL SIZE AND FREE TO BE HELD WHEN IT IS SHOWN AGAIN
     drawnBarElements.forEach(function (barElement) {
-        if (barElements.indexOf(barElement) === -1) { barElement.classList.remove(PINNED_BAR_COMPACT_CLASS); }
+        if (barElements.indexOf(barElement) === -1) {
+            barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+            writeStyle(barElement, 'margin-bottom', null);
+        }
         if (barElements.indexOf(barElement) === -1 && releasedBarElements.indexOf(barElement) === -1) { barElement.classList.remove(PINNED_BAR_RELEASED_CLASS); }
     });
     drawnBarElements = barElements.concat(releasedBarElements);
     document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
 
-    writeProperty(PINNED_BARS_SCROLL_PADDING_PROPERTY, barElements.length > 0 ? (stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
+    writeStyle(document.documentElement, 'scroll-padding-top', barElements.length > 0 ? (stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
     observeBarSizes(barElements);
 
 }
@@ -196,11 +197,16 @@ export function resetPinnedBars(): void {
     drawnBarElements.forEach(function (barElement) { barElement.classList.remove(PINNED_BAR_RELEASED_CLASS); });
     isRemeasureDue = false;
     restingGapsByBarElement = new WeakMap();
+    drawnHeightsByBarElement = new WeakMap();
     drawnBarElements = [];
     if (barResizeObserver) { barResizeObserver.disconnect(); }
     observedBarElements = [];
 
-    Object.keys(writtenPropertyValues).forEach(function (propertyName) { writeProperty(propertyName, null); });
+    Array.from(writtenStylesByElement.keys()).forEach(function (styledElement) {
+        Object.keys(writtenStylesByElement.get(styledElement) || {}).forEach(function (propertyName) { writeStyle(styledElement, propertyName, null); });
+    });
+    // NO DRAW FOLLOWS A RESET TO TAKE THE MARK OFF
+    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
 
 }
 
@@ -210,8 +216,10 @@ function clearCompactBars(): HTMLElement[] {
     const compactBarElements = drawnBarElements.filter(function (barElement) { return barElement.classList.contains(PINNED_BAR_COMPACT_CLASS); });
 
     if (compactBarElements.length > 0) { document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS); }
-    compactBarElements.forEach(function (barElement) { barElement.classList.remove(PINNED_BAR_COMPACT_CLASS); });
-    PINNED_BAR_NAMES.forEach(function (barName) { writeProperty(buildPinnedBarSlackProperty(barName), null); });
+    compactBarElements.forEach(function (barElement) {
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeStyle(barElement, 'margin-bottom', null);
+    });
 
     return compactBarElements;
 
@@ -253,23 +261,59 @@ function readRestingReferenceEdge(barElement: HTMLElement): number {
         if (isRendered(siblingElement)) { return siblingElement.getBoundingClientRect().bottom; }
     }
 
-    return barElement.parentElement ? barElement.parentElement.getBoundingClientRect().top : 0;
+    // THE FIRST HOLDER WITH A BOX: ONE THAT IS display: contents HAS NONE, AND ITS RECTANGLE WOULD READ AS THE TOP OF THE PAGE
+    for (let holderElement = barElement.parentElement; holderElement; holderElement = holderElement.parentElement) {
+        if (isRendered(holderElement)) { return holderElement.getBoundingClientRect().top; }
+    }
+
+    return 0;
+
+}
+
+/*
+    The height a compact bar gave up, as space under it. A bar's bottom margin collapses with the
+    top margin of what follows it (the org section's, with the Treecipes section's), so that
+    margin is added: the larger of the two is what is drawn, and it must be the sum.
+*/
+function writeSlack(barElement: HTMLElement, slackPixels: number): void {
+
+    if (!( slackPixels > 0 )) {
+        writeStyle(barElement, 'margin-bottom', null);
+        return;
+    }
+
+    writeStyle(barElement, 'margin-bottom', (slackPixels + readFollowingTopMargin(barElement)) + 'px');
+
+}
+
+function readFollowingTopMargin(barElement: HTMLElement): number {
+
+    if (typeof window.getComputedStyle !== 'function') { return 0; }
+
+    for (let siblingElement = barElement.nextElementSibling; siblingElement; siblingElement = siblingElement.nextElementSibling) {
+        if (isRendered(siblingElement)) { return parseFloat(window.getComputedStyle(siblingElement).marginTop) || 0; }
+    }
+
+    return 0;
 
 }
 
 // THE PANEL'S ONLY STYLE WRITTEN BY SCRIPT: A HEIGHT IS KNOWN ONLY ONCE THE BAR IS LAID OUT, WRAPPED OR NOT
-function writeProperty(propertyName: string, propertyValue: string | null): void {
+function writeStyle(styledElement: HTMLElement, propertyName: string, propertyValue: string | null): void {
 
-    if (( writtenPropertyValues[propertyName] || null ) === propertyValue) { return; }
+    const writtenStyles = writtenStylesByElement.get(styledElement) || Object.create(null) as Record<string, string>;
+
+    if (( writtenStyles[propertyName] || null ) === propertyValue) { return; }
 
     if (propertyValue === null) {
-        delete writtenPropertyValues[propertyName];
-        document.documentElement.style.removeProperty(propertyName);
-        return;
+        delete writtenStyles[propertyName];
+        styledElement.style.removeProperty(propertyName);
+    } else {
+        writtenStyles[propertyName] = propertyValue;
+        styledElement.style.setProperty(propertyName, propertyValue);
     }
 
-    writtenPropertyValues[propertyName] = propertyValue;
-    document.documentElement.style.setProperty(propertyName, propertyValue);
+    if (Object.keys(writtenStyles).length > 0) { writtenStylesByElement.set(styledElement, writtenStyles); } else { writtenStylesByElement.delete(styledElement); }
 
 }
 
@@ -281,8 +325,20 @@ function observeBarSizes(barElements: HTMLElement[]): void {
     barElements.forEach(function (barElement) {
         if (observedBarElements.indexOf(barElement) !== -1) { return; }
         observedBarElements.push(barElement);
-        barResizeObserver = barResizeObserver || new window.ResizeObserver(schedulePinnedBarsRemeasure);
+        barResizeObserver = barResizeObserver || new window.ResizeObserver(hearBarResizes);
         barResizeObserver.observe(barElement);
     });
+
+}
+
+// THE OBSERVER ALSO HEARS THE SIZE A DRAW JUST GAVE A BAR; ONLY A SIZE THAT ARRIVED FROM ELSEWHERE IS MEASURED AGAIN
+function hearBarResizes(resizeEntries?: ResizeObserverEntry[]): void {
+
+    const isEveryHeightAsDrawn = Array.isArray(resizeEntries) && resizeEntries.every(function (resizeEntry) {
+        const drawnHeight = drawnHeightsByBarElement.get(resizeEntry.target);
+        return drawnHeight !== undefined && Math.abs(resizeEntry.target.getBoundingClientRect().height - drawnHeight) < 0.5;
+    });
+
+    if (!isEveryHeightAsDrawn) { schedulePinnedBarsRemeasure(); }
 
 }

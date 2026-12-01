@@ -332,7 +332,7 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         raiseWindowError: (errorEvent: any) => raiseWindowEvent('error', errorEvent),
         // THERE IS NO LAYOUT: A TEST SETS scrollWidth/clientWidth ON AN ELEMENT, THEN RESIZES SO THE PANEL MEASURES AGAIN (#464)
         resizeWindow: () => raiseWindowEvent('resize', { type: 'resize' }),
-        hasWindowListener: (eventType: string) => !!windowListenersByType[eventType],
+        countWindowListeners: (eventType: string) => (windowListenersByType[eventType] || []).length,
         resizeObservers,
         // WHAT A BROWSER DOES WHEN AN OBSERVED ELEMENT IS LAID OUT OR CHANGES SIZE
         deliverResizeObservations: () => resizeObservers.forEach(observer => {

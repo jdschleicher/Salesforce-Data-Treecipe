@@ -1,7 +1,6 @@
 import * as matchers from 'jest-extended';
 expect.extend(matchers);
 
-import { RECIPE_COCKPIT_CUSTOM_PROPERTIES } from '../RecipeCockpitShell';
 
 /*
     #753: the Target Org Manager, the Treecipe dropdown, the shown card's header and its tab strip
@@ -19,8 +18,6 @@ interface PinnedBars {
     PINNED_BAR_COMPACT_ENTER_PIXELS: number;
     PINNED_BAR_COMPACT_EXIT_PIXELS: number;
     PINNED_BARS_SCROLL_GAP_PIXELS: number;
-    buildPinnedBarTopProperty(barName: BarName): string;
-    buildPinnedBarSlackProperty(barName: BarName): string;
     startPinnedBars(readBarElement: (barName: BarName) => FakeElement | null): void;
     drawPinnedBars(): void;
     scrollPinnedBarToRest(barName: BarName): void;
@@ -33,13 +30,16 @@ interface IFakeBar {
     compactHeight: number;
     isRendered: boolean;
     classNames: Set<string>;
+    // THE INLINE STYLE THE MODULE WROTE ON THIS BAR: ITS top AND, WHILE COMPACT, ITS SLACK AS margin-bottom
+    styles: Record<string, string>;
     element: FakeElement;
 }
 
 interface IFakePage {
     pinnedBars: PinnedBars;
     bars: Partial<Record<BarName, IFakeBar>>;
-    writtenProperties: Record<string, string>;
+    // THE INLINE STYLE WRITTEN ON <html>: ONLY scroll-padding-top
+    documentStyles: Record<string, string>;
     windowListeners: Record<string, () => void>;
     frameCallbacks: Array<() => void>;
     observedElements: unknown[];
@@ -47,7 +47,7 @@ interface IFakePage {
     documentClassHistory: string[];
     fakeWindow: Record<string, unknown>;
     // WHAT THE BROWSER CALLS WHEN AN OBSERVED BAR CHANGES SIZE
-    raiseBarResize: () => void;
+    raiseBarResize: (resizedBars?: IFakeBar[]) => void;
     scrollTo: (scrollY: number) => void;
     readScrollY: () => number;
 }
@@ -57,13 +57,13 @@ const COMPACT = 'pinnedCompact';
 function buildFakePage(options: { hasAnimationFrame?: boolean; hasResizeObserver?: boolean } = {}): IFakePage {
 
     let scrollY = 0;
-    const writtenProperties: Record<string, string> = {};
+    const documentStyles: Record<string, string> = {};
     const windowListeners: Record<string, () => void> = {};
     const frameCallbacks: Array<() => void> = [];
     const observedElements: unknown[] = [];
     const documentClassNames = new Set<string>();
     const documentClassHistory: string[] = [];
-    let resizeObserverCallback: () => void = () => undefined;
+    let resizeObserverCallback: (resizeEntries?: unknown[]) => void = () => undefined;
 
     const fakeWindow: Record<string, unknown> = {
         get scrollY() { return scrollY; },
@@ -76,7 +76,7 @@ function buildFakePage(options: { hasAnimationFrame?: boolean; hasResizeObserver
     }
 
     if (options.hasResizeObserver) {
-        fakeWindow.ResizeObserver = function (observerCallback: () => void) {
+        fakeWindow.ResizeObserver = function (observerCallback: (resizeEntries?: unknown[]) => void) {
             resizeObserverCallback = observerCallback;
             return { observe: (element: unknown) => { observedElements.push(element); }, disconnect: () => { observedElements.length = 0; } };
         };
@@ -89,8 +89,8 @@ function buildFakePage(options: { hasAnimationFrame?: boolean; hasResizeObserver
                 remove: (className: string) => { documentClassNames.delete(className); }
             },
             style: {
-                setProperty: (propertyName: string, propertyValue: string) => { writtenProperties[propertyName] = propertyValue; },
-                removeProperty: (propertyName: string) => { delete writtenProperties[propertyName]; }
+                setProperty: (propertyName: string, propertyValue: string) => { documentStyles[propertyName] = propertyValue; },
+                removeProperty: (propertyName: string) => { delete documentStyles[propertyName]; }
             }
         }
     };
@@ -103,14 +103,14 @@ function buildFakePage(options: { hasAnimationFrame?: boolean; hasResizeObserver
     const page: IFakePage = {
         pinnedBars: pinnedBars as PinnedBars,
         bars: {},
-        writtenProperties,
+        documentStyles,
         windowListeners,
         frameCallbacks,
         observedElements,
         documentClassNames,
         documentClassHistory,
         fakeWindow,
-        raiseBarResize: () => resizeObserverCallback(),
+        raiseBarResize: (resizedBars?: IFakeBar[]) => resizeObserverCallback(resizedBars?.map(bar => ({ target: bar.element }))),
         scrollTo: (nextScrollY: number) => { scrollY = nextScrollY; },
         readScrollY: () => scrollY
     };
@@ -122,13 +122,17 @@ function buildFakePage(options: { hasAnimationFrame?: boolean; hasResizeObserver
 // A BAR RESTS UNDER A SIBLING WHOSE BOTTOM EDGE MOVES UP AS THE PAGE SCROLLS
 function addBar(page: IFakePage, barName: BarName, restingTop: number, fullHeight: number, compactHeight: number): IFakeBar {
 
-    const bar: IFakeBar = { restingTop, fullHeight, compactHeight, isRendered: true, classNames: new Set<string>(), element: {} };
+    const bar: IFakeBar = { restingTop, fullHeight, compactHeight, isRendered: true, classNames: new Set<string>(), styles: {}, element: {} };
 
     bar.element = {
         classList: {
             contains: (className: string) => bar.classNames.has(className),
             add: (className: string) => { bar.classNames.add(className); },
             remove: (className: string) => { bar.classNames.delete(className); }
+        },
+        style: {
+            setProperty: (propertyName: string, propertyValue: string) => { bar.styles[propertyName] = propertyValue; },
+            removeProperty: (propertyName: string) => { delete bar.styles[propertyName]; }
         },
         getClientRects: () => (bar.isRendered ? [{}] : []),
         getBoundingClientRect: () => ({ height: bar.classNames.has(COMPACT) ? bar.compactHeight : bar.fullHeight }),
@@ -184,12 +188,11 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             drawAt(page, 0);
 
             // THE ORG SECTION STICKS AT THE TOP OF THE PANEL BY THE KIT'S OWN RULE, SO NO OFFSET IS WRITTEN FOR IT
-            expect(page.writtenProperties).toEqual({
-                '--sdt-pinned-picker-top': '110px',
-                '--sdt-pinned-header-top': '154px',
-                '--sdt-pinned-tabs-top': '218px',
-                '--sdt-pinned-org-section-scroll-padding': (260 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px'
-            });
+            expect(page.bars.org?.styles).toEqual({});
+            expect(page.bars.picker?.styles).toEqual({ top: '110px' });
+            expect(page.bars.header?.styles).toEqual({ top: '154px' });
+            expect(page.bars.tabs?.styles).toEqual({ top: '218px' });
+            expect(page.documentStyles).toEqual({ 'scroll-padding-top': (260 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' });
 
         });
 
@@ -205,10 +208,10 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             drawAt(page, 1000);
 
             [orgBar, pickerBar, headerBar, tabsBar].forEach(bar => expect(isCompact(bar)).toBeTrue());
-            expect(page.writtenProperties['--sdt-pinned-picker-top']).toBe('50px');
-            expect(page.writtenProperties['--sdt-pinned-header-top']).toBe('94px');
-            expect(page.writtenProperties['--sdt-pinned-tabs-top']).toBe('130px');
-            expect(page.writtenProperties['--sdt-pinned-org-section-scroll-padding']).toBe((168 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
+            expect(page.bars.picker?.styles['top']).toBe('50px');
+            expect(page.bars.header?.styles['top']).toBe('94px');
+            expect(page.bars.tabs?.styles['top']).toBe('130px');
+            expect(page.documentStyles['scroll-padding-top']).toBe((168 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
 
         });
 
@@ -221,8 +224,8 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
 
             drawAt(page, 1000);
 
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('60px');
-            expect(page.writtenProperties['--sdt-pinned-picker-slack']).toBe('0px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('60px');
+            expect(page.bars.picker?.styles['margin-bottom']).toBeUndefined();
 
         });
 
@@ -234,25 +237,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
 
             drawAt(page, 1000);
 
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('0px');
-
-        });
-
-    });
-
-    describe('what the stylesheet reads', () => {
-
-        it('finds every value this module can write already in :root at 0, so an unmeasured bar sticks at the top with no slack', () => {
-
-            const page = buildFakePage();
-            const writableProperties = page.pinnedBars.PINNED_BAR_NAMES.flatMap(barName => [
-                ...( barName === 'org' ? [] : [page.pinnedBars.buildPinnedBarTopProperty(barName)] ),
-                page.pinnedBars.buildPinnedBarSlackProperty(barName)
-            ]);
-
-            expect(writableProperties).toHaveLength(7);
-            writableProperties.forEach(propertyName => expect({ propertyName, rootValue: RECIPE_COCKPIT_CUSTOM_PROPERTIES[propertyName] }).toEqual({ propertyName, rootValue: '0px' }));
-            expect(Object.keys(RECIPE_COCKPIT_CUSTOM_PROPERTIES).filter(propertyName => propertyName.startsWith('--sdt-pinned-')).sort()).toEqual([...writableProperties].sort());
+            expect(page.bars.org?.styles['margin-bottom']).toBeUndefined();
 
         });
 
@@ -271,7 +256,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
 
             expect(isCompact(orgBar)).toBeFalse();
             expect(isCompact(headerBar)).toBeFalse();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBeUndefined();
+            expect(page.bars.org?.styles['margin-bottom']).toBeUndefined();
 
         });
 
@@ -324,7 +309,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
 
             drawAt(page, 90 + page.pinnedBars.PINNED_BAR_COMPACT_EXIT_PIXELS);
             expect(isCompact(orgBar)).toBeFalse();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBeUndefined();
+            expect(page.bars.org?.styles['margin-bottom']).toBeUndefined();
 
         });
 
@@ -339,7 +324,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
 
             drawAt(page, 500);
 
-            expect(page.writtenProperties).toEqual({});
+            expect(page.documentStyles).toEqual({});
 
         });
 
@@ -355,8 +340,8 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             drawAt(page, 1000);
 
             expect(isCompact(pickerBar)).toBeFalse();
-            expect(page.writtenProperties['--sdt-pinned-header-top']).toBe('50px');
-            expect(page.writtenProperties['--sdt-pinned-picker-top']).toBeUndefined();
+            expect(page.bars.header?.styles['top']).toBe('50px');
+            expect(page.bars.picker?.styles['top']).toBeUndefined();
 
         });
 
@@ -387,7 +372,9 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             page.pinnedBars.resetPinnedBars();
 
             expect(isCompact(orgBar)).toBeFalse();
-            expect(page.writtenProperties).toEqual({});
+            expect(orgBar.styles).toEqual({});
+            expect(page.documentStyles).toEqual({});
+            expect(page.documentClassNames.has('pinnedMeasuring')).toBeFalse();
             expect(page.observedElements).toBeEmpty();
 
         });
@@ -415,9 +402,9 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
                 expect(bar.classNames.has('pinnedReleased')).toBeTrue();
                 expect(isCompact(bar)).toBeFalse();
             });
-            expect(page.writtenProperties['--sdt-pinned-header-top']).toBeUndefined();
-            expect(page.writtenProperties['--sdt-pinned-tabs-top']).toBeUndefined();
-            expect(page.writtenProperties['--sdt-pinned-org-section-scroll-padding']).toBe((176 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
+            expect(page.bars.header?.styles['top']).toBeUndefined();
+            expect(page.bars.tabs?.styles['top']).toBeUndefined();
+            expect(page.documentStyles['scroll-padding-top']).toBe((176 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
 
         });
 
@@ -476,7 +463,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             drawAt(page, 1000);
             expect(page.documentClassHistory).toEqual(['+pinnedMeasuring']);
             expect(page.documentClassNames.has('pinnedMeasuring')).toBeFalse();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('60px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('60px');
 
         });
 
@@ -575,18 +562,18 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             const orgBar = addBar(page, 'org', 90, 110, 50);
             startBars(page);
             drawAt(page, 1000);
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('60px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('60px');
 
             orgBar.fullHeight = 150;
             orgBar.compactHeight = 96;
             page.windowListeners['resize']();
 
             expect(isCompact(orgBar)).toBeTrue();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('54px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('54px');
 
         });
 
-        it('hears a new width from its observer where there is one, and listens for no resize of its own', () => {
+        it('hears a new width from its observer where there is one, as a bar\'s new size', () => {
 
             const page = buildFakePage({ hasResizeObserver: true });
             const orgBar = addBar(page, 'org', 90, 110, 50);
@@ -598,9 +585,8 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             orgBar.compactHeight = 96;
             page.raiseBarResize();
 
-            expect(page.windowListeners['resize']).toBeUndefined();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('54px');
-            expect(page.writtenProperties['--sdt-pinned-picker-top']).toBe('96px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('54px');
+            expect(page.bars.picker?.styles['top']).toBe('96px');
 
         });
 
@@ -616,7 +602,60 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             page.raiseBarResize();
 
             expect(isCompact(orgBar)).toBeTrue();
-            expect(page.writtenProperties['--sdt-pinned-org-slack']).toBe('60px');
+            expect(page.bars.org?.styles['margin-bottom']).toBe('60px');
+
+        });
+
+        it('measures nothing again when the observer only reports the size the last draw gave a bar', () => {
+
+            const page = buildFakePage({ hasResizeObserver: true });
+            const orgBar = addBar(page, 'org', 90, 110, 50);
+            startBars(page);
+            drawAt(page, 1000);
+            const classChangesBefore = page.documentClassHistory.length;
+
+            page.raiseBarResize([orgBar]);
+            expect(page.documentClassHistory).toHaveLength(classChangesBefore);
+
+            orgBar.compactHeight = 70;
+            page.raiseBarResize([orgBar]);
+            expect(page.documentClassHistory.length).toBeGreaterThan(classChangesBefore);
+            expect(orgBar.styles['margin-bottom']).toBe('40px');
+
+        });
+
+        it('judges which bars fit again when the panel\'s height changes, with or without an observer', () => {
+
+            [true, false].forEach(hasResizeObserver => {
+
+                const page = buildFakePage({ hasResizeObserver });
+                page.fakeWindow.innerHeight = 900;
+                addBar(page, 'org', 90, 110, 50);
+                const headerBar = addBar(page, 'header', 400, 64, 36);
+                startBars(page);
+                drawAt(page, 2000);
+                expect(isCompact(headerBar)).toBeTrue();
+
+                page.fakeWindow.innerHeight = 150;
+                page.windowListeners['resize']();
+
+                expect({ hasResizeObserver, isReleased: headerBar.classNames.has('pinnedReleased') }).toEqual({ hasResizeObserver, isReleased: true });
+
+            });
+
+        });
+
+        it('adds the top margin of what follows a bar to its slack, since the two margins collapse into the larger', () => {
+
+            const page = buildFakePage();
+            const orgBar = addBar(page, 'org', 90, 110, 50);
+            Object.assign(orgBar.element, { nextElementSibling: { getClientRects: () => [{}], nextElementSibling: null } });
+            page.fakeWindow.getComputedStyle = () => ({ marginTop: '9.6px' });
+            startBars(page);
+
+            drawAt(page, 1000);
+
+            expect(orgBar.styles['margin-bottom']).toBe('69.6px');
 
         });
 
@@ -641,7 +680,7 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             page.pinnedBars.drawPinnedBars();
             page.pinnedBars.scrollPinnedBarToRest('tabs');
 
-            expect(page.writtenProperties).toEqual({});
+            expect(page.documentStyles).toEqual({});
 
         });
 
@@ -651,7 +690,8 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             const headerBar = addBar(page, 'header', 0, 64, 36);
             Object.assign(headerBar.element, {
                 previousElementSibling: null,
-                parentElement: { getBoundingClientRect: () => ({ top: 400 - page.readScrollY() }) }
+                // ITS OWN HOLDER DRAWS NO BOX (display: contents), SO THE HOLDER ABOVE THAT ONE SAYS WHERE IT RESTS
+                parentElement: { getClientRects: () => [], parentElement: { getClientRects: () => [{}], getBoundingClientRect: () => ({ top: 400 - page.readScrollY() }), parentElement: null } }
             });
             startBars(page);
 

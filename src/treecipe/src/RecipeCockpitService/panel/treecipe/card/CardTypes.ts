@@ -162,6 +162,8 @@ export interface ICardShellTreeState {
     objectStates: CardObjectState[];
     isBodyBuilt: boolean;
     isExpanded: boolean;
+    // THE CARD'S HEADER, HELD AT THE TOP WHILE A TAB SCROLLS (#753)
+    headerElement: HTMLElement;
     tabsElement: HTMLElement;
     tabStates: ICardTabState[];
     selectedTab: string;

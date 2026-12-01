@@ -666,7 +666,9 @@ describe('RecipeCockpitService, the Treecipes dropdown and section search (#374)
 
             const { panel } = drawRecipe(() => undefined, { hasResizeObserver: true });
 
-            expect(panel.hasWindowListener('resize')).toBe(false);
+            // THE ONE resize LISTENER IS THE PINNED BARS' (#753): THE OBJECTS LINE HEARS A NEW WIDTH FROM ITS OBSERVER, AND ADDS A SECOND ONLY WITHOUT ONE
+            expect(panel.countWindowListeners('resize')).toBe(1);
+            expect(runPanelScript({}).countWindowListeners('resize')).toBe(2);
             expect(panel.resizeObservers).toHaveLength(1);
             expect(panel.resizeObservers[0].observedElements).toEqual([objectsListOf(panel)]);
 
