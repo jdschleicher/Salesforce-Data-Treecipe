@@ -3,8 +3,9 @@ import { StandardDerivedFields } from '../ObjectInfoWrapper/StandardDerivedField
 
 /*
     Which field rows get "Test faker value" (#718): the panel draws the button only where every rule
-    holds, and the host checks the same rules again before it runs anything. Host-free -- it imports
-    only files that import nothing -- so the panel bundles it.
+    holds, and the host checks the same rules again before it runs anything. A saved edit (#739) is
+    what the row shows, so an expression edit is what runs and a literal one has nothing to run.
+    Host-free -- it imports only files that import nothing -- so the panel bundles it.
 */
 
 export interface IFakerValueExampleField {
@@ -12,6 +13,8 @@ export interface IFakerValueExampleField {
     fieldApiName: string;
     recipeValue: string;
     controllingField?: string;
+    // THE ROW'S SAVED EDIT (#739), SHOWN IN THE RECIPE VALUE'S PLACE; undefined WHEN IT HAS NONE
+    savedEditValue?: string;
 }
 
 interface IFakerValueExampleRule {
@@ -27,8 +30,13 @@ export class RecipeCockpitFakerValueExample {
 
     static readonly rules: readonly IFakerValueExampleRule[] = [
         {
+            ruleName: 'isNotFixedLiteral',
+            isMet: field => field.savedEditValue === undefined || RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),
+            reason: 'has a fixed value in place of its faker expression'
+        },
+        {
             ruleName: 'hasExpression',
-            isMet: field => RecipeCockpitFakerValueExample.hasExpressionLine(field.recipeValue),
+            isMet: field => RecipeCockpitFakerValueExample.hasExpressionLine(RecipeCockpitFakerValueExample.readShownValue(field)),
             reason: 'has no "${{ ... }}" faker expression to run'
         },
         {
@@ -47,6 +55,11 @@ export class RecipeCockpitFakerValueExample {
             reason: 'takes its value from its controlling field, so one field alone cannot be run'
         }
     ];
+
+    // THE VALUE THE ROW SHOWS AND A CLICK RUNS: THE SAVED EDIT WHEN THERE IS ONE, ELSE THE RECIPE'S
+    static readShownValue(field: IFakerValueExampleField): string {
+        return field.savedEditValue ?? field.recipeValue;
+    }
 
     static findNoExampleReason(field: IFakerValueExampleField): string | undefined {
         return this.rules.find(rule => !rule.isMet(field))?.reason;

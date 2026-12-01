@@ -275,4 +275,37 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
         }
     },
 
+    {
+        name: 'test an edited expression (#739): Faker? picks Website URL, Save writes it, and the test runs the edit, not the recipe\'s lorem text',
+        run: async journey => {
+
+            await journey.click('button', 'Show or hide the fields of Account');
+            await journey.click('button', /^Faker\? Region__c: /);
+            await journey.type('Search faker functions for Account.Region__c', 'url');
+            await journey.click('button', 'Use Website URL (${{faker.internet.url()}}) for Account.Region__c');
+            await journey.click('button', 'Save', { role: 'group', name: 'Edit Account.Region__c' });
+            await journey.waitForConfirmation();
+            await journey.answerConfirmation('Write to recipe');
+
+            await journey.step('the row shows the edit, and its test button is still there', () => {
+                const screen = journey.screen();
+                screen.get('text', '${{faker.internet.url()}}');
+                screen.get('button', 'Test the faker value of Account.Region__c');
+                expectEqual(JSON.stringify(JSON.parse(readWorkspaceFile(journey, FIXED_VALUES_RELATIVE_PATH))).includes('faker.internet.url()'), true, 'The fixed-values file holds the edit');
+            });
+
+            const fileChangeCountBefore = journey.fileChanges.length;
+            const recipeBeforeTest = readWorkspaceFile(journey, RECIPE_RELATIVE_PATH);
+            await journey.click('button', 'Test the faker value of Account.Region__c');
+
+            await journey.step('the example is a URL from the edit, not lorem text from the recipe, and nothing is written', () => {
+                const exampleNode = journey.screen().get('text', /^Example: /);
+                expectEqual(/^Example: https?:\/\//.test(exampleNode.name), true, `The example "${exampleNode.name}" is a URL`);
+                expectEqual(fileChangesSince(journey, fileChangeCountBefore), [], 'Files written');
+                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), recipeBeforeTest, 'The recipe file');
+            });
+
+        }
+    },
+
 ];

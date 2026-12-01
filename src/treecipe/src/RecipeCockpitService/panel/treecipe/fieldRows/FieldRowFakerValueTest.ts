@@ -16,8 +16,8 @@ import type { ITreeFieldState, ITreeObjectState } from '../fieldEditor/FieldEdit
     "Test faker value" (#718): a button at the right of a field row's faker expression. It posts the
     row's names only; the host runs the expression the row shows and answers fakerValueExample, which
     draws "Example: <value>" under the expression with textContent, replacing the last one. The
-    button is drawn only where RecipeCockpitFakerValueExample's rules hold, and hidden with the
-    expression while a fixed value or edit takes its place.
+    button is drawn only where RecipeCockpitFakerValueExample's rules hold. A saved expression edit
+    (#739) keeps it, and a click runs the edit; a literal fixed value hides it.
 */
 
 export interface ITestFakerValueMessage {
@@ -39,6 +39,9 @@ export interface IFakerValueExampleMessage {
 
 const vscodeApi: { postMessage(message: ITestFakerValueMessage): void } = cockpitVscodeApi;
 
+// THE SAVED EDIT EACH BUTTON'S ROW SHOWS NOW (null FOR NONE): AN EXAMPLE OR LATE ANSWER FOR ANOTHER VALUE IS NOT THIS ONE'S
+const shownEditByButton = new WeakMap<HTMLButtonElement, string | null>();
+
 // THE ROWS WAITING FOR AN ANSWER, BY THE NAMES THEY POSTED; KEYED BY NAMES FROM DISK, SO NO PROTOTYPE
 let pendingExampleRowsByKey: Record<string, Array<(exampleText: string | undefined) => void>> = Object.create(null);
 
@@ -46,7 +49,7 @@ function buildExampleKey(treeKey: unknown, objectApiName: unknown, nickname: unk
     return JSON.stringify([treeKey, objectApiName, nickname || '', fieldApiName]);
 }
 
-export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelectFields?: boolean }, fieldState: ITreeFieldState): boolean {
+export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelectFields?: boolean }, fieldState: ITreeFieldState, savedEditValue?: string): boolean {
 
     const field = fieldState.field;
 
@@ -55,7 +58,8 @@ export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelec
             objectApiName: treeObjectState.object.objectApiName,
             fieldApiName: field.fieldApiName,
             recipeValue: field.recipeValue,
-            controllingField: field.controllingField
+            controllingField: field.controllingField,
+            savedEditValue: savedEditValue
         }) === undefined;
 
 }
@@ -83,11 +87,12 @@ export function buildFakerValueTestElements(treeObjectState: ITreeObjectState, f
 
         if (buttonElement.disabled) { return; }
 
+        const askedEdit = shownEditByButton.get(buttonElement) ?? null;
         const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
         if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) { pendingExampleRowsByKey[exampleKey] = []; }
         pendingExampleRowsByKey[exampleKey].push(function (exampleText) {
             setBusy(false);
-            if (exampleText === undefined) { return; }
+            if (exampleText === undefined || ( shownEditByButton.get(buttonElement) ?? null ) !== askedEdit) { return; }
             exampleElement.textContent = RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX + exampleText;
             setShown(exampleElement, true);
         });
@@ -100,6 +105,22 @@ export function buildFakerValueTestElements(treeObjectState: ITreeObjectState, f
     });
 
     return { buttonElement: buttonElement, exampleElement: exampleElement };
+
+}
+
+// THE ROW'S SAVED EDIT, OR null: THE BUTTON SHOWS WHERE THE RULES HOLD FOR IT, AND AN EXAMPLE OF THE VALUE SHOWN BEFORE IS CLEARED
+export function drawFakerValueTestForEdit(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState, savedEditValue: string | null): void {
+
+    const buttonElement = fieldState.fakerValueTestElement;
+    if (!buttonElement) { return; }
+
+    setShown(buttonElement, canTestFakerValue(treeObjectState, fieldState, savedEditValue ?? undefined));
+
+    if (( shownEditByButton.get(buttonElement) ?? null ) !== savedEditValue && fieldState.fakerValueExampleElement) {
+        fieldState.fakerValueExampleElement.textContent = '';
+        setShown(fieldState.fakerValueExampleElement, false);
+    }
+    shownEditByButton.set(buttonElement, savedEditValue);
 
 }
 

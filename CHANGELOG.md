@@ -1,5 +1,27 @@
 # Change Log
 
+## [3.219.0] - Recipe Cockpit: "Test faker value" also runs a field's edited expression, so an expression picked with Faker? or typed in ✎ can be tried (#739)
+
+Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Test faker value** button, so you could not see what the new expression generates without running the whole recipe.
+
+### Treecipe tab
+
+- **A field whose saved edit is an expression** (badge **edited**) keeps the ▶ button, now beside the edited expression. A click shows one example under it, generated from the edit by the card's own backend, faker-js or snowfakery.
+- **Clear** puts the recipe's expression back. The button stays, the edit's example goes, and the next click runs the original.
+- An example disappears when the value the row shows changes, and an answer that arrives for the value shown before is not drawn.
+- **Unchanged:** a field with a literal fixed value (badge **fixed**) or an org record's Id has no button. Read-only, derived and dependent-picklist fields have none either. An edited expression that fails to run ends in one warning naming `<Object>.<Field>`, and the button is pressable again.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- `RecipeCockpitFakerValueExample`: `IFakerValueExampleField.savedEditValue`, a new rule `isNotFixedLiteral`, and `hasExpression` reads `readShownValue` (the edit, else the recipe value).
+- The `testFakerValue` router reads the occurrence's edit from the drawn tree's `fixedValues` and runs its first expression line. The message is still names only.
+- Panel: `drawFakerValueTestForEdit` shows or hides the button for the row's current edit; the edit's `pre.fixedValue` now sits inside `.expressionRow`.
+
+### Not in this change
+
+- A play button inside the open ✎ editor, before Save.
+- The Treecipe Adapter's ✎ and record table (#734, part 2). No golden file changed.
 ## [3.218.0] - Recipe Cockpit: a "Faker?" button beside a field's ✎ lists faker functions that fit its type and name, with an example of each (#734, part 1)
 
 To give a field a more realistic value you had to know the faker function's name in your recipe's backend and type `${{ ... }}` by hand, and faker-js and snowfakery name the same function differently. **Faker?** lists the ones that fit. This part covers the Treecipe tab; the Treecipe Adapter's **Generate new records** and record table follow in part 2.

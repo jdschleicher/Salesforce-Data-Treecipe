@@ -35,7 +35,7 @@ import { runPanelScript } from './RecipeCockpitPanelHarness';
     #718: a "Test faker value" button at the right of a field row's faker expression runs it once,
     through the card's own backend, and shows "Example: <value>" under it. No button where there is
     no expression to run alone: a lookup, a dependent picklist, a read-only or derived field, or a
-    row a fixed value takes the place of.
+    row a literal fixed value takes the place of. A saved expression edit (#739) is what runs.
 */
 
 const RUN_FOLDER_NAME = 'recipe-2026-11-24T00-00-00';
@@ -141,6 +141,27 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
                 .toBe('takes its value from its controlling field, so one field alone cannot be run');
             expect(RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName: 'Quote', fieldApiName: 'AccountId', recipeValue: '${{ faker.number.int() }}' }))
                 .toBe('is set by Salesforce from another lookup');
+
+        });
+
+        test.each([
+            ['an expression edit takes the recipe\'s place', '${{ faker.word.sample() }}', undefined],
+            ['a literal fixed value has nothing to run', 'Acme', 'has a fixed value in place of its faker expression'],
+            ['a literal fixed value on a row whose recipe has no expression', 'Acme', 'has a fixed value in place of its faker expression']
+        ])('a saved edit (#739): %s', (unusedCase, savedEditValue, expectedReason) => {
+
+            expect(RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName: 'Gizmo__c', fieldApiName: 'X__c', recipeValue: '${{ faker.number.int() }}', savedEditValue })).toBe(expectedReason);
+
+        });
+
+        test('a saved expression edit (#739) does not lift the read-only, derived or dependent rules', () => {
+
+            const savedEditValue = '${{ faker.word.sample() }}';
+
+            expect(RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName: 'Gizmo__c', fieldApiName: 'X__c', recipeValue: 'READ ONLY -- formula', savedEditValue })).toBe('is set by Salesforce, not generated');
+            expect(RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName: 'Quote', fieldApiName: 'AccountId', recipeValue: '${{ faker.number.int() }}', savedEditValue })).toBe('is set by Salesforce from another lookup');
+            expect(RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName: 'Gizmo__c', fieldApiName: 'Sub__c', recipeValue: '${{ faker.number.int() }}', controllingField: 'Status__c', savedEditValue }))
+                .toBe('takes its value from its controlling field, so one field alone cannot be run');
 
         });
 
@@ -291,6 +312,70 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
 
         });
 
+        const editAmount = (panel: any, value?: string, kind = 'expression') => panel.postToPanel({ command: 'objectSelection', treeKey: TREE_KEY, renderSequence: 1,
+            ...( value !== undefined ? { fixedValues: [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', value, kind }] } : {} ) });
+        const answerAmount = (panel: any, exampleText: string) => panel.postToPanel({ command: 'fakerValueExample', renderSequence: 1, treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', exampleText });
+
+        test('keeps the button at the right of a saved expression edit (#739), which shows in the expression\'s place, and posts names only', () => {
+
+            const panel = renderModel();
+            const buttonElement = testButtonOf(panel, 'Amount__c');
+
+            editAmount(panel, '${{ faker.word.sample() }}');
+
+            const expressionRow = panel.findAll(gizmoRow(panel, 'Amount__c'), 'expressionRow')[0];
+            const editElement = panel.findAll(expressionRow, 'fixedValue')[0];
+            expect(editElement.textContent).toBe('${{ faker.word.sample() }}');
+            expect(panel.isHidden(editElement)).toBeFalse();
+            expect(panel.isHidden(panel.findAll(expressionRow, 'expression')[0])).toBeTrue();
+            expect(expressionRow.children[expressionRow.children.length - 1]).toBe(buttonElement);
+            expect(panel.isHidden(buttonElement)).toBeFalse();
+
+            buttonElement.dispatch('click');
+            expect(testMessages(panel)).toEqual([{ command: 'testFakerValue', treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c' }]);
+            answerAmount(panel, 'pumpkin');
+            expect(exampleOf(panel, 'Amount__c').textContent).toBe(`${RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX}pumpkin`);
+
+        });
+
+        test('clears an example when the value the row shows changes, keeps the button through Clear, and drops a late answer for the value shown before', () => {
+
+            const panel = renderModel();
+            const buttonElement = testButtonOf(panel, 'Amount__c');
+            buttonElement.dispatch('click');
+            answerAmount(panel, '17.00');
+
+            editAmount(panel, '${{ faker.word.sample() }}');
+            expect(panel.isHidden(exampleOf(panel, 'Amount__c'))).toBeTrue();
+
+            // REDRAWING THE SAME EDIT KEEPS ITS EXAMPLE
+            buttonElement.dispatch('click');
+            answerAmount(panel, 'pumpkin');
+            editAmount(panel, '${{ faker.word.sample() }}');
+            expect(exampleOf(panel, 'Amount__c').textContent).toBe(`${RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX}pumpkin`);
+
+            // CLEAR: THE ORIGINAL EXPRESSION AND THE BUTTON ARE BACK, THE EDIT'S EXAMPLE IS NOT
+            buttonElement.dispatch('click');
+            editAmount(panel);
+            answerAmount(panel, 'late pumpkin');
+            expect(panel.isHidden(buttonElement)).toBeFalse();
+            expect(buttonElement.disabled).toBeFalse();
+            expect(panel.isHidden(exampleOf(panel, 'Amount__c'))).toBeTrue();
+
+        });
+
+        test('hides the button on a literal fixed value saved over an expression edit', () => {
+
+            const panel = renderModel();
+            const buttonElement = testButtonOf(panel, 'Amount__c');
+
+            editAmount(panel, '${{ faker.word.sample() }}');
+            editAmount(panel, '5', 'number');
+
+            expect(panel.isHidden(buttonElement)).toBeTrue();
+
+        });
+
         test('styles the example as the expression\'s text, with no colour of its own', () => {
 
             const [exampleRule] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\.fakerValueExample\s*\{[^}]*\}/) ?? [];
@@ -370,6 +455,31 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
         ])('refuses %s, and nothing runs', (unusedCase, payload) => {
 
             expect(route(payload as Record<string, unknown>)).toBeUndefined();
+
+        });
+
+        test('routes a saved expression edit (#739) read from the model, not the recipe\'s expression or one the message names', () => {
+
+            const panelState = buildDrawnPanelState(recipe => {
+                recipe.trees[0].fixedValues = [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', value: '${{ faker.word.sample() }}', kind: 'expression' }];
+            });
+
+            expect(route({ fieldApiName: 'Amount__c', expression: '${{ 1 }}', savedEditValue: '${{ 2 }}' }, panelState)).toEqual({
+                kind: 'testFakerValue', treeKey: TREE_KEY, renderSequence: 4, objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', expression: '${{ faker.word.sample() }}'
+            });
+
+        });
+
+        test('a saved expression edit takes the place of the rules\' unconstrained expression too', () => {
+
+            const panelState = buildDrawnPanelState(recipe => {
+                const amountField = recipe.objects[0].fields.find(field => field.fieldApiName === 'Amount__c');
+                amountField.validationRules = { appliedRuleNames: ['Min_Amount'], notAppliedRules: [], unconstrainedExpression: '${{ faker.number.int() }}' };
+                recipe.trees[0].fixedValues = [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', value: '${{ faker.word.sample() }}', kind: 'expression' }];
+                recipe.trees[0].validationRulesOff = [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c' }];
+            });
+
+            expect(route({ fieldApiName: 'Amount__c' }, panelState)).toMatchObject({ expression: '${{ faker.word.sample() }}' });
 
         });
 
@@ -471,6 +581,61 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
             expect(showWarningMessage.mock.calls[0][0]).toBe('Gizmo__c.Amount__c could not generate an example: No field of Gizmo__c has a value to generate.');
             expect(generateSpy).not.toHaveBeenCalled();
             expect(answers).toHaveLength(1);
+
+        });
+
+        describe('a saved expression edit (#739), routed from the model and run', () => {
+
+            const routeAndRun = async (savedEditValue: string | undefined, fakerService: 'faker-js' | 'snowfakery') => {
+                const panelState = buildDrawnPanelState(recipe => {
+                    if ( savedEditValue !== undefined ) {
+                        recipe.trees[0].fixedValues = [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', value: savedEditValue, kind: 'expression' }];
+                    }
+                });
+                const testAction = route({ fieldApiName: 'Amount__c' }, panelState);
+                const cockpitPanel = {} as any;
+                const postToPanel = jest.fn();
+                const hub = { recipeCockpitPanel: cockpitPanel, recipeCockpitPanelState: panelState, readTreeFakerService: () => fakerService, postToPanel } as any;
+                await RecipeCockpitTreecipeHost.executePanelAction(hub, cockpitPanel, testAction as any);
+                return postToPanel.mock.calls.map(call => call[1]);
+            };
+
+            test('faker-js: the example is the edit\'s, and after Clear the original\'s', async () => {
+
+                const [editedAnswer] = await routeAndRun("${{ 'edited-' + faker.string.numeric({ length: 3 }) }}", 'faker-js');
+                const [clearedAnswer] = await routeAndRun(undefined, 'faker-js');
+
+                expect(editedAnswer.exampleText).toMatch(/^edited-\d{3}$/);
+                expect(clearedAnswer.exampleText).toMatch(/^\d{1,16}\.\d{2}$/);
+                expect(showWarningMessage).not.toHaveBeenCalled();
+
+            });
+
+            test('snowfakery: the one-field recipe holds the edit, not the recipe\'s expression', async () => {
+
+                let recipeRun = '';
+                jest.spyOn(SnowfakeryRecipeProcessor.prototype, 'generateFakeDataBySelectedRecipeFile').mockImplementation(async (temporaryRecipePath: string) => {
+                    recipeRun = fs.readFileSync(temporaryRecipePath, 'utf8');
+                    return JSON.stringify([{ id: 1, _table: 'Gizmo__c', Amount__c: 'pumpkin' }]);
+                });
+
+                const [answer] = await routeAndRun('${{fake.Word}}', 'snowfakery');
+
+                expect(recipeRun).toContain('Amount__c: "${{fake.Word}}"');
+                expect(recipeRun).not.toContain('bigInt');
+                expect(answer.exampleText).toBe('pumpkin');
+
+            });
+
+            test('an edit that fails to run: one escaped warning names the field, and the row is answered so its button frees', async () => {
+
+                const answers = await routeAndRun('${{ faker.nope() }}', 'faker-js');
+
+                expect(showWarningMessage).toHaveBeenCalledTimes(1);
+                expect(showWarningMessage.mock.calls[0][0]).toStartWith('Gizmo__c.Amount__c could not generate an example:');
+                expect(answers).toEqual([{ command: 'fakerValueExample', renderSequence: 4, treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c' }]);
+
+            });
 
         });
 
