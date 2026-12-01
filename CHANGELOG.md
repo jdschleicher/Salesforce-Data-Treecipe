@@ -13,6 +13,9 @@ Slice 3 of #751, which completes it. A preview made with **Generate prerequisite
 - **One results file per object** in `RunArtifacts/InsertAttempts`. An object that was inserted and then deleted with the run says `rolledBack`.
 - **One notification** for the run: how many of each object were inserted, or which object it stopped at and why, with whether the org still holds any of the run's records.
 - **A completed run writes the adapted data set and adapted recipe** with every object of the chain: the loaded records, each object's new records under their org Ids, and the fields filled marked `# ADAPTED`.
+- **An object the run never reached says `notSent`** in its results file, and a results file that could not be written is not named as holding Ids: the notification lists them.
+- **A lookup only a page layout marks Required (#746) is not a prerequisite.** A layout does not hold an insert through the API, so it is offered under **Also fill** instead.
+- **A ticked Also fill box stays on screen with the reason** when what it adds cannot be created, so it can be unticked.
 - **Unchanged:** an object whose parents are loaded is inserted as before, with the all-or-none question.
 - The **?** help and the full guide describe the insert.
 

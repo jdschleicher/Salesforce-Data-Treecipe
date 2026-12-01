@@ -13291,7 +13291,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       if (chain.blocker) {
         chain.prerequisites = [];
-        chain.optionalLookups = [];
+        chain.optionalLookups = chain.optionalLookups.filter((optionalLookup) => optionalLookup.isTicked);
       }
       return chain;
     }
@@ -13338,6 +13338,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     static describeStepCount(step) {
       const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
       return primaryParentObjectApiName === void 0 ? \`\${step.objectApiName} records\` : \`\${step.objectApiName} records per \${primaryParentObjectApiName} record\`;
+    }
+    // "0 loaded", "not read" OR "not in this load": THE ONE COPY THE REASON AND THE PANEL'S LIST BOTH SAY
+    static describeLoadState(loadState) {
+      return LOAD_STATE_LABELS[loadState];
     }
     // "Quote needs records the last load does not have. Create them first, in this order: Claim · not in this load → Opportunity · 0 loaded."
     // NO PARENTHESES: A NOTIFICATION ESCAPES THEM
@@ -13597,7 +13601,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     drawNewRecordsPreview(treeState, newRecordsState);
     return newRecordsState;
   }
-  function findNewRecordsReason(treeState, newRecordsState) {
+  function findNewRecordsReason(treeState, newRecordsState, foundChain) {
     if (runLocks.updaterLoadRunningTreeKey !== null) {
       return "Records are being loaded, generated, updated or restored.";
     }
@@ -13608,7 +13612,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!chosenParent) {
       return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON;
     }
-    const chain = findPrerequisiteChain(treeState, newRecordsState);
+    const chain = foundChain === void 0 ? findPrerequisiteChain(treeState, newRecordsState) : foundChain;
     if (chain && chain.blocker) {
       return chain.blocker.reason;
     }
@@ -13623,9 +13627,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     return "";
   }
+  var postedGraphsByMessage = /* @__PURE__ */ new WeakMap();
+  function readPostedGraph(updaterRecordsMessage) {
+    if (!postedGraphsByMessage.has(updaterRecordsMessage)) {
+      postedGraphsByMessage.set(updaterRecordsMessage, RecipeCockpitNewRecordPrerequisites.readGraph(updaterRecordsMessage.prerequisiteGraph) || null);
+    }
+    return postedGraphsByMessage.get(updaterRecordsMessage) || void 0;
+  }
   function findPrerequisiteChain(treeState, newRecordsState) {
     const chosenParent = findChosenParent(newRecordsState);
-    const prerequisiteGraph = treeState.updaterRecordsMessage ? RecipeCockpitNewRecordPrerequisites.readGraph(treeState.updaterRecordsMessage.prerequisiteGraph) : void 0;
+    const prerequisiteGraph = treeState.updaterRecordsMessage ? readPostedGraph(treeState.updaterRecordsMessage) : void 0;
     if (!chosenParent || !prerequisiteGraph) {
       return void 0;
     }
@@ -13636,10 +13647,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
     });
   }
-  var PREREQUISITE_LOAD_STATE_LABELS = { read: "0 loaded", notRead: "not read", notInLoad: "not in this load" };
   function drawNewRecordsPrerequisites(treeState, newRecordsState, chain) {
     const prerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    const optionalLookups = chain && !chain.blocker ? chain.optionalLookups : [];
+    const optionalLookups = chain ? chain.optionalLookups : [];
     const prerequisitesElement = newRecordsState.prerequisitesElement;
     const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
     const prerequisitesKey = JSON.stringify([prerequisites, optionalLookups]);
@@ -13677,7 +13687,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           });
           newRecordsState.prerequisiteControlElements.push(countInputElement);
           rowElement.appendChild(createElement("span", "updaterPrerequisiteName", prerequisite.objectApiName));
-          rowElement.appendChild(createElement("span", "updaterPrerequisiteState muted", PREREQUISITE_LOAD_STATE_LABELS[prerequisite.loadState]));
+          rowElement.appendChild(createElement("span", "updaterPrerequisiteState muted", RecipeCockpitNewRecordPrerequisites.describeLoadState(prerequisite.loadState)));
           rowElement.appendChild(createElement("span", "adapterChildCountText", "Create"));
           rowElement.appendChild(countInputElement);
           rowElement.appendChild(createElement("span", "adapterChildCountText", countLabel));
@@ -13749,8 +13759,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     underSelectElement.setAttribute("aria-label", "The loaded records new " + newRecordsState.objectApiName + " records go under");
   }
-  function findNewRecordsInsertReason(treeState, newRecordsState) {
-    const generateReason = findNewRecordsReason(treeState, newRecordsState);
+  function findNewRecordsInsertReason(treeState, newRecordsState, foundChain) {
+    const chain = foundChain === void 0 ? findPrerequisiteChain(treeState, newRecordsState) || null : foundChain;
+    const generateReason = findNewRecordsReason(treeState, newRecordsState, chain);
     if (generateReason !== "") {
       return generateReason;
     }
@@ -13761,7 +13772,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const previewPrerequisiteNames = readPreviewPrerequisites(previewMessage).map(function(previewPrerequisite) {
       return previewPrerequisite.objectApiName;
     });
-    const chain = findPrerequisiteChain(treeState, newRecordsState);
     const chainPrerequisiteNames = chain && !chain.blocker ? chain.prerequisites.map(function(prerequisite) {
       return prerequisite.objectApiName;
     }) : [];
@@ -13798,11 +13808,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const countLabel = objectApiName + " records per " + (isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
     const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
     drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
-    const reason = findNewRecordsReason(treeState, newRecordsState);
+    const reason = findNewRecordsReason(treeState, newRecordsState, chain || null);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
     const isGenerating = runLocks.updaterRunKind === "generateNew" && isThisObjectRunning;
     const isInserting = runLocks.updaterRunKind === "insertNew" && isThisObjectRunning;
-    const insertReason = findNewRecordsInsertReason(treeState, newRecordsState);
+    const insertReason = findNewRecordsInsertReason(treeState, newRecordsState, chain || null);
     newRecordsState.headingElement.textContent = isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute("aria-label", countLabel);

@@ -248,6 +248,33 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
         });
 
+        it('keeps a ticked box on screen with the reason when what it adds cannot be created, and takes the reason away when it is unticked', () => {
+
+            const { panel, contactObject, reasonOf, rowsOf, blockOf } = openContact();
+            // Campaign ITSELF REQUIRES A LOOKUP TO AN OBJECT THE TREECIPE DOES NOT HOLD
+            panel.postToPanel(loadedWithGraph(graphObjects({ lookups: [{ fieldApiName: 'Region__c', isRequired: true }] }, false)));
+            expect(reasonOf()).toEqual([false, '']);
+
+            const tick = (isTicked: boolean) => {
+                const optionalBox = panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0];
+                optionalBox.checked = isTicked;
+                optionalBox.dispatch('change');
+            };
+
+            tick(true);
+            expect(reasonOf()).toEqual([true, 'Campaign.Region__c is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object\'s metadata and generate the Treecipe again.']);
+            expect(panel.isHidden(blockOf())).toBe(false);
+            expect(rowsOf()).toEqual([]);
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(true);
+            generateOf(panel, contactObject).dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')).toEqual([]);
+
+            tick(false);
+            expect(reasonOf()).toEqual([false, '']);
+            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(false);
+
+        });
+
         it('gives the rule that stops a chain as the reason, and ignores a graph of another shape', () => {
 
             const { panel, reasonOf, blockOf } = openContact();

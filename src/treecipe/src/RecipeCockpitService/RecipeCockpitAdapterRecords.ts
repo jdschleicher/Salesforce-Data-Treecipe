@@ -609,7 +609,8 @@ export class RecipeCockpitAdapterRecords {
             const loadedRecords = recordsByObjectApiName.get(treeObject.objectApiName);
             const recipeFields = recipe.objects.find(recipeObject => recipeObject.objectApiName === treeObject.objectApiName)?.fields ?? [];
             const requiredLookupFieldApiNames = recipeFields
-                .filter(recipeField => recipeField.requiredBy !== undefined && RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(recipeField.fieldType)))
+                // "layout" (#746) IS LEFT OUT: A PAGE LAYOUT'S Required HOLDS A PERSON AT THE FORM, NOT AN INSERT THROUGH THE API
+                .filter(recipeField => ( recipeField.requiredBy === 'field' || recipeField.requiredBy === 'standard' ) && RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(recipeField.fieldType)))
                 .map(recipeField => recipeField.fieldApiName);
             const treeLookupFieldApiNames = new Set(treeObject.treeLookups.map(treeLookup => treeLookup.fieldApiName));
 

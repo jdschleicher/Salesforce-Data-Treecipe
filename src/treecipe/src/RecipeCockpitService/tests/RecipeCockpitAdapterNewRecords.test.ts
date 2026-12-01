@@ -729,6 +729,30 @@ describe('RecipeCockpitService, the Treecipe Adapter offers every lookup to an o
 
     });
 
+    it('counts a lookup as required only when its field or Salesforce requires it, never a page layout, and lists a required lookup outside the tree with no parent (#751)', () => {
+
+        const field = (fieldApiName: string, fieldType: string, requiredBy?: string) => ({ fieldApiName: fieldApiName, fieldType: fieldType, ...( requiredBy ? { requiredBy: requiredBy } : {} ) });
+        const recipe = { objects: [{ objectApiName: 'Opportunity', fields: [
+            field('AccountId', 'Lookup', 'standard'), field('ContactId', 'Lookup', 'layout'), field('CampaignId', 'Lookup'),
+            field('Region__c', 'MasterDetail', 'field'), field('Territory__c', 'Lookup', 'layout'), field('Name', 'Text', 'standard')
+        ] }] };
+        const treeObject = { ...opportunityObject, treeLookups: opportunityObject.treeLookups.filter(treeLookup => treeLookup.parentObjectApiName !== 'Opportunity') };
+
+        const [opportunity] = RecipeCockpitAdapterRecords.listPrerequisiteObjects(recipe as any, { objectSelection: { exclusions: [{ objectApiName: 'Opportunity' }] } } as any, [treeObject],
+            [{ objectApiName: 'Opportunity', fieldApiNames: [], whereClause: '', narrowingLookup: { fieldApiName: 'AccountId', parentObjectApiName: 'Account' } }], new Map([['Opportunity', [{ Id: '006000000000001AAA' }]]]));
+
+        expect(opportunity).toEqual({
+            objectApiName: 'Opportunity', loadState: 'read', loadedRecordCount: 1, narrowingLookupFieldApiName: 'AccountId', isExcluded: true,
+            lookups: [
+                { fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: true },
+                { fieldApiName: 'ContactId', parentObjectApiName: 'Contact', isRequired: false },
+                { fieldApiName: 'CampaignId', parentObjectApiName: 'Campaign', isRequired: false },
+                { fieldApiName: 'Region__c', isRequired: true }
+            ]
+        });
+
+    });
+
     it('resolves the target by the lookup named, the first when none is, and none for a lookup it was not offered', () => {
 
         RecipeCockpitAdapterState.heldUpdaterRecords = {

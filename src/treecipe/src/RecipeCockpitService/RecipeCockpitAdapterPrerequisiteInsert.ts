@@ -69,12 +69,19 @@ export const RECIPE_COCKPIT_PREREQUISITE_INSERT_UNDO_LINES = [
     'If the org never answers a request, its records are looked for under that request\'s parents, created by you and not there before the run, and deleted only when no more are found than were sent.'
 ];
 
+// THE Ids A NOTIFICATION LISTS FOR AN OBJECT WHOSE RESULTS FILE COULD NOT BE WRITTEN
+const UNRECORDED_ID_LIST_LIMIT = 10;
+
 type HeldRecords = NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords>;
 
 // ONE OBJECT OF THE RUN AS IT IS SENT AND AS IT ENDED
 interface IPrerequisiteInsertStepRun {
     step: IRecipeCockpitHeldPrerequisiteStep;
     resultsFilePath: string;
+    // THE FILE AS CREATED, OUTCOME running: WRITTEN AGAIN AS notSent WHEN THE RUN STOPS BEFORE THIS OBJECT
+    createdResults: INewRecordInsertResults;
+    // FALSE ONCE A WRITE OF THE FILE FAILED: IT NO LONGER HOLDS WHAT THE ORG DOES
+    isResultsFileCurrent: boolean;
     insertPlan?: IRecipeCockpitNewRecordInsertPlan;
     results?: INewRecordInsertResults;
     // THE RECORDS AS SENT: EACH LOOKUP TO A NEW PARENT HOLDING THE Id THE ORG GAVE THAT PARENT
@@ -134,11 +141,17 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
     // A STEP'S RECORDS WITH EACH LOOKUP TO A NEW PARENT SWAPPED FOR THE Id THE ORG GAVE IT; undefined WHEN A PARENT HAS NO Id, WHICH A COMPLETED ALL-OR-NONE STEP NEVER LEAVES
     static swapNewParentIds(step: IRecipeCockpitHeldPrerequisiteStep, recordIdsByReferenceIdByObjectApiName: ReadonlyMap<string, ReadonlyMap<string, string>>): Record<string, unknown>[] | undefined {
 
+        const newParentLookups = step.lookups.filter(stepLookup => stepLookup.isNewParent);
+        // A STEP UNDER LOADED PARENTS ONLY IS SENT AS IT IS HELD: A COPY OF EVERY RECORD WOULD DOUBLE WHAT A LARGE RUN HOLDS
+        if ( newParentLookups.length === 0 ) {
+            return step.records;
+        }
+
         const sentRecords: Record<string, unknown>[] = [];
 
         for ( const record of step.records ) {
             const sentRecord = { ...record };
-            for ( const lookup of step.lookups.filter(stepLookup => stepLookup.isNewParent) ) {
+            for ( const lookup of newParentLookups ) {
                 const parentRecordId = recordIdsByReferenceIdByObjectApiName.get(lookup.parentObjectApiName)?.get(String(record[lookup.fieldApiName]));
                 if ( parentRecordId === undefined ) {
                     return undefined;
@@ -280,7 +293,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         const runArtifactsLocation = hub.resolveTreeRunArtifactsLocation(panelState.workspaceRoot, clickedRecipeDataMessage.recipe, tree);
         const stepRuns: IPrerequisiteInsertStepRun[] = [];
         for ( const step of steps ) {
-            const resultsFilePath = runArtifactsLocation && RecipeCockpitNewRecordInsert.createResultsFile(runArtifactsLocation, {
+            const createdResults: INewRecordInsertResults = {
                 orgUsername: orgUsername,
                 treeFolderName: tree.folderName,
                 objectApiName: step.objectApiName,
@@ -293,12 +306,14 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                 failedRecordCount: 0,
                 insertedRecordIds: [],
                 requests: []
-            }, startedAt);
+            };
+            const resultsFilePath = runArtifactsLocation && RecipeCockpitNewRecordInsert.createResultsFile(runArtifactsLocation, createdResults, startedAt);
             if ( !resultsFilePath ) {
+                this.closeUnsentResults(stepRuns, panelState.workspaceRoot);
                 refuse(insertSteps.resultsFileRefusal);
                 return;
             }
-            stepRuns.push({ step: step, resultsFilePath: resultsFilePath });
+            stepRuns.push({ step: step, resultsFilePath: resultsFilePath, createdResults: createdResults, isResultsFileCurrent: true });
         }
 
         let createdByUserId: string | undefined;
@@ -321,12 +336,11 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             }
 
             const underLookup = step.lookups[0];
-            // WHAT A SEARCH FOR AN UNANSWERED REQUEST'S RECORDS LEAVES OUT: NOTHING CAN BE UNDER A PARENT THIS RUN JUST CREATED, AND AN OBJECT WITH NO PARENT HAS NOWHERE TO SEARCH
+            // WHAT A SEARCH FOR AN UNANSWERED REQUEST'S RECORDS LEAVES OUT, READ JUST BEFORE THIS OBJECT'S FIRST REQUEST: A PARENT THIS RUN CREATED CAN ALREADY HAVE RECORDS
+            // UNDER IT, MADE BY THE ORG'S OWN AUTOMATION AS THE SAME USER. AN OBJECT WITH NO PARENT HAS NOWHERE TO SEARCH
             const recordsBeforeRun = !underLookup || createdByUserId === undefined
                 ? undefined
-                : underLookup.isNewParent
-                    ? { createdByUserId: createdByUserId, recordIds: new Set<string>() }
-                    : await insertSteps.readRecordsBeforeRun(connection, orgUsername, step.objectApiName, underLookup.fieldApiName, sentRecords.map(sentRecord => String(sentRecord[underLookup.fieldApiName])));
+                : await insertSteps.readRecordsBeforeRun(connection, orgUsername, step.objectApiName, underLookup.fieldApiName, sentRecords.map(sentRecord => String(sentRecord[underLookup.fieldApiName])), createdByUserId);
 
             const insertPlan: IRecipeCockpitNewRecordInsertPlan = {
                 objectApiName: step.objectApiName,
@@ -338,7 +352,10 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                 progressTitle: `Recipe Cockpit: inserting ${describeRecords(step.records.length, `new ${step.objectApiName}`)} into ${orgLabel}, object ${stepRuns.indexOf(stepRun) + 1} of ${stepRuns.length}`,
                 rollbackProgressTitle: `Recipe Cockpit: deleting the new ${step.objectApiName} records this run inserted into ${orgLabel}`,
                 isStillCurrent: isStillCurrent,
-                saveResults: savedResults => RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, panelState.workspaceRoot, savedResults),
+                saveResults: savedResults => {
+                    stepRun.isResultsFileCurrent = RecipeCockpitNewRecordInsert.rewriteResultsFile(resultsFilePath, panelState.workspaceRoot, savedResults);
+                    return stepRun.isResultsFileCurrent;
+                },
                 ...( recordsBeforeRun ? { recordsBeforeRun: recordsBeforeRun } : {} )
             };
             stepRun.insertPlan = insertPlan;
@@ -381,6 +398,8 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             });
         }
 
+        this.closeUnsentResults(stepRuns, panelState.workspaceRoot);
+
         const isCompleted = stoppedStepRun === undefined;
         const remainingRecordCount = stepRuns.reduce((total, stepRun) => total + ( stepRun.results?.insertedRecordIds.length ?? 0 ), 0);
 
@@ -417,6 +436,13 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
 
         RecipeCockpitAdapterRecords.postAdaptedDataset(hub, cockpitPanel, panelState, clickedRecipeDataMessage, adaptedRun);
 
+    }
+
+    // AN OBJECT THE RUN NEVER SENT SAYS SO IN ITS FILE, WHICH WOULD OTHERWISE READ running FOR GOOD AND LOOK LIKE A RUN THAT DIED MID-REQUEST
+    private static closeUnsentResults(stepRuns: readonly IPrerequisiteInsertStepRun[], workspaceRoot: string) {
+        stepRuns.filter(stepRun => stepRun.results === undefined).forEach(stepRun => {
+            stepRun.isResultsFileCurrent = RecipeCockpitNewRecordInsert.rewriteResultsFile(stepRun.resultsFilePath, workspaceRoot, { ...stepRun.createdResults, outcome: 'notSent' });
+        });
     }
 
     /*
@@ -532,8 +558,15 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             const deletedRecordCount = stepRuns.reduce((total, stepRun) => total + ( stepRun.results?.rollback?.deletedRecordIds.length ?? 0 ), 0);
             if ( remainingRecordCount > 0 ) {
                 severity = 'error';
+                // A FILE THAT COULD NOT BE WRITTEN DOES NOT HOLD THE Ids THE ORG STILL HAS, SO THE NOTIFICATION NAMES THEM, AS #725 DOES
+                const describeRemaining = (stepRun: IPrerequisiteInsertStepRun) => {
+                    const remainingRecordIds = stepRun.results?.insertedRecordIds ?? [];
+                    return stepRun.isResultsFileCurrent
+                        ? `${remainingRecordIds.length} ${stepRun.step.objectApiName} in ${path.basename(stepRun.resultsFilePath)}`
+                        : `${remainingRecordIds.length} ${stepRun.step.objectApiName}, whose results file could not be written: ${remainingRecordIds.slice(0, UNRECORDED_ID_LIST_LIMIT).join(', ')}${remainingRecordIds.length > UNRECORDED_ID_LIST_LIMIT ? ` and ${remainingRecordIds.length - UNRECORDED_ID_LIST_LIMIT} more` : ''}`;
+                };
                 notificationText += ` ${describeRecords(deletedRecordCount)} this run had inserted ${deletedRecordCount === 1 ? 'was' : 'were'} deleted again, and ${describeRecords(remainingRecordCount)} could not be: `
-                    + `${stepRuns.filter(stepRun => ( stepRun.results?.insertedRecordIds.length ?? 0 ) > 0).map(stepRun => `${stepRun.results?.insertedRecordIds.length} ${stepRun.step.objectApiName} in ${path.basename(stepRun.resultsFilePath)}`).join(', ')}.`;
+                    + `${stepRuns.filter(stepRun => ( stepRun.results?.insertedRecordIds.length ?? 0 ) > 0).map(describeRemaining).join(', ')}.`;
             } else if ( deletedRecordCount > 0 ) {
                 notificationText += ` The ${describeRecords(deletedRecordCount)} this run had inserted ${deletedRecordCount === 1 ? 'was' : 'were'} deleted again, so the org holds none of them.`;
             } else if ( !uncertainRequest ) {

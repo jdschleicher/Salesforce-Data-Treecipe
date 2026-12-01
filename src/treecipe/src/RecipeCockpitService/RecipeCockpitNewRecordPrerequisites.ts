@@ -228,7 +228,8 @@ export class RecipeCockpitNewRecordPrerequisites {
         }
         if ( chain.blocker ) {
             chain.prerequisites = [];
-            chain.optionalLookups = [];
+            // THE TICKED ONES STAY: A TICK CAN BE WHAT BROKE THE RULE, AND THE READER NEEDS ITS BOX TO TAKE IT BACK
+            chain.optionalLookups = chain.optionalLookups.filter(optionalLookup => optionalLookup.isTicked);
         }
 
         return chain;
@@ -290,6 +291,11 @@ export class RecipeCockpitNewRecordPrerequisites {
     static describeStepCount(step: INewRecordPrerequisiteStep): string {
         const primaryParentObjectApiName = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
         return primaryParentObjectApiName === undefined ? `${step.objectApiName} records` : `${step.objectApiName} records per ${primaryParentObjectApiName} record`;
+    }
+
+    // "0 loaded", "not read" OR "not in this load": THE ONE COPY THE REASON AND THE PANEL'S LIST BOTH SAY
+    static describeLoadState(loadState: PrerequisiteLoadState): string {
+        return LOAD_STATE_LABELS[loadState];
     }
 
     // "Quote needs records the last load does not have. Create them first, in this order: Claim · not in this load → Opportunity · 0 loaded."

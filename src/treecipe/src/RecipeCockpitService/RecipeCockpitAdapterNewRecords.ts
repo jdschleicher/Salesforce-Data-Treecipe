@@ -437,7 +437,7 @@ export class RecipeCockpitAdapterNewRecords {
         const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps, prerequisiteGraph.objects,
             new Map([...generateAction.prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]));
 
-        if ( !chain || chain.prerequisites.length === 0 || !stepCounts ) {
+        if ( !chain || chain.prerequisites.length === 0 || !stepCounts || chain.underLookupFieldApiName === undefined ) {
             refuse('the objects to create first are no longer the ones counted. Generate the records again.');
             return;
         }
@@ -586,7 +586,7 @@ export class RecipeCockpitAdapterNewRecords {
         });
 
         const objectStep = heldSteps[heldSteps.length - 1];
-        if ( !objectStep || heldSteps.some(heldStep => heldStep === undefined) || chain.underLookupFieldApiName === undefined ) {
+        if ( !objectStep || heldSteps.some(heldStep => heldStep === undefined) ) {
             refuse('a new record was left with no record to go under. Load the records again, then generate them again.');
             return;
         }

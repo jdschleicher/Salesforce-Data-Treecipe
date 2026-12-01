@@ -142,8 +142,9 @@ export interface INewRecordInsertRollback {
 }
 
 // unrecorded: THE RESULTS FILE COULD NOT BE WRITTEN, AND NOTHING IS INSERTED THAT IT CANNOT RECORD
-// rolledBack: EVERY RECORD WAS INSERTED, THEN DELETED AGAIN BECAUSE AN OBJECT INSERTED AFTER IT IN THE SAME RUN DID NOT COMPLETE (#751)
-export type NewRecordInsertOutcome = 'running' | 'completed' | 'cancelled' | 'stopped' | 'interrupted' | 'unrecorded' | 'rolledBack';
+// rolledBack: EVERY RECORD WAS INSERTED, THEN THE RUN DELETED THEM BECAUSE AN OBJECT INSERTED AFTER IT DID NOT COMPLETE (#751); ONE IT COULD NOT DELETE STAYS IN insertedRecordIds
+// notSent: AN OBJECT OF SUCH A RUN THAT WAS NEVER SENT, SINCE THE RUN STOPPED BEFORE IT
+export type NewRecordInsertOutcome = 'running' | 'completed' | 'cancelled' | 'stopped' | 'interrupted' | 'unrecorded' | 'rolledBack' | 'notSent';
 
 // THE RESULTS FILE, WHOLE: WRITTEN BEFORE THE FIRST REQUEST AND AGAIN AFTER EACH ONE
 export interface INewRecordInsertResults {

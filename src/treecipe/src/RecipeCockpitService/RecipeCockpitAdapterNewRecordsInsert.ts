@@ -572,10 +572,12 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                                               orgUsername: string,
                                               objectApiName: string,
                                               lookupFieldApiName: string,
-                                              parentRecordIds: readonly string[]): Promise<{ createdByUserId: string; recordIds: ReadonlySet<string> } | undefined> {
+                                              parentRecordIds: readonly string[],
+                                              knownCreatedByUserId?: string): Promise<{ createdByUserId: string; recordIds: ReadonlySet<string> } | undefined> {
 
         try {
-            const createdByUserId = await SalesforceOrgService.queryUserId(SalesforceOrgService.toQuerySource(connection), orgUsername);
+            // A RUN OF SEVERAL OBJECTS (#751) READS THE USER ONCE AND HANDS IT IN
+            const createdByUserId = knownCreatedByUserId ?? await SalesforceOrgService.queryUserId(SalesforceOrgService.toQuerySource(connection), orgUsername);
             const recordIds = await this.readOwnRecordIds(connection, objectApiName, lookupFieldApiName, parentRecordIds, createdByUserId);
             return recordIds ? { createdByUserId: createdByUserId, recordIds: new Set(recordIds) } : undefined;
         } catch {

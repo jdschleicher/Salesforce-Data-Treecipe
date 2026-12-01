@@ -1200,8 +1200,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(deleteCalls).toEqual([]);
                 expect(errors().at(-1)).toContain('stopped at Contact: the org refused a record.');
                 expect(errors().at(-1)).toContain('Nothing had been inserted.');
-                // ITS FILE WAS CREATED BEFORE THE FIRST REQUEST AND NEVER GOT ONE
-                expect(resultsOf(CHILD)).toMatchObject({ outcome: 'running', requests: [] });
+                // ITS FILE WAS CREATED BEFORE THE FIRST REQUEST AND NEVER GOT ONE, AND SAYS SO RATHER THAN READ running FOR GOOD
+                expect(resultsOf(CHILD)).toMatchObject({ outcome: 'notSent', requests: [], insertedRecordIds: [] });
 
             });
 
@@ -1245,10 +1245,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 await insert(CHILD);
 
                 expect(deleteCalls).toEqual([{ objectApiName: 'Contact', recordIds: contactIds() }]);
-                // THE Contacts UNDER THE LOADED Accounts WERE READ BEFORE THE RUN; NOTHING CAN HAVE BEEN UNDER A Contact THE RUN JUST CREATED, SO THAT OBJECT IS ONLY SEARCHED AFTER, UNDER THE NEW Ids
+                // EACH OBJECT'S OWN RECORDS UNDER ITS PARENTS ARE READ JUST BEFORE ITS FIRST REQUEST, UNDER THE NEW Contacts TOO: THE ORG'S AUTOMATION CAN HAVE MADE SOME ALREADY
                 const ownRecordSearches = queries.filter(soql => /CreatedById/.test(soql));
-                expect(ownRecordSearches.map(soql => /FROM (\w+)/.exec(soql)![1])).toEqual(['Contact', 'OtherChildObject__c']);
-                expect(contactIds().every(contactId => ownRecordSearches[1].includes(contactId))).toBe(true);
+                expect(ownRecordSearches.map(soql => /FROM (\w+)/.exec(soql)![1])).toEqual(['Contact', 'OtherChildObject__c', 'OtherChildObject__c']);
+                expect(contactIds().every(contactId => ownRecordSearches[1].includes(contactId) && ownRecordSearches[2].includes(contactId))).toBe(true);
+                // THE USER IS READ ONCE FOR THE WHOLE RUN
+                expect(queries.filter(soql => /FROM User /.test(soql))).toHaveLength(1);
                 expect(resultsOf(CHILD).rollback.uncertainRequest).toMatchObject({ requestNumber: 1, uncertainRecordCount: 3, foundRecordCount: 0 });
                 expect(errors().at(-1)).toContain('stopped at OtherChildObject__c: the org gave no readable answer for 3 records of request 1.');
                 expect(errors().at(-1)).toContain('check OtherChildObject__c in the org.');
@@ -1317,13 +1319,27 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 await insert(CHILD);
                 expect(warnings().at(-1)).toContain('the Treecipe Adapter inserts only into a sandbox or scratch org.');
 
-                // THE SECOND OBJECT'S FILE CANNOT BE CREATED: NOT EVEN THE FIRST OBJECT IS SENT
+                // THE SECOND OBJECT'S FILE CANNOT BE CREATED: NOT EVEN THE FIRST OBJECT IS SENT, AND ITS FILE SAYS SO
                 const createResultsFile = RecipeCockpitNewRecordInsert.createResultsFile.bind(RecipeCockpitNewRecordInsert);
                 jest.spyOn(RecipeCockpitNewRecordInsert, 'createResultsFile').mockImplementation((runArtifactsLocation, results, date) => results.objectApiName === CHILD ? undefined : createResultsFile(runArtifactsLocation, results, date));
                 await insert(CHILD);
                 expect(warnings().at(-1)).toContain(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL);
+                expect(resultsOf('Contact')).toMatchObject({ outcome: 'notSent', requests: [] });
 
                 expectNothingSent();
+
+            });
+
+            it('names the Ids the org still holds when the results file that should hold them can no longer be written', async () => {
+
+                await openLoadAndGenerateChain();
+                jest.spyOn(RecipeCockpitNewRecordInsert, 'rewriteResultsFile').mockReturnValue(false);
+                deleteAnswer = recordIds => recordIds.map(recordId => ({ id: recordId, success: false, errors: [{ statusCode: 'DELETE_FAILED', message: 'A trigger blocked the delete', fields: [] }] }));
+                await insert(CHILD);
+
+                expect(insertCalls.map(insertCall => insertCall.objectApiName)).toEqual(['Contact']);
+                expect(errors().at(-1)).toContain('stopped at Contact: its results file could not be written, and nothing is inserted that it cannot record.');
+                expect(errors().at(-1)).toContain(`3 records could not be: 3 Contact, whose results file could not be written: ${contactIds().join(', ')}.`);
 
             });
 

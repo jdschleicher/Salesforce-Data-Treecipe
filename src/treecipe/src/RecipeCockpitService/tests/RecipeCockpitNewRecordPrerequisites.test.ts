@@ -108,6 +108,21 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
     });
 
+    it('keeps a ticked optional lookup listed when following it breaks a rule, so its box can be unticked beside the reason', () => {
+
+        const objects = [ACCOUNT, notInLoad('Case', [lookup('Region__c', undefined, true)]),
+            treeObject('Opportunity', 2, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), lookup('Case__c', 'Case')])];
+
+        expect(findChain(objects)?.blocker).toBeUndefined();
+
+        const tickedChain = findChain(objects, ['Quote.Case__c']);
+
+        expect(tickedChain?.blocker?.ruleName).toBe('parentInTree');
+        expect(tickedChain?.prerequisites).toEqual([]);
+        expect(tickedChain?.optionalLookups).toEqual([{ objectApiName: 'Quote', fieldApiName: 'Case__c', parentObjectApiName: 'Case', isTicked: true }]);
+
+    });
+
     it('never follows a self-lookup, required or not', () => {
 
         const objects = [ACCOUNT, treeObject('Opportunity', 1, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), lookup('ParentQuote__c', 'Quote', true)])];
