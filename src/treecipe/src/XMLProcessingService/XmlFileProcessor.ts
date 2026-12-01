@@ -159,8 +159,9 @@ export class XmlFileProcessor {
 
   /*
     Salesforce always requires a MasterDetail field, whatever its file says. Any other field is
-    required only by exactly one <required> holding "true": an empty, "yes" or repeated tag is a
-    file Salesforce would not have written, so it is read as not required rather than guessed at.
+    required only by exactly one <required> holding "true" in any case, as the permission set
+    generator reads it: an empty, "yes" or repeated tag is a file Salesforce would not have
+    written, so it is read as not required rather than guessed at.
   */
   static isRequiredByFieldXml(fieldType: string, requiredElement: unknown): boolean {
 
@@ -171,7 +172,7 @@ export class XmlFileProcessor {
     return Array.isArray(requiredElement)
             && requiredElement.length === 1
             && typeof requiredElement[0] === 'string'
-            && requiredElement[0].trim() === 'true';
+            && requiredElement[0].trim().toLowerCase() === 'true';
 
   }
 

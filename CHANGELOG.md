@@ -2,17 +2,17 @@
 
 ## [3.223.0] - Recipe Cockpit model: which fields are required, read from field metadata (#745, epic #744 slice A)
 
-Nothing in the extension read whether a field is required. The Recipe Cockpit's model now knows it, so the next slice (#747) can draw the required icons and filter. The panel shows nothing new yet.
+The Recipe Cockpit's model never knew whether a field is required (only "Generate permission set…" read `<required>`, for its own purpose). It now knows, so the next slice (#747) can draw the required icons and filter. The panel shows nothing new yet.
 
 ### Recipe Cockpit model
 
 - **Required by the field** (`requiredBy: "field"`): a field whose file has `<required>true</required>`, and every MasterDetail field.
-- **Required by Salesforce** (`requiredBy: "standard"`): a standard field Salesforce requires on every record, which its file does not say: Account.Name, Asset.Name, Campaign.Name, Case.Origin, Case.Status, Contact.LastName, Contract.AccountId, Contract.Status, Lead.Company, Lead.LastName, Lead.Status, Opportunity.CloseDate, Opportunity.Name, Opportunity.StageName, Pricebook2.Name and Product2.Name. It applies to rows the recipe file alone carries (Account.Name) and to runs generated before this version.
-- A field required both ways is required by "field". `<required>` holding anything other than `true`, empty, or repeated, is read as not required.
+- **Required by Salesforce** (`requiredBy: "standard"`): a standard field Salesforce requires on every record, which its file does not say: Account.Name, Asset.Name, Campaign.Name, Case.Status, Contact.LastName, Contract.AccountId, Contract.Status, Lead.Company, Lead.LastName, Lead.Status, Opportunity.CloseDate, Opportunity.Name, Opportunity.StageName, Pricebook2.Name and Product2.Name. It applies to rows the recipe file alone carries (Account.Name) and to runs generated before this version.
+- A field required both ways is required by "field". `<required>` is read as "Generate permission set…" reads it (`true` in any case); anything else, an empty tag or a repeated one is read as not required.
 
 ### For contributors
 
-- `ObjectInfoWrapper/StandardRequiredFields.ts` (new, imports nothing): the pinned list keyed by `Object.Field` with no prototype, each with its reason; `RequiredBy`, `resolveRequiredBy` and `readRequiredBy`.
+- `ObjectInfoWrapper/StandardRequiredFields.ts` (new, imports nothing): the pinned list keyed by `Object.Field` with no prototype, each with its reason; `RequiredBy`, `resolveRequiredBy`, `resolveStandardRequiredBy` and `readRequiredBy`.
 - `XmlFileProcessor.isRequiredByFieldXml` sets `XMLFieldDetail.isRequiredByFieldXml`; `DirectoryProcessor` records `FieldInfo.requiredBy = "field"`; `IRecipeCockpitFieldViewModel.requiredBy` is set only on a required row.
 - Generated recipes, SOQL templates, ERDs and data sets are unchanged in both backends. The objects wrapper golden files gain `"requiredBy": "field"` on the six required fields of the mock metadata.
 

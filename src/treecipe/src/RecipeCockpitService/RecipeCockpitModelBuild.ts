@@ -1599,14 +1599,6 @@ export class RecipeCockpitModelBuild {
         Fields are ordered by line so the panel reads in the same order as the file it opens; a
         field the file does not carry keeps its wrapper order after them.
     */
-    // A RECIPE-ONLY ROW HAS NO WRAPPER RECORD, SO ONLY THE STANDARD LIST CAN MAKE IT REQUIRED (Account.Name, #745)
-    static buildStandardRequiredBy(objectApiName: string, fieldApiName: string): Pick<IRecipeCockpitFieldViewModel, 'requiredBy'> {
-
-        const requiredBy = StandardRequiredFields.resolveRequiredBy(undefined, objectApiName, fieldApiName);
-        return requiredBy ? { requiredBy: requiredBy } : {};
-
-    }
-
     static attachRecipeSources(objects: IRecipeCockpitObjectViewModel[], recipeSourceFiles: IRecipeSourceFile[]): IRecipeCockpitObjectViewModel[] {
 
         return objects.map(objectViewModel => {
@@ -1643,6 +1635,7 @@ export class RecipeCockpitModelBuild {
                     return;
                 }
 
+                const standardRequiredBy = StandardRequiredFields.resolveStandardRequiredBy(objectViewModel.objectApiName, fieldApiName);
                 recipeFileOnlyFields.push({
                     fieldApiName: fieldApiName,
                     fieldLabel: '',
@@ -1652,7 +1645,7 @@ export class RecipeCockpitModelBuild {
                     controllingField: '',
                     isOnlyInRecipeFile: true,
                     lineNumber: fieldEntry.lineNumber,
-                    ...this.buildStandardRequiredBy(objectViewModel.objectApiName, fieldApiName),
+                    ...( standardRequiredBy ? { requiredBy: standardRequiredBy } : {} ),
                     ...( fieldEntry.todos ? { todos: this.buildFieldTodoViewModels(fieldEntry.todos, fieldEntry.valueText) } : {} )
                 });
 

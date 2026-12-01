@@ -17,7 +17,6 @@ export class StandardRequiredFields {
         'Account.Name': 'every account needs a name',
         'Asset.Name': 'every asset needs a name',
         'Campaign.Name': 'every campaign needs a name',
-        'Case.Origin': 'Salesforce requires a case origin',
         'Case.Status': 'every case needs a status',
         'Contact.LastName': 'the one part of a contact name Salesforce requires',
         'Contract.AccountId': 'every contract belongs to an account',
@@ -54,6 +53,13 @@ export class StandardRequiredFields {
         if ( this.readRequiredBy(recordedRequiredBy) === 'field' ) {
             return 'field';
         }
+
+        return this.resolveStandardRequiredBy(objectApiName, fieldApiName);
+
+    }
+
+    // A ROW WITH NO WRAPPER RECORD (A RECIPE-ONLY OR ITERATION-ONLY ROW) CAN BE REQUIRED ONLY BY THE STANDARD LIST
+    static resolveStandardRequiredBy(objectApiName: string, fieldApiName: string): RequiredBy | undefined {
 
         return this.isStandardRequiredField(objectApiName, fieldApiName) ? 'standard' : undefined;
 

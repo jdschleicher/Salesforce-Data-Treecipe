@@ -728,8 +728,7 @@ export class RecipeCockpitTreeSelectionStore {
                     isOnlyInRecipeFile: true,
                     lineNumber: iterationField.lineNumber
                 } as IRecipeCockpitFieldViewModel;
-                // A RECIPE-ONLY ROW HAS NO WRAPPER RECORD, SO ONLY THE STANDARD LIST CAN MAKE IT REQUIRED (#745)
-                const requiredBy = StandardRequiredFields.resolveRequiredBy(undefined, objectViewModel.objectApiName, iterationField.fieldApiName);
+                const requiredBy = StandardRequiredFields.resolveStandardRequiredBy(objectViewModel.objectApiName, iterationField.fieldApiName);
                 if ( requiredBy ) {
                     iterationOnlyField.requiredBy = requiredBy;
                 }

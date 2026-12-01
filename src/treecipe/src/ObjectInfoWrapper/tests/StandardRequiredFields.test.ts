@@ -11,7 +11,6 @@ describe('StandardRequiredFields (#745)', () => {
             'Account.Name',
             'Asset.Name',
             'Campaign.Name',
-            'Case.Origin',
             'Case.Status',
             'Contact.LastName',
             'Contract.AccountId',
@@ -71,6 +70,16 @@ describe('StandardRequiredFields (#745)', () => {
             expect(StandardRequiredFields.resolveRequiredBy(recordedRequiredBy, objectApiName, fieldApiName)).toBe(expectedRequiredBy);
 
         });
+
+    });
+
+    test.each([
+        ['Account', 'Name', 'standard'],
+        ['Account', 'Rating', undefined],
+        ['__proto__', '', undefined]
+    ])('resolveStandardRequiredBy: %s.%s is required by %s', (objectApiName, fieldApiName, expectedRequiredBy) => {
+
+        expect(StandardRequiredFields.resolveStandardRequiredBy(objectApiName, fieldApiName)).toBe(expectedRequiredBy);
 
     });
 

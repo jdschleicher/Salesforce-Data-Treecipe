@@ -770,6 +770,7 @@ describe('processXmlFieldContent reads whether the field XML makes the field req
     test.each([
         ['<required>true</required>', '<type>Text</type><length>40</length><required>true</required>'],
         ['<required> true </required>', '<type>Text</type><length>40</length><required> true </required>'],
+        ['<required>TRUE</required>, read as the permission set generator reads it', '<type>Text</type><length>40</length><required>TRUE</required>'],
         ['a MasterDetail with no <required>', '<type>MasterDetail</type><referenceTo>Gadget__c</referenceTo>'],
         ['a MasterDetail with <required>false</required>', '<type>MasterDetail</type><referenceTo>Gadget__c</referenceTo><required>false</required>']
     ])('%s is required by its field XML', async (unusedCase, innerMarkup) => {
@@ -786,7 +787,6 @@ describe('processXmlFieldContent reads whether the field XML makes the field req
         ['an empty <required>', '<required></required>'],
         ['a self-closing <required>', '<required/>'],
         ['<required>yes</required>', '<required>yes</required>'],
-        ['<required>TRUE</required>', '<required>TRUE</required>'],
         ['a repeated <required>', '<required>true</required><required>true</required>'],
         ['a <required> holding markup', '<required><value>true</value></required>']
     ])('%s is not required, sets no key and does not throw', async (unusedCase, requiredMarkup) => {
