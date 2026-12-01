@@ -9,9 +9,10 @@ import type { IAdapterTreeKey, IUpdaterFieldObjectState, IUpdaterFieldRowState, 
 /*
     The Treecipe Adapter's "Faker?" (#734): the Treecipe tab's list (FakerPicker), in two places.
 
-    - Generate new records: right after a field row's ✎. A pick opens ✎ with the expression in its
-      box; Save keeps it in the panel for Generate records, as a typed expression is kept.
-    - Edit existing records: right after ⌨ in a marked row's cell. A pick opens the cell's box with
+    - Generate new records: right after a field row's pencil. A pick opens the pencil's editor with
+      the expression in its box; Save keeps it in the panel for Generate records, as a typed
+      expression is kept.
+    - Edit existing records: right after the pencil in a marked row's cell. A pick opens the cell's box with
       the expression; Save posts the entry's id (catalogCell), and the host makes the cell's value.
 
     Offered only where the recipe's backend is known and its <type> has catalog entries. Examples

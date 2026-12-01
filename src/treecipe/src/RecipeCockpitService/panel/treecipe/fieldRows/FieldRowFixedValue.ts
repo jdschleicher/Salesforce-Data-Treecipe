@@ -1,4 +1,4 @@
-import { createButton, setShown } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { setShown } from '../../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX,
     RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX,
@@ -14,7 +14,7 @@ import {
 } from '../../../RecipeCockpitFieldRowsConstants';
 import { StandardDerivedFields } from '../../../../ObjectInfoWrapper/StandardDerivedFields';
 import { ReadOnlyFields } from '../../../../ObjectInfoWrapper/ReadOnlyFields';
-import { buildPencilGlyph } from '../../RecipeCockpitPanelBuilders';
+import { createPencilButton } from '../../../../CockpitKit/panel/CockpitGlyphPanel';
 import { hasOwnKey } from '../../RecipeCockpitOwnKey';
 import { closeFieldEditor, toggleFieldEditor } from '../fieldEditor/FieldEditor';
 import { findObjectExclusion, findObjectFieldSelection, isSameOccurrence, occurrenceNicknameOf } from './SelectionCascade';
@@ -188,13 +188,13 @@ export function drawFieldRowFixedValue(treeObjectState: ITreeObjectState, fieldS
 }
 
 /*
-    A field's edit button (#356): a real button, keyboard operable, its glyph built node by node
-    like the chain link. A click opens its inline editor (#337) under the row.
+    A field's edit button (#356): the kit's pencil button (#738), filled while the field holds an
+    edit, so the shape, aria-pressed, the title and the row's badge say it, never the colour alone.
+    A click opens its inline editor (#337) under the row.
 */
 export function buildFieldFixedValueElement(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState): HTMLButtonElement {
 
-    const buttonElement = createButton('icon', 'treeFieldFixedValue');
-    buttonElement.appendChild(buildPencilGlyph('default'));
+    const buttonElement = createPencilButton('treeFieldFixedValue');
 
     buttonElement.addEventListener('click', function () {
         if (buttonElement.disabled) { return; }

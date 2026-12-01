@@ -15,7 +15,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import { RecipeCockpitService } from '../RecipeCockpitService';
-import { RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH } from '../RecipeCockpitPanelConstants';
+import { COCKPIT_GLYPHS } from '../../CockpitKit/CockpitGlyphs';
 import { RECIPE_COCKPIT_UNGROUPED_TREE_TITLE } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
@@ -930,10 +930,10 @@ describe('RecipeCockpitService -- record counts (#255)', () => {
             expect(countButton.disabled).toBeFalse();
             expect(countButton.attributes.title).toBe('Click to change the count.');
             const glyph = countButton.children.find((childElement: any) => childElement.tagName === 'svg');
-            expect(glyph.attributes.class).toBe('fixedValueGlyph');
+            expect(glyph.attributes.class).toBe('cockpitGlyph cockpitGlyph-pencil');
             expect(glyph.namespaceURI).toBe('http://www.w3.org/2000/svg');
             expect(glyph.attributes['aria-hidden']).toBe('true');
-            expect(glyph.children[0].attributes.d).toBe(RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH);
+            expect(glyph.children[0].attributes.d).toBe(COCKPIT_GLYPHS.pencil.paths[0].d);
             expect(panel.isHidden(countChangedOf(panel, contact))).toBeTrue();
 
         });
@@ -1184,8 +1184,9 @@ describe('RecipeCockpitService -- record counts (#255)', () => {
 
             const styleSheet = RecipeCockpitShell.buildWebviewShellHtml('testNonce');
 
-            expect(styleSheet).toContain('.treeRecordCountButton.changed:not(:disabled) { border-color: var(--sdt-changed); }');
-            expect(styleSheet).not.toMatch(/\.treeRecordCountButton\.changed \{/);
+            // THE KIT'S PENCIL BUTTON (#738) DRAWS THE CHANGED EDGE FOR EVERY PENCIL THAT HAS ONE
+            expect(styleSheet).toContain('.cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }');
+            expect(styleSheet).not.toMatch(/\.(?:treeRecordCountButton|cockpitPencilButton)\.changed \{/);
 
         });
 

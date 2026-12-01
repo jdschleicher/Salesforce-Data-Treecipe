@@ -3,7 +3,7 @@ import { RECIPE_COCKPIT_FAVORITE_TREE_LABEL, RECIPE_COCKPIT_NOT_FAVORITE_TREE_LA
 import { RECIPE_COCKPIT_RESET_SELECTION_LABEL } from '../../../RecipeCockpitFieldRowsConstants';
 import { RECIPE_COCKPIT_NO_FAVORITES_MESSAGE } from '../../../RecipeCockpitNavigationConstants';
 import { RECIPE_COCKPIT_TREE_NAME_MAX_LENGTH } from '../../../RecipeCockpitShellConstants';
-import { buildPencilGlyph } from '../../RecipeCockpitPanelBuilders';
+import { createPencilButton } from '../../../../CockpitKit/panel/CockpitGlyphPanel';
 import { vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { drawHelpSummary } from '../../shell/Help';
 import { findTreeState, renderedSequence, treeStates, treesViewElement } from '../../shell/PanelRender';
@@ -141,14 +141,13 @@ function renderTree(tree: ICardTree, objectsByApiName: Record<string, ICardObjec
         const actionsElement = createElement('span', 'treeHeaderActions');
         actionsElement.addEventListener('click', function (event) { event.stopPropagation(); });
 
-        treeState.favoriteElement = createButton('secondary', 'treeFavorite');
+        treeState.favoriteElement = createButton('secondary', 'treeFavorite', undefined, 'compact');
         treeState.favoriteElement.addEventListener('click', function () {
             vscodeApi.postMessage({ command: 'toggleFavoriteTree', treeKey: tree.treeKey });
         });
         actionsElement.appendChild(treeState.favoriteElement);
 
-        treeState.renameElement = createButton('secondary', 'treeRename');
-        treeState.renameElement.appendChild(buildPencilGlyph('large'));
+        treeState.renameElement = createPencilButton('treeRename', 'large');
         actionsElement.appendChild(treeState.renameElement);
 
         treeHeaderElement.appendChild(actionsElement);

@@ -26,14 +26,6 @@ export const RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH = 'M4.5 8 H6.5 A4 4 0 0 1 6.5
 export const RECIPE_COCKPIT_TREE_IMPACTED_GLYPH_PATH = 'M6 8 H10 A4 4 0 0 1 10 16 H6 A4 4 0 0 1 6 8 Z M17.5 8 H19.5 A4 4 0 0 1 19.5 16 H17.5 A4 4 0 0 1 17.5 8 Z M14.75 3.5 V6';
 
 /*
-    A field's edit button (#356, the pin of #262 and the ✎ of #323 in one), built the same way as the
-    chain link: one path -- a pencil -- stroked from the palette by CSS, and filled while the field
-    holds an edit, so the shape, aria-pressed, the title and the row's badge ("edited" for an
-    expression, "fixed" for a literal) all say it, never the colour alone.
-*/
-export const RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH = 'M4 20 L5 15 L15.5 4.5 L19.5 8.5 L9 19 Z M13.5 6.5 L17.5 10.5';
-
-/*
     The ▸/▾ of a tree card, a Treecipe object and a picklist field (#277), drawn like the chain link: a
     font's triangle sits on the text baseline, so no button rule could centre it. An open chevron (#307)
     whose box is centred on (12, 12) in the same 24x24 view box, stroked from the palette by CSS. Every

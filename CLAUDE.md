@@ -120,6 +120,7 @@ src/
     │   └── ServiceLayers.test.ts            # SERVICE_LAYERS, the one layer table (#570); fails on any upward import or cycle, and on a panel/ module importing beyond panel/ and host-free files (#637, #638, #639)
     ├── CockpitKit/                          # What every cockpit shares (#524): palette, button kinds, org picker CSS, in-panel confirmation; imports only crypto
     │   ├── CockpitKitStylesheet.ts          # The kit's .css files in cascade order and the values they read, written into :root (#644)
+    │   ├── CockpitGlyphs.ts                 # The action icons (#738): the pencil (edit or type a value) and the faker sample die, their sizes; imports nothing. DESIGN.md's Icons is their style guide
     │   ├── panel/                           # Checked panel modules a cockpit bundles: the confirmation (#637); elements, createButton and motion (#638); the kit's .css files (#644)
     │   └── tests/                           # Every kit piece appears verbatim and once in the Recipe Cockpit's document, so its suites cover the kit
     ├── CollectionsApiService/
@@ -412,7 +413,7 @@ The rules below hold for a change in ANY area. Each service's design notes, with
 - **Confirmations are asked in the panel (`confirmInPanel`), and the host plans and checks every guard again after the answer.** The palette commands keep VS Code's modal.
 - **A run's outcome is one notification**, its file the notification's button, never a line in the panel. Run locks are per window and replayed to a reopened panel.
 - **A recipe is written by patching lines (`RecipeCockpitRecipeWriter`, imports nothing), never by a YAML round trip**; every untouched line stays byte-identical.
-- **Every colour comes from the one `--sdt-*` palette; every button from `createButton(kind, …)`; every list row from one of the three row types (`/cockpit-row-style`)**; a new text/background pair goes into the contrast test.
+- **Every colour comes from the one `--sdt-*` palette; every button from `createButton(kind, …)`; every edit from `createPencilButton` and every faker sample from `createFakerSampleButton` (`CockpitKit/DESIGN.md`, Icons); every list row from one of the three row types (`/cockpit-row-style`)**; a new text/background pair goes into the contrast test.
 - **The ? help and `docs/RECIPE-COCKPIT-GUIDE.md` say the same thing** (`/cockpit-help-sync`).
 
 The cockpit's design notes, grouped by tab and concern, are `src/treecipe/src/RecipeCockpitService/DESIGN.md`.

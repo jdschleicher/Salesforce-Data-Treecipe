@@ -4,7 +4,7 @@
     the webview can reach vscode or Node; every importer reads its names here (#671).
 */
 
-export const RECIPE_COCKPIT_UPDATER_INTRO = 'Load records reads the parent records and only the records under them, with every field this treecipe lists, from the sandbox or scratch org chosen in Target Org Manager. Mark the rows to change with ✎, then 🎲 makes a new value for a cell or a whole column from the field\'s faker expression, ⌨ takes a value you type for one cell, and ↺ puts a loaded value back. Update records writes only the changed cells of the marked rows, by Id, after saving their old values to RunArtifacts in the tree folder, and Restore previous values… puts saved ones back.';
+export const RECIPE_COCKPIT_UPDATER_INTRO = 'Load records reads the parent records and only the records under them, with every field this treecipe lists, from the sandbox or scratch org chosen in Target Org Manager. Mark the rows to change with the pencil at the start of each row, then the sample die makes a new value for a cell or a whole column from the field\'s faker expression, a cell\'s pencil takes a value you type, and ↺ puts a loaded value back. Update records writes only the changed cells of the marked rows, by Id, after saving their old values to RunArtifacts in the tree folder, and Restore previous values… puts saved ones back.';
 export const RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER = 'Filter by fields & objects to add';
 
 /*
@@ -34,8 +34,8 @@ export const RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL = 'changed in org';
 export const RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL = 'not retrieved from the org';
 // A FIELD ONLY THE ORG HOLDS IS DRAWN, NOT FILLED: FILLING IT IS #446
 export const RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE = 'Only in the org: this project has no file for it yet.';
-// THE CARD'S RECORD TABLE HAS NO 🎲 FOR SUCH A FIELD (#721), SO ITS ROW SAYS WHY
-export const RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = 'No 🎲 in the record table: this recipe\'s faker backend writes no expression for its type in the org. Type a value with ⌨.';
+// THE CARD'S RECORD TABLE HAS NO SAMPLE DIE FOR SUCH A FIELD (#721), SO ITS ROW SAYS WHY
+export const RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = 'No sample die in the record table: this recipe\'s faker backend writes no expression for its type in the org. Type a value with the cell\'s pencil.';
 // A CHILD OBJECT ONLY THE ORG HOLDS IS DRAWN, NOT ADDED: ADDING IT IS #447
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL = 'new child object in org';
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE = 'Only in the org: this treecipe has no block for it yet.';
@@ -106,17 +106,13 @@ export class NewRecordsReason {
     }
 }
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
-export const RECIPE_COCKPIT_UPDATER_MARK_GLYPH = '✎';
-export const RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH = '🎲';
 export const RECIPE_COCKPIT_UPDATER_RESET_GLYPH = '↺';
-// A VALUE TYPED INTO ONE CELL OF A MARKED ROW (#721 PART 2)
-export const RECIPE_COCKPIT_UPDATER_TYPE_GLYPH = '⌨';
 // THE CELL SHOWS ONLY PART OF A LONG VALUE, OR ONE WITH LINE BREAKS, SO ITS EDITOR STARTS EMPTY AND SAYS WHAT SAVING DOES
 export const RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER = 'Replaces the whole value, which is longer than shown';
 export const RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH = '🔒';
 export const RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL = 'Reset all';
-export const RECIPE_COCKPIT_UPDATER_NO_ROW_MARKED_REASON = 'Mark a row first: the ✎ at the start of a row marks it to update.';
-export const RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON = 'Change a cell in a marked row first: 🎲 makes a new value for it.';
+export const RECIPE_COCKPIT_UPDATER_NO_ROW_MARKED_REASON = 'Mark a row first: the pencil at the start of a row marks it to update.';
+export const RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON = 'Change a cell in a marked row first: its sample die makes a new value for it, its pencil takes one you type.';
 export const RECIPE_COCKPIT_UPDATER_GENERATING_LABEL = 'Generating…';
 export const RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT = 'Keeps this value in the Treecipe Adapter only: nothing is written to the recipe or to the org.';
 
@@ -137,5 +133,5 @@ export const RECIPE_COCKPIT_RECORD_LINK_TITLE = 'Open this record in the org it 
 export const RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH = 4000;
 
 // "Faker?" (#734): WHAT A PICK DOES IN EACH OF THE ADAPTER'S EDITORS; THE LIST ITSELF SAYS WHAT THE TREECIPE TAB'S DOES
-export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills ✎’s box; Save keeps it for the new records only.';
+export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save keeps it for the new records only.';
 export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE = 'Pick a faker function that fits this column’s type and name, with an example of each. It fills the cell’s box; Save makes the cell’s new value from it.';

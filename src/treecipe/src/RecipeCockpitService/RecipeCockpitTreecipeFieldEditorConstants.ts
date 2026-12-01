@@ -41,9 +41,9 @@ export const RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS: Readonly<Record<RecipeC
 };
 export const RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL = 'Wire TODO lookups';
 
-// "Faker?" (#734): A FIELD'S LIST OF RecipeFakerCatalog ENTRIES FOR ITS <type> AND NAME, EACH WITH AN EXAMPLE; A PICK FILLS ✎'S BOX
+// "Faker?" (#734): A FIELD'S LIST OF RecipeFakerCatalog ENTRIES FOR ITS <type> AND NAME, EACH WITH AN EXAMPLE; A PICK FILLS THE PENCIL'S BOX
 export const RECIPE_COCKPIT_FAKER_PICKER_LABEL = 'Faker?';
-export const RECIPE_COCKPIT_FAKER_PICKER_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills ✎’s box; Save writes it.';
+export const RECIPE_COCKPIT_FAKER_PICKER_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save writes it.';
 export const RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX = 'Cannot be edited: ';
 export const RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX = 'Faker functions for ';
 export const RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER = 'Search faker functions';

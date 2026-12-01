@@ -75,7 +75,7 @@ export const RECIPE_COCKPIT_UPDATER_EDIT_RULES = Object.freeze({
     resetObject: { needsRow: false, needsColumn: false, needsGeneration: false, needsValue: false, needsCatalogEntry: false }
 });
 
-export const RECIPE_COCKPIT_UPDATER_TYPED_EXPRESSION_REFUSAL = 'a cell takes a value, not a faker expression. Use 🎲 for a generated one.';
+export const RECIPE_COCKPIT_UPDATER_TYPED_EXPRESSION_REFUSAL = 'a cell takes a value, not a faker expression. Use the cell\'s sample die for a generated one.';
 // A WHOLE-STRING NICKNAME IS A REFERENCE TO faker-js AND THE INSERT'S Id SWAP, NEVER TEXT, AND THE ADAPTED RECIPE (#448) WOULD HOLD IT
 export const RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL = 'is a nickname in this recipe, which a recipe reads as a reference to a record, not as text.';
 
@@ -110,7 +110,7 @@ export interface IRecipeCockpitUpdaterColumnPlan {
     };
 }
 
-// WHAT THE PANEL IS TOLD OF A COLUMN: THE REASON IT IS LOCKED, WHETHER IT HAS A 🎲, AND THE <type> "Faker?" (#734) LISTS ENTRIES FOR
+// WHAT THE PANEL IS TOLD OF A COLUMN: THE REASON IT IS LOCKED, WHETHER IT HAS A SAMPLE DIE, AND THE <type> "Faker?" (#734) LISTS ENTRIES FOR
 export interface IRecipeCockpitUpdaterColumnEditView {
     lockReason?: string;
     canGenerate: boolean;
@@ -498,7 +498,7 @@ export class RecipeCockpitAdapterEdits {
 
             /*
                 A "Faker?" pick (#734): one value from the catalog entry's expression in the card's
-                backend, from a pool of its own as 🎲's is. The cell then holds a generated value, and
+                backend, from a pool of its own as the sample die's is. The cell then holds a generated value, and
                 the adapted recipe (#448) writes the entry's expression for it as it writes a typed value.
             */
             case 'catalogCell': {

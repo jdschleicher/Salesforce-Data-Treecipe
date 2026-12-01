@@ -1,4 +1,5 @@
 import { COCKPIT_ACTION_CARD_HEIGHT } from './CockpitButtonKinds';
+import { COCKPIT_GLYPH_SIZES } from './CockpitGlyphs';
 import { COCKPIT_MOTION_CONCEAL_MILLISECONDS, COCKPIT_MOTION_REVEAL_MILLISECONDS } from './CockpitMotion';
 import { COCKPIT_PINNED_ORG_SECTION_SCROLL_PADDING, COCKPIT_SPINNER_ROTATION_MILLISECONDS } from './CockpitOrgPicker';
 
@@ -16,6 +17,7 @@ export const COCKPIT_KIT_STYLESHEET_FILES: readonly string[] = Object.freeze([
     'CockpitButtonKinds.primary.css',
     'CockpitButtonKinds.state.css',
     'CockpitButtonKinds.check.css',
+    'CockpitGlyphs.css',
     'CockpitOrgPicker.css',
     'CockpitSearchableSelect.css',
     'CockpitOrgPicker.pinnedSection.css',
@@ -27,7 +29,9 @@ export const COCKPIT_KIT_CUSTOM_PROPERTIES: Readonly<Record<string, string>> = O
     '--sdt-motion-conceal': `${COCKPIT_MOTION_CONCEAL_MILLISECONDS}ms`,
     '--sdt-spinner-rotation': `${COCKPIT_SPINNER_ROTATION_MILLISECONDS}ms`,
     '--sdt-pinned-org-section-scroll-padding': COCKPIT_PINNED_ORG_SECTION_SCROLL_PADDING,
-    '--sdt-action-card-height': COCKPIT_ACTION_CARD_HEIGHT
+    '--sdt-action-card-height': COCKPIT_ACTION_CARD_HEIGHT,
+    '--sdt-glyph-size': COCKPIT_GLYPH_SIZES.default,
+    '--sdt-glyph-size-large': COCKPIT_GLYPH_SIZES.large
 });
 
 export class CockpitKitStylesheet {

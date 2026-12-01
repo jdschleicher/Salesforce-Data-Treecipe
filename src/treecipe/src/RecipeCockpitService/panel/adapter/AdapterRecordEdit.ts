@@ -1,14 +1,12 @@
+import { createFakerSampleButton, createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { createButton, createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_EDIT_HEADING,
-    RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH,
     RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH,
     RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL,
-    RECIPE_COCKPIT_UPDATER_MARK_GLYPH,
     RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL,
-    RECIPE_COCKPIT_UPDATER_RESET_GLYPH,
-    RECIPE_COCKPIT_UPDATER_TYPE_GLYPH
+    RECIPE_COCKPIT_UPDATER_RESET_GLYPH
 } from '../../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH } from '../../RecipeCockpitTreecipeFieldEditorConstants';
 import { buildFieldEditorInput } from '../treecipe/fieldEditor/FieldEditor';
@@ -33,12 +31,13 @@ import { buildCellFakerPickerElement, canOfferAdapterFakerPicker } from './Adapt
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
 
 /*
-    "Edit existing records" (#721): an object's loaded records as a table the reader edits. A ✎
-    at the start of a row marks it to update; a marked row's cell in a column that can be changed
-    gets 🎲, which asks the host for a value; a changed cell is highlighted with ↺, which puts its
-    loaded value back. A column's header carries the same 🎲 and ↺ for every marked row. ⌨ in a
-    marked row's cell opens an input in the cell for a value typed by hand; "Faker?" beside it
-    (#734) opens the catalog's list, and a pick opens that input with the entry's expression.
+    "Edit existing records" (#721): an object's loaded records as a table the reader edits. A
+    pencil at the start of a row marks it to update; a marked row's cell in a column that can be
+    changed gets the faker sample die (#738), which asks the host for a value; a changed cell is
+    highlighted with ↺, which puts its loaded value back. A column's header carries the same die and
+    ↺ for every marked row. A marked row's cell has its own pencil, which opens an input in the
+    cell for a value typed by hand; "Faker?" beside it (#734) opens the catalog's list, and a pick
+    opens that input with the entry's expression.
 
     Nothing is decided here. Every button posts editUpdaterRecords with a POSITION -- the object's
     name, the page, the row and the column -- and the host answers with the page as it now reads.
@@ -126,20 +125,20 @@ export function focusEditButton(updaterObjectState: IUpdaterObjectState, editKey
 export function describeEditSummary(editSummary: IUpdaterEditSummary): string {
 
     if (editSummary.markedRecordCount === 0) {
-        return 'No row marked. Mark the rows to change with ' + RECIPE_COCKPIT_UPDATER_MARK_GLYPH + '.'
+        return 'No row marked. Mark the rows to change with the pencil at the start of each row.'
             + (editSummary.hasUnmarkedChanges ? ' The changes on rows that are not marked are not written.' : '');
     }
 
     const markedText = pluralize(editSummary.markedRecordCount, 'row', 'rows') + ' marked';
     return (editSummary.updatableRecordCount === 0
-        ? markedText + ', none changed yet. Change a cell with ' + RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH + '.'
+        ? markedText + ', none changed yet. Change a cell with its sample die or its pencil.'
         : markedText + ' · ' + pluralize(editSummary.updatableRecordCount, 'record', 'records') + ' to update: ' + editSummary.changedFieldApiNames.join(', '))
         + (editSummary.hasUnmarkedChanges ? ' The changes on rows that are not marked are not written.' : '');
 
 }
 
 /*
-    The input a ⌨ opens in its cell: the cell's value to start from, Save and Cancel, Enter and
+    The input a cell's pencil opens: the cell's value to start from, Save and Cancel, Enter and
     Escape. Save hands the text to the caller, unless nothing was typed or the value is unchanged;
     either way the cell is as it was until the host's answer redraws the table. A cell the host
     says shows only part of its value starts empty: saving its text would cut the record's value.
@@ -209,8 +208,9 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     const editButtonElements: NonNullable<IUpdaterObjectState['editButtonElements']> = [];
     updaterObjectState.editButtonElements = editButtonElements;
 
-    const editButton = function (editKey: string, className: string, glyph: string, label: string, isDisabledByEdits: boolean, onClick: () => void): HTMLButtonElement {
-        const buttonElement = createButton('icon', className, glyph, 'compact');
+    // AN EDIT OR TYPED VALUE IS THE KIT'S PENCIL, A FAKER VALUE ITS SAMPLE DIE (#738); ↺ KEEPS A GLYPH OF ITS OWN
+    const resetButton = function (className: string): HTMLButtonElement { return createButton('icon', className, RECIPE_COCKPIT_UPDATER_RESET_GLYPH, 'compact'); };
+    const editButton = function (editKey: string, buttonElement: HTMLButtonElement, label: string, isDisabledByEdits: boolean, onClick: () => void): HTMLButtonElement {
         buttonElement.setAttribute('aria-label', label);
         buttonElement.setAttribute('title', label);
         buttonElement.addEventListener('click', onClick);
@@ -259,10 +259,10 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
         }
         if (columnEdit.lockReason) { return; }
         if (columnEdit.canGenerate) {
-            headerElement.appendChild(editButton('generateColumn:' + columnIndex, 'updaterColumnGenerate', RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH, 'Generate ' + column + ' for every marked ' + objectApiName + ' row',
+            headerElement.appendChild(editButton('generateColumn:' + columnIndex, createFakerSampleButton('updaterColumnGenerate'), 'Generate ' + column + ' for every marked ' + objectApiName + ' row',
                 editSummary.markedRecordCount === 0, function () { requestUpdaterEdit(treeState, updaterObjectState, 'generateColumn', { columnIndex: columnIndex }); }));
         }
-        headerElement.appendChild(editButton('resetColumn:' + columnIndex, 'updaterColumnReset', RECIPE_COCKPIT_UPDATER_RESET_GLYPH, 'Put back the loaded ' + column + ' of every ' + objectApiName + ' row',
+        headerElement.appendChild(editButton('resetColumn:' + columnIndex, resetButton('updaterColumnReset'), 'Put back the loaded ' + column + ' of every ' + objectApiName + ' row',
             editSummary.changedFieldApiNames.indexOf(column) === -1 && !editSummary.hasUnmarkedChanges, function () { requestUpdaterEdit(treeState, updaterObjectState, 'resetColumn', { columnIndex: columnIndex }); }));
     });
 
@@ -272,7 +272,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
         const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : 'row ' + (rowIndex + 1);
         const rowElement = createElement('tr', isMarked ? 'treeQueryRow updaterMarkedRow' : 'treeQueryRow');
         const markCellElement = createElement('td', 'updaterMarkCell');
-        const markElement = editButton('markRow:' + rowIndex, 'updaterRowMark', RECIPE_COCKPIT_UPDATER_MARK_GLYPH, (isMarked ? 'Marked to update — click to leave ' : 'Mark to update ') + objectApiName + ' ' + rowName, false,
+        const markElement = editButton('markRow:' + rowIndex, createPencilButton('updaterRowMark'), (isMarked ? 'Marked to update — click to leave ' : 'Mark to update ') + objectApiName + ' ' + rowName, false,
             function () { requestUpdaterEdit(treeState, updaterObjectState, isMarked ? 'unmarkRow' : 'markRow', { rowIndex: rowIndex }); });
         markElement.setAttribute('aria-pressed', isMarked ? 'true' : 'false');
         markCellElement.appendChild(markElement);
@@ -295,7 +295,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
 
             if (!columnEdit.lockReason) {
                 if (isMarked) {
-                    const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, 'updaterCellType', RECIPE_COCKPIT_UPDATER_TYPE_GLYPH, 'Type a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
+                    const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, createPencilButton('updaterCellType'), 'Type a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
                         function () {
                             openCellEditor(cellElement, typeElement, isCut ? '' : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
                                 requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
@@ -319,11 +319,11 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
                     }
                 }
                 if (isMarked && columnEdit.canGenerate) {
-                    cellElement.appendChild(editButton('generateCell:' + rowIndex + ':' + columnIndex, 'updaterCellGenerate', RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH, 'Generate a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
+                    cellElement.appendChild(editButton('generateCell:' + rowIndex + ':' + columnIndex, createFakerSampleButton('updaterCellGenerate'), 'Generate a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
                         function () { requestUpdaterEdit(treeState, updaterObjectState, 'generateCell', { rowIndex: rowIndex, columnIndex: columnIndex }); }));
                 }
                 if (isChanged) {
-                    cellElement.appendChild(editButton('resetCell:' + rowIndex + ':' + columnIndex, 'updaterCellReset', RECIPE_COCKPIT_UPDATER_RESET_GLYPH, 'Put back the loaded ' + column + ' of ' + objectApiName + ' ' + rowName, false,
+                    cellElement.appendChild(editButton('resetCell:' + rowIndex + ':' + columnIndex, resetButton('updaterCellReset'), 'Put back the loaded ' + column + ' of ' + objectApiName + ' ' + rowName, false,
                         function () { requestUpdaterEdit(treeState, updaterObjectState, 'resetCell', { rowIndex: rowIndex, columnIndex: columnIndex }); }));
                 }
             }
