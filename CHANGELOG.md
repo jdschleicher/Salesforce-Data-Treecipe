@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.225.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
+
+Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say only that the load read no records of the one parent chosen, and a second lookup the org requires was found out when the insert was refused. It now says, before anything is generated, every parent object that has to have records first, in the order to create them. Generating and inserting that chain in one run are the next two slices.
+
+### Treecipe Adapter
+
+- **The reason lists the whole chain, parents first.** `Quote needs records the last load does not have. Create them first, in this order: Case · not in this load → Opportunity · 0 loaded.` A parent counts when it is the object chosen under **Under** and the load read none of it, or when another lookup of the object is required by its metadata (a master-detail field, or `<required>`) and its object has no loaded records. Each parent in the list is checked the same way, so a parent's own required parents come before it.
+- **0 loaded** is an object the load read none of; **not in this load** is an object of the tree that is not below the parent chosen in step 1.
+- **Four things are named instead of a chain**, since no order of creating records gets past them: a required lookup to an object that is not in the treecipe, a parent the load could not read (the org may hold records of it), a parent excluded on the Treecipe tab, and two objects that each require the other.
+- **The parent chosen in step 1 is never in the chain.** When the load read none of it, the reason says to change its WHERE and load again.
+- **Changed:** an object whose parent under **Under** has records, and which has another metadata-required lookup to a tree object with no loaded records, could generate a preview before and was refused at **Insert records**. **Generate records** is now disabled for it, with the chain as the reason.
+- **Unchanged:** an object whose parents are loaded generates and inserts as before. A child object only the org has keeps its own reasons. Nothing new is written to the org.
+- The **?** help and the full guide describe the reason.
+
+### For contributors
+
+- `RecipeCockpitNewRecordPrerequisites.ts` (imports only the Adapter's constants): `findChain`, `findReason`, `describeChain`, `readGraph`, and `PREREQUISITE_LOOKUP_RULES`, the named list of what stops a chain. It already takes ticked optional lookups, which slice 2 draws.
+- `RecipeCockpitAdapterRecords.listPrerequisiteObjects` builds the tree as the load left it; `updaterRecords` carries it as `prerequisiteGraph`, and `heldUpdaterRecords` holds the copy the `generateUpdaterNewRecords` router case checks.
+- One rendered baseline changes, `help-section`: the help gains the sentence about prerequisites.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)
 
 Slice B of epic #744. The Treecipe tab now shows, on every field row, whether the field is required, named by a validation rule or a formula, and each object can filter to those fields.

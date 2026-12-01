@@ -160,6 +160,31 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
     });
 
+    it('names the parents to create first, in order, from the tree the load posted, and ignores a graph of another shape (#751)', () => {
+
+        const { panel, open } = openAdapter();
+        const contactObject = open('Contact');
+        const reasonOf = () => [generateOf(panel, contactObject).disabled, panel.findAll(contactObject, 'updaterNewRecordsReason')[0].textContent];
+        const graphObjects = [
+            { objectApiName: 'Account', loadState: 'read', loadedRecordCount: 3, isExcluded: false, lookups: [] },
+            { objectApiName: 'Campaign', loadState: 'notInLoad', loadedRecordCount: 0, isExcluded: false, lookups: [] },
+            { objectApiName: 'Contact', loadState: 'read', loadedRecordCount: 1, narrowingLookupFieldApiName: 'AccountId', isExcluded: false,
+                lookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: false }, { fieldApiName: 'Campaign__c', parentObjectApiName: 'Campaign', isRequired: true }] }
+        ];
+
+        // THE PARENT CHOSEN IN Under HAS RECORDS, AND A SECOND LOOKUP THE METADATA REQUIRES HAS NONE TO POINT AT
+        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { loadParentObjectApiName: 'Account', objects: graphObjects } });
+        expect(reasonOf()).toEqual([true, 'Contact needs records the last load does not have. Create them first, in this order: Campaign · not in this load.']);
+        expect(insertOf(panel, contactObject).disabled).toBe(true);
+
+        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { loadParentObjectApiName: 'Account', objects: graphObjects.map(graphObject => ({ ...graphObject, loadState: 'read', loadedRecordCount: 2 })) } });
+        expect(reasonOf()).toEqual([false, '']);
+
+        panel.postToPanel({ ...loadedMessage(), prerequisiteGraph: { objects: 'Campaign' } });
+        expect(reasonOf()).toEqual([false, '']);
+
+    });
+
     it('lets an object the load could not read generate under its loaded parent', () => {
 
         const { panel, open } = openAdapter();

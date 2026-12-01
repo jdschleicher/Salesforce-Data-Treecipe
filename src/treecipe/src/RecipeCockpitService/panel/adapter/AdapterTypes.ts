@@ -197,6 +197,8 @@ export interface IUpdaterRecordsMessage {
     objects?: Array<IUpdaterPreviewObject | null>;
     orgLabel?: unknown;
     recordLinkSequence?: unknown;
+    // THE TREE AS THE LOAD LEFT IT (#751), READ WITH RecipeCockpitNewRecordPrerequisites.readGraph
+    prerequisiteGraph?: unknown;
 }
 
 export interface IUpdaterSnapshotsMessage {

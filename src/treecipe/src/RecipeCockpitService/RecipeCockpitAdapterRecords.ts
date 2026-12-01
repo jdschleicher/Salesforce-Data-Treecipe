@@ -50,6 +50,8 @@ import {
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
 import { RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_LABEL } from './RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES } from './RecipeCockpitFieldRowsConstants';
+import type { INewRecordPrerequisiteObject } from './RecipeCockpitNewRecordPrerequisites';
 import type {
     IRecipeCockpitHubForAdapterTab,
     IRecipeCockpitUpdaterLoadStateMessage,
@@ -78,6 +80,8 @@ import {
 // TYPES ONLY: THE HUB IMPORTS THIS FILE'S TAB, AND A HOST NEVER LOADS THE HUB'S CODE
 import type {
     IRecipeCockpitPanelState,
+    IRecipeCockpitRecipeViewModel,
+    IRecipeCockpitTreeViewModel,
     RecipeCockpitPanelAction
 } from './RecipeCockpitViewModel';
 import { RecipeCockpitTreecipeDataOrgs } from './RecipeCockpitTreecipeDataOrgs';
@@ -484,7 +488,11 @@ export class RecipeCockpitAdapterRecords {
                 return request.narrowingLookup && plannedColumns && treeObject
                     ? [[request.objectApiName, { columnPlans: plannedColumns, parentLookups: this.listNewRecordsParentLookups(treeObject, request.narrowingLookup, requests) }] as const]
                     : [];
-            }))
+            })),
+            prerequisiteGraph: {
+                loadParentObjectApiName: requests[0].objectApiName,
+                objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName)
+            }
         };
         RecipeCockpitAdapterState.heldUpdaterRecords = heldUpdaterRecords;
 
@@ -513,7 +521,8 @@ export class RecipeCockpitAdapterRecords {
             renderSequence: renderSequence,
             treeKey: treeKey,
             orgLabel: orgLabel,
-            objects: objectViewModels
+            objects: objectViewModels,
+            prerequisiteGraph: heldUpdaterRecords.prerequisiteGraph
         };
         const heldResultKey = heldUpdaterRecords.resultKey;
         const recordLinkSequence = RecipeCockpitRecordLinks.registerRecordLinkPreview(panelState, {
@@ -566,6 +575,54 @@ export class RecipeCockpitAdapterRecords {
             && treeLookup.parentObjectApiName !== treeObject.objectApiName
             && loadedObjectApiNames.has(treeLookup.parentObjectApiName));
         return [{ fieldApiName: narrowingLookup.fieldApiName, parentObjectApiName: narrowingLookup.parentObjectApiName }, ...otherLookups.map(treeLookup => ({ ...treeLookup }))];
+    }
+
+    /*
+        Every object of the tree as this load left it (#751): how many of it were loaded, the lookup
+        its records were narrowed by, and each lookup to a tree parent with whether the metadata
+        requires it (#745). A required lookup field that is no tree lookup points outside the tree,
+        so it is listed with no parent. An object the load skipped because nothing was loaded above
+        it holds no records under this load's parent, so it counts as read with none.
+    */
+    static listPrerequisiteObjects(recipe: IRecipeCockpitRecipeViewModel, tree: IRecipeCockpitTreeViewModel, treeObjects: readonly IRecipeCockpitUpdaterTreeObject[],
+                                   requests: readonly IRecipeCockpitUpdaterObjectRequest[],
+                                   recordsByObjectApiName: ReadonlyMap<string, readonly unknown[]>): INewRecordPrerequisiteObject[] {
+
+        const excludedObjectApiNames = new Set(( tree.objectSelection?.exclusions ?? [] ).map(objectExclusion => objectExclusion.objectApiName));
+        // requests RUN PARENTS FIRST, SO AN OBJECT'S NARROWING PARENT IS DECIDED BEFORE IT
+        const emptyObjectApiNames = new Set<string>();
+        requests.forEach(request => {
+            const loadedRecords = recordsByObjectApiName.get(request.objectApiName);
+            const isNothingLoadedAbove = request.narrowingLookup !== undefined && emptyObjectApiNames.has(request.narrowingLookup.parentObjectApiName);
+            if ( loadedRecords?.length === 0 || ( loadedRecords === undefined && isNothingLoadedAbove ) ) {
+                emptyObjectApiNames.add(request.objectApiName);
+            }
+        });
+
+        return treeObjects.map(treeObject => {
+
+            const request = requests.find(candidateRequest => candidateRequest.objectApiName === treeObject.objectApiName);
+            const loadedRecords = recordsByObjectApiName.get(treeObject.objectApiName);
+            const recipeFields = recipe.objects.find(recipeObject => recipeObject.objectApiName === treeObject.objectApiName)?.fields ?? [];
+            const requiredLookupFieldApiNames = recipeFields
+                .filter(recipeField => recipeField.requiredBy !== undefined && RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(recipeField.fieldType)))
+                .map(recipeField => recipeField.fieldApiName);
+            const treeLookupFieldApiNames = new Set(treeObject.treeLookups.map(treeLookup => treeLookup.fieldApiName));
+
+            return {
+                objectApiName: treeObject.objectApiName,
+                loadState: request === undefined ? 'notInLoad' as const : loadedRecords === undefined && !emptyObjectApiNames.has(treeObject.objectApiName) ? 'notRead' as const : 'read' as const,
+                loadedRecordCount: loadedRecords?.length ?? 0,
+                ...( request?.narrowingLookup ? { narrowingLookupFieldApiName: request.narrowingLookup.fieldApiName } : {} ),
+                isExcluded: excludedObjectApiNames.has(treeObject.objectApiName),
+                lookups: [
+                    ...treeObject.treeLookups.map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName, isRequired: requiredLookupFieldApiNames.includes(treeLookup.fieldApiName) })),
+                    ...requiredLookupFieldApiNames.filter(fieldApiName => !treeLookupFieldApiNames.has(fieldApiName)).map(fieldApiName => ({ fieldApiName: fieldApiName, isRequired: true }))
+                ]
+            };
+
+        });
+
     }
 
     /*

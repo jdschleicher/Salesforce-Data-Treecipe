@@ -37,6 +37,7 @@ import type {
     UpdaterObjectView
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
+import { RecipeCockpitNewRecordPrerequisites } from '../../RecipeCockpitNewRecordPrerequisites';
 import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRender';
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
@@ -273,6 +274,12 @@ function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUp
     if (!treeState.updaterRecordsMessage) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
     const chosenParent = findChosenParent(newRecordsState);
     if (!chosenParent) { return RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON; }
+    // THE PARENTS ITS RECORDS NEED FIRST (#751), FOUND FROM THE GRAPH THE LOAD POSTED BY THE RULES THE HOST HOLDS A REQUEST TO
+    const prerequisiteGraph = RecipeCockpitNewRecordPrerequisites.readGraph(treeState.updaterRecordsMessage.prerequisiteGraph);
+    const prerequisiteReason = prerequisiteGraph
+        ? RecipeCockpitNewRecordPrerequisites.findReason({ ...prerequisiteGraph, objectApiName: newRecordsState.objectApiName, chosenLookupFieldApiName: chosenParent.lookupFieldApiName })
+        : undefined;
+    if (prerequisiteReason !== undefined) { return prerequisiteReason; }
     if (!chosenParent.isParentRead) { return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     if (chosenParent.parentRecordCount === 0) { return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     return '';

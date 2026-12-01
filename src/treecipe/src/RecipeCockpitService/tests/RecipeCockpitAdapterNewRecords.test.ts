@@ -458,9 +458,33 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 // THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, AND STILL OFFERS THE PARENT: THE PANEL SAYS WHY NOTHING CAN GO UNDER IT (#735)
                 expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }]);
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
-                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')}`);
+                // THE LOAD'S OWN PARENT IS NEVER A PREREQUISITE (#751): ITS WHERE DECIDES WHAT A LOAD READS
+                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')} Change the parent's WHERE in step 1 and load again.`);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
+
+            });
+
+            it('refuses an object whose parent the load read none of, naming the parent to create first, and posts the tree the reason is found from (#751)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+
+                const prerequisiteGraph = postedNamed('updaterRecords').at(-1).prerequisiteGraph;
+                expect(prerequisiteGraph.loadParentObjectApiName).toBe('Account');
+                expect(prerequisiteGraph.objects.find((prerequisiteObject: any) => prerequisiteObject.objectApiName === 'Contact'))
+                    .toMatchObject({ loadState: 'read', loadedRecordCount: 0, narrowingLookupFieldApiName: 'AccountId', isExcluded: false });
+                // SKIPPED BECAUSE NO Contact WAS LOADED ABOVE IT: IT HOLDS NONE UNDER THIS LOAD, WHICH IS NOT THE SAME AS A QUERY THAT FAILED
+                expect(prerequisiteGraph.objects.find((prerequisiteObject: any) => prerequisiteObject.objectApiName === 'OtherChildObject__c'))
+                    .toMatchObject({ loadState: 'read', loadedRecordCount: 0, narrowingLookupFieldApiName: 'Contact__c' });
+
+                await generate('OtherChildObject__c', 1, []);
+                expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: OtherChildObject__c needs records the last load does not have. Create them first, in this order: Contact · 0 loaded.');
+                expect(generateSpy).not.toHaveBeenCalled();
+
+                // Contact ITSELF GOES UNDER THE LOADED Account RECORDS, AS BEFORE
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                expect(heldNewRecords('Contact')!.records).toHaveLength(3);
 
             });
 

@@ -45,6 +45,10 @@ import type {
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import type { IRecipeCockpitHubForDatasetsTab } from './RecipeCockpitDatasetsHost';
+import {
+    INewRecordPrerequisiteGraph,
+    RecipeCockpitNewRecordPrerequisites
+} from './RecipeCockpitNewRecordPrerequisites';
 // TYPES ONLY: THE HUB IMPORTS THIS FILE'S TAB, AND A HOST NEVER LOADS THE HUB'S CODE
 import type { IRecipeCockpitHubForTreecipeDataOrgs } from './RecipeCockpitTreecipeDataOrgs';
 import type { RecipeCockpitService } from './RecipeCockpitService';
@@ -221,6 +225,8 @@ export interface IRecipeCockpitUpdaterRecordsMessage {
     treeKey: string;
     orgLabel: string;
     objects: IRecipeCockpitUpdaterObjectRecordsViewModel[];
+    // EVERY OBJECT OF THE TREE AS THIS LOAD LEFT IT (#751): THE PANEL FINDS THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST FROM IT, AS THE HOST DOES
+    prerequisiteGraph: INewRecordPrerequisiteGraph;
     // SET ONLY WHEN AN OBJECT'S PREVIEW LINKS A RECORD (#556)
     recordLinkSequence?: number;
 }
@@ -731,6 +737,11 @@ export class RecipeCockpitAdapterHost {
 
                 if ( !RecipeCockpitRecipeWriter.isRecordCount(countPerParent) ) {
                     return refuse('the count per parent record must be a whole number of one or more.');
+                }
+                // THE PARENTS ITS RECORDS NEED FIRST (#751): THE REASON THE PANEL GAVE, FOUND AGAIN FROM THE LOAD THE HOST HOLDS
+                const prerequisiteReason = RecipeCockpitNewRecordPrerequisites.findReason({ ...heldRecords.prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: target.lookupFieldApiName });
+                if ( prerequisiteReason !== undefined ) {
+                    return refuse(prerequisiteReason);
                 }
                 if ( parentRecordCount === 0 ) {
                     return refuse(NewRecordsReason.describeNoParents(objectApiName, target.parentObjectApiName));

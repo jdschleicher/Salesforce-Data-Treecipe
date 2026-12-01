@@ -28,6 +28,7 @@ import {
     IRecipeCockpitUpdaterTreeObject,
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
+import type { INewRecordPrerequisiteGraph } from './RecipeCockpitNewRecordPrerequisites';
 // TYPES ONLY: THE EDITS FILE LOADS THIS ONE
 import type {
     IRecipeCockpitUpdaterColumnPlan,
@@ -88,6 +89,8 @@ export class RecipeCockpitAdapterState {
         columnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
         // EVERY OBJECT BELOW THE PARENT, READ OR NOT (#735): ITS COLUMN PLANS AND EACH LOOKUP TO AN OBJECT OF THE LOAD, THE NARROWING ONE FIRST, WHICH NEW RECORDS OF IT CAN GO UNDER
         newRecordsTargetsByObjectApiName: Map<string, { columnPlans: IRecipeCockpitUpdaterColumnPlan[]; parentLookups: { fieldApiName: string; parentObjectApiName: string }[] }>;
+        // EVERY OBJECT OF THE TREE AS THE LOAD LEFT IT (#751): WHAT THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST ARE FOUND FROM
+        prerequisiteGraph: INewRecordPrerequisiteGraph;
     } | undefined;
 
     /*
