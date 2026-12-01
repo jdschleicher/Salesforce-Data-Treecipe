@@ -14,7 +14,8 @@ import { runLocks } from './RecipeCockpitRunLocks';
 import { setLoadStatus } from './RecipeCockpitPanelShared';
 import { renderCockpitMeta, renderExtensionInfo } from './shell/CockpitMeta';
 import { readRestorablePlace, saveScrolledPlace } from './shell/PanelPlace';
-import { postRenderFailure, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
+import { startPinnedBars } from './shell/PinnedBars';
+import { postRenderFailure, readPinnedBarElement, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
 import { renderPermissionSetAssignState } from './troubleshooting/TroubleshootingActions';
 import { renderTroubleshootingHistory } from './troubleshooting/TroubleshootingHistory';
 import { renderTroubleshootingSummary } from './troubleshooting/TroubleshootingTab';
@@ -95,6 +96,7 @@ export function startRecipeCockpitPanel(): void {
     if (typeof window.ResizeObserver !== 'function') { window.addEventListener('resize', drawTreePickerObjectsToggle); }
 
     window.addEventListener('scroll', saveScrolledPlace);
+    startPinnedBars(readPinnedBarElement);
 
     /*
         Posted on every load of this document, not only the first. A reveal after the panel was

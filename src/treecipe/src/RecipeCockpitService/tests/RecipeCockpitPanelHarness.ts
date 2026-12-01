@@ -51,7 +51,9 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
 
     const postedHostMessages: any[] = [];
     const documentCaptureListenersByType: Record<string, Function[]> = {};
-    const windowListenersByType: Record<string, Function> = {};
+    // EVERY LISTENER OF A TYPE IS HEARD, AS A WINDOW'S ARE: A SCROLL BOTH SAVES THE PLACE AND MOVES THE PINNED BARS (#753)
+    const windowListenersByType: Record<string, Function[]> = {};
+    const raiseWindowEvent = (eventType: string, windowEvent: unknown) => { (windowListenersByType[eventType] || []).forEach(listener => listener(windowEvent)); };
 
     const buildFakeElement = (tagName: string, initialClassName = ''): any => {
 
@@ -147,8 +149,18 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
     // WHERE AN IN-PANEL CONFIRMATION IS DRAWN (#349), OUTSIDE THE BODY
     const cockpitDialogHostElement = buildFakeElement('div');
 
+    // THE PINNED BARS' MEASURED OFFSETS (#753) ARE THE ONLY STYLE THE PANEL WRITES; WITH NO LAYOUT NO BAR IS ON SCREEN, SO NONE IS EXPECTED
+    const documentStyleProperties: Record<string, string> = {};
+
     const fakeDocument: any = {
         activeElement: null,
+        documentElement: {
+            classList: { add: () => undefined, remove: () => undefined },
+            style: {
+                setProperty: (propertyName: string, propertyValue: string) => { documentStyleProperties[propertyName] = propertyValue; },
+                removeProperty: (propertyName: string) => { delete documentStyleProperties[propertyName]; }
+            }
+        },
         // RUN AS CAPTURING LISTENERS, BEFORE THE TARGET'S OWN: THE PANEL'S ONE DOCUMENT LISTENER CAPTURES (#380)
         addEventListener: (eventType: string, listener: Function) => {
             (documentCaptureListenersByType[eventType] = documentCaptureListenersByType[eventType] || []).push(listener);
@@ -163,7 +175,7 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
     const fakeWindow: any = {
         scrollY: 0,
         scrollTo(scrollX: number, scrollY: number) { scrollToCalls.push(scrollY); this.scrollY = scrollY; },
-        addEventListener: (eventType: string, listener: Function) => { windowListenersByType[eventType] = listener; }
+        addEventListener: (eventType: string, listener: Function) => { (windowListenersByType[eventType] = windowListenersByType[eventType] || []).push(listener); }
     };
     // EACH OBSERVER KEEPS WHAT IT OBSERVES; A DELIVERY CALLS EVERY OBSERVER, AND A FRAME RUNS ONLY WHEN A TEST RUNS IT
     const resizeObservers: Array<{ callback: Function, observedElements: any[] }> = [];
@@ -237,7 +249,8 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         savedState: () => savedState,
         setStateCalls,
         scrollToCalls,
-        scrollTo: (scrollY: number) => { fakeWindow.scrollY = scrollY; windowListenersByType['scroll']({ type: 'scroll' }); },
+        documentStyleProperties,
+        scrollTo: (scrollY: number) => { fakeWindow.scrollY = scrollY; raiseWindowEvent('scroll', { type: 'scroll' }); },
         loadStatusElement,
         cockpitBodyElement,
         cockpitMetaElement,
@@ -315,10 +328,10 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         // THE STRUCTURE TAB'S SEARCH OF ONE CARD -- THE FIRST, UNLESS ONE IS NAMED
         typeIntoFilter: (searchText: string, treeCard?: any) => typeIntoSearch(findAll(treeCard || treeCards()[0], 'treeStructure')[0], searchText),
         // THE DATA-BY-ORG TAB'S OBJECT ROWS, OF EVERY CARD WHOSE TAB IS BUILT
-        postToPanel: (hostMessage: any) => windowListenersByType['message']({ data: copyAsVsCodeDelivers(hostMessage) }),
-        raiseWindowError: (errorEvent: any) => windowListenersByType['error'](errorEvent),
+        postToPanel: (hostMessage: any) => raiseWindowEvent('message', { data: copyAsVsCodeDelivers(hostMessage) }),
+        raiseWindowError: (errorEvent: any) => raiseWindowEvent('error', errorEvent),
         // THERE IS NO LAYOUT: A TEST SETS scrollWidth/clientWidth ON AN ELEMENT, THEN RESIZES SO THE PANEL MEASURES AGAIN (#464)
-        resizeWindow: () => windowListenersByType['resize']({ type: 'resize' }),
+        resizeWindow: () => raiseWindowEvent('resize', { type: 'resize' }),
         hasWindowListener: (eventType: string) => !!windowListenersByType[eventType],
         resizeObservers,
         // WHAT A BROWSER DOES WHEN AN OBSERVED ELEMENT IS LAID OUT OR CHANGES SIZE

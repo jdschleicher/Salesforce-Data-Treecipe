@@ -88,6 +88,14 @@ export const RECIPE_COCKPIT_CUSTOM_PROPERTIES: Readonly<Record<string, string>> 
     '--sdt-tree-field-box-padding': `${RECIPE_COCKPIT_TREE_FIELD_BOX_PADDING_REM}rem`,
     '--sdt-tree-field-row-inset': `${RECIPE_COCKPIT_TREE_FIELD_ROW_INSET_REM}rem`,
     '--sdt-tree-field-box-margin-left': RECIPE_COCKPIT_TREE_FIELD_BOX_MARGIN_LEFT,
+    // THE PINNED BARS' OFFSETS AND SLACK (#753): 0 HERE, AND panel/shell/PinnedBars.ts WRITES WHAT IT MEASURES OVER THEM ON <html>
+    '--sdt-pinned-org-slack': '0px',
+    '--sdt-pinned-picker-top': '0px',
+    '--sdt-pinned-picker-slack': '0px',
+    '--sdt-pinned-header-top': '0px',
+    '--sdt-pinned-header-slack': '0px',
+    '--sdt-pinned-tabs-top': '0px',
+    '--sdt-pinned-tabs-slack': '0px',
     // ONE INDENT PER friends: LEVEL; THE STYLESHEET WRITES ONE RULE PER LEVEL UP TO RECIPE_COCKPIT_MAX_DRAWN_NESTING_DEPTH
     '--sdt-nesting-indent': `${RECIPE_COCKPIT_NESTING_INDENT_REM}rem`,
     '--sdt-action-card-width': RECIPE_COCKPIT_ACTION_CARD_WIDTH,

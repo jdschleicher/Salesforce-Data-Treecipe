@@ -753,7 +753,10 @@ describe('RecipeCockpitService', () => {
                 expect(styleSheet).toMatch(/\.treeObjectInclude \{[^}]*position: relative;[^}]*z-index: 2;/);
                 // EITHER QUOTE: THE BUNDLED PANEL MODULES ARE esbuild'S OUTPUT, IN DOUBLE QUOTES (#638)
                 const inlineStylePattern = /\.style\.|setAttribute\(['"]style['"]/;
-                expect(shellHtml).not.toMatch(inlineStylePattern);
+                // THE ONE STYLE THE PANEL'S SCRIPT WRITES (#753): THE PINNED BARS' MEASURED OFFSETS, AS CUSTOM PROPERTIES ON <html> AND NOWHERE ELSE
+                const pinnedBarOffsetWrites = /document\.documentElement\.style\.(?:setProperty|removeProperty)\(propertyName/g;
+                expect(shellHtml.match(pinnedBarOffsetWrites)).toHaveLength(2);
+                expect(shellHtml.replace(pinnedBarOffsetWrites, '')).not.toMatch(inlineStylePattern);
                 // AND IT CATCHES THE BREAKAGE IN EITHER FORM: A STRING CALLER'S QUOTES OR THE BUNDLE'S
                 ["element.setAttribute('style', 'color: red')", 'element.setAttribute("style", "color: red")', 'element.style.color = "red"']
                     .forEach(inlineStyle => expect(inlineStyle).toMatch(inlineStylePattern));

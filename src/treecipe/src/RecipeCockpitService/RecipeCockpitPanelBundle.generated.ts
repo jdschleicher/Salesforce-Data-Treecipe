@@ -6612,6 +6612,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "The cockpit opens the newest run, or the one you pick in Select Generated Treecipe runs by date:, the first line of the Treecipes section (or at the top of the panel, when a run has no cards to show). Each card is one tree: related objects written to one recipe file, parents before children.",
         "A tree you saved with Customize and create new recipe is its own entry in that list, under its run, ending in · custom- and the tree's name. Choose it to see that one card, marked custom copy of the tree it came from.",
         "At the top of the panel, the Target Org Manager section picks the org a card can insert into, opens it in your browser or makes a new scratch org, which lives the number of days you choose (1 to 30, 7 unless you change it) and which it creates and selects without deploying anything to it. Its dropdown opens on a Search for org box: type part of an org's alias or address to narrow the list, or choose one from the list below it, where each org shows as its alias, two dashes and the address it logs in at, so two orgs with similar aliases can be told apart. Authorize org, next to it, logs in to a sandbox that already exists: it asks for the sandbox's subdomain, such as acme--qa, and for an alias, which you can leave empty, then opens the Salesforce login page in your browser. Its confirmation offers Authorize with Salesforce CLI, which runs sf org login web so every sf command can use the org, and Authorize with @salesforce/core, which logs in inside VS Code without the CLI, though sf in a terminal set up differently from VS Code may not be able to use that login. Tick the box in its confirmation to also choose the org here and make it this workspace's default org; an org that is not a sandbox or scratch org is authorized, but it is never chosen or made the default here, and it does not get the alias. Beside the chosen org it says what it is: Scratch org with the day it expires, Sandbox, or Production with its edition, as the Salesforce CLI and the org report it. Refresh orgs checks again which authorized orgs are connected, forgets what it had read about each org's objects and checks the chosen org again, so a new login, a permission change or a deploy made elsewhere shows without restarting VS Code; while an insert, a deploy or another run is using the chosen org, it keeps the list and says which run that is. It stays at the top of the panel while you scroll. The Treecipes section below it starts with the run list, then shows one card at a time: pick it in the Treecipe dropdown, which starts on the one you picked last. Each card is named after the folder its tree was written to: its first object thru its last, such as Account-thru-Contact, or Lead-ONLY for a single object, until you rename it with the pencil before its name, beside the star that marks it a favorite. The pencil turns the name into a box where it is: press Enter or click away to save, or Escape to keep the old name, and leave it empty to go back to the folder name. A data set row's pencil works the same way.",
+        "While you scroll down a tab, the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top of the panel, each drawn smaller, so you can change the org, the Treecipe or the tab from anywhere. A tab chosen there opens from its top. On a short or narrow panel only as many of them stay as fit in half its height; the Target Org Manager always stays.",
         "Under the dropdown, a line lists the card's objects in the order they are inserted, and marks each excluded object, whether you excluded it or its parent.",
         "The search box between the run list and the Treecipe dropdown finds a treecipe by its name or folder, or by an object, field or record type in it, and lists what it found. Click a result to open that card on its Treecipe tab at that row. Favorites only, beside the Treecipe dropdown, narrows it to your starred cards.",
         "Each card's Generate fake data and insert button generates the tree and inserts it into that org; with no org chosen, it asks you for one first, and when something else stops the insert it is disabled and says why. When the reason is one the cockpit can fix, a link beside it opens the place that fixes it: an object the org lacks opens Troubleshooting, Fields at Deploy fields & dependencies…; one the org will not let you create opens Troubleshooting, Permissions at Assign permission sets to me…; an unticked field the org requires opens that field's row. It asks nothing about lookups: one still a TODO to an object the tree does not insert is left blank, or, when the org requires it, given a random existing record. If an insert fails, its message opens the generated file that failed and the card's Troubleshooting area that may fix it. To generate without inserting, use Run Faker by Recipe from the command palette.",
@@ -8867,6 +8868,208 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     );
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/shell/PinnedBars.ts
+  var PINNED_BAR_COMPACT_CLASS = "pinnedCompact";
+  var PINNED_BAR_NAMES = ["org", "picker", "header", "tabs"];
+  var PINNED_BAR_AT_PANEL_TOP = "org";
+  var PINNED_BAR_COMPACT_ENTER_PIXELS = 12;
+  var PINNED_BAR_COMPACT_EXIT_PIXELS = 2;
+  var PINNED_BAR_RELEASED_CLASS = "pinnedReleased";
+  var PINNED_BARS_MAX_PANEL_SHARE = 0.5;
+  var PINNED_BARS_MEASURING_CLASS = "pinnedMeasuring";
+  var PINNED_BARS_SCROLL_GAP_PIXELS = 8;
+  var PINNED_BARS_SCROLL_PADDING_PROPERTY = "--sdt-pinned-org-section-scroll-padding";
+  var readBarElement = null;
+  var isDrawScheduled = false;
+  var isRemeasureDue = false;
+  var drawnBarElements = [];
+  var barResizeObserver = null;
+  var observedBarElements = [];
+  var writtenPropertyValues = /* @__PURE__ */ Object.create(null);
+  var stickyTopsByBarName = /* @__PURE__ */ Object.create(null);
+  var restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
+  function buildPinnedBarTopProperty(barName) {
+    return "--sdt-pinned-" + barName + "-top";
+  }
+  function buildPinnedBarSlackProperty(barName) {
+    return "--sdt-pinned-" + barName + "-slack";
+  }
+  function startPinnedBars(readElement) {
+    readBarElement = readElement;
+    window.addEventListener("scroll", schedulePinnedBarsDraw);
+    if (typeof window.ResizeObserver !== "function") {
+      window.addEventListener("resize", schedulePinnedBarsRemeasure);
+    }
+  }
+  function schedulePinnedBarsDraw() {
+    if (typeof window.requestAnimationFrame !== "function") {
+      drawPinnedBars();
+      return;
+    }
+    if (isDrawScheduled) {
+      return;
+    }
+    isDrawScheduled = true;
+    window.requestAnimationFrame(function() {
+      isDrawScheduled = false;
+      drawPinnedBars();
+    });
+  }
+  function schedulePinnedBarsRemeasure() {
+    isRemeasureDue = true;
+    schedulePinnedBarsDraw();
+  }
+  function drawPinnedBars() {
+    if (!readBarElement) {
+      return;
+    }
+    const remeasuredBarElements = isRemeasureDue ? clearCompactBars() : [];
+    isRemeasureDue = false;
+    const barElements = [];
+    const releasedBarElements = [];
+    let stickyTop = 0;
+    let isStackFull = false;
+    PINNED_BAR_NAMES.forEach(function(barName) {
+      const barElement = readBarElement(barName);
+      if (!barElement || !isRendered(barElement)) {
+        if (barName !== PINNED_BAR_AT_PANEL_TOP) {
+          writeProperty(buildPinnedBarTopProperty(barName), null);
+        }
+        writeProperty(buildPinnedBarSlackProperty(barName), null);
+        return;
+      }
+      if (barName !== PINNED_BAR_AT_PANEL_TOP) {
+        writeProperty(buildPinnedBarTopProperty(barName), stickyTop + "px");
+      }
+      stickyTopsByBarName[barName] = stickyTop;
+      isStackFull = isStackFull || barName !== PINNED_BAR_AT_PANEL_TOP && stickyTop + readHeight(barElement) > window.innerHeight * PINNED_BARS_MAX_PANEL_SHARE;
+      if (isStackFull) {
+        barElement.classList.add(PINNED_BAR_RELEASED_CLASS);
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeProperty(buildPinnedBarTopProperty(barName), null);
+        writeProperty(buildPinnedBarSlackProperty(barName), null);
+        releasedBarElements.push(barElement);
+        return;
+      }
+      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+      const isDrawnCompact = barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
+      const isCompact = isDrawnCompact || remeasuredBarElements.indexOf(barElement) !== -1;
+      const distancePastRest = stickyTop - readRestingTop(barElement, stickyTop, isDrawnCompact);
+      const shouldBeCompact = distancePastRest > (isCompact ? PINNED_BAR_COMPACT_EXIT_PIXELS : PINNED_BAR_COMPACT_ENTER_PIXELS);
+      if (shouldBeCompact && !isDrawnCompact) {
+        const fullHeight = readHeight(barElement);
+        document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
+        barElement.classList.add(PINNED_BAR_COMPACT_CLASS);
+        writeProperty(buildPinnedBarSlackProperty(barName), Math.max(0, fullHeight - readHeight(barElement)) + "px");
+      }
+      if (!shouldBeCompact && isCompact) {
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeProperty(buildPinnedBarSlackProperty(barName), null);
+      }
+      barElements.push(barElement);
+      stickyTop += readHeight(barElement);
+    });
+    drawnBarElements.forEach(function(barElement) {
+      if (barElements.indexOf(barElement) === -1) {
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+      }
+      if (barElements.indexOf(barElement) === -1 && releasedBarElements.indexOf(barElement) === -1) {
+        barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+      }
+    });
+    drawnBarElements = barElements.concat(releasedBarElements);
+    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
+    writeProperty(PINNED_BARS_SCROLL_PADDING_PROPERTY, barElements.length > 0 ? stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
+    observeBarSizes(barElements);
+  }
+  function scrollPinnedBarToRest(barName) {
+    const barElement = readBarElement ? readBarElement(barName) : null;
+    if (!barElement || !isRendered(barElement) || !barElement.classList.contains(PINNED_BAR_COMPACT_CLASS)) {
+      return;
+    }
+    const distancePastRest = (stickyTopsByBarName[barName] || 0) - readRestingTop(barElement, stickyTopsByBarName[barName] || 0, true);
+    window.scrollTo(0, Math.max(0, window.scrollY - distancePastRest));
+    drawPinnedBars();
+  }
+  function resetPinnedBars() {
+    clearCompactBars();
+    drawnBarElements.forEach(function(barElement) {
+      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+    });
+    isRemeasureDue = false;
+    restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
+    drawnBarElements = [];
+    if (barResizeObserver) {
+      barResizeObserver.disconnect();
+    }
+    observedBarElements = [];
+    Object.keys(writtenPropertyValues).forEach(function(propertyName) {
+      writeProperty(propertyName, null);
+    });
+  }
+  function clearCompactBars() {
+    const compactBarElements = drawnBarElements.filter(function(barElement) {
+      return barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
+    });
+    if (compactBarElements.length > 0) {
+      document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
+    }
+    compactBarElements.forEach(function(barElement) {
+      barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+    });
+    PINNED_BAR_NAMES.forEach(function(barName) {
+      writeProperty(buildPinnedBarSlackProperty(barName), null);
+    });
+    return compactBarElements;
+  }
+  function isRendered(element) {
+    return typeof element.getClientRects === "function" && element.getClientRects().length > 0;
+  }
+  function readHeight(barElement) {
+    return barElement.getBoundingClientRect().height;
+  }
+  function readRestingTop(barElement, stickyTop, isCompact) {
+    const referenceEdge = readRestingReferenceEdge(barElement);
+    const barTop = barElement.getBoundingClientRect().top;
+    if (!isCompact && barTop > stickyTop + 1) {
+      restingGapsByBarElement.set(barElement, barTop - referenceEdge);
+    }
+    return referenceEdge + (restingGapsByBarElement.get(barElement) || 0);
+  }
+  function readRestingReferenceEdge(barElement) {
+    for (let siblingElement = barElement.previousElementSibling; siblingElement; siblingElement = siblingElement.previousElementSibling) {
+      if (isRendered(siblingElement)) {
+        return siblingElement.getBoundingClientRect().bottom;
+      }
+    }
+    return barElement.parentElement ? barElement.parentElement.getBoundingClientRect().top : 0;
+  }
+  function writeProperty(propertyName, propertyValue) {
+    if ((writtenPropertyValues[propertyName] || null) === propertyValue) {
+      return;
+    }
+    if (propertyValue === null) {
+      delete writtenPropertyValues[propertyName];
+      document.documentElement.style.removeProperty(propertyName);
+      return;
+    }
+    writtenPropertyValues[propertyName] = propertyValue;
+    document.documentElement.style.setProperty(propertyName, propertyValue);
+  }
+  function observeBarSizes(barElements) {
+    if (typeof window.ResizeObserver !== "function") {
+      return;
+    }
+    barElements.forEach(function(barElement) {
+      if (observedBarElements.indexOf(barElement) !== -1) {
+        return;
+      }
+      observedBarElements.push(barElement);
+      barResizeObserver = barResizeObserver || new window.ResizeObserver(schedulePinnedBarsRemeasure);
+      barResizeObserver.observe(barElement);
+    });
+  }
+
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitCustomTreecipeConstants.ts
   var RECIPE_COCKPIT_CUSTOMIZE_TREE_LABEL = "Customize and create new recipe";
   var RECIPE_COCKPIT_CUSTOM_TREECIPE_TITLE = "Customize and create new recipe";
@@ -10483,6 +10686,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     treeState.isBodyBuilt = true;
     applyStructureFilter(treeState);
+    drawPinnedBars();
   }
   function addTreeTab(treeState, tabsElement, tabName, tabLabel, panelElement) {
     const isSelected = tabName === treeState.selectedTab;
@@ -10545,6 +10749,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     if (tabName === "treecipe" && renderedSequence !== null && !isRestoringPlace && treeState.isExpanded) {
       requestDataOrgs();
+    }
+    if (isAnimated) {
+      scrollPinnedBarToRest("tabs");
     }
     savePanelPlace();
   }
@@ -11562,6 +11769,21 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     cockpitBodyElement.appendChild(treecipesSection.element);
     renderTrees(recipe);
   }
+  function readPinnedBarElement(barName) {
+    if (barName === "org") {
+      return orgSection ? orgSection.element : null;
+    }
+    if (barName === "picker") {
+      return navigationState.treePickerElement ? navigationState.treePickerElement.parentElement : null;
+    }
+    const shownTreeState = treeStates.find(function(treeState) {
+      return !treeState.element.classList.contains("hidden");
+    });
+    if (!shownTreeState) {
+      return null;
+    }
+    return barName === "header" ? shownTreeState.element.firstElementChild : shownTreeState.tabsElement || null;
+  }
   function buildStaticCockpitSection(sectionId, title) {
     const sectionElement = createElement("section", "cockpitSection");
     const headerElement = createElement("div", "cockpitSectionHeader cockpitSectionStatic");
@@ -11580,6 +11802,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     closeObjectRefreshDialog(false);
     closeCustomTreecipeDialog(false);
     resetHelpState();
+    resetPinnedBars();
     treeStates = [];
     treesViewElement = null;
     orgSection = null;
@@ -11641,6 +11864,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     try {
       restorePlaceAfterRender(savedPlace);
+      drawPinnedBars();
       const hasFocusScrolled = applyTreeFocus(focusTree) === true;
       if (!hasFocusScrolled) {
         restoreScroll(savedPlace);
@@ -12777,6 +13001,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       } else {
         navigationState.noFavoritesElement.classList.add("hidden");
       }
+    }
+    if (isAnimated) {
+      drawPinnedBars();
     }
   }
   function treePickerLabelOf(treeState) {
@@ -14593,6 +14820,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       window.addEventListener("resize", drawTreePickerObjectsToggle);
     }
     window.addEventListener("scroll", saveScrolledPlace);
+    startPinnedBars(readPinnedBarElement);
     vscodeApi.postMessage({ command: "ready" });
   }
   function routeHostMessage(hostMessage) {
