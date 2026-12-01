@@ -803,9 +803,9 @@ export class RecipeCockpitTreecipeHost {
             /*
                 "Test faker value" (#718) posts the card, the occurrence and the field. The field must be
                 one the confirmed-drawn model shows with a recipe line and a row that draws the button:
-                an expression to run, not read only, derived or dependent, and no fixed value or edit
-                shown in its place. The expression is the one the row shows -- the rules' unconstrained
-                one when the reader unticked them -- read from the model.
+                an expression to run, not read only, derived or dependent, and no literal fixed value
+                shown in its place. The expression is the one the row shows -- a saved expression edit
+                (#739), else the rules' unconstrained one when the reader unticked them -- read from the model.
             */
             case 'testFakerValue': {
 
@@ -830,15 +830,17 @@ export class RecipeCockpitTreecipeHost {
                     fieldReference.objectApiName === objectApiName && fieldReference.fieldApiName === fieldApiName
                     && ( fieldReference.nickname ?? '' ) === ( occurrence.nickname ?? '' );
 
-                if ( RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName, fieldApiName, recipeValue: fieldViewModel.recipeValue, controllingField: fieldViewModel.controllingField }) !== undefined
-                        || ( tree.fixedValues ?? [] ).some(isThisOccurrence) ) {
+                // A SAVED EDIT (#739) IS READ FROM THE MODEL, NEVER THE MESSAGE: AN EXPRESSION RUNS IN THE RECIPE'S PLACE, A LITERAL IS REFUSED BY THE RULES
+                const savedEditValue = ( tree.fixedValues ?? [] ).find(isThisOccurrence)?.value;
+
+                if ( RecipeCockpitFakerValueExample.findNoExampleReason({ objectApiName, fieldApiName, recipeValue: fieldViewModel.recipeValue, controllingField: fieldViewModel.controllingField, savedEditValue }) !== undefined ) {
                     return undefined;
                 }
 
                 // THE ROW SHOWS THE DISPLAY VALUE, WHICH CAN CARRY RECORD TYPE VARIANT LINES: ONLY ITS FIRST EXPRESSION LINE RUNS
                 const unconstrainedExpression = fieldViewModel.validationRules?.unconstrainedExpression;
-                const shownValue = unconstrainedExpression !== undefined && ( tree.validationRulesOff ?? [] ).some(isThisOccurrence)
-                    ? unconstrainedExpression
+                const shownValue = savedEditValue !== undefined ? savedEditValue
+                    : unconstrainedExpression !== undefined && ( tree.validationRulesOff ?? [] ).some(isThisOccurrence) ? unconstrainedExpression
                     : fieldViewModel.recipeValue;
                 const shownExpression = RecipeCockpitDrawnModel.findRecipeExpression(shownValue);
 

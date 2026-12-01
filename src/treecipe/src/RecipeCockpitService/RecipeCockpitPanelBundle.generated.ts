@@ -5854,6 +5854,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitFakerValueExample.ts
   var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH = 500;
   var _RecipeCockpitFakerValueExample = class _RecipeCockpitFakerValueExample {
+    // THE VALUE THE ROW SHOWS AND A CLICK RUNS: THE SAVED EDIT WHEN THERE IS ONE, ELSE THE RECIPE'S
+    static readShownValue(field) {
+      return field.savedEditValue ?? field.recipeValue;
+    }
     static findNoExampleReason(field) {
       return this.rules.find((rule) => !rule.isMet(field))?.reason;
     }
@@ -5884,9 +5888,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
   _RecipeCockpitFakerValueExample.rules = [
+    // BEFORE hasExpression, WHICH ALSO FAILS A LITERAL EDIT: A FIXED VALUE IS REFUSED FOR WHAT IT IS, NOT FOR LACKING AN EXPRESSION
+    {
+      ruleName: "isNotFixedLiteral",
+      isMet: (field) => field.savedEditValue === void 0 || _RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),
+      reason: "has a fixed value in place of its faker expression"
+    },
     {
       ruleName: "hasExpression",
-      isMet: (field) => _RecipeCockpitFakerValueExample.hasExpressionLine(field.recipeValue),
+      isMet: (field) => _RecipeCockpitFakerValueExample.hasExpressionLine(_RecipeCockpitFakerValueExample.readShownValue(field)),
       reason: 'has no "\${{ ... }}" faker expression to run'
     },
     {
@@ -5909,17 +5919,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFakerValueTest.ts
   var vscodeApi7 = vscodeApi;
+  var shownEditByButton = /* @__PURE__ */ new WeakMap();
   var pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
   function buildExampleKey(treeKey, objectApiName, nickname, fieldApiName) {
     return JSON.stringify([treeKey, objectApiName, nickname || "", fieldApiName]);
   }
-  function canTestFakerValue(treeObjectState, fieldState) {
+  function canTestFakerValue(treeObjectState, fieldState, savedEditValue) {
     const field = fieldState.field;
     return !!treeObjectState.canSelectFields && !!field.lineNumber && typeof field.recipeValue === "string" && RecipeCockpitFakerValueExample.findNoExampleReason({
       objectApiName: treeObjectState.object.objectApiName,
       fieldApiName: field.fieldApiName,
       recipeValue: field.recipeValue,
-      controllingField: field.controllingField
+      controllingField: field.controllingField,
+      savedEditValue
     }) === void 0;
   }
   function buildFakerValueTestElements(treeObjectState, fieldState) {
@@ -5940,13 +5952,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (buttonElement.disabled) {
         return;
       }
+      const askedEdit = shownEditByButton.get(buttonElement) ?? null;
       const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
       if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) {
         pendingExampleRowsByKey[exampleKey] = [];
       }
       pendingExampleRowsByKey[exampleKey].push(function(exampleText) {
         setBusy(false);
-        if (exampleText === void 0) {
+        if (exampleText === void 0 || (shownEditByButton.get(buttonElement) ?? null) !== askedEdit) {
           return;
         }
         exampleElement.textContent = RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX + exampleText;
@@ -5960,6 +5973,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       vscodeApi7.postMessage(message);
     });
     return { buttonElement, exampleElement };
+  }
+  function drawFakerValueTestForEdit(treeObjectState, fieldState, savedEditValue) {
+    const buttonElement = fieldState.fakerValueTestElement;
+    if (!buttonElement) {
+      return;
+    }
+    setShown(buttonElement, canTestFakerValue(treeObjectState, fieldState, savedEditValue ?? void 0));
+    if ((shownEditByButton.get(buttonElement) ?? null) !== savedEditValue && fieldState.fakerValueExampleElement) {
+      fieldState.fakerValueExampleElement.textContent = "";
+      setShown(fieldState.fakerValueExampleElement, false);
+    }
+    shownEditByButton.set(buttonElement, savedEditValue);
   }
   function resetFakerValueExampleRequests() {
     pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
@@ -6421,7 +6446,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays.",
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
         "Edit values (under a picklist's faker value): opens a tile for each of its values, ticked for what the field generates now. Untick the values you do not want and Save, which is enabled once the ticks change: the field's expression is rewritten to choose only the ticked ones, by the recipe's own backend, and saved like an edit. Once the field has an edit, Reset to generated, beside Save, puts the old lines back. While the tiles are open Edit values is hidden: Save or Cancel ends the edit (× and Escape also close it without saving, and are the way out while the values load). Each record type's own values are listed under the tiles; saving replaces the field's commented record type lines until Reset to generated puts them back.",
-        "Test faker value (the sample die, a die with a white play triangle, right of a field's faker expression): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. A lookup, a dependent picklist, a read-only field, or a field whose edit replaces its expression, has none.",
+        "Test faker value (the sample die, a die with a white play triangle, right of a field's faker expression): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. On a field whose saved edit is an expression (edited), it sits beside the edit and runs that; Clear brings back the original's. A lookup, a dependent picklist, a read-only field, or a field with a fixed value (fixed), has none.",
         "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is."
       ],
       closingParagraphs: [
@@ -6800,21 +6825,22 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (fieldState.todos.length > 0) {
       fieldRowElement.appendChild(buildTodoListElement(treeObjectState.object.recipeFilePath, fieldState.todos));
     }
+    let expressionRowElement = null;
     if (field.recipeValue) {
-      const expressionRowElement = createElement("div", "expressionRow");
+      expressionRowElement = createElement("div", "expressionRow");
       fieldState.expressionElement = createElement("pre", "expression", field.recipeValue);
       expressionRowElement.appendChild(fieldState.expressionElement);
       fieldRowElement.appendChild(expressionRowElement);
-      if (canTestFakerValue(treeObjectState, fieldState)) {
-        const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
-        fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
-        fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
-        expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
-        fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
-      }
     }
     fieldState.fixedValueElement = createElement("pre", "fixedValue hidden");
-    fieldRowElement.appendChild(fieldState.fixedValueElement);
+    (expressionRowElement ?? fieldRowElement).appendChild(fieldState.fixedValueElement);
+    if (expressionRowElement && canTestFakerValue(treeObjectState, fieldState)) {
+      const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
+      fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
+      fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
+      expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
+      fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
+    }
     let setPicklistExpanded = null;
     if (field.isPicklist) {
       const picklistSectionElement = createElement("div", "picklistSection");
@@ -7326,13 +7352,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         fieldState.expressionElement.classList.remove("hidden");
       }
     }
-    if (fieldState.fakerValueTestElement) {
-      setShown(fieldState.fakerValueTestElement, !isFixed);
-    }
-    if (fieldState.fakerValueExampleElement && isFixed) {
-      fieldState.fakerValueExampleElement.textContent = "";
-      fieldState.fakerValueExampleElement.classList.add("hidden");
-    }
+    drawFakerValueTestForEdit(treeObjectState, fieldState, fixedValue);
     const buttonElement = fieldState.fixedValueButtonElement;
     if (!buttonElement) {
       return;
