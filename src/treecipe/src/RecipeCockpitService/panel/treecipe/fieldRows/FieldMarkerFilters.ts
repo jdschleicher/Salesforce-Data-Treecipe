@@ -1,5 +1,6 @@
 import { createButton, createElement } from '../../../../CockpitKit/panel/CockpitPanelElements';
 import {
+    RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS,
     RECIPE_COCKPIT_FORMULA_FILTER_LABEL,
     RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX,
     RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX,
@@ -8,7 +9,8 @@ import {
     RECIPE_COCKPIT_REQUIRED_FILTER_LABEL,
     RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL
 } from '../../../RecipeCockpitFieldRowsConstants';
-import { FieldMarkerFilterKind, hasFieldMarker } from './FieldRowMarkers';
+import { hasFieldMarker } from './FieldRowMarkers';
+import type { FieldMarkerFilterKind } from '../../../RecipeCockpitFieldRowsConstants';
 import type { IFieldRowField } from './FieldRowTypes';
 import { drawStructureMatchCount, filterTreeObjectRows } from '../navigation/StructureFilter';
 import type { ITreeObjectStateView, ITreeStateView } from '../navigation/NavigationTypes';
@@ -27,11 +29,14 @@ export interface IFieldMarkerFilter {
     noMatchSuffix: string;
 }
 
-export const FIELD_MARKER_FILTERS: readonly IFieldMarkerFilter[] = [
-    { filterKind: 'required', label: RECIPE_COCKPIT_REQUIRED_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX },
-    { filterKind: 'validationRule', label: RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX },
-    { filterKind: 'formula', label: RECIPE_COCKPIT_FORMULA_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX }
-];
+// KEYED BY EVERY KIND RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS NAMES, SO A KIND WITHOUT ITS BOX DOES NOT COMPILE
+const FIELD_MARKER_FILTER_WORDS_BY_KIND: Readonly<Record<FieldMarkerFilterKind, Omit<IFieldMarkerFilter, 'filterKind'>>> = {
+    required: { label: RECIPE_COCKPIT_REQUIRED_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX },
+    validationRule: { label: RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX },
+    formula: { label: RECIPE_COCKPIT_FORMULA_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX }
+};
+
+export const FIELD_MARKER_FILTERS: readonly IFieldMarkerFilter[] = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map(filterKind => ({ filterKind: filterKind, ...FIELD_MARKER_FILTER_WORDS_BY_KIND[filterKind] }));
 
 // WHAT THESE FILTERS READ AND KEEP ON AN OBJECT'S STATE; THE FULL STATE IS StructureFilter's AND FieldScope's
 export interface IFieldMarkerFilterObjectState extends ITreeObjectStateView {
@@ -62,8 +67,9 @@ export function hasAnyFieldMarker(treeObjectState: IFieldMarkerFilterObjectState
 // "No field of Account matches Required or VR with TODOs only.": THE TICKED BOXES, THEN WHAT NARROWS THEM
 export function describeNoFilteredFields(treeObjectState: IFieldMarkerFilterObjectState, narrowingFilterLabels: string[]): string {
 
+    const activeFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
     const markerFilterLabels = FIELD_MARKER_FILTERS
-        .filter(markerFilter => readActiveMarkerFilterKinds(treeObjectState).indexOf(markerFilter.filterKind) !== -1)
+        .filter(markerFilter => activeFilterKinds.indexOf(markerFilter.filterKind) !== -1)
         .map(markerFilter => markerFilter.label);
 
     return RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX + treeObjectState.object.objectApiName + ' matches ' + markerFilterLabels.join(' or ')

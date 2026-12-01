@@ -1,5 +1,5 @@
 import type { RequiredBy } from '../../../../ObjectInfoWrapper/StandardRequiredFields';
-import type { FieldMarkerFilterKind } from './FieldRowMarkers';
+import type { FieldMarkerFilterKind } from '../../../RecipeCockpitFieldRowsConstants';
 import type { IObjectSelection } from '../../../RecipeCockpitObjectSelection';
 import type { ITreeFieldState, ITreeObjectState, ITreeState, ITreecipeField, ITreecipeObject, ITreecipeTree } from '../fieldEditor/FieldEditorTypes';
 import type { IRecipeTodo, IRecordTypeObject, IRecordTypesTreeObjectState, IRecordTypesTreeState } from '../recordTypes/RecordTypeTypes';

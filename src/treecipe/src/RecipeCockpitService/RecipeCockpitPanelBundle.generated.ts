@@ -3389,14 +3389,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
     return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
   }
-  var FIELD_MARKER_RULES = [
-    {
-      filterKind: "required",
+  var FIELD_MARKER_RULE_BY_KIND = {
+    required: {
       reason: 'the host posts requiredBy only on a required field (#745); "field" is the field XML, any other source is drawn outlined',
       resolve: (field) => field.requiredBy === "field" ? { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX } : field.requiredBy === "standard" ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX } : void 0
     },
-    {
-      filterKind: "validationRule",
+    validationRule: {
       reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
       resolve: (field) => {
         const ruleNames = readValidationRuleNames(field);
@@ -3406,12 +3404,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         };
       }
     },
-    {
-      filterKind: "formula",
+    formula: {
       reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
       resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
     }
-  ];
+  };
+  var FIELD_MARKER_RULES = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
   function readFieldMarkers(field) {
     const fieldMarkers = [];
     FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
@@ -3427,11 +3425,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldMarkerFilters.ts
-  var FIELD_MARKER_FILTERS = [
-    { filterKind: "required", label: RECIPE_COCKPIT_REQUIRED_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX },
-    { filterKind: "validationRule", label: RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX },
-    { filterKind: "formula", label: RECIPE_COCKPIT_FORMULA_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX }
-  ];
+  var FIELD_MARKER_FILTER_WORDS_BY_KIND = {
+    required: { label: RECIPE_COCKPIT_REQUIRED_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX },
+    validationRule: { label: RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX },
+    formula: { label: RECIPE_COCKPIT_FORMULA_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX }
+  };
+  var FIELD_MARKER_FILTERS = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_FILTER_WORDS_BY_KIND[filterKind] }));
   function countFieldsWithMarker(treeObjectState, filterKind) {
     return treeObjectState.fieldStates.filter((fieldState) => hasFieldMarker(fieldState.field, filterKind)).length;
   }
@@ -3445,7 +3444,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return FIELD_MARKER_FILTERS.some((markerFilter) => countFieldsWithMarker(treeObjectState, markerFilter.filterKind) > 0);
   }
   function describeNoFilteredFields(treeObjectState, narrowingFilterLabels) {
-    const markerFilterLabels = FIELD_MARKER_FILTERS.filter((markerFilter) => readActiveMarkerFilterKinds(treeObjectState).indexOf(markerFilter.filterKind) !== -1).map((markerFilter) => markerFilter.label);
+    const activeFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
+    const markerFilterLabels = FIELD_MARKER_FILTERS.filter((markerFilter) => activeFilterKinds.indexOf(markerFilter.filterKind) !== -1).map((markerFilter) => markerFilter.label);
     return RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX + treeObjectState.object.objectApiName + " matches " + markerFilterLabels.join(" or ") + (narrowingFilterLabels.length > 0 ? " with " + narrowingFilterLabels.join(" and ") : "") + ".";
   }
   function buildFieldMarkerFilterChecks(treeObjectState) {
