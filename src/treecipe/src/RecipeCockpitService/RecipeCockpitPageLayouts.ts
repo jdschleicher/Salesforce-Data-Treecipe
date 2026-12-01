@@ -72,7 +72,7 @@ export class RecipeCockpitPageLayouts {
                     return;
                 }
                 const layoutXml = remainingBytes > 0 ? this.readLayoutFile(layoutFile.filePath) : undefined;
-                remainingBytes -= layoutXml?.length ?? 0;
+                remainingBytes -= layoutXml === undefined ? 0 : Buffer.byteLength(layoutXml, 'utf8');
                 const requiredFieldApiNames = layoutXml === undefined ? undefined : this.readRequiredFieldApiNames(layoutXml);
                 ( requiredFieldApiNames ?? [] ).forEach(fieldApiName => {
                     const layoutNames = Object.prototype.hasOwnProperty.call(layoutNamesByFieldApiName, fieldApiName) ? layoutNamesByFieldApiName[fieldApiName] : [];
@@ -244,7 +244,8 @@ export class RecipeCockpitPageLayouts {
         }
 
         const scannedXml = this.removeXmlComments(layoutXml);
-        const requiredFieldApiNames: string[] = [];
+        // A SET, SO A CRAFTED FILE OF THOUSANDS OF DIFFERENT FIELDS STAYS LINEAR (#754 review)
+        const requiredFieldApiNames = new Set<string>();
         let searchFrom = 0;
 
         for ( ;; ) {
@@ -260,13 +261,13 @@ export class RecipeCockpitPageLayouts {
             const itemXml = scannedXml.slice(itemContentStart, itemEnd);
             const behavior = this.readElementText(itemXml, 'behavior');
             const fieldApiName = this.readElementText(itemXml, 'field');
-            if ( behavior === 'Required' && SalesforceApiName.isApiName(fieldApiName) && !requiredFieldApiNames.includes(fieldApiName) ) {
-                requiredFieldApiNames.push(fieldApiName);
+            if ( behavior === 'Required' && SalesforceApiName.isApiName(fieldApiName) ) {
+                requiredFieldApiNames.add(fieldApiName);
             }
             searchFrom = itemEnd + PAGE_LAYOUT_ITEM_CLOSE_TAG.length;
         }
 
-        return requiredFieldApiNames;
+        return [...requiredFieldApiNames];
 
     }
 

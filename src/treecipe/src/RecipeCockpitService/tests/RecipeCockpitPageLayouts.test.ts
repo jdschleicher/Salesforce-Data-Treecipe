@@ -117,7 +117,8 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
             ['unclosed <layoutItems> tags', '<layoutItems>'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 13))],
             ['unclosed <behavior> tags in one item', '<layoutItems>' + '<behavior>'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 10)) + '</layoutItems>'],
             ['unclosed comments', '<!--'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 4))],
-            ['items of whitespace', ('<layoutItems><behavior>Required ' + ' '.repeat(40) + '</behavior><field>Name</field></layoutItems>').repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 110))]
+            ['items of whitespace', ('<layoutItems><behavior>Required ' + ' '.repeat(40) + '</behavior><field>Name</field></layoutItems>').repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 110))],
+            ['thousands of different required fields', Array.from({ length: Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 80) }, (unusedItem, itemIndex) => `<layoutItems><behavior>Required</behavior><field>F${itemIndex}__c</field></layoutItems>`).join('')]
         ])('a 1 MB layout of %s is read in linear time', (unusedShape, layoutBody) => {
 
             const layoutXml = '<Layout>' + layoutBody + '</Layout>';
@@ -277,6 +278,20 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
 
             expect(openSpy.mock.calls.filter(openCall => String(openCall[0]).endsWith('.layout-meta.xml'))).toHaveLength(1);
             expect(toPlainObject(accountLayouts)).toEqual({ Name: ['Account Layout'] });
+
+        });
+
+        test('the byte budget counts bytes, not characters, so text of wide characters spends it as fast as it fills the disk', () => {
+
+            const openSpy = jest.spyOn(fs, 'openSync');
+            const wideLayoutXml = layoutXmlRequiring('Rating').replace('<layoutSections>', '<layoutSections><label>' + '€'.repeat(100) + '</label>');
+            fs.writeFileSync(path.join(layoutsDirectoryPath, 'Account-A Wide Layout.layout-meta.xml'), wideLayoutXml);
+            const budgetBetweenCharactersAndBytes = Buffer.byteLength(wideLayoutXml, 'utf8') - 50;
+
+            RecipeCockpitPageLayouts.readLayoutRequiredFields(workspaceRoot, ['Account'], budgetBetweenCharactersAndBytes);
+
+            expect(wideLayoutXml.length).toBeLessThan(budgetBetweenCharactersAndBytes);
+            expect(openSpy.mock.calls.filter(openCall => String(openCall[0]).endsWith('.layout-meta.xml'))).toHaveLength(1);
 
         });
 
