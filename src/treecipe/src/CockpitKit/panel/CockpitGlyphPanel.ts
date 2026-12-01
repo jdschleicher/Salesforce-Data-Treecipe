@@ -1,4 +1,4 @@
-import { COCKPIT_GLYPH_VIEW_BOX, COCKPIT_GLYPHS, CockpitGlyphKind, CockpitGlyphSize } from '../CockpitGlyphs';
+import { COCKPIT_FIELD_MARKER_CIRCLE, COCKPIT_FIELD_MARKERS, COCKPIT_GLYPH_VIEW_BOX, COCKPIT_GLYPHS, CockpitFieldMarkerKind, CockpitGlyphKind, CockpitGlyphSize } from '../CockpitGlyphs';
 import { createButton, SVG_NAMESPACE } from './CockpitPanelElements';
 
 /*
@@ -40,5 +40,42 @@ export function createFakerSampleButton(className: string): HTMLButtonElement {
     const buttonElement = createButton('icon', 'cockpitFakerSampleButton ' + className);
     buttonElement.appendChild(buildCockpitGlyph('fakerSample'));
     return buttonElement;
+
+}
+
+/*
+    A field row's MARKER (#747): an image, not a button. The span carries the accessible name and
+    the pointer's title (the cockpit's words, naming the field and why, set as attributes); the
+    circle and letters inside are aria-hidden, so the name is read once.
+*/
+export function buildCockpitFieldMarker(markerKind: CockpitFieldMarkerKind, title: string): HTMLElement {
+
+    const marker = COCKPIT_FIELD_MARKERS[markerKind];
+    const markerElement = document.createElement('span');
+    const glyphElement = document.createElementNS(SVG_NAMESPACE, 'svg');
+    const circleElement = document.createElementNS(SVG_NAMESPACE, 'path');
+    const lettersElement = document.createElementNS(SVG_NAMESPACE, 'text');
+
+    markerElement.className = 'cockpitFieldMarker cockpitFieldMarker-' + markerKind;
+    markerElement.setAttribute('role', 'img');
+    markerElement.setAttribute('aria-label', title);
+    markerElement.setAttribute('title', title);
+    glyphElement.setAttribute('viewBox', COCKPIT_GLYPH_VIEW_BOX);
+    glyphElement.setAttribute('aria-hidden', 'true');
+    glyphElement.setAttribute('focusable', 'false');
+    circleElement.setAttribute('class', 'cockpitFieldMarkerCircle');
+    circleElement.setAttribute('d', COCKPIT_FIELD_MARKER_CIRCLE);
+    lettersElement.setAttribute('class', 'cockpitFieldMarkerLetters');
+    lettersElement.setAttribute('x', '12');
+    lettersElement.setAttribute('y', '12');
+    lettersElement.setAttribute('text-anchor', 'middle');
+    lettersElement.setAttribute('dominant-baseline', 'central');
+    lettersElement.setAttribute('font-size', String(marker.letterSize));
+    lettersElement.textContent = marker.letters;
+    glyphElement.appendChild(circleElement);
+    glyphElement.appendChild(lettersElement);
+    markerElement.appendChild(glyphElement);
+
+    return markerElement;
 
 }

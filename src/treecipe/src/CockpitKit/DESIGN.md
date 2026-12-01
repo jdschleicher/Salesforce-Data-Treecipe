@@ -24,6 +24,21 @@ One action, one icon, wherever it is drawn. The icons are `COCKPIT_GLYPHS` in `C
 - **What leaving an editor does depends on its buttons, not its pencil.** A box with no buttons of its own (the record count, a name) keeps the value when it is left, and Escape puts it back. An editor with its own Save and Cancel (a field's, a record table cell's) decides nothing when it is left, so Tab can reach Cancel and a redraw from another save cannot save it (#738 review).
 - **A button beside a pencil is the same compact size** (☆ on a tree card and a data set row), so the pair lines up.
 
+### Field markers (#747) — what a field is, never an action
+
+`COCKPIT_FIELD_MARKERS` in the same file; `buildCockpitFieldMarker(kind, title)` in `panel/CockpitGlyphPanel.ts` draws one: a `span` with `role="img"`, an `aria-label` and a `title` (the cockpit's words, naming the field and why), around an `aria-hidden` `svg` holding a circle path and the letters as `<text>`, so the name is read once.
+
+| Marker | Means | Look | Letter on fill |
+|---|---|---|---|
+| **R**, solid | Required by the field's own definition (`<required>true</required>`, master-detail) | navy circle | `onHeader` on `accent` |
+| **R**, outlined | Required some other way: by Salesforce for a standard field, by a page layout (#746) | navy ring on white | `accent` on `surface` |
+| **VR** | Named by an active validation rule, applied or not | charcoal circle | `surface` on `text` |
+| **F** | A formula field | navy ring on mint | `chipText` on `chipBg` |
+
+- **A marker is never a button and never inside one.** It says what a field is; the row's buttons act on it.
+- **Solid against outlined is the only look that separates R's sources;** the title says which (layout names, or "standard field"). A field required both ways shows the solid one, with the other sources still in its title.
+- **Sized like an action icon** (`--sdt-glyph-size`), coloured only by `panel/CockpitGlyphs.css`, and each letter/fill pair is in the Recipe Cockpit's contrast test. Teal is never a marker's ring: it is under 3:1 on white.
+
 ## Files
 
 What CLAUDE.md's Project Structure said about these files before #563 trimmed it to one line each.

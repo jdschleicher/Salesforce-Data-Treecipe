@@ -1,3 +1,5 @@
+import type { RequiredBy } from '../../../../ObjectInfoWrapper/StandardRequiredFields';
+import type { FieldMarkerFilterKind } from '../../../RecipeCockpitFieldRowsConstants';
 import type { IObjectSelection } from '../../../RecipeCockpitObjectSelection';
 import type { ITreeFieldState, ITreeObjectState, ITreeState, ITreecipeField, ITreecipeObject, ITreecipeTree } from '../fieldEditor/FieldEditorTypes';
 import type { IRecipeTodo, IRecordTypeObject, IRecordTypesTreeObjectState, IRecordTypesTreeState } from '../recordTypes/RecordTypeTypes';
@@ -87,6 +89,7 @@ export interface IFieldRowField extends ITreecipeField {
     isOnlyInRecipeFile?: boolean;
     validationRules?: IFieldValidationRules;
     formula?: string;
+    requiredBy?: RequiredBy;
 }
 
 export interface IFieldRowObject extends ITreecipeObject, IRecordTypeObject {
@@ -130,6 +133,10 @@ export interface IFieldRowObjectState extends ITreeObjectState, IRecordTypesTree
     hideUnselectedCheckElement?: HTMLElement;
     hideUnselectedLabelElement?: HTMLElement;
     hideUnselectedToggleElement?: HTMLButtonElement;
+    // THE OBJECT'S OWN Required, VR AND Formula (#747), PANEL-ONLY
+    markerFilterKinds?: FieldMarkerFilterKind[];
+    markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;
+    markerFilterEmptyNoteElement?: HTMLElement | null;
 }
 
 export interface IFieldRowTreeState extends ITreeState, IRecordTypesTreeState {

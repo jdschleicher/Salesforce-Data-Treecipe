@@ -186,6 +186,34 @@ describe('RecipeCockpitService, a disabled insert links its reason to the fix (#
 
     });
 
+    it('shows the field even when its object\'s own Required, VR or Formula hides it, and turns those boxes off (#747)', () => {
+
+        const panel = renderPanel(recipe => {
+            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map(), new Map([[ACCOUNT_TREE_KEY, new Map([['Contact', new Set(['LastName'])]])]]));
+            const contactFields = recipe.objects.find(objectViewModel => objectViewModel.objectApiName === 'Contact').fields;
+            const ruledField = contactFields.find(fieldViewModel => fieldViewModel.fieldApiName !== 'LastName' && !!fieldViewModel.lineNumber);
+            ruledField.validationRules = { appliedRuleNames: [], notAppliedRules: [{ ruleName: 'Some_Rule', reason: 'not a shape Treecipe applies' }] } as any;
+        });
+        selectOrg(panel);
+        const contact = panel.objectElements().find((objectElement: any) => panel.objectNameOf(objectElement) === 'Contact');
+        panel.expandObject(contact);
+        const validationRuleBox = panel.findAll(panel.objectBodyOf(contact), 'treeMarkerFilterToggle-validationRule')[0];
+        validationRuleBox.dispatch('click');
+        expect(panel.visibleFieldNamesOf(contact)).not.toContain('LastName');
+
+        postReadiness(panel, {
+            objectApiName: 'Contact',
+            disabledReason: 'Contact has 1 unticked field this org requires: LastName. Tick it in the Treecipe tab to insert records.',
+            disabledReasonCode: 'requiredFieldUnticked',
+            disabledReasonFieldApiName: 'LastName'
+        });
+        reasonLinkOf(panel).dispatch('click');
+
+        expect(panel.visibleFieldNamesOf(contact)).toContain('LastName');
+        expect(validationRuleBox.attributes['aria-checked']).toBe('false');
+
+    });
+
     it('draws no link for a field the card does not list, an unknown code, or a reason with no code', () => {
 
         const panel = renderPanel();

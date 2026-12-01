@@ -293,6 +293,9 @@ describe('RecipeCockpitService', () => {
             ['disabledText', 'disabledBg'],
             ['onHeader', 'header'],
             ['onHeaderMuted', 'header'],
+            // THE FIELD MARKERS' LETTERS ON THEIR CIRCLES (#747): THE SOLID R AND VR; THE OUTLINED R AND F ARE accent ON surface AND chipText ON chipBg, ALREADY HERE
+            ['onHeader', 'accent'],
+            ['surface', 'text'],
             ['onAction', 'action'],
             // A PRESSED "?" (#487): navy ON THE TITLE BAR'S LIGHT TEXT COLOUR
             ['onAction', 'onHeader'],
@@ -620,7 +623,7 @@ describe('RecipeCockpitService', () => {
 
         it(`holds every text/background pair the stylesheet draws to at least ${MINIMUM_TEXT_CONTRAST_RATIO}:1`, () => {
 
-            expect(TEXT_ON_BACKGROUND_PAIRS).toHaveLength(32);
+            expect(TEXT_ON_BACKGROUND_PAIRS).toHaveLength(34);
             expect(findContrastFailures(RECIPE_COCKPIT_PALETTE)).toEqual([]);
 
         });

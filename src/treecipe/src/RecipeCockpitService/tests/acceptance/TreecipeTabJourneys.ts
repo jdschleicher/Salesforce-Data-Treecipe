@@ -308,4 +308,45 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
         }
     },
 
+    {
+        name: 'see which fields are required and filter by it (#747): Name carries the outlined R, Required and TODOs only combine, and an empty result is said',
+        run: async journey => {
+
+            await journey.click('button', 'Show or hide the fields of Account');
+            const fileChangeCountBefore = journey.fileChanges.length;
+
+            await journey.step('Account.Name carries the outlined R, named for why, and Account has no VR or formula field to filter by', () => {
+                const screen = journey.screen();
+                screen.get('img', 'Name is required by Salesforce (standard field)');
+                expectEqual(screen.findAll('img', /is required by its field definition$/).length, 0, 'Fields required by their own definition');
+                expectEqual(screen.get('checkbox', 'VR (Account)').states.includes('disabled'), true, 'The VR box is disabled');
+                expectEqual(screen.get('checkbox', 'Formula (Account)').states.includes('disabled'), true, 'The Formula box is disabled');
+            });
+
+            await journey.click('checkbox', 'Required (Account)');
+
+            await journey.step('Required shows only Name among Account\'s fields', () => {
+                const screen = journey.screen();
+                expectEqual(screen.get('checkbox', 'Required (Account)').states.includes('checked'), true, 'The Required box is ticked');
+                expectEqual(screen.findAll('text', 'Name').length > 0 && screen.findAll('text', 'Rating__c').length === 0, true, 'Name shows and Rating__c is hidden');
+            });
+
+            await journey.click('checkbox', 'TODOs only (Account)');
+
+            await journey.step('Required with TODOs only matches no field, and the body says so', () => {
+                journey.screen().get('text', 'No field of Account matches Required with TODOs only.');
+            });
+
+            await journey.click('checkbox', 'Required (Account)');
+
+            await journey.step('with Required unticked, TODOs only shows its fields again, and nothing was written', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('text', 'No field of Account matches Required with TODOs only.').length, 0, 'The empty note');
+                screen.get('text', 'Rating__c');
+                expectEqual(fileChangesSince(journey, fileChangeCountBefore), [], 'Files written');
+            });
+
+        }
+    },
+
 ];

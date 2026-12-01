@@ -9,6 +9,7 @@ import { buildTreeFieldState } from '../fieldEditor/FieldEditor';
 import { appendAddFriendControls } from '../fieldEditor/LookupWiring';
 import { applyTreeFieldVisibility, buildTreeFieldRow, formatParentLookups } from '../fieldRows/FieldRow';
 import { buildSelectAllFieldsElement, drawObjectFieldSelection } from '../fieldRows/FieldScope';
+import { hasAnyFieldMarker } from '../fieldRows/FieldMarkerFilters';
 import { buildIncludeElement } from '../fieldRows/SelectionCascade';
 import { nicknameOfObject, readNestingParent } from '../navigation/Nicknames';
 import { drawStructureMatchCount } from '../navigation/StructureFilter';
@@ -37,7 +38,7 @@ export function setTreeObjectExpanded(treeObjectStateView: ITreeObjectStateView,
         }
         // THE ROW HOLDS THE FIELD BOXES (#410, #477) AND THE OBJECT'S OWN TODO FILTER (#477); EACH HIDES ON ITS OWN
         const hasSelectableFields = treeObjectState.canSelectFields && treeObjectState.fieldStates.some(function (fieldState) { return !!fieldState.field.lineNumber; });
-        if (hasSelectableFields || treeObjectState.todoCount > 0) {
+        if (hasSelectableFields || treeObjectState.todoCount > 0 || hasAnyFieldMarker(treeObjectState)) {
             treeObjectState.bodyElement.appendChild(buildSelectAllFieldsElement(treeObjectState, hasSelectableFields));
         }
         // THE FIELDS ARE ONE BORDERED BOX (#494), THEIR CHECKBOXES UNDER THE OBJECT'S ▸
@@ -50,6 +51,9 @@ export function setTreeObjectExpanded(treeObjectStateView: ITreeObjectStateView,
             });
             treeObjectState.bodyElement.appendChild(fieldsBoxElement);
         }
+        // SAID WHERE THE FIELDS WOULD BE WHEN Required, VR OR Formula (#747), WITH THE OBJECT'S OTHER FILTERS, LEAVE NO ROW
+        treeObjectState.markerFilterEmptyNoteElement = createElement('div', 'treeMarkerFilterEmptyNote muted hidden');
+        treeObjectState.bodyElement.appendChild(treeObjectState.markerFilterEmptyNoteElement);
         treeObjectState.isBodyBuilt = true;
         if (drawObjectFieldSelection(treeObjectState)) { drawStructureMatchCount(treeObjectState.treeState); }
     }
@@ -122,6 +126,10 @@ export function buildTreeObjectState(treeObject: ICardTreeObject, object: ICardO
         hideUnselectedCheckElement: null,
         hideUnselectedLabelElement: null,
         hideUnselectedToggleElement: null,
+        // THE OBJECT'S OWN Required, VR AND Formula (#747), PANEL-ONLY
+        markerFilterKinds: [],
+        markerFilterToggleElements: undefined,
+        markerFilterEmptyNoteElement: null,
         treeState: null,
         headerElement: objectHeaderElement,
         nicknameSlotElement: null,

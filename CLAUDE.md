@@ -120,7 +120,7 @@ src/
     │   └── ServiceLayers.test.ts            # SERVICE_LAYERS, the one layer table (#570); fails on any upward import or cycle, and on a panel/ module importing beyond panel/ and host-free files (#637, #638, #639)
     ├── CockpitKit/                          # What every cockpit shares (#524): palette, button kinds, org picker CSS, in-panel confirmation; imports only crypto
     │   ├── CockpitKitStylesheet.ts          # The kit's .css files in cascade order and the values they read, written into :root (#644)
-    │   ├── CockpitGlyphs.ts                 # The action icons (#738): the pencil (edit or type a value) and the faker sample die, their sizes; imports nothing. DESIGN.md's Icons is their style guide
+    │   ├── CockpitGlyphs.ts                 # The action icons (#738): the pencil (edit or type a value) and the faker sample die, their sizes; the field markers R, VR and F (#747), never on a button; imports nothing. DESIGN.md's Icons is their style guide
     │   ├── panel/                           # Checked panel modules a cockpit bundles: the confirmation (#637); elements, createButton and motion (#638); the kit's .css files (#644)
     │   └── tests/                           # Every kit piece appears verbatim and once in the Recipe Cockpit's document, so its suites cover the kit
     ├── CollectionsApiService/
@@ -193,7 +193,7 @@ src/
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
     │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors
     │   │   ├── treecipe/fieldEditor/         # The Treecipe tab's field editor, picklist tiles and lookup wiring (#653)
-    │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655)
+    │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655); FieldRowMarkers (one rule list for R, VR, F) and FieldMarkerFilters (Required, VR, Formula, #747)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656)
     │   │   ├── treecipe/objectRefresh/       # "Get latest object detail"'s row button and host-driven dialog (#612, #657)

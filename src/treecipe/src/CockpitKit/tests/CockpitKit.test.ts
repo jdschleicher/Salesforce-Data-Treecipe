@@ -22,7 +22,7 @@ import {
     COCKPIT_KIT_CONFIRM_DIALOG_STYLE_REQUIRES,
     CockpitConfirmDialog
 } from '../CockpitConfirmDialog';
-import { COCKPIT_GLYPH_SIZES, COCKPIT_GLYPHS } from '../CockpitGlyphs';
+import { COCKPIT_FIELD_MARKERS, COCKPIT_GLYPH_SIZES, COCKPIT_GLYPHS } from '../CockpitGlyphs';
 import { COCKPIT_KIT_CUSTOM_PROPERTIES, COCKPIT_KIT_STYLESHEET_FILES, CockpitKitStylesheet } from '../CockpitKitStylesheet';
 import { COCKPIT_MOTION_CONCEAL_MILLISECONDS, COCKPIT_MOTION_REVEAL_MILLISECONDS } from '../CockpitMotion';
 import {
@@ -315,6 +315,25 @@ describe('CockpitKit (#524)', () => {
                     expect({ glyphKind, pathSelector, isStyled: glyphCss.includes(pathSelector + ' {') }).toEqual({ glyphKind, pathSelector, isStyled: true });
                 });
             });
+
+        });
+
+        // #747: THE FIELD MARKERS, WHAT A FIELD IS RATHER THAN AN ACTION
+        it('names what each field marker means, sets one or two capital letters in it, and colours its circle and letters by rules in CockpitGlyphs.css', () => {
+
+            const glyphCss = kitCss('CockpitGlyphs.css');
+
+            expect(Object.keys(COCKPIT_FIELD_MARKERS).sort()).toEqual(['formula', 'requiredByField', 'requiredOtherwise', 'validationRule']);
+            expect(Object.values(COCKPIT_FIELD_MARKERS).map(marker => marker.letters)).toEqual(['R', 'R', 'VR', 'F']);
+            Object.entries(COCKPIT_FIELD_MARKERS).forEach(([markerKind, marker]) => {
+                expect(marker.meaning.length).toBeGreaterThan(0);
+                expect(marker.letters).toMatch(/^[A-Z]{1,2}$/);
+                ['cockpitFieldMarkerCircle', 'cockpitFieldMarkerLetters'].forEach(partClassName => {
+                    const partSelector = `.cockpitFieldMarker-${markerKind} .${partClassName}`;
+                    expect({ partSelector, isStyled: glyphCss.includes(partSelector + ' {') }).toEqual({ partSelector, isStyled: true });
+                });
+            });
+            expect(glyphCss).toContain('.cockpitFieldMarker { display: inline-flex; flex: 0 0 auto; width: var(--sdt-glyph-size); height: var(--sdt-glyph-size); }');
 
         });
 

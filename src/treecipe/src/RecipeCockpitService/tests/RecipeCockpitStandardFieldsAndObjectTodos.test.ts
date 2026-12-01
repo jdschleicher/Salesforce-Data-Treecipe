@@ -448,14 +448,17 @@ describe('RecipeCockpitService, the "Standard fields" box and an object\'s own "
 
         describe('an object\'s own "TODOs only"', () => {
 
-            it('draws an unticked check with the object\'s TODO count, last in the row', () => {
+            it('draws an unticked check with the object\'s TODO count, last of the row\'s own filters, before Required, VR and Formula (#747)', () => {
 
                 const panel = drawRecipe();
                 const account = expanded(panel, 'Account');
                 const todosElement = todosOf(panel, account);
                 const rowChildren = rowOf(panel, account).children;
 
-                expect(panel.findAll(rowChildren[rowChildren.length - 1], 'treeObjectTodosToggle')).toEqual([todosElement]);
+                const todosIndex = rowChildren.findIndex((childElement: any) => panel.findAll(childElement, 'treeObjectTodosToggle').length > 0);
+                expect(panel.findAll(rowChildren[todosIndex], 'treeObjectTodosToggle')).toEqual([todosElement]);
+                expect(rowChildren.slice(todosIndex + 1).every((childElement: any) => childElement.classList.contains('treeMarkerFilterCheck'))).toBeTrue();
+                expect(rowChildren.slice(todosIndex + 1)).toHaveLength(3);
                 expect(todosElement.classList.contains('sdtButton-check')).toBeTrue();
                 expect(todosElement.attributes.role).toBe('checkbox');
                 expect(todosElement.attributes['aria-checked']).toBe('false');

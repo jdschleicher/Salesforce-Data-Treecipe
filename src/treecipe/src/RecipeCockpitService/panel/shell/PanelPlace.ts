@@ -21,6 +21,9 @@ import { troubleshootingSearchKey } from '../troubleshooting/TroubleshootingTab'
 import { ensureTreeBodyBuilt, selectTreeTab } from '../treecipe/card/TreeCardTabs';
 import { dataOrgPicker } from '../treecipe/dataOrg/DataOrgPickerState';
 import { drawHideUnselectedToggle, findHideUnselectedReason, isObjectHidingUnselectedIn } from '../treecipe/fieldRows/FieldScope';
+import { countFieldsWithMarker, drawFieldMarkerFilterChecks, readActiveMarkerFilterKinds } from '../treecipe/fieldRows/FieldMarkerFilters';
+import { RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS } from '../../RecipeCockpitFieldRowsConstants';
+import type { FieldMarkerFilterKind } from '../../RecipeCockpitFieldRowsConstants';
 import { navigationState } from '../treecipe/navigation/NavigationState';
 import { applyStructureFilter } from '../treecipe/navigation/StructureFilter';
 import { isRecordTypeFieldsOnlyIn } from '../treecipe/recordTypes/RecordTypeFieldsToggle';
@@ -53,6 +56,7 @@ export interface ITreePlace {
     isTodosOnly?: true;
     todosOnlyObjectKeys?: string[];
     hideUnselectedObjectKeys?: string[];
+    fieldMarkerFilterObjectKeys?: Partial<Record<FieldMarkerFilterKind, string[]>>;
     troubleshootingSubTab?: RecipeCockpitTroubleshootingSubTab;
     troubleshootingSearchQueries?: Record<string, string>;
     todosView?: 'removed';
@@ -85,6 +89,7 @@ interface ISavedTreePlace {
     openPicklistKeys?: unknown;
     todosOnlyObjectKeys?: unknown;
     hideUnselectedObjectKeys?: unknown;
+    fieldMarkerFilterObjectKeys?: unknown;
     troubleshootingSearchQueries?: unknown;
     troubleshootingSubTab?: unknown;
     todosView?: unknown;
@@ -150,6 +155,7 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
     const openPicklistKeys: string[] = [];
     const todosOnlyObjectKeys: string[] = [];
     const hideUnselectedObjectKeys: string[] = [];
+    const fieldMarkerFilterObjectKeys: Partial<Record<FieldMarkerFilterKind, string[]>> = {};
     const searchQueries: Record<string, string> = {};
     let hasSearch = false;
 
@@ -157,6 +163,9 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
         if (treeObjectState.isExpandedByReader) { expandedObjectKeys.push(buildObjectPlaceKey(treeObjectState)); }
         if (isObjectTodosOnlyIn(treeObjectState)) { todosOnlyObjectKeys.push(buildObjectPlaceKey(treeObjectState)); }
         if (isObjectHidingUnselectedIn(treeObjectState)) { hideUnselectedObjectKeys.push(buildObjectPlaceKey(treeObjectState)); }
+        readActiveMarkerFilterKinds(treeObjectState).forEach(function (filterKind) {
+            ( fieldMarkerFilterObjectKeys[filterKind] = fieldMarkerFilterObjectKeys[filterKind] || [] ).push(buildObjectPlaceKey(treeObjectState));
+        });
         // ONLY A BUILT ROW CAN HAVE BEEN OPENED, SO AN OBJECT NOBODY EXPANDED COSTS NOTHING HERE
         if (!treeObjectState.isBodyBuilt) { return; }
         treeObjectState.fieldStates.forEach(function (fieldState) {
@@ -203,7 +212,7 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
 
     if (selectedTab === 'treecipe' && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded
             && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0
-            && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0) {
+            && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0 && Object.keys(fieldMarkerFilterObjectKeys).length === 0) {
         return null;
     }
 
@@ -223,6 +232,7 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
     if (isTodosOnlyIn(treeState)) { treePlace.isTodosOnly = true; }
     if (todosOnlyObjectKeys.length > 0) { treePlace.todosOnlyObjectKeys = todosOnlyObjectKeys; }
     if (hideUnselectedObjectKeys.length > 0) { treePlace.hideUnselectedObjectKeys = hideUnselectedObjectKeys; }
+    if (Object.keys(fieldMarkerFilterObjectKeys).length > 0) { treePlace.fieldMarkerFilterObjectKeys = fieldMarkerFilterObjectKeys; }
     if (troubleshootingSubTab) { treePlace.troubleshootingSubTab = troubleshootingSubTab; }
     if (hasTroubleshootingSearch) { treePlace.troubleshootingSearchQueries = troubleshootingSearchQueries; }
     if (isRemovedTodosView) { treePlace.todosView = 'removed'; }
@@ -424,6 +434,10 @@ function restoreSavedTrees(savedPlace: IPanelPlace): void {
         const openPicklistKeys = toStringSet(savedTree.openPicklistKeys);
         const todosOnlyObjectKeys = toStringSet(savedTree.todosOnlyObjectKeys);
         const hideUnselectedObjectKeys = toStringSet(savedTree.hideUnselectedObjectKeys);
+        const savedMarkerFilterKeys = savedTree.fieldMarkerFilterObjectKeys && typeof savedTree.fieldMarkerFilterObjectKeys === 'object' ? savedTree.fieldMarkerFilterObjectKeys as Record<string, unknown> : {};
+        const markerFilterObjectKeysByKind = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map(function (filterKind) {
+            return { filterKind: filterKind, objectKeys: toStringSet(Object.prototype.hasOwnProperty.call(savedMarkerFilterKeys, filterKind) ? savedMarkerFilterKeys[filterKind] : undefined) };
+        });
         const savedSearchQueries = savedTree.searchQueries && typeof savedTree.searchQueries === 'object' ? savedTree.searchQueries as Record<string, unknown> : {};
 
         // BEFORE ANY TAB IS BUILT: A TAB READS ITS SEARCH, AND APPLIES IT, WHEN IT IS BUILT
@@ -491,6 +505,11 @@ function restoreSavedTrees(savedPlace: IPanelPlace): void {
             // A KEY NAMING AN OBJECT WITH NOTHING UNTICKED NOW, OR EXCLUDED, IS DROPPED THE SAME WAY (#483)
             treeObjectState.isHidingUnselected = hasString(hideUnselectedObjectKeys, buildObjectPlaceKey(treeObjectState)) && !findHideUnselectedReason(treeObjectState);
             drawHideUnselectedToggle(treeObjectState);
+            // A BOX NAMING AN OBJECT WITH NO FIELD IT MATCHES NOW IS DROPPED THE SAME WAY (#747)
+            treeObjectState.markerFilterKinds = markerFilterObjectKeysByKind
+                .filter(function (savedFilter) { return hasString(savedFilter.objectKeys, buildObjectPlaceKey(treeObjectState)) && countFieldsWithMarker(treeObjectState, savedFilter.filterKind) > 0; })
+                .map(function (savedFilter) { return savedFilter.filterKind; });
+            drawFieldMarkerFilterChecks(treeObjectState);
             // A PICKLIST KEY IS BUILT PER FIELD, SO A PLACE THAT OPENED NONE BUILDS NONE
             if (!hasOpenPicklists) { return; }
             treeObjectState.fieldStates.forEach(function (fieldState) {

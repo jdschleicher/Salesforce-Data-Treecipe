@@ -212,14 +212,18 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
         const exampleOf = (panel: any, fieldApiName: string) => panel.findAll(gizmoRow(panel, fieldApiName), 'fakerValueExample')[0];
         const testMessages = (panel: any) => panel.postedHostMessages.filter((message: any) => message.command === 'testFakerValue');
 
-        test('draws an icon button named for its field at the right of each expression to run, with nothing shown under it yet', () => {
+        test('draws an icon button named for its field at the right end of each runnable row\'s header, before ↗ yml and not on the expression line (#747), with nothing shown under it yet', () => {
 
             const panel = renderModel();
 
             ['Amount__c', 'Start_Date__c', 'Status__c'].forEach(fieldApiName => {
                 const expressionRow = panel.findAll(gizmoRow(panel, fieldApiName), 'expressionRow')[0];
+                const trailingElement = panel.findAll(gizmoRow(panel, fieldApiName), 'treeFieldTrailing')[0];
                 const buttonElement = testButtonOf(panel, fieldApiName);
-                expect(expressionRow.children[expressionRow.children.length - 1]).toBe(buttonElement);
+                expect(panel.findAll(expressionRow, 'fakerValueTest')).toEqual([]);
+                expect(buttonElement.parentNode === trailingElement).toBeTrue();
+                expect(trailingElement.children[trailingElement.children.length - 1].classList.contains('treeFieldSource')).toBeTrue();
+                expect(trailingElement.children[trailingElement.children.length - 2] === buttonElement).toBeTrue();
                 expect(buttonElement.tagName).toBe('button');
                 expect(buttonElement.classList.contains('sdtButton-icon')).toBeTrue();
                 expect(buttonElement.textContent).toBe('');
@@ -316,7 +320,7 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
             ...( value !== undefined ? { fixedValues: [{ objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', value, kind }] } : {} ) });
         const answerAmount = (panel: any, exampleText: string) => panel.postToPanel({ command: 'fakerValueExample', renderSequence: 1, treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Amount__c', exampleText });
 
-        test('keeps the button at the right of a saved expression edit (#739), which shows in the expression\'s place, and posts names only', () => {
+        test('keeps the button for a saved expression edit (#739), which shows in the expression\'s place, and posts names only', () => {
 
             const panel = renderModel();
             const buttonElement = testButtonOf(panel, 'Amount__c');
@@ -328,7 +332,7 @@ describe('RecipeCockpitService, "Test faker value" on a field row (#718)', () =>
             expect(editElement.textContent).toBe('${{ faker.word.sample() }}');
             expect(panel.isHidden(editElement)).toBeFalse();
             expect(panel.isHidden(panel.findAll(expressionRow, 'expression')[0])).toBeTrue();
-            expect(expressionRow.children[expressionRow.children.length - 1]).toBe(buttonElement);
+            expect(buttonElement.parentNode === panel.findAll(gizmoRow(panel, 'Amount__c'), 'treeFieldTrailing')[0]).toBeTrue();
             expect(panel.isHidden(buttonElement)).toBeFalse();
 
             buttonElement.dispatch('click');

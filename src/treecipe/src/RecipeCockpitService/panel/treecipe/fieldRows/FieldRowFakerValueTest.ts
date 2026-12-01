@@ -13,9 +13,10 @@ import { renderedSequence } from '../../shell/PanelRender';
 import type { ITreeFieldState, ITreeObjectState } from '../fieldEditor/FieldEditorTypes';
 
 /*
-    "Test faker value" (#718): a button at the right of a field row's faker expression. It posts the
-    row's names only; the host runs the expression the row shows and answers fakerValueExample, which
-    draws "Example: <value>" under the expression with textContent, replacing the last one. The
+    "Test faker value" (#718): a button at the right end of a field row's header, after its markers
+    and before ↗ yml (#747). It posts the row's names only; the host runs the expression the row
+    shows and answers fakerValueExample, which draws "Example: <value>" under the expression with
+    textContent, replacing the last one. The
     button is drawn only where RecipeCockpitFakerValueExample's rules hold. A saved expression edit
     (#739) keeps it, and a click runs the edit; a literal fixed value hides it.
 */
@@ -64,7 +65,7 @@ export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelec
 
 }
 
-// THE BUTTON FOR THE EXPRESSION ROW AND THE LINE UNDER IT; THE CALLER PLACES BOTH
+// THE BUTTON FOR THE ROW'S HEADER AND THE LINE UNDER ITS EXPRESSION; THE CALLER PLACES BOTH
 export function buildFakerValueTestElements(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState): { buttonElement: HTMLButtonElement; exampleElement: HTMLElement } {
 
     const tree = treeObjectState.tree;

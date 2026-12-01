@@ -486,6 +486,23 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-disabled-bg); stroke: var(--sdt-disabled-text); }
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-disabled-text); }
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPlay { stroke: var(--sdt-disabled-text); }
+    /*
+        THE FIELD MARKERS (#747): what a field is, never an action. Solid R is navy with light
+        letters; the outlined R is navy letters in a navy ring on the surface; VR is light letters
+        on charcoal; F is navy letters on the chip mint in a navy ring (teal is never a glyph on white). Each letter/fill pair
+        is in the Recipe Cockpit's contrast test.
+    */
+    .cockpitFieldMarker { display: inline-flex; flex: 0 0 auto; width: var(--sdt-glyph-size); height: var(--sdt-glyph-size); }
+    .cockpitFieldMarker > svg { display: block; width: inherit; height: inherit; }
+    .cockpitFieldMarker .cockpitFieldMarkerLetters { font-family: inherit; font-weight: 700; }
+    .cockpitFieldMarker-requiredByField .cockpitFieldMarkerCircle { fill: var(--sdt-accent); }
+    .cockpitFieldMarker-requiredByField .cockpitFieldMarkerLetters { fill: var(--sdt-on-header); }
+    .cockpitFieldMarker-requiredOtherwise .cockpitFieldMarkerCircle { fill: var(--sdt-surface); stroke: var(--sdt-accent); stroke-width: 1.5; }
+    .cockpitFieldMarker-requiredOtherwise .cockpitFieldMarkerLetters { fill: var(--sdt-accent); }
+    .cockpitFieldMarker-validationRule .cockpitFieldMarkerCircle { fill: var(--sdt-text); }
+    .cockpitFieldMarker-validationRule .cockpitFieldMarkerLetters { fill: var(--sdt-surface); }
+    .cockpitFieldMarker-formula .cockpitFieldMarkerCircle { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
+    .cockpitFieldMarker-formula .cockpitFieldMarkerLetters { fill: var(--sdt-chip-text); }
     .fixedValueBadge {
         position: relative;
         z-index: 2;
@@ -515,14 +532,21 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeTodosLabel { cursor: pointer; }
     .treeTodosCheck.disabled .treeTodosLabel { color: var(--sdt-muted); cursor: not-allowed; }
     .treeTodosNote { font-size: 0.9em; }
+    /* Required, VR or Formula (#747) with the object's other filters left no row: said in the body, not left empty */
+    .treeMarkerFilterEmptyNote { padding: 0.3rem calc(var(--sdt-tree-field-box-padding) + var(--sdt-tree-field-row-inset)); font-size: 0.9em; }
     .treeTodos { position: relative; z-index: 2; margin: 0.15rem 0 0.25rem 0; }
     .treeTodo { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.85em; }
     .treeTodoText { white-space: pre-wrap; word-break: break-word; font-family: var(--vscode-editor-font-family); }
     .validationRuleControl { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
     .expressionRow { display: flex; align-items: flex-start; gap: 0.3rem; }
     .expressionRow > pre { flex: 1 1 auto; min-width: 0; }
-    /* "Test faker value" (#718): the button at the right of the expression, and the example under it */
-    .expressionRow > .fakerValueTest { flex: 0 0 auto; }
+    /*
+        The right end of a field row's header (#747): its markers, "Test faker value" (#718) and
+        ↗ yml. The rule box (#325) already sits at the right, so the group follows it there.
+    */
+    .treeFieldTrailing { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
+    .validationRuleControl ~ .treeFieldTrailing { margin-left: 0; }
+    .treeFieldTrailing > .fakerValueTest { flex: 0 0 auto; }
     .fakerValueExample {
         margin: 0.1rem 0 0.2rem 0;
         white-space: pre-wrap;

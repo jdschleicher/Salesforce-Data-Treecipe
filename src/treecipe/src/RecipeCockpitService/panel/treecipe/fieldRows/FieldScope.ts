@@ -9,6 +9,7 @@ import {
 } from '../../../RecipeCockpitFieldRowsConstants';
 import { hasOwnKey } from '../../RecipeCockpitOwnKey';
 import { buildObjectTodosToggle } from '../recordTypes/TodosToggles';
+import { buildFieldMarkerFilterChecks, drawFieldMarkerFilterChecks } from './FieldMarkerFilters';
 import { drawFieldRowSelection, drawNoFieldsSelected, findFieldLockingExclusion, findObjectExclusion, findObjectFieldSelection, isTreeFieldUnticked, occurrenceNicknameOf } from './SelectionCascade';
 import type { FieldRowsPanelMessage, FieldScopeCheckedState, IFieldRowObjectState, IFieldRowTreeState, IHideUnselectedState } from './FieldRowTypes';
 import { drawStructureMatchCount, filterTreeObjectRows } from '../navigation/StructureFilter';
@@ -20,8 +21,8 @@ import { vscodeApi as cockpitVscodeApi } from '../../RecipeCockpitPanelConnectio
 const vscodeApi: { postMessage(message: FieldRowsPanelMessage): void } = cockpitVscodeApi;
 
 /*
-    An object's field scope boxes and its own filter (#410, #477, #483): "All fields", "Standard
-    fields" and "Hide unselected". A box posts names only, and which fields it touches is the host's
+    An object's field scope boxes and its own filters (#410, #477, #483, #747): "All fields",
+    "Standard fields", "Hide unselected", and FieldMarkerFilters' Required, VR and Formula. A box posts names only, and which fields it touches is the host's
     decision; "Hide unselected" posts nothing.
 */
 
@@ -79,6 +80,9 @@ export function buildSelectAllFieldsElement(treeObjectState: IFieldRowObjectStat
     }
 
     rowElement.appendChild(buildObjectTodosToggle(treeObjectState));
+    // Required, VR AND Formula (#747): PANEL-ONLY, AFTER THE OBJECT'S OTHER FILTERS
+    buildFieldMarkerFilterChecks(treeObjectState).forEach(function (checkElement) { rowElement.appendChild(checkElement); });
+    drawFieldMarkerFilterChecks(treeObjectState);
 
     return rowElement;
 
