@@ -5842,6 +5842,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
   _RecipeCockpitFakerValueExample.rules = [
+    // BEFORE hasExpression, WHICH ALSO FAILS A LITERAL EDIT: A FIXED VALUE IS REFUSED FOR WHAT IT IS, NOT FOR LACKING AN EXPRESSION
     {
       ruleName: "isNotFixedLiteral",
       isMet: (field) => field.savedEditValue === void 0 || _RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),

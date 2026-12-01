@@ -8,7 +8,7 @@ Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Tes
 
 - **A field whose saved edit is an expression** (badge **edited**) keeps the ▶ button, now beside the edited expression. A click shows one example under it, generated from the edit by the card's own backend, faker-js or snowfakery.
 - **Clear** puts the recipe's expression back. The button stays, the edit's example goes, and the next click runs the original.
-- An example disappears when the value the row shows changes, and an answer that arrives for the value shown before is not drawn.
+- An example disappears when the value the row shows changes, and an answer that arrives for the edit shown before is not drawn.
 - **Unchanged:** a field with a literal fixed value (badge **fixed**) or an org record's Id has no button. Read-only, derived and dependent-picklist fields have none either. An edited expression that fails to run ends in one warning naming `<Object>.<Field>`, and the button is pressable again.
 - The **?** help and the full guide say so.
 

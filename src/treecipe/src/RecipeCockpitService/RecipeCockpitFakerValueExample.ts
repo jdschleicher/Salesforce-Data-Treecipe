@@ -29,6 +29,7 @@ export const RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH = 500;
 export class RecipeCockpitFakerValueExample {
 
     static readonly rules: readonly IFakerValueExampleRule[] = [
+        // BEFORE hasExpression, WHICH ALSO FAILS A LITERAL EDIT: A FIXED VALUE IS REFUSED FOR WHAT IT IS, NOT FOR LACKING AN EXPRESSION
         {
             ruleName: 'isNotFixedLiteral',
             isMet: field => field.savedEditValue === undefined || RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),
