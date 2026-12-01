@@ -3846,7 +3846,7 @@ export class RecipeCockpitRecipeWriter {
     }
 
     // THE "# Object (...)" COMMENT LINES DIRECTLY ABOVE AN OBJECT'S HEADER, AT ITS COLUMN, BELONG TO IT
-    static findHeaderCommentStartIndex(lines: string[], scannedObject: IScannedObject): number {
+    private static findHeaderCommentStartIndex(lines: string[], scannedObject: IScannedObject): number {
 
         let startIndex = scannedObject.headerIndex;
 

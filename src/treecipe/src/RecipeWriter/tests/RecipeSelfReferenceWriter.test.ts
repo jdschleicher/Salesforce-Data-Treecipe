@@ -168,6 +168,17 @@ describe('RecipeSelfReferenceWriter, faker-js (nested) layout (#733)', () => {
 
     });
 
+    test('an empty friends: line the person wrote is kept when the copy is removed', () => {
+
+        const leadRecipe = NESTED_RECIPE.replace(/(  nickname: Lead_NickName\n  count: 1\n  fields:\n    LastName: .*)\n$/, '$1\n    MasterRecordId: ### TODO -- REFERENCE ID REQUIRED\n  friends:\n    # nothing yet\n');
+        const leadTarget: ISelfReferenceTarget = { layout: 'nested', objectApiName: 'Lead', objectNickname: 'Lead_NickName', selfLookupFieldApiNames: ['MasterRecordId'] };
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(leadRecipe, { ...leadTarget, friends: [] })).recipeText;
+
+        expect(expectApplied(RecipeSelfReferenceWriter.removeSelfReference(setUpText, leadTarget)).recipeText).toBe(leadRecipe);
+
+    });
+
     test('remove takes the copy and everything nested under it back out, byte for byte', () => {
 
         const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, SAME_STRUCTURE_REQUEST)).recipeText;
@@ -373,6 +384,19 @@ describe('RecipeSelfReferenceWriter, faker-js (nested) layout (#733)', () => {
             expectRefusal(RecipeSelfReferenceWriter.setUpSelfReference(recipeText, { ...SAME_STRUCTURE_REQUEST, friends: [] }), 'unsupported-self-reference-layout');
         });
 
+        test('a friend entry is not an object', () => {
+            expectRefusal(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, { ...NESTED_TARGET, friends: [null as unknown as typeof CONTACT_CHOICE] }), 'invalid-friend-object-api-name');
+        });
+
+        test('an object kept outside the copy points at the copy or at a friend being removed', () => {
+            const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, SAME_STRUCTURE_REQUEST)).recipeText;
+            const leadWired = setUpText.replace('  nickname: Lead_NickName\n  count: 1\n  fields:\n', '  nickname: Lead_NickName\n  count: 1\n  fields:\n    Opportunity__c: Opportunity_child_NickName\n');
+            expect(leadWired).not.toBe(setUpText);
+            expectRefusal(RecipeSelfReferenceWriter.removeSelfReference(leadWired, NESTED_TARGET), 'unsupported-self-reference-layout');
+            expectRefusal(RecipeSelfReferenceWriter.editSelfReference(leadWired, { ...NESTED_TARGET, friends: [CONTACT_CHOICE] }), 'unsupported-self-reference-layout');
+            expect(expectApplied(RecipeSelfReferenceWriter.editSelfReference(leadWired, { ...NESTED_TARGET, friends: [OPPORTUNITY_CHOICE] })).removedFriendNicknames).toEqual(['Contact_child_NickName']);
+        });
+
         test('a friend under the copy was copied from no occurrence the recipe still holds', () => {
             const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, SAME_STRUCTURE_REQUEST)).recipeText;
             const renamedText = setUpText.replace('          nickname: Contact_child_NickName', '          nickname: Someone_Else_NickName');
@@ -490,6 +514,48 @@ describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
     test('a friend with no lookup to the object named, and no field holding its nickname, is refused', () => {
 
         expectRefusal(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, { ...FLAT_TARGET, friends: [{ ...CONTACT_CHOICE, lookupFieldApiNames: [] }] }), 'unsupported-friend-layout');
+
+    });
+
+    test('a block the person wrote that points at the copy is not taken for a friend: Remove refuses rather than delete it', () => {
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, { ...FLAT_TARGET, friends: [] })).recipeText;
+        const wiredToCopy = setUpText.replace('    AccountId: ### TODO -- REFERENCE ID REQUIRED', '    AccountId: Account_child_NickName');
+
+        expect(RecipeSelfReferenceWriter.readSelfReference(wiredToCopy, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { copyNickname: 'Account_child_NickName', friends: [] } });
+        const removeResult = RecipeSelfReferenceWriter.removeSelfReference(wiredToCopy, FLAT_TARGET);
+        expectRefusal(removeResult, 'unsupported-self-reference-layout');
+        expect('refusal' in removeResult ? removeResult.refusal.message : '').toContain('Contact (Contact_NickName).AccountId points at Account_child_NickName');
+
+    });
+
+    test('another block of the object whose self-lookup the person set to the occurrence is not a copy', () => {
+
+        const partnerBlock = FLAT_RECIPE.replace('# Level 1 - Contact', [
+            '- object: Account',
+            '  nickname: Account_Partner_NickName',
+            '  count: 1',
+            '  fields:',
+            '    Name: ${{fake.company}}',
+            '    ParentId: Account_NickName',
+            '',
+            '# Level 1 - Contact'
+        ].join('\n'));
+
+        expect(RecipeSelfReferenceWriter.readSelfReference(partnerBlock, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { friends: [] } });
+        expectRefusal(RecipeSelfReferenceWriter.removeSelfReference(partnerBlock, FLAT_TARGET), 'self-reference-not-found');
+
+    });
+
+    test('a comment the person added above the copy stays when it is removed', () => {
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, FLAT_REQUEST)).recipeText;
+        const withNote = setUpText.replace('\n# Account (Child iteration', '\n# USER NOTE: keep this\n\n# Account (Child iteration');
+
+        const removeResult = expectApplied(RecipeSelfReferenceWriter.removeSelfReference(withNote, FLAT_TARGET));
+
+        expect(removeResult.recipeText).toContain('# USER NOTE: keep this');
+        expect(removeResult.recipeText).not.toContain('_child_NickName');
 
     });
 

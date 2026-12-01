@@ -80,6 +80,20 @@ interface ILocatedSelfReference {
     friendSources: IScannedObject[];
 }
 
+interface ISelfReferenceWriteExpectation {
+    expectedObjectCount: number;
+    copyNickname: string;
+    chosenSourceNicknames: string[];
+    addedFriendNicknames: string[];
+    removedFriendNicknames: string[];
+}
+
+interface IOutsideReference {
+    scannedObject: IScannedObject;
+    fieldApiName: string;
+    nickname: string;
+}
+
 interface ILineSplice {
     startIndex: number;
     endIndex: number;
@@ -87,6 +101,8 @@ interface ILineSplice {
 }
 
 const SELF_REFERENCE_COUNT = 1;
+// THE TWO HEADINGS SETUP WRITES ABOVE A BLOCK, FOR THE COPY AND FOR EACH FRIEND
+const SELF_REFERENCE_HEADING_PATTERN = /^# [A-Za-z][A-Za-z0-9_]* \((Child iteration of the |Added by the Recipe Cockpit under )/;
 const LINE_BREAK_INSIDE_LINE_PATTERN = /[\r\u0085\u2028\u2029]/;
 
 export class RecipeSelfReferenceWriter {
@@ -172,7 +188,13 @@ export class RecipeSelfReferenceWriter {
         const insertIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, topOccurrence) + 1;
         const patchedText = this.applySplices(recipeLines, [{ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }]);
 
-        return this.readBack(patchedText, request, scannedObjects.length + 1 + friendBlocks.length, copyNickname, chosenSources.map(source => source.nicknames[0]), friendBlocks.map(friendBlock => friendBlock.nickname), []);
+        return this.readBack(patchedText, request, {
+            expectedObjectCount: scannedObjects.length + 1 + friendBlocks.length,
+            copyNickname: copyNickname,
+            chosenSourceNicknames: chosenSources.map(source => source.nicknames[0]),
+            addedFriendNicknames: friendBlocks.map(friendBlock => friendBlock.nickname),
+            removedFriendNicknames: []
+        });
 
     }
 
@@ -219,6 +241,12 @@ export class RecipeSelfReferenceWriter {
             return this.refuse('unsupported-self-reference-layout', `${copyNickname} has more than one "friends:" line, so which to change cannot be told.`, request);
         }
 
+        const removedObjects = new Set(removedFriends.flatMap(removedFriend => this.collectNestedObjects(scannedObjects, removedFriend.scannedObject)));
+        const outsideReference = this.findReferenceFromOutside(lines, scannedObjects, removedObjects);
+        if ( outsideReference ) {
+            return this.refuseOutsideReference(request, outsideReference);
+        }
+
         const heldNicknames = new Set(scannedObjects.flatMap(scannedObject => scannedObject.nicknames));
         const friendBlocks = this.buildFriendBlocks(lines, addedSources, request, topOccurrence.nicknames[0], copyNickname, heldNicknames);
         if ( 'refusal' in friendBlocks ) {
@@ -248,16 +276,15 @@ export class RecipeSelfReferenceWriter {
             });
         }
 
-        const removedObjectCount = removedFriends.reduce((objectCount, removedFriend) => objectCount + this.countNestedObjects(scannedObjects, removedFriend.scannedObject), 0);
         const patchedText = this.applySplices(recipeLines, splices);
 
-        return this.readBack(patchedText,
-                                request,
-                                scannedObjects.length - removedObjectCount + friendBlocks.length,
-                                copyNickname,
-                                chosenSources.map(source => source.nicknames[0]),
-                                friendBlocks.map(friendBlock => friendBlock.nickname),
-                                removedFriends.map(removedFriend => removedFriend.scannedObject.nicknames[0]));
+        return this.readBack(patchedText, request, {
+            expectedObjectCount: scannedObjects.length - removedObjects.size + friendBlocks.length,
+            copyNickname: copyNickname,
+            chosenSourceNicknames: chosenSources.map(source => source.nicknames[0]),
+            addedFriendNicknames: friendBlocks.map(friendBlock => friendBlock.nickname),
+            removedFriendNicknames: removedFriends.map(removedFriend => removedFriend.scannedObject.nicknames[0])
+        });
 
     }
 
@@ -274,27 +301,33 @@ export class RecipeSelfReferenceWriter {
             return this.refuse('self-reference-not-found', `${this.describe(target)} has no self-reference to remove; the recipe no longer holds one.`, target);
         }
 
+        const removedObjects = new Set(target.layout === 'nested'
+            ? this.collectNestedObjects(scannedObjects, copy)
+            : [copy, ...copyFriends.map(copyFriend => copyFriend.scannedObject)]);
+        const outsideReference = this.findReferenceFromOutside(lines, scannedObjects, removedObjects);
+        if ( outsideReference ) {
+            return this.refuseOutsideReference(target, outsideReference);
+        }
+
         const splices: ILineSplice[] = [];
 
         if ( target.layout === 'nested' ) {
             const copySpan = this.findBlockSpan(lines, copy, 'nested');
-            const isCopyTheOnlyFriend = !scannedObjects.some(scannedObject => scannedObject.parentHeaderIndex === topOccurrence.headerIndex && scannedObject !== copy);
-            const startIndex = isCopyTheOnlyFriend && topOccurrence.friendsLineIndexes.length === 1 ? topOccurrence.friendsLineIndexes[0] : copySpan.startIndex;
-            splices.push({ startIndex: startIndex, endIndex: copySpan.endIndex, newLines: [] });
+            // THE friends: LINE SETUP WROTE: DIRECTLY ABOVE THE COPY, WITH NO OTHER FRIEND UNDER IT
+            const isFriendsLineTheCopysOwn = topOccurrence.friendsLineIndexes.length === 1
+                                                && topOccurrence.friendsLineIndexes[0] === copySpan.startIndex - 1
+                                                && !scannedObjects.some(scannedObject => scannedObject.parentHeaderIndex === topOccurrence.headerIndex && scannedObject !== copy);
+            splices.push({ startIndex: isFriendsLineTheCopysOwn ? copySpan.startIndex - 1 : copySpan.startIndex, endIndex: copySpan.endIndex, newLines: [] });
         } else {
-            [copy, ...copyFriends.map(copyFriend => copyFriend.scannedObject)]
-                .forEach(scannedObject => splices.push({ ...this.findBlockSpan(lines, scannedObject, 'flat'), newLines: [] }));
+            removedObjects.forEach(scannedObject => splices.push({ ...this.findBlockSpan(lines, scannedObject, 'flat'), newLines: [] }));
         }
 
-        const removedObjectCount = target.layout === 'nested'
-            ? this.countNestedObjects(scannedObjects, copy)
-            : 1 + copyFriends.length;
         const patchedText = this.applySplices(recipeLines, splices);
 
         const patchedLocated = this.locate(patchedText, target);
         if ( 'refusal' in patchedLocated
                 || patchedLocated.copy
-                || patchedLocated.scannedObjects.length !== scannedObjects.length - removedObjectCount ) {
+                || patchedLocated.scannedObjects.length !== scannedObjects.length - removedObjects.size ) {
             return this.refuse('unsupported-self-reference-layout', `The recipe without ${copy.nicknames[0]} did not read back as the same objects less the self-reference, so nothing was removed.`, target);
         }
 
@@ -311,9 +344,11 @@ export class RecipeSelfReferenceWriter {
     /*
         The object's occurrence, its self-reference copy if it has one, and the copy's friends.
         nested: the copy is a friend of the occurrence of the same object (#188's place), and its
-        friends are the ones nested under it. flat: the copy is another top-level occurrence of the
-        object whose self-lookup is the occurrence's nickname, and its friends are the top-level
-        occurrences with a one-line field that is the copy's nickname.
+        friends are the ones nested under it. flat: nothing tells a block's place, so each is told
+        by the NAME setup gave it -- the copy is a top-level <Object>_child_NickName (or _2, ...)
+        whose self-lookup is the occurrence's nickname, and a friend is a top-level occurrence named
+        as a copy of another occurrence of its object with a one-line field holding the copy's
+        nickname. A block the person wrote that merely points at the copy is never part of it.
     */
     private static locate(recipeText: string, target: ISelfReferenceTarget): ILocatedSelfReference | { isApplied: false; refusal: IRecipeWriterRefusal } {
 
@@ -354,6 +389,8 @@ export class RecipeSelfReferenceWriter {
             : scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === undefined
                                                         && scannedObject !== topOccurrence
                                                         && scannedObject.objectApiName === objectApiName
+                                                        && scannedObject.nicknames.length === 1
+                                                        && this.isNumberedNickname(scannedObject.nicknames[0], `${objectApiName}_child_NickName`)
                                                         && this.hasOneLineFieldValue(lines, scannedObject, objectNickname, selfLookupFieldApiNames));
         if ( copies.length > 1 ) {
             return this.refuse('unsupported-self-reference-layout', `${this.describe(target)} has ${copies.length} self-reference copies, so which to change cannot be told.`, target);
@@ -363,19 +400,22 @@ export class RecipeSelfReferenceWriter {
             return this.refuse('unsupported-self-reference-layout', `The self-reference under ${objectNickname} has ${copy.nicknames.length === 0 ? 'no' : 'more than one'} "nickname:" line, so its friends cannot be told apart.`, target);
         }
 
+        const otherTopLevelObjects = scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === undefined && scannedObject !== topOccurrence && scannedObject !== copy);
+        const isNamedAsCopyOfAnother = (scannedObject: IScannedObject): boolean => scannedObject.nicknames.length === 1
+            && otherTopLevelObjects.some(candidate => candidate !== scannedObject
+                                                        && candidate.objectApiName === scannedObject.objectApiName
+                                                        && candidate.nicknames.length === 1
+                                                        && this.isCopyNicknameOf(scannedObject.nicknames[0], candidate.nicknames[0]));
         const copyFriendObjects = !copy
             ? []
             : ( layout === 'nested'
                 ? scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === copy.headerIndex)
-                : scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === undefined
-                                                            && scannedObject !== topOccurrence
-                                                            && scannedObject !== copy
-                                                            && this.hasOneLineFieldValue(lines, scannedObject, copy.nicknames[0])) );
+                : otherTopLevelObjects.filter(scannedObject => this.hasOneLineFieldValue(lines, scannedObject, copy.nicknames[0]) && isNamedAsCopyOfAnother(scannedObject)) );
 
         const copyGroup = new Set([copy, ...copyFriendObjects]);
         const friendSources = layout === 'nested'
             ? scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === topOccurrence.headerIndex && scannedObject.objectApiName !== objectApiName)
-            : scannedObjects.filter(scannedObject => scannedObject.parentHeaderIndex === undefined && scannedObject !== topOccurrence && !copyGroup.has(scannedObject));
+            : otherTopLevelObjects.filter(scannedObject => !copyGroup.has(scannedObject));
 
         const copyFriends = copyFriendObjects.map(copyFriendObject => {
             const sourceNicknames = copyFriendObject.nicknames.length !== 1
@@ -404,6 +444,9 @@ export class RecipeSelfReferenceWriter {
 
         for ( const friendChoice of request.friends ) {
 
+            if ( typeof friendChoice !== 'object' || friendChoice === null ) {
+                return this.refuse('invalid-friend-object-api-name', 'A friend to copy was not an object, nickname and lookups.', request);
+            }
             const { objectApiName, nickname, lookupFieldApiNames } = friendChoice;
 
             if ( typeof objectApiName !== 'string' || !API_NAME_PATTERN.test(objectApiName) ) {
@@ -529,23 +572,28 @@ export class RecipeSelfReferenceWriter {
     }
 
     /*
-        The lines a block occupies with what was written above it: nested, its "# Object" heading
-        directly above at its column; flat, every blank and column-0 comment back to the line before.
+        The lines a block occupies with the heading setup wrote above it -- nested, the heading line
+        directly above at its column; flat, a blank line, the heading and a blank line -- taken only
+        when they are exactly that, so a comment the person added stays.
     */
     private static findBlockSpan(lines: string[], scannedObject: IScannedObject, layout: RecipeSelfReferenceLayout): { startIndex: number; endIndex: number } {
 
         const endIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, scannedObject) + 1;
+        const headerIndex = scannedObject.headerIndex;
 
         if ( layout === 'nested' ) {
-            return { startIndex: RecipeCockpitRecipeWriter.findHeaderCommentStartIndex(lines, scannedObject), endIndex: endIndex };
+            const headingLine = headerIndex >= 1 ? lines[headerIndex - 1] : '';
+            const isSetUpHeadingAbove = headingLine.length - headingLine.trimStart().length === scannedObject.objectIndent
+                                        && SELF_REFERENCE_HEADING_PATTERN.test(headingLine.trimStart());
+            return { startIndex: isSetUpHeadingAbove ? headerIndex - 1 : headerIndex, endIndex: endIndex };
         }
 
-        let startIndex = scannedObject.headerIndex;
-        while ( startIndex > 0 && ( !lines[startIndex - 1].trim() || lines[startIndex - 1].startsWith('#') ) ) {
-            startIndex--;
-        }
+        const isSetUpHeadingAbove = headerIndex >= 3
+                                    && lines[headerIndex - 1] === ''
+                                    && SELF_REFERENCE_HEADING_PATTERN.test(lines[headerIndex - 2])
+                                    && lines[headerIndex - 3] === '';
 
-        return { startIndex: startIndex, endIndex: endIndex };
+        return { startIndex: isSetUpHeadingAbove ? headerIndex - 3 : headerIndex, endIndex: endIndex };
 
     }
 
@@ -591,13 +639,9 @@ export class RecipeSelfReferenceWriter {
     }
 
     // WHAT A WRITE CLAIMS, READ AGAIN FROM ITS OWN TEXT: THE COPY, EXACTLY THE CHOSEN FRIENDS UNDER IT, AND NO OTHER OBJECT GAINED OR LOST
-    private static readBack(patchedText: string,
-                            request: ISelfReferenceRequest,
-                            expectedObjectCount: number,
-                            copyNickname: string,
-                            chosenSourceNicknames: string[],
-                            addedFriendNicknames: string[],
-                            removedFriendNicknames: string[]): RecipeSelfReferenceWriteResult {
+    private static readBack(patchedText: string, request: ISelfReferenceRequest, expected: ISelfReferenceWriteExpectation): RecipeSelfReferenceWriteResult {
+
+        const { expectedObjectCount, copyNickname, chosenSourceNicknames, addedFriendNicknames, removedFriendNicknames } = expected;
 
         const patchedLocated = this.locate(patchedText, request);
         const isReadBack = !( 'refusal' in patchedLocated )
@@ -619,16 +663,46 @@ export class RecipeSelfReferenceWriter {
     }
 
     // THE OBJECT AND EVERY OBJECT NESTED UNDER IT AT ANY DEPTH
-    private static countNestedObjects(scannedObjects: IScannedObject[], scannedObject: IScannedObject): number {
-        return 1 + scannedObjects
+    private static collectNestedObjects(scannedObjects: IScannedObject[], scannedObject: IScannedObject): IScannedObject[] {
+        return [scannedObject, ...scannedObjects
             .filter(candidate => candidate.parentHeaderIndex === scannedObject.headerIndex)
-            .reduce((objectCount, friend) => objectCount + this.countNestedObjects(scannedObjects, friend), 0);
+            .flatMap(friend => this.collectNestedObjects(scannedObjects, friend))];
+    }
+
+    /*
+        A one-line field of an object a write keeps that holds the nickname of one it takes out:
+        removing it would leave that lookup naming no record, so the write is refused instead.
+    */
+    private static findReferenceFromOutside(lines: string[], scannedObjects: IScannedObject[], removedObjects: ReadonlySet<IScannedObject>): IOutsideReference | undefined {
+
+        const removedNicknames = new Set([...removedObjects].flatMap(removedObject => removedObject.nicknames));
+
+        for ( const scannedObject of scannedObjects.filter(candidate => !removedObjects.has(candidate)) ) {
+            const referencingField = scannedObject.fields.find(scannedField => scannedField.endIndex === scannedField.startIndex + 1
+                                                                                && removedNicknames.has(this.readOneLineValue(lines, scannedObject, scannedField)));
+            if ( referencingField ) {
+                return { scannedObject: scannedObject, fieldApiName: referencingField.fieldApiName, nickname: this.readOneLineValue(lines, scannedObject, referencingField) };
+            }
+        }
+
+        return undefined;
+
+    }
+
+    private static refuseOutsideReference(target: ISelfReferenceTarget, outsideReference: IOutsideReference): { isApplied: false; refusal: IRecipeWriterRefusal } {
+        const { scannedObject, fieldApiName, nickname } = outsideReference;
+        return this.refuse('unsupported-self-reference-layout', `${scannedObject.objectApiName} (${scannedObject.nicknames.join(', ') || 'no nickname'}).${fieldApiName} points at ${nickname}, which this would take out of the recipe. Point that lookup at another record first, then try again.`, target);
     }
 
     // A COPY'S NICKNAME IS ITS SOURCE'S buildFriendCopyBaseNickname, WITH _2, _3, ... WHEN THAT WAS HELD
     private static isCopyNicknameOf(copyNickname: string, sourceNickname: string): boolean {
         const baseNickname = RecipeCockpitRecipeWriter.buildFriendCopyBaseNickname(sourceNickname);
-        return !!baseNickname && ( copyNickname === baseNickname || ( copyNickname.startsWith(`${baseNickname}_`) && /^[0-9]+$/.test(copyNickname.slice(baseNickname.length + 1)) ) );
+        return !!baseNickname && this.isNumberedNickname(copyNickname, baseNickname);
+    }
+
+    // baseNickname ITSELF, OR baseNickname_2, _3, ... AS claimNickname NAMES IT WHEN baseNickname IS HELD
+    private static isNumberedNickname(nickname: string, baseNickname: string): boolean {
+        return nickname === baseNickname || ( nickname.startsWith(`${baseNickname}_`) && /^[0-9]+$/.test(nickname.slice(baseNickname.length + 1)) );
     }
 
     private static claimNickname(baseNickname: string, heldNicknames: Set<string>): string {
