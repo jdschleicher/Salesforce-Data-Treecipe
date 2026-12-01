@@ -396,14 +396,21 @@
     .treeTodosLabel { cursor: pointer; }
     .treeTodosCheck.disabled .treeTodosLabel { color: var(--sdt-muted); cursor: not-allowed; }
     .treeTodosNote { font-size: 0.9em; }
+    /* Required, VR or Formula (#747) with the object's other filters left no row: said in the body, not left empty */
+    .treeMarkerFilterEmptyNote { padding: 0.3rem calc(var(--sdt-tree-field-box-padding) + var(--sdt-tree-field-row-inset)); font-size: 0.9em; }
     .treeTodos { position: relative; z-index: 2; margin: 0.15rem 0 0.25rem 0; }
     .treeTodo { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.85em; }
     .treeTodoText { white-space: pre-wrap; word-break: break-word; font-family: var(--vscode-editor-font-family); }
     .validationRuleControl { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
     .expressionRow { display: flex; align-items: flex-start; gap: 0.3rem; }
     .expressionRow > pre { flex: 1 1 auto; min-width: 0; }
-    /* "Test faker value" (#718): the button at the right of the expression, and the example under it */
-    .expressionRow > .fakerValueTest { flex: 0 0 auto; }
+    /*
+        The right end of a field row's header (#747): its markers, "Test faker value" (#718) and
+        ↗ yml. The rule box (#325) already sits at the right, so the group follows it there.
+    */
+    .treeFieldTrailing { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
+    .validationRuleControl ~ .treeFieldTrailing { margin-left: 0; }
+    .treeFieldTrailing > .fakerValueTest { flex: 0 0 auto; }
     .fakerValueExample {
         margin: 0.1rem 0 0.2rem 0;
         white-space: pre-wrap;

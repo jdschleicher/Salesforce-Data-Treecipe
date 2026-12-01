@@ -16,3 +16,20 @@
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-disabled-bg); stroke: var(--sdt-disabled-text); }
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-disabled-text); }
     .sdtButton:disabled > .cockpitGlyph-fakerSample .cockpitGlyphPlay { stroke: var(--sdt-disabled-text); }
+    /*
+        THE FIELD MARKERS (#747): what a field is, never an action. Solid R is navy with light
+        letters; the outlined R is navy letters in a navy ring on the surface; VR is light letters
+        on charcoal; F is navy letters on the chip mint in a navy ring (teal is never a glyph on white). Each letter/fill pair
+        is in the Recipe Cockpit's contrast test.
+    */
+    .cockpitFieldMarker { display: inline-flex; flex: 0 0 auto; width: var(--sdt-glyph-size); height: var(--sdt-glyph-size); }
+    .cockpitFieldMarker > svg { display: block; width: inherit; height: inherit; }
+    .cockpitFieldMarker .cockpitFieldMarkerLetters { font-family: inherit; font-weight: 700; }
+    .cockpitFieldMarker-requiredByField .cockpitFieldMarkerCircle { fill: var(--sdt-accent); }
+    .cockpitFieldMarker-requiredByField .cockpitFieldMarkerLetters { fill: var(--sdt-on-header); }
+    .cockpitFieldMarker-requiredOtherwise .cockpitFieldMarkerCircle { fill: var(--sdt-surface); stroke: var(--sdt-accent); stroke-width: 1.5; }
+    .cockpitFieldMarker-requiredOtherwise .cockpitFieldMarkerLetters { fill: var(--sdt-accent); }
+    .cockpitFieldMarker-validationRule .cockpitFieldMarkerCircle { fill: var(--sdt-text); }
+    .cockpitFieldMarker-validationRule .cockpitFieldMarkerLetters { fill: var(--sdt-surface); }
+    .cockpitFieldMarker-formula .cockpitFieldMarkerCircle { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
+    .cockpitFieldMarker-formula .cockpitFieldMarkerLetters { fill: var(--sdt-chip-text); }

@@ -856,15 +856,17 @@ describe('RecipeCockpitService -- validation-rule checkbox (#325)', () => {
         const boxOf = (panel: Panel, objectElement: any, fieldApiName: string) => panel.findAll(rowOf(panel, objectElement, fieldApiName), 'treeFieldValidationRule')[0];
         const only = (panel: Panel, element: any, className: string) => panel.findAll(element, className)[0];
 
-        it('draws a checked box at the end of a rule-shaped field\'s row, its title naming the rules', () => {
+        it('draws a checked box at the right of a rule-shaped field\'s row, before its rule links and the markers, die and ↗ yml (#747), its title naming the rules', () => {
 
             const { panel } = drawRecipe();
             const gadget = gadgetOf(panel);
             const header = only(panel, rowOf(panel, gadget, 'Amount__c'), 'treeFieldHeader');
             const box = boxOf(panel, gadget, 'Amount__c');
+            const controlIndex = header.children.findIndex((childElement: any) => childElement.classList.contains('validationRuleControl'));
 
-            expect(header.children[header.children.length - 1].classList.contains('validationRuleControl')).toBeTrue();
-            expect(box.parentNode).toBe(header.children[header.children.length - 1]);
+            expect(header.children[header.children.length - 1].classList.contains('treeFieldTrailing')).toBeTrue();
+            expect(header.children.slice(controlIndex + 1, -1).every((childElement: any) => childElement.classList.contains('treeFieldRuleSource'))).toBeTrue();
+            expect(box.parentNode === header.children[controlIndex]).toBeTrue();
             expect(box.tagName).toBe('button');
             expect(box.attributes.role).toBe('checkbox');
             expect(box.attributes['aria-checked']).toBe('true');

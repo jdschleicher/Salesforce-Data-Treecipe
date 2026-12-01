@@ -1,4 +1,5 @@
 import { createButton, createElement, setShownWithMotion } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { buildCockpitFieldMarker } from '../../../../CockpitKit/panel/CockpitGlyphPanel';
 import { RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL, RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX, RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH, RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL, RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX, RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL, RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL, RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL, RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX } from '../../../RecipeCockpitFieldRowsConstants';
 import { StandardDerivedFields } from '../../../../ObjectInfoWrapper/StandardDerivedFields';
 import { ReadOnlyFields } from '../../../../ObjectInfoWrapper/ReadOnlyFields';
@@ -14,6 +15,7 @@ import { drawPicklistValueEditor, requestPicklistValues } from '../fieldEditor/P
 import { buildTodoListElement } from '../recordTypes/TodosToggles';
 import { buildFieldFixedValueElement } from './FieldRowFixedValue';
 import { buildFakerValueTestElements, canTestFakerValue } from './FieldRowFakerValueTest';
+import { readFieldMarkers } from './FieldRowMarkers';
 import { buildFieldFakerPickerElement, canOfferFakerPicker } from '../fakerPicker/TreecipeFakerPicker';
 import { buildFieldValidationRuleElement, buildValidationRuleNotAppliedElement, hasSwitchableValidationRules } from './FieldRowValidationRule';
 import { drawObjectFieldSelection } from './FieldScope';
@@ -262,10 +264,6 @@ export function buildTreeFieldRow(treeObjectState: IFieldRowObjectState, fieldSt
     fieldState.noteElement = createElement('span', 'treeFieldNote muted hidden');
     fieldHeaderElement.appendChild(fieldState.noteElement);
 
-    if (treeObjectState.object.recipeFilePath && field.lineNumber) {
-        fieldHeaderElement.appendChild(buildSourceLink('treeFieldSource', '↗ yml', treeObjectState.object.recipeFilePath, field.lineNumber));
-    }
-
     // AT THE END OF THE ROW (#325): A BOX FOR A FIELD ITS RULES SHAPE, OR A NOTE NAMING RULES THAT COULD NOT BE APPLIED
     if (treeObjectState.canSelectFields && hasSwitchableValidationRules(field)) {
         fieldHeaderElement.appendChild(buildFieldValidationRuleElement(treeObjectState, fieldState));
@@ -280,6 +278,27 @@ export function buildTreeFieldRow(treeObjectState: IFieldRowObjectState, fieldSt
             fieldHeaderElement.appendChild(buildValidationRuleSourceLink('treeFieldRuleSource', RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX + String(ruleName), treeObjectState.object.objectApiName, String(ruleName)));
         });
     }
+
+    // AT THE RIGHT END (#747): THE FIELD'S MARKERS, THEN "Test faker value", THEN ↗ yml; A ROW WITH NONE OF THEM DRAWS NO GROUP
+    const trailingElement = createElement('span', 'treeFieldTrailing');
+    readFieldMarkers(field).forEach(function (fieldMarker) {
+        trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
+    });
+
+    let fakerValueExampleElement: HTMLElement | null = null;
+    if (field.recipeValue && canTestFakerValue(treeObjectState, fieldState)) {
+        const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
+        fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
+        fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
+        fakerValueExampleElement = fakerValueTestElements.exampleElement;
+        trailingElement.appendChild(fakerValueTestElements.buttonElement);
+    }
+
+    if (treeObjectState.object.recipeFilePath && field.lineNumber) {
+        trailingElement.appendChild(buildSourceLink('treeFieldSource', '↗ yml', treeObjectState.object.recipeFilePath, field.lineNumber));
+    }
+
+    if (trailingElement.children.length > 0) { fieldHeaderElement.appendChild(trailingElement); }
 
     fieldRowElement.appendChild(fieldHeaderElement);
 
@@ -296,16 +315,12 @@ export function buildTreeFieldRow(treeObjectState: IFieldRowObjectState, fieldSt
         fieldRowElement.appendChild(expressionRowElement);
     }
 
-    // AN EDIT SHOWS IN THE EXPRESSION'S PLACE, SO "Test faker value" (#739) SITS AT THE RIGHT OF WHICHEVER OF THE TWO IS SHOWN
+    // AN EDIT SHOWS IN THE EXPRESSION'S PLACE (#739); "Test faker value" RUNS WHICHEVER OF THE TWO IS SHOWN, AND ITS EXAMPLE IS UNDER THEM
     fieldState.fixedValueElement = createElement('pre', 'fixedValue hidden');
     ( expressionRowElement ?? fieldRowElement ).appendChild(fieldState.fixedValueElement);
 
-    if (expressionRowElement && canTestFakerValue(treeObjectState, fieldState)) {
-        const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
-        fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
-        fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
-        expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
-        fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
+    if (fakerValueExampleElement) {
+        fieldRowElement.appendChild(fakerValueExampleElement);
     }
 
     // A PICKLIST'S EDIT VALUES SITS UNDER ITS FAKER VALUE, NOT IN THE HEADER, SO NO ROW KEEPS A SLOT FOR IT (#398, #465)

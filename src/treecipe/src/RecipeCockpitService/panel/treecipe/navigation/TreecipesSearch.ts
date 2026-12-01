@@ -21,6 +21,7 @@ import { savePanelPlace } from '../../shell/PanelPlace';
 import { selectTreeTab } from '../card/TreeCardTabs';
 import { setTreeObjectExpanded } from '../card/TreeObjectRow';
 import { navigationState } from './NavigationState';
+import { drawFieldMarkerFilterChecks, readActiveMarkerFilterKinds } from '../fieldRows/FieldMarkerFilters';
 
 /*
     The Treecipes section's search across every card (#374): its index, built once per model from
@@ -284,13 +285,15 @@ function openTreeObjectRow(treeState: INavigationTreeState, treeObjectState: INa
 
     if (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains('hidden')) {
         // HIDE UNSELECTED (#483) HIDES EXACTLY THE UNTICKED FIELD A DISABLED INSERT'S LINK OPENS
-        const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true;
+        const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true || readActiveMarkerFilterKinds(treeObjectState).length > 0;
         treeObjectState.isHidingUnselected = false;
         treeObjectState.isTodosOnly = false;
+        treeObjectState.markerFilterKinds = [];
         clearStructureFilters(treeState);
         if (hadObjectFilter) {
             drawHideUnselectedToggle(treeObjectState);
             drawObjectTodosToggle(treeObjectState);
+            drawFieldMarkerFilterChecks(treeObjectState);
         }
         setTreeObjectExpanded(treeObjectState, true, false);
     }

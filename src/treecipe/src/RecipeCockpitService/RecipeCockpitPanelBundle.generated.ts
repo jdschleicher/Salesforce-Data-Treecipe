@@ -1080,6 +1080,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     default: "1.1em",
     large: "1.4em"
   });
+  var COCKPIT_FIELD_MARKER_CIRCLE = dot(12, 12, 10.5);
+  var COCKPIT_FIELD_MARKERS = Object.freeze({
+    requiredByField: Object.freeze({ meaning: "Required by the field's own definition: <required>true</required>, or a master-detail field", letters: "R", letterSize: 14 }),
+    requiredOtherwise: Object.freeze({ meaning: "Required, but not by the field's own definition: by Salesforce for a standard field, or by a page layout", letters: "R", letterSize: 14 }),
+    validationRule: Object.freeze({ meaning: "Named by an active validation rule, applied to the recipe or not", letters: "VR", letterSize: 10 }),
+    formula: Object.freeze({ meaning: "A formula field: Salesforce calculates it, so it is read only", letters: "F", letterSize: 14 })
+  });
 
   // src/treecipe/src/CockpitKit/panel/CockpitGlyphPanel.ts
   function buildCockpitGlyph(glyphKind, glyphSize = "default") {
@@ -1105,6 +1112,33 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const buttonElement = createButton("icon", "cockpitFakerSampleButton " + className);
     buttonElement.appendChild(buildCockpitGlyph("fakerSample"));
     return buttonElement;
+  }
+  function buildCockpitFieldMarker(markerKind, title) {
+    const marker = COCKPIT_FIELD_MARKERS[markerKind];
+    const markerElement = document.createElement("span");
+    const glyphElement = document.createElementNS(SVG_NAMESPACE, "svg");
+    const circleElement = document.createElementNS(SVG_NAMESPACE, "path");
+    const lettersElement = document.createElementNS(SVG_NAMESPACE, "text");
+    markerElement.className = "cockpitFieldMarker cockpitFieldMarker-" + markerKind;
+    markerElement.setAttribute("role", "img");
+    markerElement.setAttribute("aria-label", title);
+    markerElement.setAttribute("title", title);
+    glyphElement.setAttribute("viewBox", COCKPIT_GLYPH_VIEW_BOX);
+    glyphElement.setAttribute("aria-hidden", "true");
+    glyphElement.setAttribute("focusable", "false");
+    circleElement.setAttribute("class", "cockpitFieldMarkerCircle");
+    circleElement.setAttribute("d", COCKPIT_FIELD_MARKER_CIRCLE);
+    lettersElement.setAttribute("class", "cockpitFieldMarkerLetters");
+    lettersElement.setAttribute("x", "12");
+    lettersElement.setAttribute("y", "12");
+    lettersElement.setAttribute("text-anchor", "middle");
+    lettersElement.setAttribute("dominant-baseline", "central");
+    lettersElement.setAttribute("font-size", String(marker.letterSize));
+    lettersElement.textContent = marker.letters;
+    glyphElement.appendChild(circleElement);
+    glyphElement.appendChild(lettersElement);
+    markerElement.appendChild(glyphElement);
+    return markerElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitShellConstants.ts
@@ -2340,6 +2374,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = "Generate one example value from this expression";
   var RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = "Generating an example…";
   var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
+  var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
+  var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
+  var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
+  var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
+  var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
+  var RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = "Required";
+  var RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = "VR";
+  var RECIPE_COCKPIT_FORMULA_FILTER_LABEL = "Formula";
+  var RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = " has no required field";
+  var RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = " has no field an active validation rule names";
+  var RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = " has no formula field";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
 
   // src/treecipe/src/ObjectInfoWrapper/StandardDerivedFields.ts
   var StandardDerivedFields = class {
@@ -3331,6 +3379,135 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return pathParts[pathParts.length - 1];
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
+  function readValidationRuleNames(field) {
+    const validationRules = field.validationRules;
+    if (!validationRules) {
+      return [];
+    }
+    const appliedRuleNames = Array.isArray(validationRules.appliedRuleNames) ? validationRules.appliedRuleNames : [];
+    const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
+    return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
+  }
+  var FIELD_MARKER_RULES = [
+    {
+      filterKind: "required",
+      reason: 'the host posts requiredBy only on a required field (#745); "field" is the field XML, any other source is drawn outlined',
+      resolve: (field) => field.requiredBy === "field" ? { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX } : field.requiredBy === "standard" ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX } : void 0
+    },
+    {
+      filterKind: "validationRule",
+      reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
+      resolve: (field) => {
+        const ruleNames = readValidationRuleNames(field);
+        return ruleNames.length === 0 ? void 0 : {
+          markerKind: "validationRule",
+          title: field.fieldApiName + RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX + (ruleNames.length === 1 ? "validation rule " : "validation rules ") + ruleNames.join(", ")
+        };
+      }
+    },
+    {
+      filterKind: "formula",
+      reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
+      resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
+    }
+  ];
+  function readFieldMarkers(field) {
+    const fieldMarkers = [];
+    FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
+      const fieldMarker = fieldMarkerRule.resolve(field);
+      if (fieldMarker) {
+        fieldMarkers.push(fieldMarker);
+      }
+    });
+    return fieldMarkers;
+  }
+  function hasFieldMarker(field, filterKind) {
+    return FIELD_MARKER_RULES.some((fieldMarkerRule) => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== void 0);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldMarkerFilters.ts
+  var FIELD_MARKER_FILTERS = [
+    { filterKind: "required", label: RECIPE_COCKPIT_REQUIRED_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX },
+    { filterKind: "validationRule", label: RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX },
+    { filterKind: "formula", label: RECIPE_COCKPIT_FORMULA_FILTER_LABEL, noMatchSuffix: RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX }
+  ];
+  function countFieldsWithMarker(treeObjectState, filterKind) {
+    return treeObjectState.fieldStates.filter((fieldState) => hasFieldMarker(fieldState.field, filterKind)).length;
+  }
+  function readActiveMarkerFilterKinds(treeObjectState) {
+    return (treeObjectState.markerFilterKinds || []).filter((filterKind) => countFieldsWithMarker(treeObjectState, filterKind) > 0);
+  }
+  function isFieldMarkerFilterMatch(activeFilterKinds, field) {
+    return activeFilterKinds.length === 0 || activeFilterKinds.some((filterKind) => hasFieldMarker(field, filterKind));
+  }
+  function hasAnyFieldMarker(treeObjectState) {
+    return FIELD_MARKER_FILTERS.some((markerFilter) => countFieldsWithMarker(treeObjectState, markerFilter.filterKind) > 0);
+  }
+  function describeNoFilteredFields(treeObjectState, narrowingFilterLabels) {
+    const markerFilterLabels = FIELD_MARKER_FILTERS.filter((markerFilter) => readActiveMarkerFilterKinds(treeObjectState).indexOf(markerFilter.filterKind) !== -1).map((markerFilter) => markerFilter.label);
+    return RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX + treeObjectState.object.objectApiName + " matches " + markerFilterLabels.join(" or ") + (narrowingFilterLabels.length > 0 ? " with " + narrowingFilterLabels.join(" and ") : "") + ".";
+  }
+  function buildFieldMarkerFilterChecks(treeObjectState) {
+    const objectApiName = treeObjectState.object.objectApiName;
+    treeObjectState.markerFilterToggleElements = {};
+    return FIELD_MARKER_FILTERS.map(function(markerFilter) {
+      const matchingFieldCount = countFieldsWithMarker(treeObjectState, markerFilter.filterKind);
+      const checkElement = createElement("span", "treeFieldSelectAllCheck treeMarkerFilterCheck");
+      const toggleElement = createButton("check", "treeMarkerFilterToggle treeMarkerFilterToggle-" + markerFilter.filterKind);
+      const labelElement = createElement("span", "treeMarkerFilterLabel", matchingFieldCount > 0 ? markerFilter.label + " (" + matchingFieldCount + ")" : markerFilter.label);
+      toggleElement.setAttribute("role", "checkbox");
+      toggleElement.setAttribute("aria-label", markerFilter.label + " (" + objectApiName + ")");
+      if (matchingFieldCount > 0) {
+        const title = "Show the fields of " + objectApiName + " marked " + markerFilter.label + ", with any other of Required, VR and Formula ticked";
+        const toggleMarkerFilter = function() {
+          if (toggleElement.disabled) {
+            return;
+          }
+          const markerFilterKinds = treeObjectState.markerFilterKinds || [];
+          treeObjectState.markerFilterKinds = markerFilterKinds.indexOf(markerFilter.filterKind) === -1 ? FIELD_MARKER_FILTERS.map((filter) => filter.filterKind).filter((filterKind) => filterKind === markerFilter.filterKind || markerFilterKinds.indexOf(filterKind) !== -1) : markerFilterKinds.filter((filterKind) => filterKind !== markerFilter.filterKind);
+          const treeState = treeObjectState.treeState;
+          if (treeState && treeState.structureSearch) {
+            filterTreeObjectRows(treeState, treeObjectState);
+            drawStructureMatchCount(treeState);
+          }
+          drawFieldMarkerFilterChecks(treeObjectState);
+          savePanelPlace();
+        };
+        toggleElement.setAttribute("title", title);
+        labelElement.setAttribute("title", title);
+        toggleElement.addEventListener("click", toggleMarkerFilter);
+        labelElement.addEventListener("click", toggleMarkerFilter);
+      } else {
+        const reason = objectApiName + markerFilter.noMatchSuffix;
+        toggleElement.disabled = true;
+        toggleElement.setAttribute("title", reason);
+        labelElement.setAttribute("title", reason);
+        checkElement.classList.add("disabled");
+      }
+      treeObjectState.markerFilterToggleElements[markerFilter.filterKind] = toggleElement;
+      checkElement.appendChild(toggleElement);
+      checkElement.appendChild(labelElement);
+      return checkElement;
+    });
+  }
+  function drawFieldMarkerFilterChecks(treeObjectState) {
+    const toggleElements = treeObjectState.markerFilterToggleElements;
+    if (!toggleElements) {
+      return;
+    }
+    const activeFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
+    FIELD_MARKER_FILTERS.forEach(function(markerFilter) {
+      const toggleElement = toggleElements[markerFilter.filterKind];
+      if (!toggleElement) {
+        return;
+      }
+      const isChecked = activeFilterKinds.indexOf(markerFilter.filterKind) !== -1;
+      toggleElement.textContent = isChecked ? "✓" : "";
+      toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
+    });
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldScope.ts
   var vscodeApi6 = vscodeApi;
   function drawObjectFieldSelection(treeObjectState) {
@@ -3364,6 +3541,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       rowElement.appendChild(buildHideUnselectedToggle(treeObjectState));
     }
     rowElement.appendChild(buildObjectTodosToggle(treeObjectState));
+    buildFieldMarkerFilterChecks(treeObjectState).forEach(function(checkElement) {
+      rowElement.appendChild(checkElement);
+    });
+    drawFieldMarkerFilterChecks(treeObjectState);
     return rowElement;
   }
   function buildFieldScopeCheck(treeObjectState, toggleClassName, labelClassName, labelText, fieldScope, checkedStateKey) {
@@ -5097,7 +5278,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const hasSelectableFields = treeObjectState.canSelectFields && treeObjectState.fieldStates.some(function(fieldState) {
         return !!fieldState.field.lineNumber;
       });
-      if (hasSelectableFields || treeObjectState.todoCount > 0) {
+      if (hasSelectableFields || treeObjectState.todoCount > 0 || hasAnyFieldMarker(treeObjectState)) {
         treeObjectState.bodyElement.appendChild(buildSelectAllFieldsElement(treeObjectState, hasSelectableFields));
       }
       if (treeObjectState.fieldStates.length > 0) {
@@ -5109,6 +5290,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         });
         treeObjectState.bodyElement.appendChild(fieldsBoxElement);
       }
+      treeObjectState.markerFilterEmptyNoteElement = createElement("div", "treeMarkerFilterEmptyNote muted hidden");
+      treeObjectState.bodyElement.appendChild(treeObjectState.markerFilterEmptyNoteElement);
       treeObjectState.isBodyBuilt = true;
       if (drawObjectFieldSelection(treeObjectState)) {
         drawStructureMatchCount(treeObjectState.treeState);
@@ -5170,6 +5353,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       hideUnselectedCheckElement: null,
       hideUnselectedLabelElement: null,
       hideUnselectedToggleElement: null,
+      // THE OBJECT'S OWN Required, VR AND Formula (#747), PANEL-ONLY
+      markerFilterKinds: [],
+      markerFilterToggleElements: void 0,
+      markerFilterEmptyNoteElement: null,
       treeState: null,
       headerElement: objectHeaderElement,
       nicknameSlotElement: null,
@@ -5505,13 +5692,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeObjectState.isExpandedByReader = true;
     setTreeObjectExpanded(treeObjectState, true, false);
     if (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains("hidden")) {
-      const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true;
+      const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true || readActiveMarkerFilterKinds(treeObjectState).length > 0;
       treeObjectState.isHidingUnselected = false;
       treeObjectState.isTodosOnly = false;
+      treeObjectState.markerFilterKinds = [];
       clearStructureFilters(treeState);
       if (hadObjectFilter) {
         drawHideUnselectedToggle(treeObjectState);
         drawObjectTodosToggle(treeObjectState);
+        drawFieldMarkerFilterChecks(treeObjectState);
       }
       setTreeObjectExpanded(treeObjectState, true, false);
     }
@@ -5673,7 +5862,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const isRecordTypeFieldsOnly = isRecordTypeFieldsOnlyIn(treeState);
     const isObjectTodosOnly = isTodosOnlyIn(treeState) || isObjectTodosOnlyIn(treeObjectState);
     const isHidingUnselected = isObjectHidingUnselectedIn(treeObjectState);
-    const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected;
+    const activeMarkerFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
+    const isMarkerFiltered = activeMarkerFilterKinds.length > 0;
+    const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected || isMarkerFiltered;
     const isObjectNameMatch = !searchQuery || treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1;
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
@@ -5683,7 +5874,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (isSelected) {
         selectedFieldCount++;
       }
-      fieldState.isMatch = isSelected && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isObjectTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery));
+      fieldState.isMatch = isSelected && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field) && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isObjectTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery));
       if (fieldState.isMatch) {
         objectMatchingFieldCount++;
       }
@@ -5694,11 +5885,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeObjectState.matchingFieldCount = objectMatchingFieldCount;
     treeObjectState.hasMatchingObjectTodos = hasMatchingObjectTodos;
     treeObjectState.isFilteredByStructure = isObjectFiltered;
-    if (!isObjectFiltered || isObjectNameMatch && !isRecordTypeFieldsOnly && !isObjectTodosOnly && !isHidingUnselected) {
+    drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [
+      { isOn: isHidingUnselected, label: RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL },
+      { isOn: isObjectTodosOnly, label: RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL },
+      { isOn: isRecordTypeFieldsOnly, label: RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME },
+      { isOn: !!searchQuery && !isObjectNameMatch, label: RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME }
+    ]);
+    if (!isObjectFiltered || isObjectNameMatch && !isRecordTypeFieldsOnly && !isObjectTodosOnly && !isHidingUnselected && !isMarkerFiltered) {
       treeObjectState.countElement.textContent = pluralize(objectFieldCount, "field", "fields");
     } else if (isObjectTodosOnly && treeObjectState.todoCount === 0) {
       treeObjectState.countElement.textContent = "no TODOs";
-    } else if (isObjectTodosOnly && !searchQuery && !isRecordTypeFieldsOnly) {
+    } else if (isObjectTodosOnly && !searchQuery && !isRecordTypeFieldsOnly && !isMarkerFiltered) {
       treeObjectState.countElement.textContent = pluralize(treeObjectState.todoCount, "TODO", "TODOs");
     } else if (objectMatchingFieldCount > 0) {
       treeObjectState.countElement.textContent = objectMatchingFieldCount + " of " + pluralize(objectFieldCount, "field", "fields");
@@ -5710,6 +5907,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       treeObjectState.countElement.textContent = "no selected fields";
     } else {
       treeObjectState.countElement.textContent = "no matching fields";
+    }
+  }
+  function drawMarkerFilterEmptyNote(treeObjectState, isShown, narrowingFilters) {
+    const noteElement = treeObjectState.markerFilterEmptyNoteElement;
+    if (!noteElement) {
+      return;
+    }
+    noteElement.textContent = isShown ? describeNoFilteredFields(treeObjectState, narrowingFilters.filter((narrowingFilter) => narrowingFilter.isOn).map((narrowingFilter) => narrowingFilter.label)) : "";
+    if (isShown) {
+      noteElement.classList.remove("hidden");
+    } else {
+      noteElement.classList.add("hidden");
     }
   }
   function drawStructureMatchCount(treeStateView) {
@@ -6424,6 +6633,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       items: [
         "Excluded objects (the chain link): the object and its children are left out. A child that another included parent keeps shows a half-broken link and names the excluded parent: it is still generated, without its lookup to that parent.",
         "Unticked fields: the field is left out. All fields, above an object's fields, ticks or unticks them all, and Standard fields beside it does the same for the fields whose name does not end in __c. Hide unselected beside them hides that object's unticked fields, and TODOs only shows its fields with a TODO. The insert's confirmation lists what is left out, object by object.",
+        "R, VR and F: at the right end of a field's row, a solid R marks a field its own definition requires (a master-detail field is always one), an outlined R a field Salesforce requires on every record, VR a field an active validation rule names, and F a formula field; point at one to read why. Required, VR and Formula, after TODOs only, show only that object's fields carrying any box you tick, and Hide unselected and TODOs only narrow them further. They change nothing that is generated, and a box no field matches cannot be ticked.",
         "No fields selected: an object with every field unticked generates no records. Its row shows NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED in red in place of its nickname, friends and count, and its chain link turns red and cannot be clicked. Its children are left out with it, as for an excluded object. Tick any field to bring it back.",
         "Removed lookup: an unticked lookup field is no link to its parent. An object whose only lookup into the tree is unticked is cut off with its children, and its row says cut off — ‹Object›.‹Field› removed. Its boxes stay clickable: tick the lookup again to bring it back. An object that keeps another lookup to an included parent stays.",
         "Record counts: each object's row says what is created, such as Create 5 Contact record(s) per Account, the 5 drawn with a pencil (a friend's count is record(s) per parent record). Click the count to change it: Enter keeps it, Escape cancels. A count that differs from the recipe's says changed.",
@@ -6446,7 +6656,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays.",
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
         "Edit values (under a picklist's faker value): opens a tile for each of its values, ticked for what the field generates now. Untick the values you do not want and Save, which is enabled once the ticks change: the field's expression is rewritten to choose only the ticked ones, by the recipe's own backend, and saved like an edit. Once the field has an edit, Reset to generated, beside Save, puts the old lines back. While the tiles are open Edit values is hidden: Save or Cancel ends the edit (× and Escape also close it without saving, and are the way out while the values load). Each record type's own values are listed under the tiles; saving replaces the field's commented record type lines until Reset to generated puts them back.",
-        "Test faker value (the sample die, a die with a white play triangle, right of a field's faker expression): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. On a field whose saved edit is an expression (edited), it sits beside the edit and runs that; Clear brings back the original's. A lookup, a dependent picklist, a read-only field, or a field with a fixed value (fixed), has none.",
+        "Test faker value (the sample die, a die with a white play triangle, at the right end of a field's row, before ↗ yml): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. On a field whose saved edit is an expression (edited), it runs the edit instead; Clear brings back the original's. A lookup, a dependent picklist, a read-only field, or a field with a fixed value (fixed), has none.",
         "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is."
       ],
       closingParagraphs: [
@@ -6808,9 +7018,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     fieldHeaderElement.appendChild(fieldState.fixedValueBadgeElement);
     fieldState.noteElement = createElement("span", "treeFieldNote muted hidden");
     fieldHeaderElement.appendChild(fieldState.noteElement);
-    if (treeObjectState.object.recipeFilePath && field.lineNumber) {
-      fieldHeaderElement.appendChild(buildSourceLink("treeFieldSource", "↗ yml", treeObjectState.object.recipeFilePath, field.lineNumber));
-    }
     if (treeObjectState.canSelectFields && hasSwitchableValidationRules(field)) {
       fieldHeaderElement.appendChild(buildFieldValidationRuleElement(treeObjectState, fieldState));
     } else if (field.validationRules && Array.isArray(field.validationRules.notAppliedRules) && field.validationRules.notAppliedRules.length > 0 && !(Array.isArray(field.validationRules.appliedRuleNames) && field.validationRules.appliedRuleNames.length > 0)) {
@@ -6820,6 +7027,24 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       field.validationRules.sourceRuleNames.forEach(function(ruleName) {
         fieldHeaderElement.appendChild(buildValidationRuleSourceLink("treeFieldRuleSource", RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX + String(ruleName), treeObjectState.object.objectApiName, String(ruleName)));
       });
+    }
+    const trailingElement = createElement("span", "treeFieldTrailing");
+    readFieldMarkers(field).forEach(function(fieldMarker) {
+      trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
+    });
+    let fakerValueExampleElement = null;
+    if (field.recipeValue && canTestFakerValue(treeObjectState, fieldState)) {
+      const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
+      fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
+      fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
+      fakerValueExampleElement = fakerValueTestElements.exampleElement;
+      trailingElement.appendChild(fakerValueTestElements.buttonElement);
+    }
+    if (treeObjectState.object.recipeFilePath && field.lineNumber) {
+      trailingElement.appendChild(buildSourceLink("treeFieldSource", "↗ yml", treeObjectState.object.recipeFilePath, field.lineNumber));
+    }
+    if (trailingElement.children.length > 0) {
+      fieldHeaderElement.appendChild(trailingElement);
     }
     fieldRowElement.appendChild(fieldHeaderElement);
     if (fieldState.todos.length > 0) {
@@ -6834,12 +7059,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     fieldState.fixedValueElement = createElement("pre", "fixedValue hidden");
     (expressionRowElement ?? fieldRowElement).appendChild(fieldState.fixedValueElement);
-    if (expressionRowElement && canTestFakerValue(treeObjectState, fieldState)) {
-      const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
-      fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
-      fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
-      expressionRowElement.appendChild(fakerValueTestElements.buttonElement);
-      fieldRowElement.appendChild(fakerValueTestElements.exampleElement);
+    if (fakerValueExampleElement) {
+      fieldRowElement.appendChild(fakerValueExampleElement);
     }
     let setPicklistExpanded = null;
     if (field.isPicklist) {
@@ -10373,6 +10594,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const openPicklistKeys = [];
     const todosOnlyObjectKeys = [];
     const hideUnselectedObjectKeys = [];
+    const fieldMarkerFilterObjectKeys = {};
     const searchQueries = {};
     let hasSearch = false;
     treeState.objectStates.forEach(function(treeObjectState) {
@@ -10385,6 +10607,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (isObjectHidingUnselectedIn(treeObjectState)) {
         hideUnselectedObjectKeys.push(buildObjectPlaceKey(treeObjectState));
       }
+      readActiveMarkerFilterKinds(treeObjectState).forEach(function(filterKind) {
+        (fieldMarkerFilterObjectKeys[filterKind] = fieldMarkerFilterObjectKeys[filterKind] || []).push(buildObjectPlaceKey(treeObjectState));
+      });
       if (!treeObjectState.isBodyBuilt) {
         return;
       }
@@ -10443,7 +10668,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (expandedJourneyDatasetFolderNames.length > 0) {
       hasSearch = true;
     }
-    if (selectedTab === "treecipe" && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0 && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0) {
+    if (selectedTab === "treecipe" && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0 && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0 && Object.keys(fieldMarkerFilterObjectKeys).length === 0) {
       return null;
     }
     const treePlace = {
@@ -10474,6 +10699,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hideUnselectedObjectKeys.length > 0) {
       treePlace.hideUnselectedObjectKeys = hideUnselectedObjectKeys;
+    }
+    if (Object.keys(fieldMarkerFilterObjectKeys).length > 0) {
+      treePlace.fieldMarkerFilterObjectKeys = fieldMarkerFilterObjectKeys;
     }
     if (troubleshootingSubTab) {
       treePlace.troubleshootingSubTab = troubleshootingSubTab;
@@ -10655,6 +10883,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const openPicklistKeys = toStringSet(savedTree.openPicklistKeys);
       const todosOnlyObjectKeys = toStringSet(savedTree.todosOnlyObjectKeys);
       const hideUnselectedObjectKeys = toStringSet(savedTree.hideUnselectedObjectKeys);
+      const savedMarkerFilterKeys = savedTree.fieldMarkerFilterObjectKeys && typeof savedTree.fieldMarkerFilterObjectKeys === "object" ? savedTree.fieldMarkerFilterObjectKeys : {};
+      const markerFilterObjectKeysByKind = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map(function(filterKind) {
+        return { filterKind, objectKeys: toStringSet(Object.prototype.hasOwnProperty.call(savedMarkerFilterKeys, filterKind) ? savedMarkerFilterKeys[filterKind] : void 0) };
+      });
       const savedSearchQueries = savedTree.searchQueries && typeof savedTree.searchQueries === "object" ? savedTree.searchQueries : {};
       RECIPE_COCKPIT_TREE_TABS.forEach(function(tabName) {
         if (RECIPE_COCKPIT_TABS_WITHOUT_SEARCH.indexOf(tabName) !== -1) {
@@ -10715,6 +10947,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         drawObjectTodosToggle(treeObjectState);
         treeObjectState.isHidingUnselected = hasString(hideUnselectedObjectKeys, buildObjectPlaceKey(treeObjectState)) && !findHideUnselectedReason(treeObjectState);
         drawHideUnselectedToggle(treeObjectState);
+        treeObjectState.markerFilterKinds = markerFilterObjectKeysByKind.filter(function(savedFilter) {
+          return hasString(savedFilter.objectKeys, buildObjectPlaceKey(treeObjectState)) && countFieldsWithMarker(treeObjectState, savedFilter.filterKind) > 0;
+        }).map(function(savedFilter) {
+          return savedFilter.filterKind;
+        });
+        drawFieldMarkerFilterChecks(treeObjectState);
         if (!hasOpenPicklists) {
           return;
         }

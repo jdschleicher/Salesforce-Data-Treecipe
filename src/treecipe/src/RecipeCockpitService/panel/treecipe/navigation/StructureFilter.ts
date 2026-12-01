@@ -5,6 +5,9 @@ import { selectTroubleshootingSubTab } from '../../troubleshooting/Troubleshooti
 import { selectTodosView } from '../../troubleshooting/TroubleshootingTodos';
 import { applyTreeFieldVisibility, isFieldTextMatch } from '../fieldRows/FieldRow';
 import { isObjectHidingUnselectedIn } from '../fieldRows/FieldScope';
+import { describeNoFilteredFields, isFieldMarkerFilterMatch, readActiveMarkerFilterKinds } from '../fieldRows/FieldMarkerFilters';
+import { RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME, RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME } from '../../../RecipeCockpitFieldRowsConstants';
+import { RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL } from '../../../RecipeCockpitRecordTypesConstants';
 import { findObjectFieldSelection, isTreeFieldUnticked, occurrenceNicknameOf } from '../fieldRows/SelectionCascade';
 import { drawRecordTypeFieldsToggle, isRecordTypeFieldsOnlyIn } from '../recordTypes/RecordTypeFieldsToggle';
 import { applyRecordTypesFilter, setRecordTypesExpanded } from '../recordTypes/RecordTypesSection';
@@ -203,7 +206,10 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     const isObjectTodosOnly = isTodosOnlyIn(treeState) || isObjectTodosOnlyIn(treeObjectState);
     // "Hide unselected" (#483) IS THE OBJECT'S OWN AND NARROWS THE SAME WAY
     const isHidingUnselected = isObjectHidingUnselectedIn(treeObjectState);
-    const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected;
+    // Required, VR AND Formula (#747) WIDEN EACH OTHER; WHAT THEY SHOW IS THEN NARROWED LIKE ANY OTHER ROW
+    const activeMarkerFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
+    const isMarkerFiltered = activeMarkerFilterKinds.length > 0;
+    const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected || isMarkerFiltered;
     const isObjectNameMatch = !searchQuery || treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1;
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
@@ -213,6 +219,7 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
         const isSelected = !isHidingUnselected || !fieldState.field.lineNumber || !isTreeFieldUnticked(objectFieldSelection, fieldState.field.fieldApiName);
         if (isSelected) { selectedFieldCount++; }
         fieldState.isMatch = isSelected
+            && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field)
             && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null)
             && (!isObjectTodosOnly || fieldState.todos.length > 0)
             && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery));
@@ -226,11 +233,18 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     treeObjectState.hasMatchingObjectTodos = hasMatchingObjectTodos;
     treeObjectState.isFilteredByStructure = isObjectFiltered;
 
-    if (!isObjectFiltered || (isObjectNameMatch && !isRecordTypeFieldsOnly && !isObjectTodosOnly && !isHidingUnselected)) {
+    drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [
+        { isOn: isHidingUnselected, label: RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL },
+        { isOn: isObjectTodosOnly, label: RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL },
+        { isOn: isRecordTypeFieldsOnly, label: RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME },
+        { isOn: !!searchQuery && !isObjectNameMatch, label: RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME }
+    ]);
+
+    if (!isObjectFiltered || (isObjectNameMatch && !isRecordTypeFieldsOnly && !isObjectTodosOnly && !isHidingUnselected && !isMarkerFiltered)) {
         treeObjectState.countElement.textContent = pluralize(objectFieldCount, 'field', 'fields');
     } else if (isObjectTodosOnly && treeObjectState.todoCount === 0) {
         treeObjectState.countElement.textContent = 'no TODOs';
-    } else if (isObjectTodosOnly && !searchQuery && !isRecordTypeFieldsOnly) {
+    } else if (isObjectTodosOnly && !searchQuery && !isRecordTypeFieldsOnly && !isMarkerFiltered) {
         treeObjectState.countElement.textContent = pluralize(treeObjectState.todoCount, 'TODO', 'TODOs');
     } else if (objectMatchingFieldCount > 0) {
         treeObjectState.countElement.textContent = objectMatchingFieldCount + ' of ' + pluralize(objectFieldCount, 'field', 'fields');
@@ -243,6 +257,19 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     } else {
         treeObjectState.countElement.textContent = 'no matching fields';
     }
+
+}
+
+// AN EMPTY BODY UNDER Required, VR OR Formula (#747) SAYS WHICH FILTERS LEFT NO ROW, NAMING ONLY THOSE THAT ARE ON
+function drawMarkerFilterEmptyNote(treeObjectState: INavigationObjectState, isShown: boolean, narrowingFilters: Array<{ isOn: boolean; label: string }>): void {
+
+    const noteElement = treeObjectState.markerFilterEmptyNoteElement;
+    if (!noteElement) { return; }
+
+    noteElement.textContent = isShown
+        ? describeNoFilteredFields(treeObjectState, narrowingFilters.filter(narrowingFilter => narrowingFilter.isOn).map(narrowingFilter => narrowingFilter.label))
+        : '';
+    if (isShown) { noteElement.classList.remove('hidden'); } else { noteElement.classList.add('hidden'); }
 
 }
 

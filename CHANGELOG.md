@@ -1,5 +1,24 @@
 # Change Log
 
+## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)
+
+Slice B of epic #744. The Treecipe tab now shows, on every field row, whether the field is required, named by a validation rule or a formula, and each object can filter to those fields.
+
+### Treecipe tab
+
+- **Markers at the right end of a field's row:** a solid **R** for a field its own definition requires (a master-detail field is always one), an outlined **R** for one Salesforce requires on every record (Account's Name, Contact's LastName…), **VR** for a field an active validation rule names (applied or not), and **F** for a formula field. Pointing at one names the field and why; a screen reader reads the same words. The validation-rule box, its rule links, the read-only badge and the formula note stay as they were.
+- **The sample die moved** from the end of the faker expression to the right end of the row, after the markers and before **↗ yml**. Its click, its busy state, which rows have it and the **Example:** line under the expression are unchanged.
+- **Required, VR and Formula**, after an object's **TODOs only**, each with how many fields it matches. Ticked together they widen each other (a field that is any of them shows); **Hide unselected** and **TODOs only** then narrow that, so **Required** + **VR** + **Hide unselected** shows the ticked fields that are required or named by a rule. A box no field matches is disabled and says why. When the ticked boxes leave no field, the object says so instead of showing an empty body. The boxes post nothing and change no selection; the search, the match count and **All fields** / **Standard fields** work on the rows they leave. They are kept in the reader's place, and opening a field from an insert's reason link clears them, as it clears **Hide unselected**.
+- The **?** help and the full guide describe the markers and the boxes. Two guide pictures, `changes-without-editing-the-yaml.png` and `what-edits-the-yaml.png`, show the rows as they were and are to be re-taken.
+
+### For contributors
+
+- `CockpitKit/CockpitGlyphs.ts`: `COCKPIT_FIELD_MARKERS` (`requiredByField`, `requiredOtherwise`, `validationRule`, `formula`), drawn by `buildCockpitFieldMarker` as a `span` with `role="img"`, `aria-label` and `title` around an `aria-hidden` SVG; never a button. `CockpitGlyphs.css` colours them from the palette; the contrast test gains `onHeader` on `accent` and `surface` on `text`. The F ring is navy, not teal: teal is never a glyph on white.
+- `FieldRowMarkers.ts` (one rule list for the markers and the filters) and `FieldMarkerFilters.ts` (the boxes, their counts, reasons and the empty note's words) under `panel/treecipe/fieldRows/`. `StructureFilter.filterTreeObjectRows` ANDs them with the other filters.
+- The reader's place gains `fieldMarkerFilterObjectKeys`, an optional rule in `RecipeCockpitPanelPlace.OPTIONAL_TREE_PLACE_FIELDS`; the filter kinds are `RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS` in `RecipeCockpitFieldRowsConstants.ts`.
+- Three rendered baselines change: the die moved and the three boxes and Account's outlined R appear. A new Treecipe tab journey ticks Required and TODOs only.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.223.0] - Recipe Cockpit model: which fields are required, read from field metadata (#745, epic #744 slice A)
 
 The Recipe Cockpit's model never knew whether a field is required (only "Generate permission set…" read `<required>`, for its own purpose). It now knows, so the next slice (#747) can draw the required icons and filter. The panel shows nothing new yet.

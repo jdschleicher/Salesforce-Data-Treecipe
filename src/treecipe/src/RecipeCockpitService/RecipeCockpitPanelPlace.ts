@@ -14,6 +14,8 @@ import type { RecipeCockpitTreeTab } from './RecipeCockpitShellConstants';
 import { RECIPE_COCKPIT_HISTORY_SORT_COLUMNS, RECIPE_COCKPIT_TROUBLESHOOTING_SUB_TABS } from './RecipeCockpitTroubleshootingConstants';
 import type { RecipeCockpitHistorySortColumn, RecipeCockpitTroubleshootingSubTab } from './RecipeCockpitTroubleshootingConstants';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
+import { RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS } from './RecipeCockpitFieldRowsConstants';
+import type { FieldMarkerFilterKind } from './RecipeCockpitFieldRowsConstants';
 import type {
     IRecipeCockpitRecordTypesFocusRequest,
     IRecipeCockpitTreeFocus,
@@ -65,6 +67,8 @@ export interface IRecipeCockpitPanelTreePlace {
     todosOnlyObjectKeys?: string[];
     // EACH OBJECT'S OWN "Hide unselected" (#483), BY OBJECT PLACE KEY, ONLY WHEN ONE IS ON
     hideUnselectedObjectKeys?: string[];
+    // EACH OBJECT'S OWN Required, VR AND Formula (#747): PER BOX, THE OBJECT PLACE KEYS IT IS TICKED ON, ONLY BOXES TICKED SOMEWHERE
+    fieldMarkerFilterObjectKeys?: Partial<Record<FieldMarkerFilterKind, string[]>>;
     // THE TROUBLESHOOTING SUB-TAB (#365), ONLY WHEN IT IS NOT THE FIRST, AND EACH SUB-TAB'S SEARCH, ONLY WHEN THERE IS ONE
     troubleshootingSubTab?: RecipeCockpitTroubleshootingSubTab;
     troubleshootingSearchQueries?: Partial<Record<RecipeCockpitTroubleshootingSubTab, string>>;
@@ -148,6 +152,22 @@ export class RecipeCockpitPanelPlace {
 
     }
 
+    private static readFieldMarkerFilterObjectKeys(candidateTree: Record<string, unknown>): Partial<Record<FieldMarkerFilterKind, string[]>> | undefined {
+
+        const storedObjectKeysByKind = RecipeCockpitUntrustedValue.isPlainRecord(candidateTree.fieldMarkerFilterObjectKeys) ? candidateTree.fieldMarkerFilterObjectKeys : {};
+        const objectKeysByKind: Partial<Record<FieldMarkerFilterKind, string[]>> = {};
+        RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.forEach(filterKind => {
+            const objectKeys = Object.prototype.hasOwnProperty.call(storedObjectKeysByKind, filterKind)
+                ? RecipeCockpitPanelPlace.namesWhenAny(storedObjectKeysByKind[filterKind])
+                : undefined;
+            if ( objectKeys ) {
+                objectKeysByKind[filterKind] = objectKeys;
+            }
+        });
+        return Object.keys(objectKeysByKind).length > 0 ? objectKeysByKind : undefined;
+
+    }
+
     private static readUpdaterParentObjectApiName(candidateTree: Record<string, unknown>): string | undefined {
 
         return SalesforceApiName.isApiName(candidateTree.updaterParentObjectApiName) ? candidateTree.updaterParentObjectApiName as string : undefined;
@@ -220,6 +240,11 @@ export class RecipeCockpitPanelPlace {
             field: 'hideUnselectedObjectKeys',
             check: candidateTree => RecipeCockpitPanelPlace.namesWhenAny(candidateTree.hideUnselectedObjectKeys),
             reason: 'the objects whose own "Hide unselected" is on (#483)'
+        },
+        {
+            field: 'fieldMarkerFilterObjectKeys',
+            check: candidateTree => RecipeCockpitPanelPlace.readFieldMarkerFilterObjectKeys(candidateTree),
+            reason: 'the objects whose own Required, VR or Formula is on (#747), by box; an unknown box is dropped'
         },
         {
             field: 'troubleshootingSubTab',

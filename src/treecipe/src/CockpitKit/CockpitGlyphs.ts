@@ -48,3 +48,29 @@ export const COCKPIT_GLYPH_SIZES: Readonly<Record<CockpitGlyphSize, string>> = O
     default: '1.1em',
     large: '1.4em'
 });
+
+/*
+    The MARKERS a field row carries (#747): what a field IS, never an action, so a marker is never
+    drawn on a button. Each is a circle with one or two capital letters in the same 24-unit box,
+    drawn by the kit's buildCockpitFieldMarker and coloured only by panel/CockpitGlyphs.css. The
+    solid and the outlined R tell "required by the field's own XML" from "required some other way"
+    (by Salesforce, or by a page layout once #746 reads them); the title says which.
+*/
+export type CockpitFieldMarkerKind = 'requiredByField' | 'requiredOtherwise' | 'validationRule' | 'formula';
+
+export interface ICockpitFieldMarker {
+    // WHAT A FIELD CARRYING THIS MARKER IS
+    meaning: string;
+    letters: string;
+    // IN 24-UNIT BOX UNITS: TWO LETTERS ARE SET SMALLER SO THEY STAY INSIDE THE CIRCLE
+    letterSize: number;
+}
+
+export const COCKPIT_FIELD_MARKER_CIRCLE = dot(12, 12, 10.5);
+
+export const COCKPIT_FIELD_MARKERS: Readonly<Record<CockpitFieldMarkerKind, ICockpitFieldMarker>> = Object.freeze({
+    requiredByField: Object.freeze({ meaning: 'Required by the field\'s own definition: <required>true</required>, or a master-detail field', letters: 'R', letterSize: 14 }),
+    requiredOtherwise: Object.freeze({ meaning: 'Required, but not by the field\'s own definition: by Salesforce for a standard field, or by a page layout', letters: 'R', letterSize: 14 }),
+    validationRule: Object.freeze({ meaning: 'Named by an active validation rule, applied to the recipe or not', letters: 'VR', letterSize: 10 }),
+    formula: Object.freeze({ meaning: 'A formula field: Salesforce calculates it, so it is read only', letters: 'F', letterSize: 14 })
+});

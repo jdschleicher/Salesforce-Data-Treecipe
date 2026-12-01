@@ -14,6 +14,7 @@ describe('RecipeCockpitPanelPlace (#670)', () => {
         isTodosOnly: true,
         todosOnlyObjectKeys: ['Account'],
         hideUnselectedObjectKeys: ['Contact'],
+        fieldMarkerFilterObjectKeys: { required: ['Account'], formula: ['Contact'] },
         troubleshootingSubTab: 'history',
         troubleshootingSearchQueries: { todos: 'phone' },
         todosView: 'removed',
@@ -33,6 +34,25 @@ describe('RecipeCockpitPanelPlace (#670)', () => {
         expandedObjectKeys: ['Account'],
         openPicklistKeys: [],
         ...overrides
+    });
+
+    // #747: EACH OBJECT'S OWN Required, VR AND Formula, KEPT PER BOX
+    test.each([
+        ['an unknown box', { required: ['Account'], layout: ['Account'] }, { required: ['Account'] }],
+        ['a box naming nothing', { validationRule: [], formula: ['Contact'] }, { formula: ['Contact'] }],
+        ['a box holding a non-name', { required: [7, 'Account', null] }, { required: ['Account'] }],
+        ['no box at all', {}, undefined],
+        ['a list in place of the boxes', ['Account'], undefined],
+        ['a prototype key', JSON.parse('{"__proto__": ["Account"], "formula": ["Contact"]}'), { formula: ['Contact'] }]
+    ])('fieldMarkerFilterObjectKeys with %s keeps only known boxes that name an object', (unusedCase, storedObjectKeys, expectedObjectKeys) => {
+
+        const normalizedPlace = RecipeCockpitPanelPlace.normalize({
+            version: RECIPE_COCKPIT_PANEL_PLACE_VERSION, runFolderName: 'recipe-2026-12-01T00-00-00', isOrgPickerInUse: false, isFavoritesOnly: false, scrollY: 0,
+            trees: [buildTreePlace({ fieldMarkerFilterObjectKeys: storedObjectKeys })]
+        });
+
+        expect(normalizedPlace.trees[0].fieldMarkerFilterObjectKeys).toEqual(expectedObjectKeys);
+
     });
 
     test('the named list holds every optional field of a tree place, once, in the order the place is written', () => {

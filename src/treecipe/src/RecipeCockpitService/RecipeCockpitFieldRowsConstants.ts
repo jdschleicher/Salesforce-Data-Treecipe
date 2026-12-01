@@ -67,11 +67,37 @@ export const RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = 'NO FIELDS SELECTED SO 
 export const RECIPE_COCKPIT_RESET_SELECTION_LABEL = 'Reset Selections';
 
 /*
-    "Test faker value" (#718): a button at the right of a field's faker expression, drawn as the kit's
-    faker sample die (#738), that runs it once and shows the value under it. The words name the
+    "Test faker value" (#718): a button at the right end of a field row's header (#747), drawn as the
+    kit's faker sample die (#738), that runs its expression once and shows the value under it. The words name the
     field, so a screen reader tells rows apart.
 */
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = 'Test the faker value of ';
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = 'Generate one example value from this expression';
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = 'Generating an example…';
 export const RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = 'Example: ';
+
+/*
+    A field row's markers (#747): R, VR and F at the right end of its header, before the faker
+    sample die and ↗ yml. Each title names the field and why, and is the marker's accessible name.
+*/
+export const RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = ' is required by its field definition';
+export const RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = ' is required by Salesforce (standard field)';
+export const RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = ' is named by ';
+export const RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = ' is a formula field: Salesforce calculates it';
+
+/*
+    An object's Required, VR and Formula filters (#747): panel-only boxes that widen each other
+    (a field matching any ticked one is shown), then "Hide unselected" and "TODOs only" narrow that.
+*/
+export const RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ['required', 'validationRule', 'formula'] as const;
+export type FieldMarkerFilterKind = typeof RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS[number];
+export const RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = 'Required';
+export const RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = 'VR';
+export const RECIPE_COCKPIT_FORMULA_FILTER_LABEL = 'Formula';
+export const RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = ' has no required field';
+export const RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = ' has no field an active validation rule names';
+export const RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = ' has no formula field';
+export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = 'No field of ';
+// WHAT THE EMPTY NOTE CALLS THE CARD'S OTHER FILTERS WHEN THEY NARROW Required, VR OR Formula TO NO ROW
+export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = 'Record type fields only';
+export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = 'the search';
