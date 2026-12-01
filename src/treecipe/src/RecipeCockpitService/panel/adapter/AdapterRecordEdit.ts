@@ -24,6 +24,8 @@ import { renderedSequence } from '../shell/PanelRender';
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { closeFakerPicker, isFakerPickerOpenFor } from '../treecipe/fakerPicker/FakerPicker';
+import { buildCellFakerPickerElement, canOfferAdapterFakerPicker } from './AdapterFakerPicker';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMAND: THE TYPE HOLDS EVERY MESSAGE TO IT
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -34,27 +36,30 @@ const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVs
     changed gets the faker sample die (#738), which asks the host for a value; a changed cell is
     highlighted with ↺, which puts its loaded value back. A column's header carries the same die and
     ↺ for every marked row. A marked row's cell has its own pencil, which opens an input in the
-    cell for a value typed by hand.
+    cell for a value typed by hand; "Faker?" beside it (#734) opens the catalog's list, and a pick
+    opens that input with the entry's expression.
 
     Nothing is decided here. Every button posts editUpdaterRecords with a POSITION -- the object's
     name, the page, the row and the column -- and the host answers with the page as it now reads.
-    A typed value is posted with its position and is the host's to check. The marks, the values
-    and what an update writes are the host's.
+    A typed value is posted with its position and is the host's to check; a pick saved as picked
+    is posted as the catalog entry's id (catalogCell), never its text. The marks, the values and
+    what an update writes are the host's.
 */
 
 // WHAT THE HOST SAYS OF A COLUMN, READ AS UNTRUSTED
 interface IColumnEdit {
     lockReason: string;
     canGenerate: boolean;
+    fieldType: string;
 }
 
 function readColumnEdits(candidateColumnEdits: unknown, columnCount: number): IColumnEdit[] {
     const columnEdits: unknown[] = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function (_unused, columnIndex) {
-        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown } | null | undefined;
+        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown; fieldType?: unknown } | null | undefined;
         // A COLUMN THE HOST SAID NOTHING OF IS DRAWN AS TEXT ONLY, WITH NO BUTTON
-        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false }; }
-        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true };
+        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false, fieldType: '' }; }
+        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === 'string' ? columnEdit.fieldType : '' };
     });
 }
 
@@ -68,7 +73,7 @@ export function readEditSummary(candidateSummary: unknown): IUpdaterEditSummary 
     };
 }
 
-function requestUpdaterEdit(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, editKind: UpdaterEditKind, position: { rowIndex?: number; columnIndex?: number; value?: string }): void {
+function requestUpdaterEdit(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, editKind: UpdaterEditKind, position: { rowIndex?: number; columnIndex?: number; value?: string; catalogEntryId?: string }): void {
 
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) { return; }
 
@@ -93,6 +98,7 @@ export function drawUpdaterEditControls(updaterObjectState: IUpdaterObjectState)
     const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
     (updaterObjectState.editButtonElements || []).forEach(function (editButton) {
         editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
+        if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) { closeFakerPicker(); }
     });
     // A PAGE TURNED WHILE 🎲 RUNS WOULD BE PULLED BACK BY THE RUN'S ANSWER, WHICH IS THE PAGE THE EDIT WAS MADE ON
     const pagerElements = updaterObjectState.recordsPagerElements;
@@ -106,7 +112,8 @@ export function drawUpdaterEditControls(updaterObjectState: IUpdaterObjectState)
 // OR LEFT IT NOTHING TO DO (A ↺ ON A CELL NOW AS LOADED, Reset all), IT GOES TO THE CELL'S OR COLUMN'S 🎲, THE ROW'S ✎, THEN THE FIRST BUTTON THAT CAN BE PRESSED
 export function focusEditButton(updaterObjectState: IUpdaterObjectState, editKey: string): void {
     const [editKind, firstIndex] = editKey.split(':');
-    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, 'generate$1')].concat(editKind.endsWith('Cell') ? ['markRow:' + firstIndex] : []);
+    // A SAVED "Faker?" PICK (catalogCell, #734) GOES BACK TO ITS CELL'S "Faker?"
+    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, 'generate$1'), editKey.replace(/^catalogCell/, 'fakerCell')].concat(editKind.endsWith('Cell') ? ['markRow:' + firstIndex] : []);
     const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function (candidateButton) { return !candidateButton.element.disabled; });
     const keyedButton = candidateKeys.map(function (candidateKey) { return enabledButtons.find(function (candidateButton) { return candidateButton.editKey === candidateKey; }); })
         .find(function (candidateButton) { return candidateButton !== undefined; });
@@ -135,8 +142,10 @@ export function describeEditSummary(editSummary: IUpdaterEditSummary): string {
     Escape. Save hands the text to the caller, unless nothing was typed or the value is unchanged;
     either way the cell is as it was until the host's answer redraws the table. A cell the host
     says shows only part of its value starts empty: saving its text would cut the record's value.
+    Opened by a "Faker?" pick (#734) it starts from the expression, which Save hands over as it is.
 */
-function openCellEditor(cellElement: HTMLElement, typeElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string, saveTypedValue: (typedValue: string) => void): void {
+function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string, saveTypedValue: (typedValue: string) => void,
+                        isStartTextSavable = false): void {
 
     const cellChildren = Array.from(cellElement.children);
     const editorElement = createElement('div', 'updaterCellEditor');
@@ -149,14 +158,14 @@ function openCellEditor(cellElement: HTMLElement, typeElement: HTMLButtonElement
     const close = function (): void {
         cellElement.removeChild(editorElement);
         cellChildren.forEach(function (cellChild) { cellChild.classList.remove('hidden'); });
-        focusElement(typeElement);
+        focusElement(openerElement);
     };
     const save = function (): void {
         // WHILE A RUN HOLDS THE RECORDS NOTHING CAN BE SAVED: THE TEXT TYPED STAYS IN ITS INPUT
         if (runLocks.updaterLoadRunningTreeKey !== null) { return; }
         const typedValue = String(inputElement.value);
         close();
-        if (typedValue !== '' && typedValue !== startValue) { saveTypedValue(typedValue); }
+        if (typedValue !== '' && (isStartTextSavable || typedValue !== startValue)) { saveTypedValue(typedValue); }
     };
 
     editorElement.setAttribute('role', 'group');
@@ -194,6 +203,8 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     const cutCellKeys = new Set<string>((Array.isArray(loadedRecords.cutCells) ? loadedRecords.cutCells : [])
         .filter(function (cutCell: unknown) { return Array.isArray(cutCell); })
         .map(function (cutCell: unknown[]) { return cutCell[0] + ':' + cutCell[1]; }));
+    // A "Faker?" LIST OPEN IN THE TABLE BEING REPLACED GOES WITH IT
+    if ((updaterObjectState.editButtonElements || []).some(function (editButton) { return isFakerPickerOpenFor(editButton.element); })) { closeFakerPicker(); }
     const editButtonElements: NonNullable<IUpdaterObjectState['editButtonElements']> = [];
     updaterObjectState.editButtonElements = editButtonElements;
 
@@ -228,6 +239,12 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: 'resetObject' });
     toolbarElement.appendChild(resetAllElement);
     sectionElement.appendChild(toolbarElement);
+
+    // WHICH COLUMNS OFFER "Faker?" (#734) DEPENDS ON THE COLUMN ONLY, SO IT IS ASKED ONCE PER COLUMN, NOT PER CELL
+    const fakerPickerFields = columns.map(function (column, columnIndex) {
+        const pickerField = { objectApiName: objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
+        return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
+    });
 
     const rowTable = buildRowTable({
         className: 'treeQueryTable',
@@ -291,6 +308,22 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
                             });
                         });
                     cellElement.appendChild(typeElement);
+                    const pickerField = fakerPickerFields[columnIndex];
+                    if (pickerField) {
+                        // A PICK'S EDITOR GIVES THE KEYBOARD BACK TO "Faker?", WHERE THE READER STARTED
+                        const fakerElement: HTMLButtonElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function (expression, entryId) {
+                            openCellEditor(cellElement, fakerElement, expression, '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
+                                // THE PICK AS PICKED IS THE ENTRY'S ID; AN EXPRESSION CHANGED BY HAND IS TYPED TEXT, WHICH A CELL REFUSES
+                                if (typedValue === expression) {
+                                    requestUpdaterEdit(treeState, updaterObjectState, 'catalogCell', { rowIndex: rowIndex, columnIndex: columnIndex, catalogEntryId: entryId });
+                                } else {
+                                    requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
+                                }
+                            }, true);
+                        });
+                        editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: 'fakerCell:' + rowIndex + ':' + columnIndex });
+                        cellElement.appendChild(fakerElement);
+                    }
                 }
                 if (isMarked && columnEdit.canGenerate) {
                     cellElement.appendChild(editButton('generateCell:' + rowIndex + ':' + columnIndex, createFakerSampleButton('updaterCellGenerate'), 'Generate a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,

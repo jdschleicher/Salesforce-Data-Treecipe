@@ -131,3 +131,7 @@ export const RECIPE_COCKPIT_RECORD_LINK_TITLE = 'Open this record in the org it 
 
 // HOW LONG A WHERE CLAUSE THE READER TYPES FOR ONE OBJECT MAY BE
 export const RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH = 4000;
+
+// "Faker?" (#734): WHAT A PICK DOES IN EACH OF THE ADAPTER'S EDITORS; THE LIST ITSELF SAYS WHAT THE TREECIPE TAB'S DOES
+export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save keeps it for the new records only.';
+export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE = 'Pick a faker function that fits this column’s type and name, with an example of each. It fills the cell’s box; Save makes the cell’s new value from it.';

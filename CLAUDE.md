@@ -190,7 +190,7 @@ src/
     │   │   ├── datasets/                     # Previously Used Data Sets: the tab, a row and its insert journey (#642)
     │   │   ├── query/                        # The Query tab (#640)
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
-    │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button
+    │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors
     │   │   ├── treecipe/fieldEditor/         # The Treecipe tab's field editor, picklist tiles and lookup wiring (#653)
     │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
@@ -235,6 +235,7 @@ src/
     │   ├── RecipeCockpitTreecipeHost.ts      # The Treecipe tab's recipe edits, host half (#688): router cases and actions, rename and favourite; RecipeCockpitTreecipeSelection.ts (objects, fields, counts, fixed values, picklist choices, rule toggles, reset), RecipeCockpitTreecipeObjectRefresh.ts (Get latest object detail) and RecipeCockpitTreecipeRecipeEdits.ts (friends, lookups, parents, TODOs, the shared recipe and sidecar writes; loads no other host) are the rest of it
     │   ├── RecipeCockpitRecordLinks.ts       # A preview row's record links (#556), shared by the Query and Adapter hosts; RecipeCockpitRecordLinksHost.ts opens a row's record
     │   ├── RecipeCockpitFakerValueGeneration.ts # A one-object recipe run in a temporary folder outside the workspace (#417, #718): the Adapter's values and a field row's "Test faker value"
+    │   ├── RecipeCockpitFieldExample.ts      # One example value of a field (#718) and of a "Faker?" entry (#734), run one at a time; both the Treecipe and Adapter hosts call it
     │   ├── RecipeCockpitFakerValueExample.ts # Which field rows get "Test faker value" (#718): one rule list the panel and the Treecipe host share; host-free, so the panel bundles it
     │   ├── RecipeCockpitCustomTreecipeHost.ts # "Customize and create new recipe" (#677): the modal's preview and Save as new Treecipe; RecipeCockpitCustomTreecipe.ts (no vscode) holds the custom- folder and customTreecipe.json rules the hub's run loading reads too
     │   ├── RecipeCockpitValidationRuleList.ts # Validation Rules sub-tab list (#327); no vscode

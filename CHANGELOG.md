@@ -1,5 +1,25 @@
 # Change Log
 
+## [3.222.0] - Recipe Cockpit: "Faker?" in the Treecipe Adapter's Generate new records and record table (#734, part 2)
+
+Part 1 put **Faker?** beside a field's pencil on the Treecipe tab. The Treecipe Adapter's two editors now have it too: the same list of faker functions that fit the field's type and name, each in the recipe's own backend with an example.
+
+### Treecipe Adapter
+
+- **Generate new records:** **Faker?** sits right after a field's pencil. A pick opens the pencil with the expression in its box, and **Save** keeps it for this run. **Generate records** then generates from it as from any expression you type. A locked field (a lookup, a read-only field) has none.
+- **Edit existing records:** **Faker?** sits right after the pencil in a marked row's cell, when the column's type has faker functions. A pick opens the cell's box with the expression. **Save** makes the cell's new value from it with the recipe's own backend, as the sample die does. If you change the expression by hand before saving, the cell refuses it as before: a cell takes a value, not an expression.
+- **Adapted recipe:** when every record an update writes took a field from the same function, the adapted recipe writes that function's expression for the field.
+- A child object only the org holds now carries its fields' bare type, so the pencil's hint names the right form for a number, date or checkbox field.
+
+### For contributors
+
+- `RecipeCockpitFieldExample` (new) holds `generateFieldExample` and `exampleCatalogEntry`, which chains every example run. The Treecipe and Adapter hosts both call it; `RecipeCockpitTreecipeHost` no longer holds its own copy.
+- New edit kind `catalogCell` in `RECIPE_COCKPIT_UPDATER_EDIT_RULES` (`needsCatalogEntry`). It posts `catalogEntryId` and no value. The router checks it with `RecipeFakerCatalog.canFillField` against the column plan, and the host makes one value through `takeGeneratedValues`, from a pool for that entry. `takeGeneratedValues` now takes a field name, a generation and a pool key.
+- New command `exampleAdapterFakerCatalogEntry`, routed only for the load on screen and a column the Adapter sets. The host answers the same `fakerCatalogExample` as the Treecipe tab. A request for the model on screen that it cannot run, because the records were let go since the list opened, is answered with a refusal ("No example") rather than dropped, so the panel's one-at-a-time queue never stalls.
+- `RecipeCockpitFieldExample.exampleCatalogEntry` reads the card's backend when the run's turn comes. The Adapter's value pools are keyed `valuePoolsByKey`.
+- `columnEdits` carries `fieldType` for a column that can be changed, and `IRecipeCockpitAdapterChildFieldViewModel` carries `fieldType`. `FakerPicker` takes `exampleSurface` and hands `onPick` the entry's id.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.221.0] - Recipe Cockpit: "Test faker value" also runs a field's edited expression, so an expression picked with Faker? or typed in ✎ can be tried (#739)
 
 Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Test faker value** button, so you could not see what the new expression generates without running the whole recipe.

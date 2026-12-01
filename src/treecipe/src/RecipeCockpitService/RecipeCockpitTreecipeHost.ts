@@ -44,9 +44,9 @@ import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
 import { RecipeCockpitFakerValueExample } from './RecipeCockpitFakerValueExample';
 import {
-    RecipeCockpitFakerService,
-    RecipeCockpitFakerValueGeneration
-} from './RecipeCockpitFakerValueGeneration';
+    RECIPE_COCKPIT_FIELD_EXAMPLE_NO_BACKEND_REFUSAL,
+    RecipeCockpitFieldExample
+} from './RecipeCockpitFieldExample';
 import { RecipeFakerCatalog } from '../RecipeFakerCatalog/RecipeFakerCatalog';
 
 /*
@@ -1112,13 +1112,13 @@ export class RecipeCockpitTreecipeHost {
 
         const fakerService = hub.readTreeFakerService(panelState, treeKey);
         if ( fakerService === undefined ) {
-            refuse('the card\'s recipe file could not be read to tell which faker backend it was written for.');
+            refuse(RECIPE_COCKPIT_FIELD_EXAMPLE_NO_BACKEND_REFUSAL);
             return;
         }
 
         this.runningFakerValueExampleKeys.add(runningKey);
         try {
-            const example = await this.generateFieldExample(fakerService, objectApiName, fieldApiName, expression);
+            const example = await RecipeCockpitFieldExample.generateFieldExample(fakerService, objectApiName, fieldApiName, expression);
             if ( 'refusal' in example ) {
                 refuse(example.refusal);
                 return;
@@ -1130,85 +1130,35 @@ export class RecipeCockpitTreecipeHost {
 
     }
 
-    // ONE RECORD OF A ONE-FIELD RECIPE, RUN BY THE BACKEND THROUGH THE ADAPTER'S TEMPORARY-FOLDER PATH: "Test faker value" (#718) AND "Faker?" (#734)
-    private static async generateFieldExample(fakerService: RecipeCockpitFakerService, objectApiName: string, fieldApiName: string,
-                                              expression: string): Promise<{ exampleText: string } | { refusal: string }> {
-
-        const recipeBuild = RecipeCockpitRecipeWriter.buildUpdaterValueRecipe(objectApiName, 1, [
-            { fieldApiName: fieldApiName, valueText: RecipeCockpitRecipeWriter.toFixedValueScalar({ value: expression, kind: 'expression' }) }
-        ]);
-        if ( recipeBuild.isBuilt === false ) {
-            return { refusal: recipeBuild.refusal };
-        }
-
-        const generation = await RecipeCockpitFakerValueGeneration.generateObjectRecords(RecipeCockpitFakerValueGeneration.createRecipeProcessor(fakerService), fakerService,
-                                                                                          objectApiName, 1, recipeBuild.recipeText, `fakerValueExample-${objectApiName}.yml`);
-        if ( 'refusal' in generation ) {
-            return generation;
-        }
-
-        return { exampleText: RecipeCockpitFakerValueExample.toExampleText(RecipeCockpitDrawnModel.readRecordFieldValue(generation.records[0], fieldApiName)) };
-
-    }
-
-    // EVERY "Faker?" EXAMPLE WAITS FOR THE ONE BEFORE IT, SO ONE RUNS AT A TIME WHICHEVER LIST ASKED (#734)
-    private static fakerCatalogExampleRuns: Promise<void> = Promise.resolve();
-
     /*
         One catalog entry's example (#734), in the card's own backend, through "Test faker value"'s
-        run (#718); like it, nothing is written. The expression is the catalog's, which ships with the
-        extension, so the run needs no confirmation. The answer is drawn on the entry either way: the
-        example, or "No example: <refusal>", and the entry stays pickable.
+        run (#718), one at a time; like it, nothing is written. The answer is drawn on the entry
+        either way: the example, or "No example: <refusal>", and the entry stays pickable.
     */
     private static async exampleFakerCatalogEntry(hub: IRecipeCockpitHubForTreecipeTab, cockpitPanel: vscode.WebviewPanel,
                                                   panelState: IRecipeCockpitPanelState,
                                                   exampleAction: Extract<RecipeCockpitTreecipePanelAction, { kind: 'exampleFakerCatalogEntry' }>) {
 
-        const runExample = async () => {
+        const { treeKey, renderSequence, objectApiName, nickname, fieldApiName, catalogEntryId } = exampleAction;
+        // A RUN QUEUED FOR A PANEL CLOSED OR REDRAWN SINCE HAS NO ONE TO ANSWER, SO IT DOES NOT RUN
+        const isPanelStillOpen = () => hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState === panelState;
 
-            const { treeKey, renderSequence, objectApiName, nickname, fieldApiName, catalogEntryId } = exampleAction;
-            const answerEntry = (example: { exampleText: string } | { refusal: string }) => {
-                if ( hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
-                    return;
-                }
-                const exampleMessage: IRecipeCockpitFakerCatalogExampleMessage = {
-                    command: 'fakerCatalogExample',
-                    renderSequence: renderSequence,
-                    treeKey: treeKey,
-                    objectApiName: objectApiName,
-                    ...( nickname !== undefined ? { nickname: nickname } : {} ),
-                    fieldApiName: fieldApiName,
-                    catalogEntryId: catalogEntryId,
-                    ...example
-                };
-                hub.postToPanel(cockpitPanel, exampleMessage);
-            };
+        const example = await RecipeCockpitFieldExample.exampleCatalogEntry(() => hub.readTreeFakerService(panelState, treeKey), objectApiName, fieldApiName, catalogEntryId, isPanelStillOpen);
+        if ( example === undefined || !isPanelStillOpen() ) {
+            return;
+        }
 
-            // A RUN QUEUED FOR A PANEL CLOSED OR REDRAWN SINCE HAS NO ONE TO ANSWER, SO IT DOES NOT RUN
-            if ( hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
-                return;
-            }
-
-            const fakerService = hub.readTreeFakerService(panelState, treeKey);
-            if ( fakerService === undefined ) {
-                answerEntry({ refusal: 'the card\'s recipe file could not be read to tell which faker backend it was written for.' });
-                return;
-            }
-            const catalogEntry = RecipeFakerCatalog.findEntry(catalogEntryId);
-            if ( catalogEntry === undefined ) {
-                answerEntry({ refusal: `"${catalogEntryId}" is not a faker function this extension lists.` });
-                return;
-            }
-
-            const example = await this.generateFieldExample(fakerService, objectApiName, fieldApiName, catalogEntry.expressions[fakerService]);
-            // A BACKEND'S ERROR CAN BE LONG; IT IS CUT AS AN EXAMPLE IS
-            answerEntry('refusal' in example ? { refusal: RecipeCockpitFakerValueExample.toExampleText(example.refusal) } : example);
-
+        const exampleMessage: IRecipeCockpitFakerCatalogExampleMessage = {
+            command: 'fakerCatalogExample',
+            renderSequence: renderSequence,
+            treeKey: treeKey,
+            objectApiName: objectApiName,
+            ...( nickname !== undefined ? { nickname: nickname } : {} ),
+            fieldApiName: fieldApiName,
+            catalogEntryId: catalogEntryId,
+            ...example
         };
-
-        const exampleRun = this.fakerCatalogExampleRuns.then(runExample);
-        this.fakerCatalogExampleRuns = exampleRun.catch(() => undefined);
-        await exampleRun;
+        hub.postToPanel(cockpitPanel, exampleMessage);
 
     }
 

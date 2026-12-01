@@ -296,10 +296,10 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
             const offersByName = Object.fromEntries(offer.fieldViewModels.map(fieldViewModel => [fieldViewModel.fieldApiName, fieldViewModel]));
 
             expect(offer.fieldViewModels.map(fieldViewModel => fieldViewModel.fieldApiName)).toEqual(['Name', 'Account__c', 'Carrier__c', 'Contact__c', 'Mood__c', 'Total__c']);
-            expect(offersByName.Account__c).toEqual({ fieldApiName: 'Account__c', fieldLabel: 'Account__c', fieldTypeWithSize: 'MasterDetail', isRequired: false, lockReason: `${RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_LOOKUP_REASON_PREFIX}Account Id` });
+            expect(offersByName.Account__c).toEqual({ fieldApiName: 'Account__c', fieldLabel: 'Account__c', fieldTypeWithSize: 'MasterDetail', fieldType: 'MasterDetail', isRequired: false, lockReason: `${RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_LOOKUP_REASON_PREFIX}Account Id` });
             expect(offersByName.Contact__c.lockReason).toBe(RECIPE_COCKPIT_ADAPTER_CHILD_OTHER_LOOKUP_REASON);
             expect(offersByName.Total__c.lockReason).toBe(RECIPE_COCKPIT_UPDATER_FORMULA_REASON);
-            expect(offersByName.Carrier__c).toEqual({ fieldApiName: 'Carrier__c', fieldLabel: 'Carrier__c', fieldTypeWithSize: 'Text(40)', isRequired: true, expression: carrierExpression });
+            expect(offersByName.Carrier__c).toEqual({ fieldApiName: 'Carrier__c', fieldLabel: 'Carrier__c', fieldTypeWithSize: 'Text(40)', fieldType: 'Text', isRequired: true, expression: carrierExpression });
             expect(offersByName.Name.expression).toMatch(/^\$\{\{/);
             expect(offersByName.Mood__c).toMatchObject({ note: RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIXED_VALUE_NOTE });
             expect(offer.offeredFields.get('Carrier__c')?.expression).toBe(carrierExpression);

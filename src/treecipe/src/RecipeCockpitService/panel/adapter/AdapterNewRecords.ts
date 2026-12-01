@@ -166,7 +166,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
 
     const objectApiName = panelOptions.objectApiName;
     const fieldTreeState: IUpdaterFieldTreeState = {
-        tree: { treeKey: treeState.tree.treeKey, fixedValues: panelOptions.fixedValues },
+        tree: { treeKey: treeState.tree.treeKey, fixedValues: panelOptions.fixedValues, fakerService: treeState.tree.fakerService },
         updaterChosenFieldKeys: Object.create(null),
         isFieldChoiceOffered: true,
         updaterEditedValues: Object.create(null),
