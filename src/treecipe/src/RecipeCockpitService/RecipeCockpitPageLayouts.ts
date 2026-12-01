@@ -25,13 +25,16 @@ export const PAGE_LAYOUT_FOLDER_SEARCH_DEPTH = 6;
 export const PAGE_LAYOUT_MAX_FILE_BYTES = 1024 * 1024;
 export const PAGE_LAYOUT_MAX_LAYOUTS_PER_OBJECT = 200;
 export const PAGE_LAYOUT_MAX_NAME_LENGTH = 255;
+// ONE MODEL BUILD READS AT MOST THIS MUCH LAYOUT TEXT, AND ITS FOLDER SEARCH VISITS AT MOST THIS MANY FOLDERS, HOWEVER A REPOSITORY IS LAID OUT
+export const PAGE_LAYOUT_MAX_TOTAL_BYTES = 32 * 1024 * 1024;
+export const PAGE_LAYOUT_MAX_FOLDERS_VISITED = 5000;
 
-// ONE WHOLE <Layout> DOCUMENT, OPTIONALLY AFTER THE XML DECLARATION: A TRUNCATED FILE OR ANOTHER METADATA TYPE IS NOT ONE
+// ONE WHOLE <Layout> DOCUMENT, OPTIONALLY AFTER THE XML DECLARATION: A TRUNCATED FILE OR ANOTHER METADATA TYPE IS NOT ONE. NO NESTED QUANTIFIER, SO IT RUNS IN LINEAR TIME
 const PAGE_LAYOUT_DOCUMENT_PATTERN = /^\s*(?:<\?xml[^>]*\?>\s*)?<Layout(?:\s[^>]*)?>[\s\S]*<\/Layout>\s*$/;
-// A layoutItems BLOCK CANNOT HOLD ANOTHER, SO THE SHORTEST MATCH IS THE WHOLE ITEM
-const PAGE_LAYOUT_ITEM_PATTERN = /<layoutItems>([\s\S]*?)<\/layoutItems>/g;
-const PAGE_LAYOUT_ITEM_BEHAVIOR_PATTERN = /<behavior>\s*([^<]*?)\s*<\/behavior>/;
-const PAGE_LAYOUT_ITEM_FIELD_PATTERN = /<field>\s*([^<]*?)\s*<\/field>/;
+const PAGE_LAYOUT_ITEM_OPEN_TAG = '<layoutItems>';
+const PAGE_LAYOUT_ITEM_CLOSE_TAG = '</layoutItems>';
+const XML_COMMENT_OPEN = '<!--';
+const XML_COMMENT_CLOSE = '-->';
 
 // FIELD API NAME -> THE NAMES OF THE LAYOUTS THAT REQUIRE IT, SORTED WITH "<"; NO PROTOTYPE, SINCE THE KEYS COME FROM WORKSPACE FILES
 export type LayoutNamesByFieldApiName = Record<string, string[]>;
@@ -47,7 +50,7 @@ export class RecipeCockpitPageLayouts {
         For each object asked for, the fields its layouts require. An object with no layout file, or
         none that requires a field, has no entry, so a project without layouts gives an empty map.
     */
-    static readLayoutRequiredFields(workspaceRoot: string, objectApiNames: readonly string[]): Map<string, LayoutNamesByFieldApiName> {
+    static readLayoutRequiredFields(workspaceRoot: string, objectApiNames: readonly string[], maxTotalBytes: number = PAGE_LAYOUT_MAX_TOTAL_BYTES): Map<string, LayoutNamesByFieldApiName> {
 
         const requiredFieldsByObject = new Map<string, LayoutNamesByFieldApiName>();
         const wantedObjectApiNames = new Set(objectApiNames.filter(objectApiName => SalesforceApiName.isApiName(objectApiName)));
@@ -57,6 +60,7 @@ export class RecipeCockpitPageLayouts {
         }
 
         const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
+        let remainingBytes = maxTotalBytes;
         const layoutFilesByObject = this.listLayoutFiles(this.findLayoutsDirectoryPaths(workspaceRoot), wantedObjectApiNames);
 
         layoutFilesByObject.forEach((layoutFiles, objectApiName) => {
@@ -67,7 +71,8 @@ export class RecipeCockpitPageLayouts {
                 if ( !SfdxProjectService.isPathContainedInWorkspace(path.resolve(layoutFile.filePath), resolvedWorkspaceRoot) ) {
                     return;
                 }
-                const layoutXml = this.readLayoutFile(layoutFile.filePath);
+                const layoutXml = remainingBytes > 0 ? this.readLayoutFile(layoutFile.filePath) : undefined;
+                remainingBytes -= layoutXml?.length ?? 0;
                 const requiredFieldApiNames = layoutXml === undefined ? undefined : this.readRequiredFieldApiNames(layoutXml);
                 ( requiredFieldApiNames ?? [] ).forEach(fieldApiName => {
                     const layoutNames = Object.prototype.hasOwnProperty.call(layoutNamesByFieldApiName, fieldApiName) ? layoutNamesByFieldApiName[fieldApiName] : [];
@@ -93,13 +98,19 @@ export class RecipeCockpitPageLayouts {
     /*
         Every "layouts" folder under the project's package directories, in package order and then
         name order (with "<"). A folder is never entered through a link: a Dirent of a link is not
-        a directory. A layouts folder's own children are not searched.
+        a directory. A layouts folder's own children are not searched, and the search stops after
+        PAGE_LAYOUT_MAX_FOLDERS_VISITED folders.
     */
-    static findLayoutsDirectoryPaths(workspaceRoot: string): string[] {
+    static findLayoutsDirectoryPaths(workspaceRoot: string, maxFoldersVisited: number = PAGE_LAYOUT_MAX_FOLDERS_VISITED): string[] {
 
         const layoutsDirectoryPaths: string[] = [];
+        let visitedFolderCount = 0;
 
         const walk = (folderPath: string, depth: number) => {
+
+            if ( ++visitedFolderCount > maxFoldersVisited ) {
+                return;
+            }
 
             let folderEntries: fs.Dirent[];
             try {
@@ -187,17 +198,32 @@ export class RecipeCockpitPageLayouts {
 
     }
 
-    // A REGULAR FILE NO LARGER THAN THE CAP, NEVER A LINK; undefined FOR ANYTHING ELSE
+    /*
+        A regular file no larger than the cap, never a link; undefined for anything else. The file is
+        opened once (O_NOFOLLOW where the platform has it) and its size is read from that handle, so
+        a file swapped for a link or a larger one after the check is never what is read.
+    */
     static readLayoutFile(layoutFilePath: string): string | undefined {
 
+        let fileDescriptor: number | undefined;
         try {
-            const layoutFileStats = fs.lstatSync(layoutFilePath);
+            if ( !fs.lstatSync(layoutFilePath).isFile() ) {
+                return undefined;
+            }
+            fileDescriptor = fs.openSync(layoutFilePath, fs.constants.O_RDONLY | ( fs.constants.O_NOFOLLOW ?? 0 ));
+            const layoutFileStats = fs.fstatSync(fileDescriptor);
             if ( !layoutFileStats.isFile() || layoutFileStats.size > PAGE_LAYOUT_MAX_FILE_BYTES ) {
                 return undefined;
             }
-            return fs.readFileSync(layoutFilePath, 'utf8');
+            const layoutBytes = Buffer.alloc(layoutFileStats.size);
+            const readByteCount = fs.readSync(fileDescriptor, layoutBytes, 0, layoutFileStats.size, 0);
+            return layoutBytes.toString('utf8', 0, readByteCount);
         } catch {
             return undefined;
+        } finally {
+            if ( fileDescriptor !== undefined ) {
+                fs.closeSync(fileDescriptor);
+            }
         }
 
     }
@@ -205,9 +231,11 @@ export class RecipeCockpitPageLayouts {
     /*
         The fields of one layout file whose item says <behavior>Required</behavior>, each an api
         name; undefined when the text is not one whole <Layout> document. Layout files are written
-        by Salesforce, and only a layoutItems block's behavior and field are read, so they are
-        found by a scan rather than an XML parse: xml2js took about 25 ms for a 47 KB layout, a
-        second a load for 50 objects of four layouts each (measured in DESIGN.md).
+        by Salesforce and only a layoutItems block's behavior and field are read, so they are found
+        by a scan rather than an XML parse (xml2js took about 25 ms for a 47 KB layout). The scan is
+        ONE forward pass of indexOf calls, so a crafted file costs linear time: a lazy regex such as
+        "<behavior>\s*([^<]*?)\s*</behavior>" backtracked for seconds on 2 KB of unclosed
+        whitespace (#754 review). Comments are dropped first, so an item inside one is not read.
     */
     static readRequiredFieldApiNames(layoutXml: string): string[] | undefined {
 
@@ -215,16 +243,72 @@ export class RecipeCockpitPageLayouts {
             return undefined;
         }
 
+        const scannedXml = this.removeXmlComments(layoutXml);
         const requiredFieldApiNames: string[] = [];
-        for ( const layoutItemMatch of layoutXml.matchAll(PAGE_LAYOUT_ITEM_PATTERN) ) {
-            const behavior = PAGE_LAYOUT_ITEM_BEHAVIOR_PATTERN.exec(layoutItemMatch[1])?.[1];
-            const fieldApiName = PAGE_LAYOUT_ITEM_FIELD_PATTERN.exec(layoutItemMatch[1])?.[1];
+        let searchFrom = 0;
+
+        for ( ;; ) {
+            const itemStart = scannedXml.indexOf(PAGE_LAYOUT_ITEM_OPEN_TAG, searchFrom);
+            if ( itemStart === -1 ) {
+                break;
+            }
+            const itemContentStart = itemStart + PAGE_LAYOUT_ITEM_OPEN_TAG.length;
+            const itemEnd = scannedXml.indexOf(PAGE_LAYOUT_ITEM_CLOSE_TAG, itemContentStart);
+            if ( itemEnd === -1 ) {
+                break;
+            }
+            const itemXml = scannedXml.slice(itemContentStart, itemEnd);
+            const behavior = this.readElementText(itemXml, 'behavior');
+            const fieldApiName = this.readElementText(itemXml, 'field');
             if ( behavior === 'Required' && SalesforceApiName.isApiName(fieldApiName) && !requiredFieldApiNames.includes(fieldApiName) ) {
                 requiredFieldApiNames.push(fieldApiName);
             }
+            searchFrom = itemEnd + PAGE_LAYOUT_ITEM_CLOSE_TAG.length;
         }
 
         return requiredFieldApiNames;
+
+    }
+
+    // THE TRIMMED TEXT OF AN ITEM'S FIRST <elementName>, OR undefined WHEN IT IS MISSING, UNCLOSED OR HOLDS MARKUP
+    static readElementText(itemXml: string, elementName: string): string | undefined {
+
+        const openTag = '<' + elementName + '>';
+        const closeTag = '</' + elementName + '>';
+        const textStart = itemXml.indexOf(openTag);
+        if ( textStart === -1 ) {
+            return undefined;
+        }
+        const textEnd = itemXml.indexOf(closeTag, textStart + openTag.length);
+        if ( textEnd === -1 ) {
+            return undefined;
+        }
+        const elementText = itemXml.slice(textStart + openTag.length, textEnd);
+        return elementText.indexOf('<') === -1 ? elementText.trim() : undefined;
+
+    }
+
+    // THE TEXT WITH EVERY <!-- … --> TAKEN OUT; AN UNCLOSED COMMENT RUNS TO THE END, AS XML READS IT
+    static removeXmlComments(layoutXml: string): string {
+
+        const uncommentedParts: string[] = [];
+        let searchFrom = 0;
+
+        for ( ;; ) {
+            const commentStart = layoutXml.indexOf(XML_COMMENT_OPEN, searchFrom);
+            if ( commentStart === -1 ) {
+                uncommentedParts.push(layoutXml.slice(searchFrom));
+                break;
+            }
+            uncommentedParts.push(layoutXml.slice(searchFrom, commentStart));
+            const commentEnd = layoutXml.indexOf(XML_COMMENT_CLOSE, commentStart + XML_COMMENT_OPEN.length);
+            if ( commentEnd === -1 ) {
+                break;
+            }
+            searchFrom = commentEnd + XML_COMMENT_CLOSE.length;
+        }
+
+        return uncommentedParts.join('');
 
     }
 

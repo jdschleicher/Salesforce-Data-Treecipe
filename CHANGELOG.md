@@ -14,7 +14,7 @@ Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a f
 
 ### For contributors
 
-- `RecipeCockpitService/RecipeCockpitPageLayouts.ts` (new, no vscode): `readLayoutRequiredFields`, `findLayoutsDirectoryPaths`, `listLayoutFiles`, `readRequiredFieldApiNames` (a scan of whole `layoutItems` blocks, about 1 ms per 47 KB layout where xml2js took 25 ms), `readLayoutName`. Caps: 1 MB per file, 200 layouts per object, folder depth 6.
+- `RecipeCockpitService/RecipeCockpitPageLayouts.ts` (new, no vscode): `readLayoutRequiredFields`, `findLayoutsDirectoryPaths`, `listLayoutFiles`, `readRequiredFieldApiNames` (one linear `indexOf` pass over whole `layoutItems` blocks, comments dropped: about 1 ms per 47 KB layout where xml2js took 25 ms, and under 15 ms on crafted 1 MB files), `readLayoutFile` (opened once, no link, sized from the open handle), `readLayoutName`. Caps: 1 MB per file, 200 layouts per object, 32 MB per model build, 5,000 folders searched, folder depth 6.
 - `REQUIRED_BY_SOURCES` gains `layout` (precedence field, standard, layout); `IRecipeCockpitFieldViewModel.requiredByLayoutNames`; `RecipeCockpitModelBuild.attachLayoutRequirements`.
 - `jest.config.js`: the ignore pattern `out/*` is now `<rootDir>/out/`. As a regex it skipped every test whose path holds "out", so a test file named `...Layouts.test.ts` never ran; no existing test was affected.
 - Generate Treecipe output is unchanged; the golden files do not change.

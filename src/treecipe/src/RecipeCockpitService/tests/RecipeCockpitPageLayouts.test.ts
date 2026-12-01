@@ -4,7 +4,9 @@ import * as path from 'path';
 
 import {
     PAGE_LAYOUT_MAX_FILE_BYTES,
+    PAGE_LAYOUT_MAX_FOLDERS_VISITED,
     PAGE_LAYOUT_MAX_LAYOUTS_PER_OBJECT,
+    PAGE_LAYOUT_MAX_TOTAL_BYTES,
     RecipeCockpitPageLayouts
 } from '../RecipeCockpitPageLayouts';
 import { SfdxProjectService } from '../../SfdxProjectService/SfdxProjectService';
@@ -51,12 +53,13 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
 
         test('reads no object it was not asked for, and no layout of another object whose name starts the same', () => {
 
-            const readFileSpy = jest.spyOn(fs, 'readFileSync');
+            const openSpy = jest.spyOn(fs, 'openSync');
 
             const requiredFieldsByObject = RecipeCockpitPageLayouts.readLayoutRequiredFields(FIXTURE_WORKSPACE_ROOT, ['Account']);
 
             expect([...requiredFieldsByObject.keys()]).toEqual(['Account']);
-            const readLayoutFileNames = readFileSpy.mock.calls.map(readCall => path.basename(String(readCall[0]))).filter(fileName => fileName.endsWith('.layout-meta.xml'));
+            const readLayoutFileNames = openSpy.mock.calls.map(openCall => path.basename(String(openCall[0]))).filter(fileName => fileName.endsWith('.layout-meta.xml'));
+            expect(readLayoutFileNames).toHaveLength(4);
             expect(readLayoutFileNames.every(fileName => fileName.startsWith('Account-'))).toBe(true);
             expect(readLayoutFileNames).not.toContain('AccountContactRelation-Relation Layout.layout-meta.xml');
 
@@ -93,6 +96,37 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
         ])('%s', (unusedCase, layoutXml, expectedFieldApiNames) => {
 
             expect(RecipeCockpitPageLayouts.readRequiredFieldApiNames(layoutXml)).toEqual(expectedFieldApiNames);
+
+        });
+
+        test('an item inside a comment is not read, and an unclosed comment hides the rest', () => {
+
+            expect(RecipeCockpitPageLayouts.readRequiredFieldApiNames(layoutXmlRequiring('Name').replace('<layoutItems>', '<!-- <layoutItems><behavior>Required</behavior><field>Rating</field></layoutItems> --><layoutItems>'))).toEqual(['Name']);
+            expect(RecipeCockpitPageLayouts.readRequiredFieldApiNames(layoutXmlRequiring('Name', 'Rating').replace('</layoutItems>', '</layoutItems><!-- unclosed'))).toEqual(['Name']);
+
+        });
+
+        /*
+            A crafted file is read in linear time (#754 review): the lazy regex this scan replaced
+            took 2.2 s on 2 KB of whitespace after an unclosed <behavior>, and the size cap allows
+            1 MB. Each shape is 1 MB; a run of a few hundred ms leaves room for a slow CI machine.
+        */
+        test.each([
+            ['whitespace after an unclosed <behavior>', '<layoutItems><behavior>' + ' '.repeat(PAGE_LAYOUT_MAX_FILE_BYTES - 64) + '</layoutItems>'],
+            ['whitespace after an unclosed <field>', '<layoutItems><behavior>Required</behavior><field>' + ' '.repeat(PAGE_LAYOUT_MAX_FILE_BYTES - 64) + '</layoutItems>'],
+            ['unclosed <layoutItems> tags', '<layoutItems>'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 13))],
+            ['unclosed <behavior> tags in one item', '<layoutItems>' + '<behavior>'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 10)) + '</layoutItems>'],
+            ['unclosed comments', '<!--'.repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 4))],
+            ['items of whitespace', ('<layoutItems><behavior>Required ' + ' '.repeat(40) + '</behavior><field>Name</field></layoutItems>').repeat(Math.floor(PAGE_LAYOUT_MAX_FILE_BYTES / 110))]
+        ])('a 1 MB layout of %s is read in linear time', (unusedShape, layoutBody) => {
+
+            const layoutXml = '<Layout>' + layoutBody + '</Layout>';
+            const scanStart = process.hrtime.bigint();
+
+            RecipeCockpitPageLayouts.readRequiredFieldApiNames(layoutXml);
+            RecipeCockpitPageLayouts.readRequiredFieldApiNames(layoutXml.slice(0, -'</Layout>'.length));
+
+            expect(Number(process.hrtime.bigint() - scanStart) / 1e6).toBeLessThan(1000);
 
         });
 
@@ -161,6 +195,18 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
 
         });
 
+        test('readLayoutFile refuses a folder and a link, even one swapped in after the folder was listed', () => {
+
+            const layoutFilePath = path.join(layoutsDirectoryPath, 'Account-Account Layout.layout-meta.xml');
+            const linkPath = path.join(layoutsDirectoryPath, 'Account-Swapped Layout.layout-meta.xml');
+            fs.symlinkSync(layoutFilePath, linkPath);
+
+            expect(RecipeCockpitPageLayouts.readLayoutFile(layoutsDirectoryPath)).toBeUndefined();
+            expect(RecipeCockpitPageLayouts.readLayoutFile(linkPath)).toBeUndefined();
+            expect(RecipeCockpitPageLayouts.readLayoutFile(layoutFilePath)).toBe(layoutXmlRequiring('Name'));
+
+        });
+
         test('a project with no layouts folder, or no sfdx-project.json, reads as none', () => {
 
             fs.rmSync(layoutsDirectoryPath, { recursive: true, force: true });
@@ -189,13 +235,13 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
             const isContained = SfdxProjectService.isPathContainedInWorkspace.bind(SfdxProjectService);
             jest.spyOn(SfdxProjectService, 'isPathContainedInWorkspace').mockImplementation((candidatePath: string, rootPath: string) =>
                 !candidatePath.endsWith('Account-Refused Layout.layout-meta.xml') && isContained(candidatePath, rootPath));
-            const readFileSync = fs.readFileSync;
-            jest.spyOn(fs, 'readFileSync').mockImplementation(((filePath: fs.PathOrFileDescriptor, options?: unknown) => {
+            const openSync = fs.openSync;
+            jest.spyOn(fs, 'openSync').mockImplementation(((filePath: fs.PathLike, flags?: fs.OpenMode) => {
                 if ( String(filePath).endsWith('Account-Unreadable Layout.layout-meta.xml') ) {
                     throw new Error('EACCES: permission denied');
                 }
-                return readFileSync(filePath, options as BufferEncoding);
-            }) as typeof fs.readFileSync);
+                return openSync(filePath, flags);
+            }) as typeof fs.openSync);
 
             expect(toPlainObject(RecipeCockpitPageLayouts.readLayoutRequiredFields(workspaceRoot, ['Account']).get('Account'))).toEqual({ Name: ['Account Layout'] });
 
@@ -219,6 +265,31 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
 
             readdirSpy.mockImplementation((() => { throw new Error('EACCES: permission denied'); }) as typeof fs.readdirSync);
             expect(RecipeCockpitPageLayouts.findLayoutsDirectoryPaths(workspaceRoot)).toEqual([]);
+
+        });
+
+        test(`stops reading layouts once a model build has read its byte budget (${PAGE_LAYOUT_MAX_TOTAL_BYTES} by default)`, () => {
+
+            const openSpy = jest.spyOn(fs, 'openSync');
+            fs.writeFileSync(path.join(layoutsDirectoryPath, 'Account-Second Layout.layout-meta.xml'), layoutXmlRequiring('Rating'));
+
+            const accountLayouts = RecipeCockpitPageLayouts.readLayoutRequiredFields(workspaceRoot, ['Account'], 1).get('Account');
+
+            expect(openSpy.mock.calls.filter(openCall => String(openCall[0]).endsWith('.layout-meta.xml'))).toHaveLength(1);
+            expect(toPlainObject(accountLayouts)).toEqual({ Name: ['Account Layout'] });
+
+        });
+
+        test(`stops searching for layouts folders after a number of folders (${PAGE_LAYOUT_MAX_FOLDERS_VISITED} by default)`, () => {
+
+            for ( let folderIndex = 0; folderIndex < 20; folderIndex++ ) {
+                fs.mkdirSync(path.join(workspaceRoot, 'force-app', 'a-wide', `f${folderIndex}`), { recursive: true });
+            }
+            const readdirSpy = jest.spyOn(fs, 'readdirSync');
+
+            expect(RecipeCockpitPageLayouts.findLayoutsDirectoryPaths(workspaceRoot, 5)).toEqual([]);
+            expect(readdirSpy).toHaveBeenCalledTimes(5);
+            expect(RecipeCockpitPageLayouts.findLayoutsDirectoryPaths(workspaceRoot)).toEqual([layoutsDirectoryPath]);
 
         });
 
