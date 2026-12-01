@@ -10,6 +10,7 @@ export class XMLMarkupMockService {
             apiName: "MD_MegaMapMadness__c",
             fieldLabel: "MD MegaMapMadness",
             referenceTo: "MegaMapMadness__c",
+            isRequiredByFieldXml: true,
             xmlMarkup: this.getMasterDetailFieldTypeXMLMarkup()
         };
 

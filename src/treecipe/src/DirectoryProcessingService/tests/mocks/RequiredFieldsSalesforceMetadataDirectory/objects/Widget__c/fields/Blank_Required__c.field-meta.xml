@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Blank_Required__c</fullName>
+    <label>Blank Required</label>
+    <length>40</length>
+    <required></required>
+    <type>Text</type>
+</CustomField>

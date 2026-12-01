@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ConfigurationService } from '../ConfigurationService/ConfigurationService';
 import { IFieldSize } from '../ObjectInfoWrapper/FieldInfo';
+import { StandardRequiredFields } from '../ObjectInfoWrapper/StandardRequiredFields';
 import { FakerJSRecipeFakerService } from '../RecipeFakerService.ts/FakerJSRecipeFakerService/FakerJSRecipeFakerService';
 import { SnowfakeryRecipeFakerService } from '../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { RecipeService } from '../RecipeService/RecipeService';
@@ -803,6 +804,11 @@ export class RecipeCockpitModelBuild {
                     fieldViewModel.formula = wrapperFieldRecord.formula;
                 }
 
+                const requiredBy = StandardRequiredFields.resolveRequiredBy(wrapperFieldRecord.requiredBy, objectApiName, fieldApiName);
+                if ( requiredBy ) {
+                    fieldViewModel.requiredBy = requiredBy;
+                }
+
                 if ( RECIPE_COCKPIT_PICKLIST_FIELD_TYPES.includes(fieldType) ) {
 
                     fieldViewModel.isPicklist = true;
@@ -1593,6 +1599,14 @@ export class RecipeCockpitModelBuild {
         Fields are ordered by line so the panel reads in the same order as the file it opens; a
         field the file does not carry keeps its wrapper order after them.
     */
+    // A RECIPE-ONLY ROW HAS NO WRAPPER RECORD, SO ONLY THE STANDARD LIST CAN MAKE IT REQUIRED (Account.Name, #745)
+    static buildStandardRequiredBy(objectApiName: string, fieldApiName: string): Pick<IRecipeCockpitFieldViewModel, 'requiredBy'> {
+
+        const requiredBy = StandardRequiredFields.resolveRequiredBy(undefined, objectApiName, fieldApiName);
+        return requiredBy ? { requiredBy: requiredBy } : {};
+
+    }
+
     static attachRecipeSources(objects: IRecipeCockpitObjectViewModel[], recipeSourceFiles: IRecipeSourceFile[]): IRecipeCockpitObjectViewModel[] {
 
         return objects.map(objectViewModel => {
@@ -1638,6 +1652,7 @@ export class RecipeCockpitModelBuild {
                     controllingField: '',
                     isOnlyInRecipeFile: true,
                     lineNumber: fieldEntry.lineNumber,
+                    ...this.buildStandardRequiredBy(objectViewModel.objectApiName, fieldApiName),
                     ...( fieldEntry.todos ? { todos: this.buildFieldTodoViewModels(fieldEntry.todos, fieldEntry.valueText) } : {} )
                 });
 

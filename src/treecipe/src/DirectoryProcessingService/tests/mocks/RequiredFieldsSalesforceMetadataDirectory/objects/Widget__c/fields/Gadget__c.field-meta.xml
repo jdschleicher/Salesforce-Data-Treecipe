@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gadget__c</fullName>
+    <label>Gadget</label>
+    <referenceTo>Gadget__c</referenceTo>
+    <relationshipName>Widgets</relationshipName>
+    <type>MasterDetail</type>
+</CustomField>

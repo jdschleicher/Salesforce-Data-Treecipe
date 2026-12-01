@@ -723,6 +723,11 @@ export class DirectoryProcessor {
       fieldInfo.formula = fieldXMLDetail.formula;
     }
 
+    // ONLY "field" IS RECORDED (#745): THE RECIPE COCKPIT ADDS "standard" FROM StandardRequiredFields FOR ANY ROW
+    if ( fieldXMLDetail.isRequiredByFieldXml ) {
+      fieldInfo.requiredBy = 'field';
+    }
+
     if ( validationRuleFieldRecipe ) {
       fieldInfo.validationRuleConstraints = validationRuleFieldRecipe.validationRuleConstraints;
       fieldInfo.unconstrainedRecipeValue = unconstrainedRecipeValue;

@@ -1,5 +1,21 @@
 # Change Log
 
+## [3.223.0] - Recipe Cockpit model: which fields are required, read from field metadata (#745, epic #744 slice A)
+
+Nothing in the extension read whether a field is required. The Recipe Cockpit's model now knows it, so the next slice (#747) can draw the required icons and filter. The panel shows nothing new yet.
+
+### Recipe Cockpit model
+
+- **Required by the field** (`requiredBy: "field"`): a field whose file has `<required>true</required>`, and every MasterDetail field.
+- **Required by Salesforce** (`requiredBy: "standard"`): a standard field Salesforce requires on every record, which its file does not say: Account.Name, Asset.Name, Campaign.Name, Case.Origin, Case.Status, Contact.LastName, Contract.AccountId, Contract.Status, Lead.Company, Lead.LastName, Lead.Status, Opportunity.CloseDate, Opportunity.Name, Opportunity.StageName, Pricebook2.Name and Product2.Name. It applies to rows the recipe file alone carries (Account.Name) and to runs generated before this version.
+- A field required both ways is required by "field". `<required>` holding anything other than `true`, empty, or repeated, is read as not required.
+
+### For contributors
+
+- `ObjectInfoWrapper/StandardRequiredFields.ts` (new, imports nothing): the pinned list keyed by `Object.Field` with no prototype, each with its reason; `RequiredBy`, `resolveRequiredBy` and `readRequiredBy`.
+- `XmlFileProcessor.isRequiredByFieldXml` sets `XMLFieldDetail.isRequiredByFieldXml`; `DirectoryProcessor` records `FieldInfo.requiredBy = "field"`; `IRecipeCockpitFieldViewModel.requiredBy` is set only on a required row.
+- Generated recipes, SOQL templates, ERDs and data sets are unchanged in both backends. The objects wrapper golden files gain `"requiredBy": "field"` on the six required fields of the mock metadata.
+
 ## [3.222.0] - Recipe Cockpit: "Faker?" in the Treecipe Adapter's Generate new records and record table (#734, part 2)
 
 Part 1 put **Faker?** beside a field's pencil on the Treecipe tab. The Treecipe Adapter's two editors now have it too: the same list of faker functions that fit the field's type and name, each in the recipe's own backend with an example.

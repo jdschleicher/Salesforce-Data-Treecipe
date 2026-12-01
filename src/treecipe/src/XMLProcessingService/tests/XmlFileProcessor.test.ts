@@ -757,3 +757,44 @@ describe('processXmlFieldContent marks a field Salesforce calculates as read onl
     });
 
 });
+
+describe('processXmlFieldContent reads whether the field XML makes the field required (#745)', () => {
+
+    const buildFieldXml = (innerMarkup: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Serial__c</fullName>
+    <label>Serial</label>
+    ${innerMarkup}
+</CustomField>`;
+
+    test.each([
+        ['<required>true</required>', '<type>Text</type><length>40</length><required>true</required>'],
+        ['<required> true </required>', '<type>Text</type><length>40</length><required> true </required>'],
+        ['a MasterDetail with no <required>', '<type>MasterDetail</type><referenceTo>Gadget__c</referenceTo>'],
+        ['a MasterDetail with <required>false</required>', '<type>MasterDetail</type><referenceTo>Gadget__c</referenceTo><required>false</required>']
+    ])('%s is required by its field XML', async (unusedCase, innerMarkup) => {
+
+        const fieldDetail = await XmlFileProcessor.processXmlFieldContent(buildFieldXml(innerMarkup), 'Serial__c.field-meta.xml');
+
+        expect(fieldDetail.isRequiredByFieldXml).toBe(true);
+
+    });
+
+    test.each([
+        ['<required>false</required>', '<required>false</required>'],
+        ['no <required>', ''],
+        ['an empty <required>', '<required></required>'],
+        ['a self-closing <required>', '<required/>'],
+        ['<required>yes</required>', '<required>yes</required>'],
+        ['<required>TRUE</required>', '<required>TRUE</required>'],
+        ['a repeated <required>', '<required>true</required><required>true</required>'],
+        ['a <required> holding markup', '<required><value>true</value></required>']
+    ])('%s is not required, sets no key and does not throw', async (unusedCase, requiredMarkup) => {
+
+        const fieldDetail = await XmlFileProcessor.processXmlFieldContent(buildFieldXml(`<type>Text</type><length>40</length>${requiredMarkup}`), 'Serial__c.field-meta.xml');
+
+        expect(fieldDetail).not.toHaveProperty('isRequiredByFieldXml');
+
+    });
+
+});

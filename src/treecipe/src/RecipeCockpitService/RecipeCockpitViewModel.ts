@@ -96,6 +96,7 @@ import type {
 import type { RecipeCockpitDatasetInsertStatus } from './RecipeCockpitDatasetsTabConstants';
 import type { RecipeCockpitCreateParentRefusalReason } from './RecipeCockpitTreecipeFieldEditorConstants';
 import type { InsertAttemptStatus } from '../DatasetInsertAttemptService/DatasetInsertAttemptService';
+import type { RequiredBy } from '../ObjectInfoWrapper/StandardRequiredFields';
 
 // THE PANEL'S INSERT STATUS UNION IS SPELLED OUT (#642); A STATUS ADDED TO DatasetInsertAttemptService WITHOUT IT FAILS HERE
 type DatasetInsertStatusesMatch<Expected extends InsertAttemptStatus & RecipeCockpitDatasetInsertStatus> = Expected;
@@ -169,6 +170,8 @@ export interface IRecipeCockpitFieldViewModel {
     todos?: IRecipeCockpitTodoViewModel[];
     // SET ONLY ON A FORMULA FIELD (#685): ITS FORMULA, WHICH ITS READ-ONLY ROW SHOWS
     formula?: string;
+    // SET ONLY ON A REQUIRED FIELD (#745): BY ITS OWN XML ("field") OR BY SALESFORCE ("standard"); field WINS WHEN BOTH APPLY
+    requiredBy?: RequiredBy;
 }
 
 /*

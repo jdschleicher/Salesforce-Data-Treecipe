@@ -1,5 +1,6 @@
 import { IValidationRuleConstraintRecord } from "../ValidationRuleAnalyzerService/ValidationRuleAnalyzerService";
 import type { ReadOnlyFieldReason } from "./ReadOnlyFields";
+import type { RequiredBy } from "./StandardRequiredFields";
 
 export class FieldInfo {
 
@@ -22,6 +23,9 @@ export class FieldInfo {
   // SET ONLY ON A FIELD SALESFORCE CALCULATES OR SETS ITSELF (#685), WHICH THE RECIPE COCKPIT DRAWS READ ONLY
   public readOnlyReason?: ReadOnlyFieldReason;
   public formula?: string;
+
+  // SET ONLY TO "field", ON A FIELD ITS OWN XML MAKES REQUIRED (#745), SO EVERY OTHER FIELD SERIALIZES INTO THE OBJECTS WRAPPER AS BEFORE
+  public requiredBy?: Extract<RequiredBy, 'field'>;
 
   constructor(
     public objectName: string,

@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ReadOnlyFields } from '../ObjectInfoWrapper/ReadOnlyFields';
 import { StandardDerivedFields } from '../ObjectInfoWrapper/StandardDerivedFields';
+import { StandardRequiredFields } from '../ObjectInfoWrapper/StandardRequiredFields';
 import {
     IPinnedFieldRestoreRequest,
     RecipeCockpitRecipeWriter,
@@ -716,16 +717,24 @@ export class RecipeCockpitTreeSelectionStore {
         });
         iteration.fields
             .filter(iterationField => !objectFieldApiNames.has(iterationField.fieldApiName))
-            .forEach(iterationField => fields.push({
-                fieldApiName: iterationField.fieldApiName,
-                fieldLabel: '',
-                fieldType: '',
-                fieldTypeWithSize: '',
-                recipeValue: iterationField.recipeValue,
-                controllingField: '',
-                isOnlyInRecipeFile: true,
-                lineNumber: iterationField.lineNumber
-            } as IRecipeCockpitFieldViewModel));
+            .forEach(iterationField => {
+                const iterationOnlyField = {
+                    fieldApiName: iterationField.fieldApiName,
+                    fieldLabel: '',
+                    fieldType: '',
+                    fieldTypeWithSize: '',
+                    recipeValue: iterationField.recipeValue,
+                    controllingField: '',
+                    isOnlyInRecipeFile: true,
+                    lineNumber: iterationField.lineNumber
+                } as IRecipeCockpitFieldViewModel;
+                // A RECIPE-ONLY ROW HAS NO WRAPPER RECORD, SO ONLY THE STANDARD LIST CAN MAKE IT REQUIRED (#745)
+                const requiredBy = StandardRequiredFields.resolveRequiredBy(undefined, objectViewModel.objectApiName, iterationField.fieldApiName);
+                if ( requiredBy ) {
+                    iterationOnlyField.requiredBy = requiredBy;
+                }
+                fields.push(iterationOnlyField);
+            });
 
         const occurrenceObject: IRecipeCockpitObjectViewModel = Object.assign({}, objectViewModel);
         occurrenceObject.lineNumber = iteration.lineNumber;
