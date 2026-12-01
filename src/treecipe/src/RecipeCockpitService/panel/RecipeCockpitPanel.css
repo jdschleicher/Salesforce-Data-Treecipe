@@ -202,10 +202,11 @@
     .toggleGlyph path { fill: none; stroke: var(--sdt-accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
     /* include: ../../CockpitKit/panel/CockpitButtonKinds.primary.css */
     .treeAddFriend { font-weight: 600; }
-    .treeFavorite, .treeRename { padding: 0.4rem 0.6rem; font-size: 1.1em; line-height: 1; }
     .favoritesControls { display: inline-flex; align-items: center; gap: 0.5rem; }
     .treeAddFriendChoice, .historyAction { text-decoration: underline; }
     /* include: ../../CockpitKit/panel/CockpitButtonKinds.state.css */
+    /* ☆ IS THE PENCIL'S COMPACT BUTTON, ITS CHARACTER AS TALL AS THE PENCIL BESIDE IT (#738); AFTER THE KINDS' STATES, WHOSE COMPACT SIZE INHERITS THE FONT */
+    .treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }
     .treeAddFriends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.5rem; }
     .treeBody { border-top: 1px solid var(--sdt-border); }
     .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; }
@@ -364,12 +365,8 @@
     .recordTypeImpact { flex-basis: 100%; margin-left: 1.65em; }
     .recordTypesRememberRow { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
     .recordTypesRememberLabel { cursor: pointer; }
-    .treeFieldFixedValue { position: relative; z-index: 2; width: 1.5em; height: 1.5em; border-radius: 3px; }
-    .fixedValueGlyph { display: block; width: 1.1em; height: 1.1em; }
-    .fixedValueGlyph-large { width: 1.4em; height: 1.4em; }
-    .fixedValueGlyph path { fill: none; stroke: var(--sdt-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .treeFieldFixedValue[aria-pressed="true"] .fixedValueGlyph path { fill: var(--sdt-accent); }
-    .treeFieldFixedValue:disabled .fixedValueGlyph path { stroke: var(--sdt-muted); stroke-dasharray: 2 2.5; }
+    .treeFieldFixedValue { position: relative; z-index: 2; }
+    /* include: ../../CockpitKit/panel/CockpitGlyphs.css */
     .fixedValueBadge {
         position: relative;
         z-index: 2;
@@ -533,8 +530,7 @@
     .treeHeader .nameEditorInput:focus { outline-color: var(--sdt-action); }
     .nameEditorRefusal { font-size: 0.9em; color: var(--sdt-removed); }
     .treeNameEditor .nameEditorRefusal { font-weight: 600; color: var(--sdt-on-header); }
-    .treeDatasetFavorite, .treeDatasetRename { font-size: 1.1em; line-height: 1; }
-    .treeRename, .treeDatasetRename { display: inline-flex; align-items: center; justify-content: center; }
+    .treeDatasetFavorite { font-size: var(--sdt-glyph-size); line-height: 1; }
     .treeDatasetRename { align-self: center; }
     .treeDataset { padding: 0.3rem 0.6rem; }
     .treeDataset:hover { background-color: var(--sdt-row-hover); }
@@ -649,8 +645,7 @@
     .updaterSnapshot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
     .updaterSnapshotName { font-family: var(--vscode-editor-font-family), monospace; overflow-wrap: anywhere; }
     .updaterWhere, .updaterRecords, .updaterValues { padding: 0.25rem 0.6rem 0.25rem 2.1rem; }
-    .updaterFieldEdit { position: relative; z-index: 2; width: 1.5em; height: 1.5em; border-radius: 3px; }
-    .updaterFieldEdit[aria-pressed="true"] .fixedValueGlyph path { fill: var(--sdt-accent); }
+    .updaterFieldEdit { position: relative; z-index: 2; }
     .updaterWhereInput, .updaterParentWhereInput {
         box-sizing: border-box;
         width: 100%;
@@ -695,9 +690,8 @@
     .updaterCellEditor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
     .updaterCellEditor .fieldEditorInput { flex: 1 1 8rem; min-width: 6rem; }
     /* A ROW HOLDS SEVERAL OF THESE SIDE BY SIDE: EACH KEEPS A TARGET OF 24px, AND A HEADER KEEPS ITS BUTTONS BESIDE ITS NAME */
-    .updaterRecords .treeQueryTable .sdtButton-icon { min-width: 24px; min-height: 24px; }
+    .updaterRecords .treeQueryTable .sdtButton-icon, .updaterRecords .treeQueryTable .cockpitPencilButton { min-width: 24px; min-height: 24px; }
     .updaterRecords .treeQueryTable th { white-space: nowrap; }
-    .updaterRowMark[aria-pressed="true"] { border: 1px solid currentColor; border-radius: 4px; }
     /* A TABLE OF EVERY RECIPE FIELD IS WIDE (#720): A CELL KEEPS A READABLE WIDTH AND WRAPS INSIDE IT, AND THE TABLE SCROLLS SIDEWAYS IN ITS WRAP */
     .updaterRecords .treeQueryTable td { white-space: normal; min-width: 9rem; max-width: 24rem; overflow-wrap: anywhere; }
     .updaterRecords .treeQueryTable td .treeQueryRecordLink { white-space: nowrap; }
@@ -829,10 +823,8 @@
     .todosViews { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0.2rem 0; }
     .todosViews .todosView.selected.sdtButton { color: var(--sdt-text); background-color: var(--sdt-row-hover); font-weight: 600; }
     .treeRecordCount { display: inline-flex; align-items: center; gap: 0.35rem; }
-    .treeRecordCountButton { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
-    .treeRecordCountButton.changed:not(:disabled) { border-color: var(--sdt-changed); }
+    .treeRecordCountButton { font-weight: 600; }
     .treeRecordCountChanged { font-weight: normal; font-size: 0.85em; color: var(--sdt-muted); }
-    .sdtButton-secondary:disabled .fixedValueGlyph path { stroke: var(--sdt-disabled-text); }
     .treeRecordCountButton:disabled .treeRecordCountChanged { color: var(--sdt-disabled-text); }
     .treeRecordCountInput {
         width: 4.5rem;

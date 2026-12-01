@@ -41,47 +41,6 @@
       "Site": null,
       "TickerSymbol": null,
       "UpsellOpportunity__c": "Maybe"
-    },
-    {
-      "attributes": {
-        "type": "Account",
-        "referenceId": "Account_Reference_1__Account_Account_NickName"
-      },
-      "Name": "Von - Batz",
-      "AccountNumber": "63569947",
-      "AnnualRevenue": "8039106",
-      "BillingStreet": "194 W Elm Street",
-      "BillingCity": "Port Vida",
-      "BillingState": "Arizona",
-      "BillingPostalCode": "86622-1076",
-      "BillingCountry": "Cayman Islands",
-      "Description": "Business-focused maximized standardization",
-      "Industry": "Education",
-      "NumberOfEmployees": "9925",
-      "Phone": "(817) 278-1939",
-      "Rating": "Warm",
-      "ShippingStreet": "78380 Gertrude Drives",
-      "ShippingCity": "West Adrien",
-      "ShippingState": "Hawaii",
-      "ShippingPostalCode": "70985-8313",
-      "ShippingCountry": "Eritrea",
-      "Sic": "9550",
-      "Type": "Prospect",
-      "Website": "bruised-heartache.biz",
-      "AccountSource": "Purchased List",
-      "Active__c": "No",
-      "CustomerPriority__c": "Medium",
-      "Jigsaw": null,
-      "Number_of_Contacts__c": "848942497450855532",
-      "OwnerId": null,
-      "ParentId": "Account_NickName",
-      "SLAExpirationDate__c": "2025-10-03",
-      "SLASerialNumber__c": "Tandem vov",
-      "SLA__c": "Bronze",
-      "SicDesc": null,
-      "Site": null,
-      "TickerSymbol": null,
-      "UpsellOpportunity__c": "No"
     }
   ]
 }

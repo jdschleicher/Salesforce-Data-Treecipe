@@ -22,6 +22,7 @@ import {
     COCKPIT_KIT_CONFIRM_DIALOG_STYLE_REQUIRES,
     CockpitConfirmDialog
 } from '../CockpitConfirmDialog';
+import { COCKPIT_GLYPH_SIZES, COCKPIT_GLYPHS } from '../CockpitGlyphs';
 import { COCKPIT_KIT_CUSTOM_PROPERTIES, COCKPIT_KIT_STYLESHEET_FILES, CockpitKitStylesheet } from '../CockpitKitStylesheet';
 import { COCKPIT_MOTION_CONCEAL_MILLISECONDS, COCKPIT_MOTION_REVEAL_MILLISECONDS } from '../CockpitMotion';
 import {
@@ -119,7 +120,9 @@ describe('CockpitKit (#524)', () => {
                 '--sdt-motion-conceal': `${COCKPIT_MOTION_CONCEAL_MILLISECONDS}ms`,
                 '--sdt-spinner-rotation': `${CockpitOrgPickerModule.COCKPIT_SPINNER_ROTATION_MILLISECONDS}ms`,
                 '--sdt-pinned-org-section-scroll-padding': CockpitOrgPickerModule.COCKPIT_PINNED_ORG_SECTION_SCROLL_PADDING,
-                '--sdt-action-card-height': CockpitButtonKindsModule.COCKPIT_ACTION_CARD_HEIGHT
+                '--sdt-action-card-height': CockpitButtonKindsModule.COCKPIT_ACTION_CARD_HEIGHT,
+                '--sdt-glyph-size': COCKPIT_GLYPH_SIZES.default,
+                '--sdt-glyph-size-large': COCKPIT_GLYPH_SIZES.large
             });
             expect(countOccurrences(html, CockpitKitStylesheet.buildCustomProperties())).toBe(1);
             // A .css FILE HOLDS NO NUMBER THE TYPESCRIPT READS: NO TEMPLATE LEFT IN IT, AND NO TIMING OUTSIDE A var()
@@ -295,6 +298,44 @@ describe('CockpitKit (#524)', () => {
 
     });
 
+    // #738: THE ACTION ICONS, THE KIT'S STYLE GUIDE FOR AN EDIT AND A FAKER SAMPLE
+    describe('action icons', () => {
+
+        it('names the action each icon stands for, and draws each from paths only, every one coloured by a rule in CockpitGlyphs.css', () => {
+
+            const glyphCss = kitCss('CockpitGlyphs.css');
+
+            expect(Object.keys(COCKPIT_GLYPHS).sort()).toEqual(['fakerSample', 'pencil']);
+            Object.entries(COCKPIT_GLYPHS).forEach(([glyphKind, glyph]) => {
+                expect(glyph.action.length).toBeGreaterThan(0);
+                expect(glyph.paths.length).toBeGreaterThan(0);
+                glyph.paths.forEach(glyphPath => {
+                    expect(glyphPath.d).toMatch(/^[MLHVAZ0-9 .-]+$/);
+                    const pathSelector = glyphPath.className === 'cockpitGlyphStroke' ? `.cockpitGlyph-${glyphKind} path` : `.cockpitGlyph-${glyphKind} .${glyphPath.className}`;
+                    expect({ glyphKind, pathSelector, isStyled: glyphCss.includes(pathSelector + ' {') }).toEqual({ glyphKind, pathSelector, isStyled: true });
+                });
+            });
+
+        });
+
+        it('sizes an icon only from the --sdt-glyph-size values, and draws a pressed, a disabled and a changed pencil from the palette', () => {
+
+            const glyphCss = kitCss('CockpitGlyphs.css');
+
+            expect(glyphCss).toContain('.cockpitGlyph { display: block; flex: 0 0 auto; width: var(--sdt-glyph-size); height: var(--sdt-glyph-size); }');
+            expect(glyphCss).toContain('.cockpitGlyph-large { width: var(--sdt-glyph-size-large); height: var(--sdt-glyph-size-large); }');
+            expect(glyphCss).not.toMatch(/(?<![-\w])(?:width|height): [0-9.]/);
+            expect(glyphCss).toContain('[aria-pressed="true"] > .cockpitGlyph-pencil path { fill: var(--sdt-accent); }');
+            expect(glyphCss).toContain('.sdtButton:disabled > .cockpitGlyph-pencil path {');
+            expect(glyphCss).toContain('.cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }');
+            // EVERY COLOUR IS A var(--sdt-…): NO LITERAL OUTSIDE A COMMENT
+            expect(glyphCss.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9A-Fa-f]{3,6}\b|rgba?\(/g)).toBeNull();
+            expect(COCKPIT_GLYPH_SIZES).toEqual({ default: '1.1em', large: '1.4em' });
+
+        });
+
+    });
+
     describe('what the kit may import', () => {
 
         it('imports no vscode and no other service, so any cockpit can take it', () => {
@@ -302,12 +343,12 @@ describe('CockpitKit (#524)', () => {
             const kitFiles = fs.readdirSync(KIT_DIRECTORY).filter(fileName => fileName.endsWith('.ts'));
             const isKitModule = (moduleName: string) => moduleName === 'crypto' || /^\.\/[A-Za-z]+$/.test(moduleName);
 
-            expect(kitFiles.sort()).toEqual(['CockpitButtonKindNames.ts', 'CockpitButtonKinds.ts', 'CockpitConfirmDialog.ts', 'CockpitConfirmLabels.ts', 'CockpitKitStylesheet.ts', 'CockpitMotion.ts', 'CockpitOrgPicker.ts', 'CockpitPalette.ts']);
+            expect(kitFiles.sort()).toEqual(['CockpitButtonKindNames.ts', 'CockpitButtonKinds.ts', 'CockpitConfirmDialog.ts', 'CockpitConfirmLabels.ts', 'CockpitGlyphs.ts', 'CockpitKitStylesheet.ts', 'CockpitMotion.ts', 'CockpitOrgPicker.ts', 'CockpitPalette.ts']);
             kitFiles.forEach(fileName => {
                 const importedModules = Array.from(fs.readFileSync(path.join(KIT_DIRECTORY, fileName), 'utf8').matchAll(/^import .* from '([^']+)';$/gm), match => match[1]);
                 expect({ fileName, importedModules: importedModules.filter(moduleName => !isKitModule(moduleName)) }).toEqual({ fileName, importedModules: [] });
             });
-            ['CockpitConfirmLabels.ts', 'CockpitMotion.ts', 'CockpitButtonKindNames.ts'].forEach(importFreeFileName =>
+            ['CockpitConfirmLabels.ts', 'CockpitMotion.ts', 'CockpitButtonKindNames.ts', 'CockpitGlyphs.ts'].forEach(importFreeFileName =>
                 expect({ importFreeFileName, imports: /^import /m.test(fs.readFileSync(path.join(KIT_DIRECTORY, importFreeFileName), 'utf8')) }).toEqual({ importFreeFileName, imports: false }));
             expect(Object.keys(CockpitPaletteModule).sort()).toEqual(['COCKPIT_PALETTE', 'CockpitPalette']);
 

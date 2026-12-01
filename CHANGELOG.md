@@ -1,12 +1,12 @@
 # Change Log
 
-## [3.219.0] - Recipe Cockpit: "Test faker value" also runs a field's edited expression, so an expression picked with Faker? or typed in ✎ can be tried (#739)
+## [3.221.0] - Recipe Cockpit: "Test faker value" also runs a field's edited expression, so an expression picked with Faker? or typed in ✎ can be tried (#739)
 
 Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Test faker value** button, so you could not see what the new expression generates without running the whole recipe.
 
 ### Treecipe tab
 
-- **A field whose saved edit is an expression** (badge **edited**) keeps the ▶ button, now beside the edited expression. A click shows one example under it, generated from the edit by the card's own backend, faker-js or snowfakery.
+- **A field whose saved edit is an expression** (badge **edited**) keeps its **Test faker value** button (the sample die), now beside the edited expression. A click shows one example under it, generated from the edit by the card's own backend, faker-js or snowfakery.
 - **Clear** puts the recipe's expression back. The button stays, the edit's example goes, and the next click runs the original.
 - An example disappears when the value the row shows changes, and an answer that arrives for the edit shown before is not drawn.
 - **Unchanged:** a field with a literal fixed value (badge **fixed**) or an org record's Id has no button. Read-only, derived and dependent-picklist fields have none either. An edited expression that fails to run ends in one warning naming `<Object>.<Field>`, and the button is pressable again.
@@ -22,6 +22,50 @@ Once **Faker?** or ✎ saved a new expression on a field, its row lost the **Tes
 
 - A play button inside the open ✎ editor, before Save.
 - The Treecipe Adapter's ✎ and record table (#734, part 2). No golden file changed.
+## [3.220.0] - Recipe Cockpit: one pencil for every edit or typed value and one faker sample die, kept as icon tokens in the cockpit kit with a style guide (#738)
+
+The cockpit drew its edit actions four ways: an outlined pencil on the record count, a borderless pencil on a field, a text `✎` to mark a Treecipe Adapter row and a `⌨` to type into its cell. Showing a sample faker value was a `▶` on the Treecipe tab and a `🎲` in the Adapter. Now one action looks the same wherever it is.
+
+### What you see
+
+- **The pencil, the record count's way, on every edit.** A field's edit, a tree card's and a data set's rename, the Generate new records field edit, and the Treecipe Adapter's row mark and cell typing all draw the same pencil in the same outlined compact button as **Create [5 ✎]**. A marked row's pencil is filled, as a field's is while it holds an edit; a locked one is dashed and grey.
+- **The faker sample die.** **Test faker value** and the Adapter's cell and column generate buttons draw one icon: a white play triangle with a dark border on a mint die.
+- **☆ beside a pencil is the same compact size**, on a tree card's header and a data set row, so the pair lines up.
+- The help, the Adapter's notes and the full guide name *the pencil* and *the sample die* instead of the characters.
+
+### For contributors
+
+- `CockpitKit/CockpitGlyphs.ts` (imports nothing): `COCKPIT_GLYPHS` (each icon's action and paths) and `COCKPIT_GLYPH_SIZES`, written into `:root` as `--sdt-glyph-size` and `--sdt-glyph-size-large`. `CockpitKit/panel/CockpitGlyphPanel.ts`: `buildCockpitGlyph`, `createPencilButton`, `createFakerSampleButton`. `CockpitKit/panel/CockpitGlyphs.css` holds every icon rule, pressed, disabled and changed included; the per-button pencil rules in `RecipeCockpitPanel.css` are gone.
+- `CockpitKit/DESIGN.md` has an **Icons** section, the style guide. `RecipeCockpitGlyphs.test.ts` fails on a pencil or sample button drawn any other way, or on a button labelled with a retired character.
+- Removed: `buildPencilGlyph`, `RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH`, `RECIPE_COCKPIT_UPDATER_MARK_GLYPH`, `RECIPE_COCKPIT_UPDATER_TYPE_GLYPH`, `RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH`, `RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH`.
+- The contrast test holds the die's pips and triangle border to 3:1 on its face.
+
+### Not in this change
+
+- What any button posts, its locks and confirmations; no golden file changed.
+- ↺, 🔒, ☆, the chain link and the other glyphs.
+- The guide's screenshots are not retaken: *Changes without editing the YAML* and *What edits the YAML* show field rows whose pencil now has a box.
+## [3.219.0] - Generate Treecipe no longer writes a self-lookup copy; a writer sets one up, edits and removes it in both backends (#733, part 1)
+
+An object with a lookup to its own type (`Account.ParentId`, `Contact.ReportsToId`, `Case.ParentId`) was always generated with a nested `<Object>_child_NickName` copy of itself under `friends:` (#188). Nobody asked for it, it added records nobody chose, and its friends had to be added one click at a time. This part stops generating the copy and adds the writer that will set one up when a person asks. The Recipe Cockpit's **Set up self-reference** button and modal follow in part 2.
+
+### What you get differently
+
+- **faker-js:** Generate Treecipe writes no `<Object>_child_NickName` copy. The self-lookup stays `### TODO -- REFERENCE ID REQUIRED` on the object's block. Each object with a self-lookup now generates its own records only: for the mock metadata, Account, Contact and Example_Everything__c each go from 2 records to 1 at `count: 1` (13 records to 10 in the tree). The copy took its parent's count, and a friend's count is records per parent record, so at `count: 3` it added 9 records. An object whose only relationship is its self-lookup is written flat, like any tree with nothing to nest.
+- **snowfakery:** unchanged, byte for byte. It never wrote a copy.
+- **Recipes written before this change** keep their copy, and it still generates and inserts as before, its per-occurrence fields, counts and fixed values (#467) included.
+
+### For contributors
+
+- `RelationshipService.buildNestedFriendsTreeRecipe` and `buildBlockPlacer` no longer write a self-lookup iteration. `buildBlockPlacer` still reserves `<Object>_child_NickName`, so a #622 record type copy never takes it.
+- `RecipeWriter/RecipeSelfReferenceWriter` (new): `setUpSelfReference`, `editSelfReference`, `removeSelfReference` and `readSelfReference`, for the `nested` (faker-js) and `flat` (snowfakery) layouts. Each is a line patch read back before it is returned, and set up then remove gives the file back byte for byte. The copy carries `count: 1`. The chosen friends are copied one level deep, with distinct nicknames and their lookups wired to the copy by bare nickname, as `wireLookups` writes them. In a flat recipe every copy names the first parent record. A flat copy and its friends are told by the names setup gives them, never by a field's value, and Remove or Edit refuses while an object outside them still points at a block it would take out. `RecipeWriter/DESIGN.md` has the rules.
+- `RecipeCockpitRecipeWriter` exports `API_NAME_PATTERN` and `FRIENDS_INDENT_STEP`, makes `collectOwnBlockLineIndexes`, `findLastLineIndexOfObject` and `buildFriendCopyBaseNickname` public, and adds four refusal reasons.
+- The faker-js golden files under `ExtensionCommandService/tests/golden/faker-js/` are rewritten; the snowfakery ones did not change. The Recipe Cockpit's writer fixtures keep their copies as recipes written before #733. The generation suites now check that today's output is that fixture once **Remove self-reference** has taken each copy out.
+
+### Not in this change
+
+- The Recipe Cockpit's **Set up self-reference** / **Edit self-reference treecipe** button, its modal, and hiding the copy rows and #197's **+ Add friend** (#733, part 2).
+
 ## [3.218.0] - Recipe Cockpit: a "Faker?" button beside a field's ✎ lists faker functions that fit its type and name, with an example of each (#734, part 1)
 
 To give a field a more realistic value you had to know the faker function's name in your recipe's backend and type `${{ ... }}` by hand, and faker-js and snowfakery name the same function differently. **Faker?** lists the ones that fit. This part covers the Treecipe tab; the Treecipe Adapter's **Generate new records** and record table follow in part 2.

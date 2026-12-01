@@ -1,8 +1,8 @@
-import { createButton, createElement, setShown } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { createFakerSampleButton } from '../../../../CockpitKit/panel/CockpitGlyphPanel';
+import { createElement, setShown } from '../../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX,
     RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE,
-    RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH,
     RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX,
     RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE
 } from '../../../RecipeCockpitFieldRowsConstants';
@@ -70,7 +70,7 @@ export function buildFakerValueTestElements(treeObjectState: ITreeObjectState, f
     const tree = treeObjectState.tree;
     const object = treeObjectState.object;
     const field = fieldState.field;
-    const buttonElement = createButton('icon', 'fakerValueTest', RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH);
+    const buttonElement = createFakerSampleButton('fakerValueTest');
     const exampleElement = createElement('div', 'fakerValueExample muted hidden');
 
     buttonElement.setAttribute('aria-label', RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX + object.objectApiName + '.' + field.fieldApiName);

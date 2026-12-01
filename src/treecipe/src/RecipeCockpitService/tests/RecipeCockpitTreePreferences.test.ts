@@ -21,7 +21,7 @@ import {
     RECIPE_COCKPIT_NO_FAVORITES_MESSAGE,
     RECIPE_COCKPIT_NAME_NOT_SAVED_REFUSAL
 } from '../RecipeCockpitNavigationConstants';
-import { RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH } from '../RecipeCockpitPanelConstants';
+import { COCKPIT_GLYPHS } from '../../CockpitKit/CockpitGlyphs';
 import { RECIPE_COCKPIT_UNGROUPED_TREE_TITLE } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
@@ -632,24 +632,25 @@ describe('RecipeCockpitService, tree names and favorites (#235)', () => {
             expect(header.children.map((childElement: any) => childElement.className.split(' ')[0])).toEqual(['treeHeaderActions', 'treeTitle', 'treeFolder', 'treeCount']);
             expect(rename.children).toHaveLength(1);
             expect(glyph.tagName.toLowerCase()).toBe('svg');
-            expect(glyph.attributes.class).toBe('fixedValueGlyph fixedValueGlyph-large');
+            expect(glyph.attributes.class).toBe('cockpitGlyph cockpitGlyph-pencil cockpitGlyph-large');
             expect(glyph.attributes['aria-hidden']).toBe('true');
-            expect(glyph.children[0].attributes.d).toBe(RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH);
+            expect(glyph.children[0].attributes.d).toBe(COCKPIT_GLYPHS.pencil.paths[0].d);
             expect(rename.textContent).not.toContain('✎');
             expect(rename.attributes['aria-label']).toBe('Rename Leads');
             expect(rename.attributes.title).toBe('Rename this tree');
 
         });
 
-        it('builds the pencil in ONE place, and no button is labelled with a ✎ character', () => {
+        it('builds the pencil in ONE place, the kit\'s (#738), and no button is labelled with a ✎ character', () => {
 
             const shellHtml = RecipeCockpitShell.buildWebviewShellHtml('testNonce');
 
-            // buildPencilGlyph IS A BUNDLED PANEL MODULE (#638): DOUBLE QUOTES, AND THE CONSTANT UNDER ITS IMPORTED NAME
-            expect(shellHtml.match(/setAttribute\(['"]d['"], (?:RECIPE_COCKPIT_)?FIXED_VALUE_GLYPH_PATH\)/g)).toHaveLength(1);
-            expect(shellHtml.match(/buildPencilGlyph\(['"]large['"]\)/g)).toHaveLength(1);
+            // buildCockpitGlyph IS A BUNDLED KIT MODULE: EVERY ICON'S PATHS ARE SET IN ITS ONE LOOP
+            expect(shellHtml.match(/setAttribute\(['"]d['"], glyphPath\.d\)/g)).toHaveLength(1);
+            expect(shellHtml.match(/createPencilButton\(['"]treeRename['"], ['"]large['"]\)/g)).toHaveLength(1);
             expect(shellHtml).not.toMatch(/createButton\([^)]*'✎'/);
-            expect(shellHtml).toMatch(/\.fixedValueGlyph-large \{ width: 1\.4em; height: 1\.4em; \}/);
+            expect(shellHtml).toMatch(/\.cockpitGlyph-large \{ width: var\(--sdt-glyph-size-large\); height: var\(--sdt-glyph-size-large\); \}/);
+            expect(shellHtml).toContain('--sdt-glyph-size-large: 1.4em;');
 
         });
 

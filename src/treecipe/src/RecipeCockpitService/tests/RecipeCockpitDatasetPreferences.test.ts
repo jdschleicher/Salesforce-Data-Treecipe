@@ -15,7 +15,7 @@ jest.mock('vscode', () => ({
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH } from '../RecipeCockpitDatasetsTabConstants';
 import { RECIPE_COCKPIT_PANEL_PLACE_VERSION } from '../RecipeCockpitShellConstants';
-import { RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH } from '../RecipeCockpitPanelConstants';
+import { COCKPIT_GLYPHS } from '../../CockpitKit/CockpitGlyphs';
 import { RECIPE_COCKPIT_NAME_NOT_SAVED_REFUSAL } from '../RecipeCockpitNavigationConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
@@ -497,8 +497,8 @@ describe('RecipeCockpitService, data set names and favorites', () => {
             // #558: ☆, ✎ AND THE NAME LEAD THE ROW'S FIRST LINE; THE INSERT JOURNEY'S ▸ (#471) LEADS ITS SECOND
             expect(classNames.slice(0, 3)).toEqual(['treeDatasetFavorite', 'treeDatasetRename', 'treeDatasetName']);
             expect(rename.children).toHaveLength(1);
-            expect(glyph.attributes.class).toBe('fixedValueGlyph');
-            expect(glyph.children[0].attributes.d).toBe(RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH);
+            expect(glyph.attributes.class).toBe('cockpitGlyph cockpitGlyph-pencil');
+            expect(glyph.children[0].attributes.d).toBe(COCKPIT_GLYPHS.pencil.paths[0].d);
             expect(rename.textContent).not.toContain('✎');
             expect(rename.attributes['aria-label']).toBe('Rename Before the fix');
             // THE ROW ALIGNS BY BASELINE AND AN SVG HAS NONE, SO THE PENCIL BUTTON IS CENTRED OR IT SITS ABOVE THE ☆

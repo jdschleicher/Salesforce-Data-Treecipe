@@ -1,0 +1,50 @@
+/*
+    The icons every Treecipe cockpit draws for an ACTION (#738), so one action looks the same
+    wherever it is: the pencil edits or types a value, the faker sample die shows a value a faker
+    expression makes. Each is one or more paths in a 24-unit box, drawn by the kit's
+    buildCockpitGlyph and coloured only by panel/CockpitGlyphs.css from the palette. Imports
+    nothing, so a cockpit's panel bundle reads it. The rules for using them are DESIGN.md's Icons.
+*/
+export type CockpitGlyphKind = 'pencil' | 'fakerSample';
+export type CockpitGlyphSize = 'default' | 'large';
+
+export interface ICockpitGlyphPath {
+    // THE CLASS CockpitGlyphs.css COLOURS THE PATH BY
+    className: string;
+    d: string;
+}
+
+export interface ICockpitGlyph {
+    // WHAT A BUTTON WITH THIS ICON DOES, AND SO THE ONLY BUTTONS THAT MAY DRAW IT
+    action: string;
+    paths: readonly ICockpitGlyphPath[];
+}
+
+export const COCKPIT_GLYPH_VIEW_BOX = '0 0 24 24';
+
+// A CIRCLE OF RADIUS r AT (x, y) AS A PATH, SO A GLYPH IS PATHS ONLY
+const dot = (x: number, y: number, r: number): string =>
+    `M${x - r} ${y} A${r} ${r} 0 1 0 ${x + r} ${y} A${r} ${r} 0 1 0 ${x - r} ${y} Z`;
+
+export const COCKPIT_GLYPHS: Readonly<Record<CockpitGlyphKind, ICockpitGlyph>> = Object.freeze({
+    pencil: Object.freeze({
+        action: 'Edit or type a value: a count, a name, a field\'s faker expression or fixed value, a loaded record\'s cell, a row to update',
+        paths: Object.freeze([
+            { className: 'cockpitGlyphStroke', d: 'M4 20 L5 15 L15.5 4.5 L19.5 8.5 L9 19 Z M13.5 6.5 L17.5 10.5' }
+        ])
+    }),
+    fakerSample: Object.freeze({
+        action: 'Show a value a faker expression makes: one example, or new values for loaded records',
+        paths: Object.freeze([
+            { className: 'cockpitGlyphDie', d: 'M5.5 2.5 H18.5 A3 3 0 0 1 21.5 5.5 V18.5 A3 3 0 0 1 18.5 21.5 H5.5 A3 3 0 0 1 2.5 18.5 V5.5 A3 3 0 0 1 5.5 2.5 Z' },
+            { className: 'cockpitGlyphPip', d: [dot(6.5, 6.5, 1.4), dot(17.5, 6.5, 1.4), dot(6.5, 17.5, 1.4), dot(17.5, 17.5, 1.4)].join(' ') },
+            { className: 'cockpitGlyphPlay', d: 'M9.5 7.5 L17 12 L9.5 16.5 Z' }
+        ])
+    })
+});
+
+// THE PENCIL'S SIZE ON A ROW'S BUTTON, AND ON A TREE CARD'S RENAME WHERE IT SITS BESIDE THE CARD'S TITLE
+export const COCKPIT_GLYPH_SIZES: Readonly<Record<CockpitGlyphSize, string>> = Object.freeze({
+    default: '1.1em',
+    large: '1.4em'
+});
