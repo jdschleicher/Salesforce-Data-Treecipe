@@ -92,6 +92,7 @@ describe('RecipeCockpitPageLayouts (#746)', () => {
             ['a behavior with spaces around it', layoutXmlRequiring('Name').replace('<behavior>Required</behavior>', '<behavior> Required </behavior>'), ['Name']],
             ['a layout with no sections', '<Layout xmlns="http://soap.sforce.com/2006/04/metadata"><label>x</label></Layout>', []],
             ['a section that is text', '<Layout><layoutSections>text</layoutSections></Layout>', []],
+            ['a field or behavior holding markup', '<Layout><layoutSections><layoutColumns><layoutItems><behavior>Required</behavior><field><![CDATA[Name]]></field></layoutItems><layoutItems><behavior><b>Required</b></behavior><field>Rating</field></layoutItems></layoutColumns></layoutSections></Layout>', []],
             ['an item with no behavior, and one with no field', '<Layout><layoutSections><layoutColumns><layoutItems><field>Name</field></layoutItems><layoutItems><behavior>Required</behavior></layoutItems></layoutColumns></layoutSections></Layout>', []]
         ])('%s', (unusedCase, layoutXml, expectedFieldApiNames) => {
 
