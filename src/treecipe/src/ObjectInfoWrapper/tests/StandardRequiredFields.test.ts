@@ -85,13 +85,13 @@ describe('StandardRequiredFields (#745)', () => {
 
     describe('readRequiredBy', () => {
 
-        test.each(['field', 'standard'])('reads "%s" back', requiredBy => {
+        test.each(['field', 'standard', 'layout'])('reads "%s" back', requiredBy => {
 
             expect(StandardRequiredFields.readRequiredBy(requiredBy)).toBe(requiredBy);
 
         });
 
-        test.each([['layout'], ['FIELD'], [''], [1], [true], [null], [undefined], [{}], [['field']]])('reads %p as nothing', candidate => {
+        test.each([['page layout'], ['FIELD'], [''], [1], [true], [null], [undefined], [{}], [['field']]])('reads %p as nothing', candidate => {
 
             expect(StandardRequiredFields.readRequiredBy(candidate)).toBeUndefined();
 
