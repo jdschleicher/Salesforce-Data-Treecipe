@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.225.0] - Recipe Cockpit: the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top, smaller, while a tab scrolls (#753)
+## [3.226.0] - Recipe Cockpit: the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top, smaller, while a tab scrolls (#753)
 
 Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the top away: only the Target Org Manager stayed in view, at full height.
 
@@ -20,6 +20,25 @@ Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the
 - `.treeCard` is `overflow: clip` (was `hidden`) and `.treecipesControls` is `display: contents`, both so their bars can stick; `html.pinnedMeasuring` turns scroll anchoring off while a bar is measured. `RecipeCockpitService/DESIGN.md` has the reasons.
 - `RecipeCockpitPanelHarness.ts` hears every window listener of a type, not only the last one added, and `hasWindowListener` is `countWindowListeners`: the pinned bars always listen for `resize`, since a shorter panel changes which bars fit.
 - No host change: no message, action or allow-list is new. Generate Treecipe output is unchanged; the golden files do not change.
+
+## [3.225.0] - Recipe Cockpit: fields a page layout makes required, with the layouts named (#746)
+
+Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a field a layout marks **Required** shows the outlined **R** too, and its title names the layouts.
+
+### Treecipe tab
+
+- **Required by a page layout:** a field whose item on any layout of its object says `<behavior>Required</behavior>` carries the outlined **R**, titled, for example, "Rating is required by layout: Account Layout, Partner Account Layout". Which layout a profile or record type uses is not worked out: one layout is enough.
+- A field already required by its own definition (solid **R**) or by Salesforce (outlined **R**) keeps its marker, and its title adds "also required by layout: …".
+- **Required** now counts and shows these fields as well.
+- Layouts are read from the `layouts` folders of the package directories `sfdx-project.json` names, only for the objects your cards show, each time the cockpit loads a run, so a layout you edit shows without running Generate Treecipe again. A project without layouts shows exactly what it did. A layout file that is too large, linked from elsewhere, outside the workspace or not a whole layout is skipped.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- `RecipeCockpitService/RecipeCockpitPageLayouts.ts` (new, no vscode): `readLayoutRequiredFields`, `findLayoutsDirectoryPaths`, `listLayoutFiles`, `readRequiredFieldApiNames` (one linear `indexOf` pass over whole `layoutItems` blocks, comments dropped: about 1 ms per 47 KB layout where xml2js took 25 ms, and under 15 ms on crafted 1 MB files), `readLayoutFile` (opened once, no link, sized from the open handle), `readLayoutName`. Caps: 1 MB per file, 200 layouts per object, 32 MB per model build, 5,000 folders searched, folder depth 6.
+- `REQUIRED_BY_SOURCES` gains `layout` (precedence field, standard, layout); `IRecipeCockpitFieldViewModel.requiredByLayoutNames`; `RecipeCockpitModelBuild.attachLayoutRequirements`.
+- `jest.config.js`: the ignore pattern `out/*` is now `<rootDir>/out/`. As a regex it skipped every test whose path holds "out", so a test file named `...Layouts.test.ts` never ran; no existing test was affected.
+- Generate Treecipe output is unchanged; the golden files do not change.
 
 ## [3.224.0] - Recipe Cockpit: R, VR and F markers on Treecipe field rows, the sample die beside ↗ yml, and Required / VR / Formula filters that combine (#747)
 

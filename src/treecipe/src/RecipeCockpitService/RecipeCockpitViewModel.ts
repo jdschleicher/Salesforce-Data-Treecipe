@@ -172,6 +172,8 @@ export interface IRecipeCockpitFieldViewModel {
     formula?: string;
     // SET ONLY ON A REQUIRED FIELD (#745): BY ITS OWN XML ("field") OR BY SALESFORCE ("standard"); field WINS WHEN BOTH APPLY
     requiredBy?: RequiredBy;
+    // SET ONLY ON A FIELD A PAGE LAYOUT MAKES REQUIRED (#746): THE LAYOUTS' NAMES, SORTED, WHICHEVER SOURCE requiredBy NAMES
+    requiredByLayoutNames?: string[];
 }
 
 /*

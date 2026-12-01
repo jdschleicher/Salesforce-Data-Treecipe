@@ -123,6 +123,23 @@ describe('RecipeCockpitService, a field row\'s R, VR and F markers (#747)', () =
 
     });
 
+    // #746: A PAGE LAYOUT'S NAMES, AS THE HOST POSTS THEM
+    test('a field only a layout requires carries the outlined R naming the layouts; one required another way adds them to its title', () => {
+
+        const recipeViewModel = markerWorkspace.loadModel();
+        const gizmoFields = recipeViewModel.objects[0].fields;
+        Object.assign(gizmoFields.find(fieldViewModel => fieldViewModel.fieldApiName === 'Notes__c'), { requiredBy: 'layout', requiredByLayoutNames: ['Gizmo Layout', 'Partner Gizmo Layout'] });
+        Object.assign(gizmoFields.find(fieldViewModel => fieldViewModel.fieldApiName === 'Serial__c'), { requiredByLayoutNames: ['Gizmo Layout'] });
+        Object.assign(gizmoFields.find(fieldViewModel => fieldViewModel.fieldApiName === 'Code__c'), { requiredBy: 'layout', requiredByLayoutNames: [] });
+        const panel = renderMarkerModel(recipeViewModel);
+
+        expect(markersOf(panel, 'Notes__c')).toEqual([{ kind: 'cockpitFieldMarker-requiredOtherwise', name: 'Notes__c is required by layout: Gizmo Layout, Partner Gizmo Layout', role: 'img', title: 'Notes__c is required by layout: Gizmo Layout, Partner Gizmo Layout' }]);
+        expect(markersOf(panel, 'Serial__c')[0].name).toBe('Serial__c is required by its field definition; also required by layout: Gizmo Layout');
+        expect(markersOf(panel, 'Code__c')).toEqual([]);
+        expect(panel.findAll(panel.objectElements()[0], 'treeMarkerFilterLabel')[0].textContent).toBe('Required (3)');
+
+    });
+
     test('a marker is never a button: its letters and circle are aria-hidden inside it, drawn with createElementNS', () => {
 
         const panel = renderMarkerModel(markerWorkspace.loadModel());

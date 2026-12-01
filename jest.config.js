@@ -8,7 +8,8 @@ module.exports = {
     testPathIgnorePatterns: [
         "force-app/main/default/*",
         "force-app/test/*",
-        "out/*",
+        // THE BUNDLE'S OUTPUT FOLDER ONLY: A BARE "out/*" IS A REGEX THAT ALSO SKIPPED ANY TEST WHOSE PATH HOLDS "out", SUCH AS "...Layouts.test.ts" (#746)
+        "<rootDir>/out/",
         ".*MockObjectsService\\.test\\.ts$"
     ],
     /*

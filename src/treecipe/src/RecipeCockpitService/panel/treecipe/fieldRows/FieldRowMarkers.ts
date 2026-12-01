@@ -1,7 +1,9 @@
 import type { CockpitFieldMarkerKind } from '../../../../CockpitKit/CockpitGlyphs';
 import { ReadOnlyFields } from '../../../../ObjectInfoWrapper/ReadOnlyFields';
 import {
+    RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX,
     RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX,
+    RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX,
     RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX,
     RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX,
     RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX
@@ -27,6 +29,15 @@ interface IFieldMarkerRule {
     resolve(field: IFieldRowField): IFieldMarker | undefined;
 }
 
+// THE LAYOUT NAMES THE HOST POSTED (#746), EACH A STRING; WRITTEN ONLY AS TEXT
+function readLayoutNames(field: IFieldRowField): string[] {
+    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter(layoutName => typeof layoutName === 'string' && layoutName.length > 0) : [];
+}
+
+function describeAlsoRequiredByLayouts(layoutNames: string[]): string {
+    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(', ') : '';
+}
+
 // AN APPLIED RULE AND ONE NOT APPLIED BOTH NAME THE FIELD; A NAME IS LISTED ONCE, IN THE ORDER THE HOST POSTED
 function readValidationRuleNames(field: IFieldRowField): string[] {
 
@@ -45,12 +56,19 @@ function readValidationRuleNames(field: IFieldRowField): string[] {
 // KEYED BY EVERY KIND RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS NAMES, SO A KIND WITHOUT ITS RULE DOES NOT COMPILE
 const FIELD_MARKER_RULE_BY_KIND: Readonly<Record<FieldMarkerFilterKind, Omit<IFieldMarkerRule, 'filterKind'>>> = {
     required: {
-        reason: 'the host posts requiredBy only on a required field (#745); "field" is the field XML, any other source is drawn outlined',
-        resolve: field => field.requiredBy === 'field'
-            ? { markerKind: 'requiredByField', title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX }
-            : field.requiredBy === 'standard'
-                ? { markerKind: 'requiredOtherwise', title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX }
-                : undefined
+        reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
+        resolve: field => {
+            const layoutNames = readLayoutNames(field);
+            if ( field.requiredBy === 'field' ) {
+                return { markerKind: 'requiredByField', title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+            }
+            if ( field.requiredBy === 'standard' ) {
+                return { markerKind: 'requiredOtherwise', title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+            }
+            return field.requiredBy === 'layout' && layoutNames.length > 0
+                ? { markerKind: 'requiredOtherwise', title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(', ') }
+                : undefined;
+        }
     },
     validationRule: {
         reason: 'an active rule names the field, whether or not the recipe applies it (#324, #325)',
