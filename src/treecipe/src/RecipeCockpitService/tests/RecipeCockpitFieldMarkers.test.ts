@@ -272,6 +272,21 @@ describe('RecipeCockpitService, an object\'s Required, VR and Formula filters (#
 
     });
 
+    test('the tab\'s match count counts the filtered rows, and All fields still posts for the object\'s every field', () => {
+
+        const panel = renderMarkerModel(loadFilterModel());
+        const [matchCountElement] = panel.findAll(panel.treeCards()[0], 'tabMatchCount');
+
+        tick(panel, 'formula');
+        expect(matchCountElement.textContent).toBe('1 of 6 fields');
+
+        const postedBefore = panel.postedHostMessages.length;
+        panel.findAll(gizmoOf(panel), 'treeFieldSelectAll')[0].dispatch('click');
+        expect(panel.postedHostMessages.slice(postedBefore).filter((message: any) => message.command !== 'savePlace'))
+            .toEqual([{ command: 'setAllFieldsIncluded', treeKey: expect.any(String), objectApiName: 'Gizmo__c', included: true }]);
+
+    });
+
     test('a box with no matching field on the object is disabled, saying why', () => {
 
         const recipeViewModel = loadFilterModel();
