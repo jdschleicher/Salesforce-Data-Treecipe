@@ -1236,7 +1236,9 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .fakerPickerEntry { padding: 0.2rem 0 0.25rem 0; border-bottom: 1px solid var(--sdt-border); }
     .fakerPickerExpression { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
     .fakerPickerExample { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .treeFieldFakerPicker { white-space: nowrap; }
+    .treeFieldFakerPicker, .updaterFieldFakerPicker, .updaterCellFakerPicker { white-space: nowrap; }
+    /* IN A RECORD TABLE'S CELL (#734) THE LIST IS WIDER THAN ITS COLUMN, SO THE SEARCH AND ITS ENTRIES STAY READABLE */
+    td > .fakerPicker { min-width: 18rem; white-space: normal; }
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
             transition: none !important;

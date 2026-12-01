@@ -12,6 +12,7 @@ import {
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
+import { RecipeFakerCatalog } from '../RecipeFakerCatalog/RecipeFakerCatalog';
 // TYPES ONLY: THE HOST AND THE RECORDS FILE LOAD THIS ONE, NEVER THE OTHER WAY
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -37,7 +38,8 @@ import type {
     Everything is held on the HOST, in RecipeCockpitAdapterState.heldUpdaterEdits, beside the
     records it belongs to and let go with them. The panel posts a position (object name, page,
     row, column) and is answered with the page as it now reads. The one value it posts is the
-    text the reader typed into a cell (typeCell), held to the Treecipe tab's fixed value rules.
+    text the reader typed into a cell (typeCell), held to the Treecipe tab's fixed value rules; a
+    "Faker?" pick (catalogCell, #734) posts a RecipeFakerCatalog entry's id, never its text.
 */
 
 // HOW MANY ROWS OF A RECORD TABLE ONE PAGE HOLDS (#720); EVERY PAGE IS CUT FROM THE RECORDS THE HOST KEEPS
@@ -57,27 +59,35 @@ export const RECIPE_COCKPIT_UPDATER_UNLISTED_COLUMN_LOCK_REASON = 'it is not a f
     Each edit the panel can ask for, and what it needs of the position posted with it. The router
     holds a message to its row: an edit that needs a row or a column is refused without one, and
     one that needs a value made is refused for a column with no expression to make it from. Only
-    typeCell takes a value, and every other edit is refused with one.
+    typeCell takes a value, and only catalogCell a catalog entry's id; every other edit is refused
+    with either.
 */
 export const RECIPE_COCKPIT_UPDATER_EDIT_RULES = Object.freeze({
-    markRow: { needsRow: true, needsColumn: false, needsGeneration: false, needsValue: false },
-    unmarkRow: { needsRow: true, needsColumn: false, needsGeneration: false, needsValue: false },
-    generateCell: { needsRow: true, needsColumn: true, needsGeneration: true, needsValue: false },
-    generateColumn: { needsRow: false, needsColumn: true, needsGeneration: true, needsValue: false },
-    typeCell: { needsRow: true, needsColumn: true, needsGeneration: false, needsValue: true },
-    resetCell: { needsRow: true, needsColumn: true, needsGeneration: false, needsValue: false },
-    resetColumn: { needsRow: false, needsColumn: true, needsGeneration: false, needsValue: false },
-    resetObject: { needsRow: false, needsColumn: false, needsGeneration: false, needsValue: false }
+    markRow: { needsRow: true, needsColumn: false, needsGeneration: false, needsValue: false, needsCatalogEntry: false },
+    unmarkRow: { needsRow: true, needsColumn: false, needsGeneration: false, needsValue: false, needsCatalogEntry: false },
+    generateCell: { needsRow: true, needsColumn: true, needsGeneration: true, needsValue: false, needsCatalogEntry: false },
+    generateColumn: { needsRow: false, needsColumn: true, needsGeneration: true, needsValue: false, needsCatalogEntry: false },
+    typeCell: { needsRow: true, needsColumn: true, needsGeneration: false, needsValue: true, needsCatalogEntry: false },
+    // A "Faker?" PICK (#734): ONE VALUE MADE FROM THE CATALOG ENTRY'S EXPRESSION, FOR A COLUMN WHOSE <type> IT FILLS
+    catalogCell: { needsRow: true, needsColumn: true, needsGeneration: false, needsValue: false, needsCatalogEntry: true },
+    resetCell: { needsRow: true, needsColumn: true, needsGeneration: false, needsValue: false, needsCatalogEntry: false },
+    resetColumn: { needsRow: false, needsColumn: true, needsGeneration: false, needsValue: false, needsCatalogEntry: false },
+    resetObject: { needsRow: false, needsColumn: false, needsGeneration: false, needsValue: false, needsCatalogEntry: false }
 });
 
 export const RECIPE_COCKPIT_UPDATER_TYPED_EXPRESSION_REFUSAL = 'a cell takes a value, not a faker expression. Use 🎲 for a generated one.';
 // A WHOLE-STRING NICKNAME IS A REFERENCE TO faker-js AND THE INSERT'S Id SWAP, NEVER TEXT, AND THE ADAPTED RECIPE (#448) WOULD HOLD IT
 export const RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL = 'is a nickname in this recipe, which a recipe reads as a reference to a record, not as text.';
 
+export const RECIPE_COCKPIT_UPDATER_NO_BACKEND_REASON = 'this card has no single recipe file whose faker backend can be told.';
+
 export type RecipeCockpitUpdaterEditKind = keyof typeof RECIPE_COCKPIT_UPDATER_EDIT_RULES;
 
 // WHERE A COLUMN'S 🎲 VALUE COMES FROM: THE RECIPE'S OWN EXPRESSION, THE TREECIPE TAB'S EDIT OR FIXED VALUE, OR, FOR A FIELD ONLY THE ORG HOLDS, THE EXPRESSION THE BACKEND WRITES FOR ITS TYPE
 export type RecipeCockpitUpdaterValueSource = 'recipe' | 'recipeEdit' | 'recipeFixed' | 'orgExpression';
+
+// WHAT ONE BACKEND RUN MAKES VALUES FROM: A COLUMN'S PLANNED GENERATION, OR A "Faker?" PICK'S EXPRESSION (#734), WHICH IS NEVER A COLUMN'S PLAN
+type UpdaterValueGeneration = { source: RecipeCockpitUpdaterValueSource | 'catalog'; valueText: string; fixedValue?: unknown };
 
 /*
     One column of an object's record table as the host plans it at the load: why it cannot be
@@ -100,17 +110,18 @@ export interface IRecipeCockpitUpdaterColumnPlan {
     };
 }
 
-// WHAT THE PANEL IS TOLD OF A COLUMN: THE REASON IT IS LOCKED, AND WHETHER IT HAS A 🎲
+// WHAT THE PANEL IS TOLD OF A COLUMN: THE REASON IT IS LOCKED, WHETHER IT HAS A 🎲, AND THE <type> "Faker?" (#734) LISTS ENTRIES FOR
 export interface IRecipeCockpitUpdaterColumnEditView {
     lockReason?: string;
     canGenerate: boolean;
+    fieldType?: string;
 }
 
 // ONE OBJECT'S MARKS AND CHANGES, BY RECORD Id, AND THE VALUES A RUN MADE THAT NO CELL HAS TAKEN YET
 export interface IRecipeCockpitUpdaterObjectEdits {
     markedRecordIds: Set<string>;
     changedValuesByRecordId: Map<string, Map<string, unknown>>;
-    // THE TEXT TYPED INTO A CELL THAT STILL HOLDS IT, AS THE ADAPTED RECIPE WOULD WRITE IT: fieldApiName → SCALAR, PER RECORD
+    // THE TEXT TYPED INTO A CELL THAT STILL HOLDS IT, OR THE "Faker?" EXPRESSION ITS VALUE WAS MADE FROM, AS THE ADAPTED RECIPE WOULD WRITE IT: fieldApiName → SCALAR, PER RECORD
     typedScalarsByRecordId: Map<string, Map<string, string>>;
     valuePoolsByFieldApiName: Map<string, unknown[]>;
 }
@@ -252,7 +263,9 @@ export class RecipeCockpitAdapterEdits {
     static toColumnEditViews(columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[]): IRecipeCockpitUpdaterColumnEditView[] {
         return columnPlans.map(columnPlan => ({
             ...( columnPlan.lockReason !== undefined ? { lockReason: columnPlan.lockReason } : {} ),
-            canGenerate: columnPlan.lockReason === undefined && columnPlan.generation !== undefined
+            canGenerate: columnPlan.lockReason === undefined && columnPlan.generation !== undefined,
+            // A LOCKED COLUMN IS PLANNED WITH NO typing, SO IT NEVER SAYS ITS TYPE
+            ...( columnPlan.typing ? { fieldType: columnPlan.typing.fieldViewModel.fieldType } : {} )
         }));
     }
 
@@ -429,7 +442,7 @@ export class RecipeCockpitAdapterEdits {
                                     editAction: Extract<RecipeCockpitAdapterPanelAction, { kind: 'editUpdaterRecords' }>,
                                     generateValues: RecipeCockpitUpdaterValueGenerator) {
 
-        const { treeKey, renderSequence, objectApiName, pageIndex, editKind, rowIndex, columnIndex, value: typedValue } = editAction;
+        const { treeKey, renderSequence, objectApiName, pageIndex, editKind, rowIndex, columnIndex, value: typedValue, catalogEntryId } = editAction;
         const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
         const records = heldRecords?.recordsByObjectApiName.get(objectApiName);
         const columnPlans = heldRecords?.columnPlansByObjectApiName.get(objectApiName);
@@ -483,6 +496,39 @@ export class RecipeCockpitAdapterEdits {
 
             }
 
+            /*
+                A "Faker?" pick (#734): one value from the catalog entry's expression in the card's
+                backend, from a pool of its own as 🎲's is. The cell then holds a generated value, and
+                the adapted recipe (#448) writes the entry's expression for it as it writes a typed value.
+            */
+            case 'catalogCell': {
+
+                const typing = columnPlan?.typing;
+                const catalogEntry = RecipeFakerCatalog.findEntry(catalogEntryId);
+                const fakerService = hub.readTreeFakerService(panelState, treeKey);
+                if ( !columnPlan || !typing || !catalogEntry || rowRecordId === undefined || !objectEdits.markedRecordIds.has(rowRecordId)
+                        || !RecipeFakerCatalog.canFillField(catalogEntry, { fieldType: typing.fieldViewModel.fieldType, fieldApiName: columnPlan.fieldApiName }) ) {
+                    break;
+                }
+
+                if ( !fakerService ) {
+                    VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${objectApiName}.${columnPlan.fieldApiName} was not changed: ${RECIPE_COCKPIT_UPDATER_NO_BACKEND_REASON}`));
+                    break;
+                }
+
+                const catalogValueText = RecipeCockpitRecipeWriter.toFixedValueScalar({ value: catalogEntry.expressions[fakerService], kind: 'expression' });
+                const generatedValues = await this.takeGeneratedValues(hub, panelState, treeKey, objectApiName, columnPlan.fieldApiName, { source: 'catalog', valueText: catalogValueText },
+                    objectEdits, 1, generateValues, `${columnPlan.fieldApiName} ${catalogEntry.entryId}`);
+
+                if ( !generatedValues || RecipeCockpitAdapterState.heldUpdaterRecords !== heldRecords || hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
+                    return;
+                }
+
+                this.setCellValue(objectEdits, rowRecord as Record<string, unknown>, rowRecordId, columnPlan.fieldApiName, { value: generatedValues[0], typedScalar: catalogValueText });
+                break;
+
+            }
+
             case 'resetCell':
                 if ( rowRecordId !== undefined && columnPlan ) { this.setCellValue(objectEdits, rowRecord as Record<string, unknown>, rowRecordId, columnPlan.fieldApiName, undefined); }
                 break;
@@ -512,7 +558,7 @@ export class RecipeCockpitAdapterEdits {
                     break;
                 }
 
-                const generatedValues = await this.takeGeneratedValues(hub, panelState, treeKey, objectApiName, columnPlan, objectEdits, targetRecordIds.length, generateValues);
+                const generatedValues = await this.takeGeneratedValues(hub, panelState, treeKey, objectApiName, columnPlan.fieldApiName, columnPlan.generation, objectEdits, targetRecordIds.length, generateValues);
 
                 // THE RUN YIELDED: A LOAD LET GO OR REPLACED MEANWHILE TAKES NO VALUE MADE FOR THE ONE BEFORE IT
                 if ( !generatedValues || RecipeCockpitAdapterState.heldUpdaterRecords !== heldRecords || hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
@@ -572,26 +618,28 @@ export class RecipeCockpitAdapterEdits {
         value could be made.
     */
     private static async takeGeneratedValues(hub: IRecipeCockpitHubForAdapterTab, panelState: IRecipeCockpitPanelState, treeKey: string, objectApiName: string,
-                                             columnPlan: IRecipeCockpitUpdaterColumnPlan,
+                                             fieldApiName: string,
+                                             generation: UpdaterValueGeneration,
                                              objectEdits: IRecipeCockpitUpdaterObjectEdits,
                                              valueCount: number,
-                                             generateValues: RecipeCockpitUpdaterValueGenerator): Promise<unknown[] | undefined> {
+                                             generateValues: RecipeCockpitUpdaterValueGenerator,
+                                             // A "Faker?" ENTRY'S VALUES ARE NOT THE COLUMN'S: "<field> <entryId>", WHICH NO API NAME CAN BE
+                                             valuePoolKey: string = fieldApiName): Promise<unknown[] | undefined> {
 
-        const generation = columnPlan.generation as NonNullable<IRecipeCockpitUpdaterColumnPlan['generation']>;
-        const fieldLabel = `${objectApiName}.${columnPlan.fieldApiName}`;
+        const fieldLabel = `${objectApiName}.${fieldApiName}`;
 
         if ( generation.source === 'recipeFixed' ) {
             return Array.from({ length: valueCount }, () => generation.fixedValue);
         }
 
-        const valuePool = objectEdits.valuePoolsByFieldApiName.get(columnPlan.fieldApiName) ?? [];
-        objectEdits.valuePoolsByFieldApiName.set(columnPlan.fieldApiName, valuePool);
+        const valuePool = objectEdits.valuePoolsByFieldApiName.get(valuePoolKey) ?? [];
+        objectEdits.valuePoolsByFieldApiName.set(valuePoolKey, valuePool);
 
         if ( valuePool.length < valueCount ) {
 
             const fakerService = hub.readTreeFakerService(panelState, treeKey);
             if ( !fakerService ) {
-                VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No value was generated for ${fieldLabel}: this card has no single recipe file whose faker backend can be told.`));
+                VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No value was generated for ${fieldLabel}: ${RECIPE_COCKPIT_UPDATER_NO_BACKEND_REASON}`));
                 return undefined;
             }
 
@@ -602,7 +650,7 @@ export class RecipeCockpitAdapterEdits {
 
             let generationResult: Awaited<ReturnType<RecipeCockpitUpdaterValueGenerator>>;
             try {
-                const runBackend = (isCancelled: () => boolean) => generateValues(fakerService, objectApiName, runValueCount, [{ fieldApiName: columnPlan.fieldApiName, valueText: generation.valueText }], isCancelled);
+                const runBackend = (isCancelled: () => boolean) => generateValues(fakerService, objectApiName, runValueCount, [{ fieldApiName: fieldApiName, valueText: generation.valueText }], isCancelled);
                 // A COLUMN OF MANY ROWS SHOWS ITS PROGRESS AND CAN BE CANCELLED; A CELL'S RUN IS OVER BEFORE A NOTIFICATION WOULD DRAW
                 generationResult = valueCount > RECIPE_COCKPIT_UPDATER_VALUE_POOL_SIZE
                     ? await vscode.window.withProgress({
@@ -629,7 +677,7 @@ export class RecipeCockpitAdapterEdits {
             }
 
             // A BACKEND THAT WROTE NO VALUE FOR THE FIELD (A null EXPRESSION) GIVES null, NEVER ANOTHER RECORD'S VALUE
-            generationResult.records.forEach(generatedRecord => valuePool.push(generatedRecord[columnPlan.fieldApiName] ?? null));
+            generationResult.records.forEach(generatedRecord => valuePool.push(generatedRecord[fieldApiName] ?? null));
 
         }
 

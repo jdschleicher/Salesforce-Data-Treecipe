@@ -1,5 +1,24 @@
 # Change Log
 
+## [3.220.0] - Recipe Cockpit: "Faker?" in the Treecipe Adapter's Generate new records and record table (#734, part 2)
+
+Part 1 put **Faker?** beside a field's ✎ on the Treecipe tab. The Treecipe Adapter's two editors now have it too: the same list of faker functions that fit the field's type and name, each in the recipe's own backend with an example.
+
+### Treecipe Adapter
+
+- **Generate new records:** **Faker?** sits right after a field's ✎. A pick opens ✎ with the expression in its box, and **Save** keeps it for this run. **Generate records** then generates from it as from any expression you type. A locked field (a lookup, a read-only field) has none.
+- **Edit existing records:** **Faker?** sits right after ⌨ in a marked row's cell, when the column's type has faker functions. A pick opens the cell's box with the expression. **Save** makes the cell's new value from it with the recipe's own backend, as 🎲 does. If you change the expression by hand before saving, the cell refuses it as before: a cell takes a value, not an expression.
+- **Adapted recipe:** when every record an update writes took a field from the same function, the adapted recipe writes that function's expression for the field.
+- A child object only the org holds now carries its fields' bare type, so the pencil's hint names the right form for a number, date or checkbox field.
+
+### For contributors
+
+- `RecipeCockpitFieldExample` (new) holds `generateFieldExample` and `exampleCatalogEntry`, which chains every example run. The Treecipe and Adapter hosts both call it; `RecipeCockpitTreecipeHost` no longer holds its own copy.
+- New edit kind `catalogCell` in `RECIPE_COCKPIT_UPDATER_EDIT_RULES` (`needsCatalogEntry`). It posts `catalogEntryId` and no value. The router checks it with `RecipeFakerCatalog.canFillField` against the column plan, and the host makes one value through `takeGeneratedValues`, from a pool for that entry. `takeGeneratedValues` now takes a field name, a generation and a pool key.
+- New command `exampleAdapterFakerCatalogEntry`, routed only for the load on screen and a column the Adapter sets. The host answers the same `fakerCatalogExample` as the Treecipe tab.
+- `columnEdits` carries `fieldType` for a column that can be changed, and `IRecipeCockpitAdapterChildFieldViewModel` carries `fieldType`. `FakerPicker` takes `exampleSurface` and hands `onPick` the entry's id.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.219.0] - Generate Treecipe no longer writes a self-lookup copy; a writer sets one up, edits and removes it in both backends (#733, part 1)
 
 An object with a lookup to its own type (`Account.ParentId`, `Contact.ReportsToId`, `Case.ParentId`) was always generated with a nested `<Object>_child_NickName` copy of itself under `friends:` (#188). Nobody asked for it, it added records nobody chose, and its friends had to be added one click at a time. This part stops generating the copy and adds the writer that will set one up when a person asks. The Recipe Cockpit's **Set up self-reference** button and modal follow in part 2.

@@ -521,6 +521,7 @@ export class RecipeCockpitAdapterMetadata {
                 fieldApiName: stagedField.fieldApiName,
                 fieldLabel: stagedField.fieldLabel,
                 fieldTypeWithSize: offered.fieldViewModel.fieldTypeWithSize,
+                fieldType: offered.fieldViewModel.fieldType,
                 isRequired: stagedField.isRequired,
                 ...( offered.lockReason !== undefined ? { lockReason: offered.lockReason } : {} ),
                 ...( offered.expression !== undefined ? { expression: offered.expression } : {} ),

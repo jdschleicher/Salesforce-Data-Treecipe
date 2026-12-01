@@ -35,6 +35,7 @@ import { buildActionCard, buildTabSearch, buildToggleElement } from '../RecipeCo
 import { applyAdapterMetadataChanges, drawAdapterFieldOrgChip, drawAdapterObjectOrgOnlyFields, requestAdapterMetadataRetrieve, requestAdapterRetrievedFilesApply } from './AdapterRetrieve';
 import { buildAdapterChildBlock } from './AdapterChild';
 import { buildUpdaterFieldEditElement, drawUpdaterFieldEdit } from './AdapterFieldEditor';
+import { buildUpdaterFieldFakerPickerElement, canOfferAdapterFakerPicker } from './AdapterFakerPicker';
 import { applyUpdaterRecords, drawUpdaterLoadButtons, drawUpdaterObjectRecords, requestUpdaterParentChange, requestUpdaterRecords, requestUpdaterUpdate, sumUpdaterEdits } from './AdapterLoadAndUpdate';
 import type {
     AdapterOrgOnlyRowState,
@@ -563,6 +564,9 @@ export function buildUpdaterFieldRow(treeState: IUpdaterFieldTreeState, updaterO
         fieldState.chooseElement = chooseElement;
         headerElement.appendChild(chooseElement);
         if (!fieldState.lockReason) { headerElement.appendChild(buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState)); }
+        if (!fieldState.lockReason && canOfferAdapterFakerPicker(treeState.tree, { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || '') })) {
+            headerElement.appendChild(buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState));
+        }
     }
     headerElement.appendChild(createElement('span', 'updaterFieldName', field.fieldApiName));
 

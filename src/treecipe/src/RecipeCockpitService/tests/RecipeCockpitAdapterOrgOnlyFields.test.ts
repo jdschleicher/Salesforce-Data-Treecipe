@@ -639,9 +639,9 @@ describe('RecipeCockpitService, the Treecipe Adapter fills fields only the org h
 
             const account = loadedObject('Account');
             const columnEditOf = (fieldApiName: string) => account.columnEdits[account.columns.indexOf(fieldApiName)];
-            expect(columnEditOf('Region_Code__c')).toEqual({ canGenerate: true });
+            expect(columnEditOf('Region_Code__c')).toEqual({ canGenerate: true, fieldType: 'Text' });
             // NO EXPRESSION FOR ITS TYPE: NOT LOCKED, AND NO 🎲
-            expect(columnEditOf('Hologram__c')).toEqual({ canGenerate: false });
+            expect(columnEditOf('Hologram__c')).toEqual({ canGenerate: false, fieldType: 'Hologram' });
             expect(RecipeCockpitService.routePanelMessage(editMessage('Account', 'generateColumn', { columnIndex: account.columns.indexOf('Hologram__c') }) as any, panelState())).toBeUndefined();
             // A LOCKED FIELD ONLY THE ORG HOLDS IS NEVER LOADED, SO IT HAS NO COLUMN
             expect(account.columns).not.toContain('Score_Formula__c');

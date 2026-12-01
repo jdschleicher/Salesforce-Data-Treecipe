@@ -51,6 +51,8 @@ import {
     RecipeCockpitAdapterRecords
 } from '../RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
+import { RecipeCockpitFieldExample } from '../RecipeCockpitFieldExample';
+import { RecipeFakerCatalog } from '../../RecipeFakerCatalog/RecipeFakerCatalog';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
 import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH } from '../RecipeCockpitTreecipeFieldEditorConstants';
@@ -297,11 +299,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
                     Id: { lockReason: RECIPE_COCKPIT_UPDATER_ID_COLUMN_LOCK_REASON, canGenerate: false },
                     ParentId: { lockReason: RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, canGenerate: false },
                     Name: { lockReason: RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON, canGenerate: false },
-                    Legacy_Code__c: { canGenerate: true },
-                    Rating__c: { canGenerate: true },
+                    // THE <type> "Faker?" (#734) LISTS ENTRIES FOR: ONLY ON A COLUMN THAT CAN BE CHANGED
+                    Legacy_Code__c: { canGenerate: true, fieldType: 'Text' },
+                    Rating__c: { canGenerate: true, fieldType: 'Picklist' },
                     Sub_Rating__c: { lockReason: 'depends on Rating__c', canGenerate: false },
                     // A TODO IN THE RECIPE: NO EXPRESSION TO GENERATE FROM, AND NOT LOCKED
-                    Regions__c: { canGenerate: false }
+                    Regions__c: { canGenerate: false, fieldType: 'MultiselectPicklist' }
                 });
                 expect(account).toMatchObject({ markedRowIndexes: [], changedCells: [], editSummary: { markedRecordCount: 0, updatableRecordCount: 0, changedFieldApiNames: [], hasUnmarkedChanges: false } });
 
@@ -553,7 +556,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
 
                 describeTypedAccount();
                 await openCockpitAndLoad();
-                expect(loadedObject('Account').columnEdits[columnIndexOf('Account', 'Regions__c')]).toEqual({ canGenerate: false });
+                expect(loadedObject('Account').columnEdits[columnIndexOf('Account', 'Regions__c')]).toEqual({ canGenerate: false, fieldType: 'MultiselectPicklist' });
 
                 await edit('markRow', { rowIndex: 0 });
                 await typeCell(0, 'Regions__c', 'EMEA');
@@ -840,6 +843,209 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
                 expect(route('markRow', { rowIndex: 0 })).toBeDefined();
                 RecipeCockpitAdapterState.clearHeldUpdaterRecords();
                 expect(route('markRow', { rowIndex: 0 })).toBeUndefined();
+
+            });
+
+        });
+
+        describe('a "Faker?" pick saved into a cell (#734, part 2)', () => {
+
+            const URL_ENTRY = RecipeFakerCatalog.findEntry('internet.url')!;
+            const EMAIL_ENTRY = RecipeFakerCatalog.findEntry('internet.email')!;
+            const pickCell = (rowIndex: number, fieldApiName: string, catalogEntryId: unknown) =>
+                edit('catalogCell', { rowIndex: rowIndex, columnIndex: columnIndexOf('Account', fieldApiName) }, { catalogEntryId: catalogEntryId });
+            const route = (editKind: string, position: Record<string, unknown>, overrides: Record<string, unknown> = {}) =>
+                RecipeCockpitService.routePanelMessage(editMessage(editKind, position, overrides) as any, panelState());
+
+            it('makes the cell\'s value from the entry\'s expression in the card\'s backend, from a pool of its own, and changes no other cell', async () => {
+
+                await openCockpitAndLoad();
+                await edit('markRow', { rowIndex: 1 });
+                await pickCell(1, 'Legacy_Code__c', URL_ENTRY.entryId);
+
+                expect(lastPage().rows.map((row: string[]) => row[columnIndexOf('Account', 'Legacy_Code__c')])).toEqual(['OLD-0', 'Legacy_Code__c-new-0', 'OLD-2']);
+                expect(lastPage()).toMatchObject({ changedCells: [[1, columnIndexOf('Account', 'Legacy_Code__c')]], editSummary: { updatableRecordCount: 1, changedFieldApiNames: ['Legacy_Code__c'] } });
+                // THE FIXTURE'S RECIPE IS A SNOWFAKERY ONE: THE CATALOG'S snowfakery EXPRESSION, NEVER THE RECIPE'S OWN
+                expect(backendRuns()).toEqual([{ fakerService: 'snowfakery', objectApiName: 'Account', valueCount: RECIPE_COCKPIT_UPDATER_VALUE_POOL_SIZE, fields: [{ fieldApiName: 'Legacy_Code__c', valueText: '"${{fake.url}}"' }] }]);
+                expect(confirmations()).toEqual([]);
+                expect(warnings()).toEqual([]);
+
+                // THE SAME ENTRY AGAIN TAKES THE NEXT VALUE OF ITS POOL; 🎲 AND ANOTHER ENTRY EACH RUN THEIR OWN
+                await pickCell(1, 'Legacy_Code__c', URL_ENTRY.entryId);
+                expect(cellOf(1, 'Legacy_Code__c')).toBe('Legacy_Code__c-new-1');
+                await edit('generateCell', { rowIndex: 1, columnIndex: columnIndexOf('Account', 'Legacy_Code__c') });
+                await pickCell(1, 'Legacy_Code__c', EMAIL_ENTRY.entryId);
+                expect(backendRuns().map(backendRun => backendRun.fields[0].valueText)).toEqual(['"${{fake.url}}"', '"${{fake.Word}}"', '"${{fake.email}}"']);
+                expect(updateCalls).toEqual([]);
+
+            });
+
+            it('runs a faker-js card\'s pick with the entry\'s faker-js expression', async () => {
+
+                await openCockpitAndLoad();
+                jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue('faker-js');
+                await edit('markRow', { rowIndex: 0 });
+                await pickCell(0, 'Legacy_Code__c', URL_ENTRY.entryId);
+
+                expect(backendRuns()).toEqual([expect.objectContaining({ fakerService: 'faker-js', fields: [{ fieldApiName: 'Legacy_Code__c', valueText: '"${{faker.internet.url()}}"' }] })]);
+
+            });
+
+            it('writes the adapted recipe the entry\'s expression for a field every updated record took from one entry', async () => {
+
+                await openCockpitAndLoad();
+                await edit('markRow', { rowIndex: 0 });
+                await edit('markRow', { rowIndex: 1 });
+                await pickCell(0, 'Legacy_Code__c', URL_ENTRY.entryId);
+                await pickCell(1, 'Legacy_Code__c', URL_ENTRY.entryId);
+
+                const adaptedFields = RecipeCockpitAdapterEdits.planUpdate(RecipeCockpitAdapterState.heldUpdaterRecords!, ['Account']).adaptedRecipeFields;
+                expect(adaptedFields).toEqual([{ objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', valueText: '"${{fake.url}}"' }]);
+
+                // A CELL THEN GIVEN 🎲'S VALUE IS NO LONGER THE ENTRY'S: THE FIELD KEEPS THE RECIPE'S OWN EXPRESSION
+                await edit('generateCell', { rowIndex: 1, columnIndex: columnIndexOf('Account', 'Legacy_Code__c') });
+                expect(RecipeCockpitAdapterEdits.planUpdate(RecipeCockpitAdapterState.heldUpdaterRecords!, ['Account']).adaptedRecipeFields)
+                    .toEqual([{ objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', valueText: '"${{fake.Word}}"', isRecipeValue: true }]);
+
+            });
+
+            it('makes no value for a row that is not marked, and none when the card\'s backend cannot be told, saying so once', async () => {
+
+                await openCockpitAndLoad();
+                await pickCell(0, 'Legacy_Code__c', URL_ENTRY.entryId);
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(lastPage().changedCells).toEqual([]);
+
+                await edit('markRow', { rowIndex: 0 });
+                jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue(undefined);
+                await pickCell(0, 'Legacy_Code__c', URL_ENTRY.entryId);
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(warnings()).toEqual(['Account.Legacy_Code__c was not changed: this card has no single recipe file whose faker backend can be told.']);
+                expect(lastPage().changedCells).toEqual([]);
+
+            });
+
+            it('says once why no value was made when the backend refuses, and changes no cell', async () => {
+
+                await openCockpitAndLoad();
+                await edit('markRow', { rowIndex: 0 });
+                generateSpy.mockResolvedValue({ refusal: 'snowfakery is not installed' });
+                await pickCell(0, 'Legacy_Code__c', URL_ENTRY.entryId);
+
+                expect(warnings()).toEqual(['No value was generated for Account.Legacy_Code__c: snowfakery is not installed']);
+                expect(lastPage().changedCells).toEqual([]);
+
+            });
+
+            it('routes a pick as the entry\'s id and the position, never a value', async () => {
+
+                await openCockpitAndLoad();
+                const legacyColumnIndex = columnIndexOf('Account', 'Legacy_Code__c');
+
+                expect(route('catalogCell', { rowIndex: 0, columnIndex: legacyColumnIndex }, { catalogEntryId: URL_ENTRY.entryId })).toEqual({
+                    kind: 'editUpdaterRecords', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account', pageIndex: 0,
+                    editKind: 'catalogCell', rowIndex: 0, columnIndex: legacyColumnIndex, catalogEntryId: URL_ENTRY.entryId
+                });
+
+            });
+
+            it.each([
+                ['a forged entry id', 'catalogCell', { catalogEntryId: 'internet.urlz' }, 'Legacy_Code__c'],
+                ['an entry id named after an object\'s own property', 'catalogCell', { catalogEntryId: '__proto__' }, 'Legacy_Code__c'],
+                ['an entry id that is not text', 'catalogCell', { catalogEntryId: 7 }, 'Legacy_Code__c'],
+                ['no entry id', 'catalogCell', {}, 'Legacy_Code__c'],
+                ['an entry for another <type>: a number on a picklist', 'catalogCell', { catalogEntryId: 'number.int.rating' }, 'Rating__c'],
+                ['an entry on a locked column', 'catalogCell', { catalogEntryId: 'internet.url' }, 'ParentId'],
+                ['an entry on the Id column', 'catalogCell', { catalogEntryId: 'internet.url' }, 'Id'],
+                ['a value with the pick', 'catalogCell', { catalogEntryId: 'internet.url', value: '${{ fake.url }}' }, 'Legacy_Code__c'],
+                ['an entry id with a typed value', 'typeCell', { catalogEntryId: 'internet.url', value: 'LEG-7' }, 'Legacy_Code__c'],
+                ['an entry id with 🎲', 'generateCell', { catalogEntryId: 'internet.url' }, 'Legacy_Code__c']
+            ])('drops %s without a word, and runs nothing', async (_description: string, editKind: string, overrides: Record<string, unknown>, fieldApiName: string) => {
+
+                describeWideAccount();
+                await openCockpitAndLoad();
+                await edit('markRow', { rowIndex: 0 });
+                const position = { rowIndex: 0, columnIndex: columnIndexOf('Account', fieldApiName) };
+
+                expect(route(editKind, position, overrides)).toBeUndefined();
+                await send(editMessage(editKind, position, overrides));
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(lastPage().changedCells).toEqual([]);
+                expect(warnings()).toEqual([]);
+
+            });
+
+        });
+
+        describe('a "Faker?" list\'s examples (#734, part 2)', () => {
+
+            const exampleMessage = (overrides: Record<string, unknown> = {}) => ({
+                command: 'exampleAdapterFakerCatalogEntry', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', catalogEntryId: 'internet.url', ...overrides
+            });
+
+            it('routes a field the load holds a settable column of and an entry for its type, and answers with the entry\'s example in the card\'s backend', async () => {
+
+                await openCockpitAndLoad();
+                const exampleSpy = jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample').mockResolvedValue({ exampleText: 'https://example.test' });
+
+                expect(RecipeCockpitService.routePanelMessage(exampleMessage() as any, panelState())).toEqual({
+                    kind: 'exampleAdapterFakerCatalogEntry', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', catalogEntryId: 'internet.url'
+                });
+                await send(exampleMessage());
+
+                expect(exampleSpy).toHaveBeenCalledWith('snowfakery', 'Account', 'Legacy_Code__c', '${{fake.url}}');
+                expect(postedNamed('fakerCatalogExample')).toEqual([{ command: 'fakerCatalogExample', renderSequence: lastRenderSequence(), treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', catalogEntryId: 'internet.url', exampleText: 'https://example.test' }]);
+                // AN EXAMPLE CHANGES NOTHING: NO CELL, NO RECORD, NO RUN OF THE ADAPTER'S BACKEND
+                expect(RecipeCockpitAdapterState.heldUpdaterEdits).toBeUndefined();
+                expect(generateSpy).not.toHaveBeenCalled();
+
+            });
+
+            it('answers nothing to a panel closed while the example ran', async () => {
+
+                await openCockpitAndLoad();
+                jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample').mockImplementation(async () => {
+                    (RecipeCockpitService as any).recipeCockpitPanel = undefined;
+                    return { exampleText: 'https://example.test' };
+                });
+
+                await send(exampleMessage());
+
+                expect(postedNamed('fakerCatalogExample')).toEqual([]);
+
+            });
+
+            it('answers a backend\'s refusal on the entry, cut as an example is', async () => {
+
+                await openCockpitAndLoad();
+                jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample').mockResolvedValue({ refusal: 'snowfakery is not installed' });
+
+                await send(exampleMessage());
+
+                expect(postedNamed('fakerCatalogExample').at(-1)).toMatchObject({ catalogEntryId: 'internet.url', refusal: 'snowfakery is not installed' });
+                expect(postedNamed('fakerCatalogExample').at(-1)).not.toHaveProperty('exampleText');
+
+            });
+
+            it.each([
+                ['a forged entry id', { catalogEntryId: 'internet.urlz' }],
+                ['an entry for another <type>', { fieldApiName: 'Rating__c', catalogEntryId: 'number.int.rating' }],
+                ['a locked column', { fieldApiName: 'ParentId' }],
+                ['the Id column', { fieldApiName: 'Id' }],
+                ['a field the load did not read', { fieldApiName: 'Hologram__c' }],
+                ['an object the load did not read', { objectApiName: 'Lead' }],
+                ['another card', { treeKey: 'Lead-ONLY' }],
+                ['another model', { renderSequence: -1 }]
+            ])('drops %s without a word, and runs nothing', async (_description: string, overrides: Record<string, unknown>) => {
+
+                describeWideAccount();
+                await openCockpitAndLoad();
+                const exampleSpy = jest.spyOn(RecipeCockpitFieldExample, 'generateFieldExample');
+
+                expect(RecipeCockpitService.routePanelMessage(exampleMessage(overrides) as any, panelState())).toBeUndefined();
+                await send(exampleMessage(overrides));
+                expect(exampleSpy).not.toHaveBeenCalled();
+                expect(postedNamed('fakerCatalogExample')).toEqual([]);
 
             });
 

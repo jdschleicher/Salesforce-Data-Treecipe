@@ -62,7 +62,13 @@ function findUpdaterEditStartValue(treeState: IUpdaterFieldTreeState, updaterObj
 
 }
 
-function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObjectState: IUpdaterFieldObjectState, fieldState: IUpdaterFieldRowState): void {
+// A "Faker?" PICK (#734): ✎'S EDITOR, OPENED OR OPENED AGAIN, WITH THE EXPRESSION IN ITS BOX; NOTHING IS KEPT UNTIL Save
+export function openUpdaterFieldEditorWithValue(treeState: IUpdaterFieldTreeState, updaterObjectState: IUpdaterFieldObjectState, fieldState: IUpdaterFieldRowState, value: string): void {
+    closeUpdaterFieldEditor(fieldState);
+    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
+}
+
+function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObjectState: IUpdaterFieldObjectState, fieldState: IUpdaterFieldRowState, startValue?: string): void {
 
     if (!fieldState.rowElement) { return; }
 
@@ -79,7 +85,7 @@ function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObject
 
     const editorElement = fieldState.editorElement;
     const inputsElement = createElement('div', 'fieldEditorInputs');
-    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), 'New value or faker expression for ' + fieldLabel, '');
+    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== undefined ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), 'New value or faker expression for ' + fieldLabel, '');
 
     editorElement.setAttribute('aria-label', 'New value for ' + fieldLabel);
     inputsElement.appendChild(valueElement);

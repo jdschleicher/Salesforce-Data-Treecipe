@@ -623,6 +623,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_RESTORING_LABEL = "Restoring…";
   var RECIPE_COCKPIT_RECORD_LINK_TITLE = "Open this record in the org it was read from";
   var RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH = 4e3;
+  var RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = "Pick a faker function that fits this field’s type and name, with an example of each. It fills ✎’s box; Save keeps it for the new records only.";
+  var RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE = "Pick a faker function that fits this column’s type and name, with an example of each. It fills the cell’s box; Save makes the cell’s new value from it.";
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitDatasetsTabConstants.ts
   var RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH = 80;
@@ -6148,6 +6150,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     const field = openPicker.options.field;
     exampleInFlight = { fieldKey: openPicker.fieldKey, entryId };
+    if (openPicker.options.exampleSurface === "adapter") {
+      vscodeApi8.postMessage({ command: "exampleAdapterFakerCatalogEntry", treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
+      return;
+    }
     const message = { command: "exampleFakerCatalogEntry", treeKey: field.treeKey, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId };
     if (field.nickname) {
       message.nickname = field.nickname;
@@ -6193,7 +6199,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     pickElement.addEventListener("click", function() {
       const onPick = picker.options.onPick;
       closeFakerPicker();
-      onPick(expression);
+      onPick(expression, entry.entryId);
     });
     exampleElement.setAttribute("aria-live", "polite");
     picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
@@ -6383,7 +6389,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: ✎ at the start of a row marks it to update, a marked row's 🎲 makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's 🎲 does it for every marked row), ⌨ opens the cell to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields, give one a value for this run with the pencil if you want, choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section; the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: ✎ at the start of a row marks it to update, a marked row's 🎲 makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's 🎲 does it for every marked row), ⌨ opens the cell to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside ⌨ lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields, give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now."
       ]
     },
     {
@@ -7808,7 +7814,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     return findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, fieldState.field);
   }
-  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState) {
+  function openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, value) {
+    closeUpdaterFieldEditor(fieldState);
+    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
+  }
+  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, startValue) {
     if (!fieldState.rowElement) {
       return;
     }
@@ -7822,7 +7832,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     const editorElement = fieldState.editorElement;
     const inputsElement = createElement("div", "fieldEditorInputs");
-    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
+    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
     editorElement.setAttribute("aria-label", "New value for " + fieldLabel);
     inputsElement.appendChild(valueElement);
     const describeEdit = function() {
@@ -7922,6 +7932,58 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       fieldState.editButtonElement.setAttribute("title", title);
       fieldState.editButtonElement.setAttribute("aria-label", fieldName + ": " + title);
     }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFakerPicker.ts
+  function canOfferAdapterFakerPicker(tree, field) {
+    return !!tree.fakerService && !!field.fieldType && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
+  }
+  function buildAdapterFakerPickerButton(className, field, title) {
+    const buttonElement = createButton("secondary", className, RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
+    buttonElement.setAttribute("aria-expanded", "false");
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.objectApiName + "." + field.fieldApiName + ": " + title);
+    return buttonElement;
+  }
+  function buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState) {
+    const field = fieldState.field;
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
+    const buttonElement = buildAdapterFakerPickerButton("updaterFieldFakerPicker", pickerField, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = treeState.tree.fakerService;
+      if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
+        return;
+      }
+      toggleFakerPicker(fieldState.rowElement, fieldState.editorElement, {
+        field: { treeKey: treeState.tree.treeKey, ...pickerField },
+        backend: fakerService,
+        openerElement: buttonElement,
+        exampleSurface: "adapter",
+        onPick: function(expression) {
+          openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression);
+        }
+      });
+    });
+    fieldState.fakerPickerButtonElement = buttonElement;
+    return buttonElement;
+  }
+  function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
+    const buttonElement = buildAdapterFakerPickerButton("updaterCellFakerPicker", field, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.fieldApiName + " of " + field.objectApiName + " " + rowName + ": " + RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = tree.fakerService;
+      if (buttonElement.disabled || !fakerService) {
+        return;
+      }
+      toggleFakerPicker(cellElement, null, {
+        field: { treeKey: tree.treeKey, ...field },
+        backend: fakerService,
+        openerElement: buttonElement,
+        exampleSurface: "adapter",
+        onPick
+      });
+    });
+    return buttonElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterTab.ts
@@ -8372,6 +8434,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       headerElement.appendChild(chooseElement);
       if (!fieldState.lockReason) {
         headerElement.appendChild(buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState));
+      }
+      if (!fieldState.lockReason && canOfferAdapterFakerPicker(treeState.tree, { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || "") })) {
+        headerElement.appendChild(buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState));
       }
     }
     headerElement.appendChild(createElement("span", "updaterFieldName", field.fieldApiName));
@@ -12923,7 +12988,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function buildNewRecordsPanel(treeState, panelOptions) {
     const objectApiName = panelOptions.objectApiName;
     const fieldTreeState = {
-      tree: { treeKey: treeState.tree.treeKey, fixedValues: panelOptions.fixedValues },
+      tree: { treeKey: treeState.tree.treeKey, fixedValues: panelOptions.fixedValues, fakerService: treeState.tree.fakerService },
       updaterChosenFieldKeys: /* @__PURE__ */ Object.create(null),
       isFieldChoiceOffered: true,
       updaterEditedValues: /* @__PURE__ */ Object.create(null),
@@ -13294,9 +13359,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return Array.from({ length: columnCount }, function(_unused, columnIndex) {
       const columnEdit = columnEdits[columnIndex];
       if (!columnEdit || typeof columnEdit !== "object") {
-        return { lockReason: " ", canGenerate: false };
+        return { lockReason: " ", canGenerate: false, fieldType: "" };
       }
-      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true };
+      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === "string" ? columnEdit.fieldType : "" };
     });
   }
   function readEditSummary(candidateSummary) {
@@ -13330,6 +13395,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
     (updaterObjectState.editButtonElements || []).forEach(function(editButton) {
       editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
+      if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) {
+        closeFakerPicker();
+      }
     });
     const pagerElements = updaterObjectState.recordsPagerElements;
     if (pagerElements) {
@@ -13339,7 +13407,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   function focusEditButton(updaterObjectState, editKey) {
     const [editKind, firstIndex] = editKey.split(":");
-    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
+    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1"), editKey.replace(/^catalogCell/, "fakerCell")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
     const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function(candidateButton) {
       return !candidateButton.element.disabled;
     });
@@ -13362,7 +13430,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
     return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with " + RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH + "." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
   }
-  function openCellEditor(cellElement, typeElement, startText, placeholder, cellLabel, saveTypedValue) {
+  function openCellEditor(cellElement, typeElement, startText, placeholder, cellLabel, saveTypedValue, isStartTextSavable = false) {
     const cellChildren = Array.from(cellElement.children);
     const editorElement = createElement("div", "updaterCellEditor");
     const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
@@ -13382,7 +13450,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       const typedValue = String(inputElement.value);
       close();
-      if (typedValue !== "" && typedValue !== startValue) {
+      if (typedValue !== "" && (isStartTextSavable || typedValue !== startValue)) {
         saveTypedValue(typedValue);
       }
     };
@@ -13429,6 +13497,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }).map(function(cutCell) {
       return cutCell[0] + ":" + cutCell[1];
     }));
+    if ((updaterObjectState.editButtonElements || []).some(function(editButton2) {
+      return isFakerPickerOpenFor(editButton2.element);
+    })) {
+      closeFakerPicker();
+    }
     const editButtonElements = [];
     updaterObjectState.editButtonElements = editButtonElements;
     const editButton = function(editKey, className, glyph, label, isDisabledByEdits, onClick) {
@@ -13549,6 +13622,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
               }
             );
             cellElement.appendChild(typeElement);
+            const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdit.fieldType };
+            if (canOfferAdapterFakerPicker(treeState.tree, pickerField)) {
+              const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
+                openCellEditor(cellElement, typeElement, expression, "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
+                  if (typedValue === expression) {
+                    requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: entryId });
+                  } else {
+                    requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
+                  }
+                }, true);
+              });
+              editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: "fakerCell:" + rowIndex + ":" + columnIndex });
+              cellElement.appendChild(fakerElement);
+            }
           }
           if (isMarked && columnEdit.canGenerate) {
             cellElement.appendChild(editButton(
@@ -14059,7 +14146,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           field: {
             fieldApiName,
             fieldLabel: String(childField.fieldLabel || ""),
-            fieldType: String(childField.fieldTypeWithSize || ""),
+            fieldType: String(childField.fieldType || ""),
             fieldTypeWithSize: String(childField.fieldTypeWithSize || ""),
             recipeValue: typeof childField.expression === "string" ? childField.expression : "",
             controllingField: "",

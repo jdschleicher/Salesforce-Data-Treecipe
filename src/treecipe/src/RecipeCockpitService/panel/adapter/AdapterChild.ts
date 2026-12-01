@@ -170,7 +170,7 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
                 field: {
                     fieldApiName: fieldApiName,
                     fieldLabel: String(childField.fieldLabel || ''),
-                    fieldType: String(childField.fieldTypeWithSize || ''),
+                    fieldType: String(childField.fieldType || ''),
                     fieldTypeWithSize: String(childField.fieldTypeWithSize || ''),
                     recipeValue: typeof childField.expression === 'string' ? childField.expression : '',
                     controllingField: '',

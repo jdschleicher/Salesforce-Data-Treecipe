@@ -24,6 +24,8 @@ export interface IAdapterTreeObject {
 export interface IAdapterTreeKey {
     treeKey: string;
     fixedValues?: IFixedValue[];
+    // THE RECIPE'S BACKEND, WHOSE EXPRESSIONS "Faker?" (#734) LISTS; ABSENT, NO "Faker?" IS OFFERED
+    fakerService?: 'faker-js' | 'snowfakery';
 }
 
 export interface IAdapterTree extends IAdapterTreeKey {
@@ -166,7 +168,7 @@ export interface IUpdaterNewRecordsState {
     pagerElements?: { previousElement: HTMLButtonElement; nextElement: HTMLButtonElement; isPreviousAtEnd: boolean; isNextAtEnd: boolean } | null;
 }
 
-export type UpdaterEditKind = 'markRow' | 'unmarkRow' | 'generateCell' | 'generateColumn' | 'resetCell' | 'resetColumn' | 'resetObject' | 'typeCell';
+export type UpdaterEditKind = 'markRow' | 'unmarkRow' | 'generateCell' | 'generateColumn' | 'resetCell' | 'resetColumn' | 'resetObject' | 'typeCell' | 'catalogCell';
 
 // ONE MORE PAGE OF ONE OBJECT'S RECORD TABLE (#720)
 export interface IUpdaterRecordsPageMessage {
@@ -267,6 +269,7 @@ export interface IAdapterChildField {
     fieldApiName?: unknown;
     fieldLabel?: unknown;
     fieldTypeWithSize?: unknown;
+    fieldType?: unknown;
     expression?: unknown;
     lockReason?: unknown;
     note?: unknown;
@@ -310,6 +313,8 @@ export interface IUpdaterFieldRowState {
     rowElement: HTMLElement | null;
     chooseElement: HTMLButtonElement | null;
     editButtonElement: HTMLButtonElement | null;
+    // "Faker?" (#734) AFTER ✎, ON A ROW WHOSE TYPE HAS CATALOG ENTRIES
+    fakerPickerButtonElement?: HTMLButtonElement | null;
     editBadgeElement: HTMLElement | null;
     editedValueElement: HTMLElement | null;
     expressionRowElement: HTMLElement | null;
@@ -473,7 +478,7 @@ export type AdapterPanelMessage =
     | { command: 'loadUpdaterRecords'; treeKey: string; renderSequence: number; parentObjectApiName: string; objects: IUpdaterObjectRequest[] }
     | { command: 'loadUpdaterRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'changeUpdaterParent'; treeKey: string; renderSequence: number }
-    | { command: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: UpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string }
+    | { command: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: UpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string; catalogEntryId?: string }
     | { command: 'updateUpdaterRecords'; treeKey: string }
     | { command: 'loadUpdaterSnapshots'; treeKey: string; renderSequence: number }
     | { command: 'updaterSnapshotsRendered'; renderSequence: number; treeKey: string; snapshotsSequence: unknown }

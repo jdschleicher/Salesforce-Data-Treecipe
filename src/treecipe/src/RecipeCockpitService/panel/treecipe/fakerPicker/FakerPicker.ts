@@ -28,7 +28,8 @@ import { renderedSequence } from '../../shell/PanelRender';
     category; then the backend's expression and its example.
 
     The example is asked of the host by the entry's id and the field's names only, one at a time:
-    the suggested entries when the list opens, any other when its button takes focus. The host runs
+    the suggested entries when the list opens, any other when its button takes focus. The Treecipe
+    tab's host answers for its rows, the Adapter's for its editors (exampleSurface). The host runs
     it through "Test faker value"'s path (#718) and answers fakerCatalogExample, which is kept while
     the list stays open. A pick hands the expression to the caller, which fills ✎'s box: nothing is
     written here. One list is open at a time; a new model closes it.
@@ -39,6 +40,16 @@ export interface IExampleFakerCatalogEntryMessage {
     treeKey: string;
     objectApiName: string;
     nickname?: string;
+    fieldApiName: string;
+    catalogEntryId: string;
+}
+
+// THE TREECIPE ADAPTER'S LISTS (#734): A FIELD OF THE LOAD ON SCREEN, SO THE MODEL IT WAS DRAWN FROM IS NAMED
+export interface IExampleAdapterFakerCatalogEntryMessage {
+    command: 'exampleAdapterFakerCatalogEntry';
+    treeKey: string;
+    renderSequence: number;
+    objectApiName: string;
     fieldApiName: string;
     catalogEntryId: string;
 }
@@ -69,7 +80,9 @@ export interface IFakerPickerOptions {
     backend: RecipeFakerBackend;
     // THE BUTTON THAT OPENED IT: aria-expanded, AND WHERE THE KEYBOARD GOES BACK ON CLOSE
     openerElement: HTMLButtonElement;
-    onPick: (expression: string) => void;
+    onPick: (expression: string, entryId: string) => void;
+    // WHICH HOST ANSWERS FOR AN EXAMPLE: THE TREECIPE TAB'S (THE DEFAULT) OR THE ADAPTER'S
+    exampleSurface?: 'treecipe' | 'adapter';
 }
 
 type ExampleState = { status: 'generating' } | { status: 'example'; exampleText: string } | { status: 'failed'; refusal: string };
@@ -85,7 +98,7 @@ interface IOpenFakerPicker {
     queuedEntryIds: string[];
 }
 
-const vscodeApi: { postMessage(message: IExampleFakerCatalogEntryMessage): void } = cockpitVscodeApi;
+const vscodeApi: { postMessage(message: IExampleFakerCatalogEntryMessage | IExampleAdapterFakerCatalogEntryMessage): void } = cockpitVscodeApi;
 
 let openPicker: IOpenFakerPicker | null = null;
 // THE ONE EXAMPLE ASKED FOR AND NOT YET ANSWERED, WHICHEVER LIST ASKED: ANOTHER WAITS FOR IT
@@ -165,6 +178,10 @@ function postNextExampleRequest(): void {
 
     const field = openPicker.options.field;
     exampleInFlight = { fieldKey: openPicker.fieldKey, entryId: entryId };
+    if (openPicker.options.exampleSurface === 'adapter') {
+        vscodeApi.postMessage({ command: 'exampleAdapterFakerCatalogEntry', treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
+        return;
+    }
     const message: IExampleFakerCatalogEntryMessage = { command: 'exampleFakerCatalogEntry', treeKey: field.treeKey, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId };
     if (field.nickname) { message.nickname = field.nickname; }
     vscodeApi.postMessage(message);
@@ -217,7 +234,7 @@ function buildEntryRow(picker: IOpenFakerPicker, entry: IRecipeFakerCatalogEntry
     pickElement.addEventListener('click', function () {
         const onPick = picker.options.onPick;
         closeFakerPicker();
-        onPick(expression);
+        onPick(expression, entry.entryId);
     });
     exampleElement.setAttribute('aria-live', 'polite');
     picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
