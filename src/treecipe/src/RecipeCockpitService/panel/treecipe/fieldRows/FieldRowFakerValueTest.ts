@@ -50,7 +50,18 @@ function buildExampleKey(treeKey: unknown, objectApiName: unknown, nickname: unk
     return JSON.stringify([treeKey, objectApiName, nickname || '', fieldApiName]);
 }
 
-export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelectFields?: boolean }, fieldState: ITreeFieldState, savedEditValue?: string): boolean {
+// WHAT THE BUTTON READS OF A ROW: A TREECIPE TAB ROW, OR A ROW OF THE ADAPTER'S GENERATE NEW RECORDS (#748), WHICH RUNS THE SAME TREE FIELD
+export interface IFakerValueTestObject {
+    tree: { treeKey: string };
+    object: { objectApiName: string; nickname?: string };
+    canSelectFields?: boolean;
+}
+
+export interface IFakerValueTestField {
+    field: { fieldApiName: string; lineNumber?: number; recipeValue?: string; controllingField?: string };
+}
+
+export function canTestFakerValue(treeObjectState: IFakerValueTestObject, fieldState: IFakerValueTestField, savedEditValue?: string): boolean {
 
     const field = fieldState.field;
 
@@ -66,7 +77,7 @@ export function canTestFakerValue(treeObjectState: ITreeObjectState & { canSelec
 }
 
 // THE BUTTON FOR THE ROW'S HEADER AND THE LINE UNDER ITS EXPRESSION; THE CALLER PLACES BOTH
-export function buildFakerValueTestElements(treeObjectState: ITreeObjectState, fieldState: ITreeFieldState): { buttonElement: HTMLButtonElement; exampleElement: HTMLElement } {
+export function buildFakerValueTestElements(treeObjectState: IFakerValueTestObject, fieldState: IFakerValueTestField): { buttonElement: HTMLButtonElement; exampleElement: HTMLElement } {
 
     const tree = treeObjectState.tree;
     const object = treeObjectState.object;

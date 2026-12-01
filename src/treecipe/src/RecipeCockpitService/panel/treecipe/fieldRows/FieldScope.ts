@@ -28,7 +28,7 @@ const vscodeApi: { postMessage(message: FieldRowsPanelMessage): void } = cockpit
 
 type FieldScopeCheckedStateKey = 'selectAllCheckedState' | 'selectStandardCheckedState';
 
-interface IFieldScopeCount {
+export interface IFieldScopeCount {
     untickable: number;
     ticked: number;
 }
@@ -81,10 +81,41 @@ export function buildSelectAllFieldsElement(treeObjectState: IFieldRowObjectStat
 
     rowElement.appendChild(buildObjectTodosToggle(treeObjectState));
     // Required, VR AND Formula (#747): PANEL-ONLY, AFTER THE OBJECT'S OTHER FILTERS
-    buildFieldMarkerFilterChecks(treeObjectState).forEach(function (checkElement) { rowElement.appendChild(checkElement); });
+    buildFieldMarkerFilterChecks(treeObjectState, function () {
+        if (treeObjectState.treeState && treeObjectState.treeState.structureSearch) {
+            filterTreeObjectRows(treeObjectState.treeState, treeObjectState);
+            drawStructureMatchCount(treeObjectState.treeState);
+        }
+        savePanelPlace();
+    }).forEach(function (checkElement) { rowElement.appendChild(checkElement); });
     drawFieldMarkerFilterChecks(treeObjectState);
 
     return rowElement;
+
+}
+
+/*
+    One box of a field list's controls row, its label clicking it too: the Treecipe tab's (#410, #477,
+    #483) and the Adapter's Generate new records (#748). What a click does is the caller's.
+*/
+export function buildScopeCheckElement(toggleClassName: string, labelClassName: string, labelText: string, onToggle: () => void): { checkElement: HTMLElement; toggleElement: HTMLButtonElement; labelElement: HTMLElement } {
+
+    const checkElement = createElement('span', 'treeFieldSelectAllCheck');
+    const toggleElement = createButton('check', toggleClassName);
+    const labelElement = createElement('span', labelClassName, labelText);
+    toggleElement.setAttribute('role', 'checkbox');
+
+    const toggle = function (): void {
+        if (toggleElement.disabled) { return; }
+        onToggle();
+    };
+    toggleElement.addEventListener('click', toggle);
+    labelElement.addEventListener('click', toggle);
+
+    checkElement.appendChild(toggleElement);
+    checkElement.appendChild(labelElement);
+
+    return { checkElement: checkElement, toggleElement: toggleElement, labelElement: labelElement };
 
 }
 
@@ -92,13 +123,8 @@ function buildFieldScopeCheck(treeObjectState: IFieldRowObjectState, toggleClass
                                 checkedStateKey: FieldScopeCheckedStateKey): { checkElement: HTMLElement; toggleElement: HTMLButtonElement } {
 
     const object = treeObjectState.object;
-    const checkElement = createElement('span', 'treeFieldSelectAllCheck');
-    const toggleElement = createButton('check', toggleClassName);
-    const labelElement = createElement('span', labelClassName, labelText);
-    toggleElement.setAttribute('role', 'checkbox');
 
-    const toggleFields = function (): void {
-        if (toggleElement.disabled) { return; }
+    return buildScopeCheckElement(toggleClassName, labelClassName, labelText, function (): void {
         const message: FieldRowsPanelMessage = {
             command: 'setAllFieldsIncluded',
             treeKey: treeObjectState.tree.treeKey,
@@ -108,18 +134,11 @@ function buildFieldScopeCheck(treeObjectState: IFieldRowObjectState, toggleClass
         if (object.nickname) { message.nickname = object.nickname; }
         if (fieldScope) { message.fieldScope = fieldScope; }
         vscodeApi.postMessage(message);
-    };
-    toggleElement.addEventListener('click', toggleFields);
-    labelElement.addEventListener('click', toggleFields);
-
-    checkElement.appendChild(toggleElement);
-    checkElement.appendChild(labelElement);
-
-    return { checkElement: checkElement, toggleElement: toggleElement };
+    });
 
 }
 
-function isStandardFieldApiName(fieldApiName: string): boolean {
+export function isStandardFieldApiName(fieldApiName: string): boolean {
     const lowerCaseName = fieldApiName.toLowerCase();
     return lowerCaseName.slice(lowerCaseName.length - RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX.length) !== RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX;
 }
@@ -157,7 +176,7 @@ function drawSelectAllFields(treeObjectState: IFieldRowObjectState): void {
     untick is ticked, unticked when none is, mixed otherwise. Hidden when the set has no field the
     reader can untick, and never toggled here: only the host's answer redraws it.
 */
-function drawFieldScopeCheck(toggleElement: HTMLButtonElement, checkElement: HTMLElement, count: IFieldScopeCount, isObjectExcluded: boolean, objectApiName: string,
+export function drawFieldScopeCheck(toggleElement: HTMLButtonElement, checkElement: HTMLElement, count: IFieldScopeCount, isObjectExcluded: boolean, objectApiName: string,
                                 labelText: string, singular: string, plural: string): FieldScopeCheckedState {
 
     if (count.untickable === 0) {

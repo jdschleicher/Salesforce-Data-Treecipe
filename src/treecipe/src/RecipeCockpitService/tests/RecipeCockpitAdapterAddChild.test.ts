@@ -1200,7 +1200,10 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
             expect(panel.findAll(rowNamed('Account__c'), 'updaterFieldChoose')[0].disabled).toBe(true);
             expect(panel.findAll(rowNamed('Carrier__c'), 'updaterFieldChoose')[0].attributes['aria-checked']).toBe('true');
-            expect(panel.findAll(rowNamed('Carrier__c'), 'adapterChildRequired')[0].textContent).toBe('required');
+            // THE ORG'S <required> IS A SOLID R AT THE ROW'S RIGHT END NOW (#748), AND AN ORG-ONLY ROW HAS NO ↗ yml AND NO DIE
+            expect(panel.findAll(rowNamed('Carrier__c'), 'cockpitFieldMarker').map((markerElement: any) => markerElement.attributes['aria-label'])).toEqual(['Carrier__c is required by its field definition']);
+            expect(panel.findAll(rowNamed('Carrier__c'), 'treeFieldSource')).toEqual([]);
+            expect(panel.findAll(rowNamed('Carrier__c'), 'fakerValueTest')).toEqual([]);
             expect(panel.findAll(rowNamed('Mood__c'), 'updaterFieldChoose')[0].attributes['aria-checked']).toBe('false');
             expect(panel.findAll(editor, 'adapterChildUnreadable')[0].textContent).toBe('1 field file could not be read and is left out.');
 

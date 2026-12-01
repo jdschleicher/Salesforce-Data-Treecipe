@@ -11,16 +11,14 @@ import {
 } from '../../../RecipeCockpitFieldRowsConstants';
 import { hasFieldMarker } from './FieldRowMarkers';
 import type { FieldMarkerFilterKind } from '../../../RecipeCockpitFieldRowsConstants';
-import type { IFieldRowField } from './FieldRowTypes';
-import { drawStructureMatchCount, filterTreeObjectRows } from '../navigation/StructureFilter';
-import type { ITreeObjectStateView, ITreeStateView } from '../navigation/NavigationTypes';
-import { savePanelPlace } from '../../shell/PanelPlace';
+import type { IMarkedField } from './FieldRowMarkers';
 
 /*
-    An object's Required, VR and Formula filters (#747): panel-only boxes after "TODOs only". They
-    WIDEN each other -- a field matching any ticked one is shown -- and "Hide unselected", "TODOs
-    only" and the search then narrow that (StructureFilter.filterTreeObjectRows). A box with no
-    matching field on the object is disabled, saying so. Nothing is posted and no selection changes.
+    An object's Required, VR and Formula filters (#747): panel-only boxes. They WIDEN each other --
+    a field matching any ticked one is shown -- and the list's other filters then narrow that. A
+    box with no matching field on the object is disabled, saying so. Nothing is posted and no
+    selection changes. The Treecipe tab (StructureFilter.filterTreeObjectRows) and the Adapter's
+    Generate new records (#748) each hand in what to redraw when a box changes.
 */
 
 export interface IFieldMarkerFilter {
@@ -38,10 +36,10 @@ const FIELD_MARKER_FILTER_WORDS_BY_KIND: Readonly<Record<FieldMarkerFilterKind, 
 
 export const FIELD_MARKER_FILTERS: readonly IFieldMarkerFilter[] = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map(filterKind => ({ filterKind: filterKind, ...FIELD_MARKER_FILTER_WORDS_BY_KIND[filterKind] }));
 
-// WHAT THESE FILTERS READ AND KEEP ON AN OBJECT'S STATE; THE FULL STATE IS StructureFilter's AND FieldScope's
-export interface IFieldMarkerFilterObjectState extends ITreeObjectStateView {
-    fieldStates: Array<{ field: IFieldRowField }>;
-    treeState: (ITreeStateView & { structureSearch?: unknown }) | null;
+// WHAT THESE FILTERS READ AND KEEP ON AN OBJECT'S STATE: A TREECIPE TAB OBJECT'S, OR AN ADAPTER GENERATE NEW RECORDS PANEL'S
+export interface IFieldMarkerFilterObjectState {
+    object: { objectApiName: string };
+    fieldStates: Array<{ field: IMarkedField }>;
     // THE TICKED BOXES, IN FIELD_MARKER_FILTERS ORDER; PANEL-ONLY AND KEPT IN THE READER'S PLACE
     markerFilterKinds?: FieldMarkerFilterKind[];
     markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;
@@ -56,7 +54,7 @@ export function readActiveMarkerFilterKinds(treeObjectState: IFieldMarkerFilterO
     return ( treeObjectState.markerFilterKinds || [] ).filter(filterKind => countFieldsWithMarker(treeObjectState, filterKind) > 0);
 }
 
-export function isFieldMarkerFilterMatch(activeFilterKinds: readonly FieldMarkerFilterKind[], field: IFieldRowField): boolean {
+export function isFieldMarkerFilterMatch(activeFilterKinds: readonly FieldMarkerFilterKind[], field: IMarkedField): boolean {
     return activeFilterKinds.length === 0 || activeFilterKinds.some(filterKind => hasFieldMarker(field, filterKind));
 }
 
@@ -77,7 +75,7 @@ export function describeNoFilteredFields(treeObjectState: IFieldMarkerFilterObje
 
 }
 
-export function buildFieldMarkerFilterChecks(treeObjectState: IFieldMarkerFilterObjectState): HTMLElement[] {
+export function buildFieldMarkerFilterChecks(treeObjectState: IFieldMarkerFilterObjectState, onMarkerFilterChange: () => void): HTMLElement[] {
 
     const objectApiName = treeObjectState.object.objectApiName;
     treeObjectState.markerFilterToggleElements = {};
@@ -99,13 +97,8 @@ export function buildFieldMarkerFilterChecks(treeObjectState: IFieldMarkerFilter
                 treeObjectState.markerFilterKinds = markerFilterKinds.indexOf(markerFilter.filterKind) === -1
                     ? FIELD_MARKER_FILTERS.map(filter => filter.filterKind).filter(filterKind => filterKind === markerFilter.filterKind || markerFilterKinds.indexOf(filterKind) !== -1)
                     : markerFilterKinds.filter(filterKind => filterKind !== markerFilter.filterKind);
-                const treeState = treeObjectState.treeState;
-                if (treeState && treeState.structureSearch) {
-                    filterTreeObjectRows(treeState, treeObjectState);
-                    drawStructureMatchCount(treeState);
-                }
+                onMarkerFilterChange();
                 drawFieldMarkerFilterChecks(treeObjectState);
-                savePanelPlace();
             };
             toggleElement.setAttribute('title', title);
             labelElement.setAttribute('title', title);

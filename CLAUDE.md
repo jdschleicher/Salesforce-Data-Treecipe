@@ -193,7 +193,7 @@ src/
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
     │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors
     │   │   ├── treecipe/fieldEditor/         # The Treecipe tab's field editor, picklist tiles and lookup wiring (#653)
-    │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655); FieldRowMarkers (one rule list for R, VR, F) and FieldMarkerFilters (Required, VR, Formula, #747)
+    │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655); FieldRowMarkers (one rule list for R, VR, F), FieldMarkerFilters (Required, VR, Formula, #747) and FieldRowTrailing (markers, die, ↗ yml), shared with the Adapter's Generate new records (#748)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656)
     │   │   ├── treecipe/objectRefresh/       # "Get latest object detail"'s row button and host-driven dialog (#612, #657)
