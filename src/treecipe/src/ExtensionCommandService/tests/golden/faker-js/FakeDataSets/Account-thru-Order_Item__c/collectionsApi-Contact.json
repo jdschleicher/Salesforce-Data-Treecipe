@@ -33,39 +33,6 @@
       "ReportsToId": null,
       "UserOfAContact_1__c": null,
       "Userlookup_2__c": null
-    },
-    {
-      "attributes": {
-        "type": "Contact",
-        "referenceId": "Contact_Reference_1__Contact_Contact_Account_NickName"
-      },
-      "FirstName": "Elenor",
-      "LastName": "Jakubowski",
-      "Email": "Garry.Beier@yahoo.com",
-      "Phone": "(832) 869-8511",
-      "MobilePhone": "(907) 810-2672",
-      "Title": "undefined",
-      "Department": "Marketing",
-      "Birthdate": "Sat Nov 26 1977 21:06:25 GMT+0000 (Coordinated Universal Time)",
-      "Description": "Hic aduro basium abscido subvenio rem iusto reiciendis. Administratio vinitor varius curia degenero amo abduco magnam aveho. Vobis amaritudo capio rerum.",
-      "MailingStreet": "6548 Talon Mills",
-      "MailingCity": "Thousand Oaks",
-      "MailingState": "West Virginia",
-      "MailingPostalCode": "25410-5892",
-      "MailingCountry": "Colombia",
-      "OtherStreet": "82660 Corkery Common",
-      "OtherCity": "West Darrinfurt",
-      "OtherState": "Florida",
-      "OtherPostalCode": "95901-2186",
-      "OtherCountry": "Saint Barthelemy",
-      "LeadSource": "Web",
-      "Salutation": "Dr.",
-      "AssistantName": "Tina Gulgowski",
-      "AssistantPhone": "(710) 561-5339",
-      "AccountId": "Account_NickName",
-      "ReportsToId": "Contact_Account_NickName",
-      "UserOfAContact_1__c": null,
-      "Userlookup_2__c": null
     }
   ]
 }

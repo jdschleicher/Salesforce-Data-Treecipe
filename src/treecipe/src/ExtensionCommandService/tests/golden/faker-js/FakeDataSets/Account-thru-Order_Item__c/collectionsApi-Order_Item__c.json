@@ -7,11 +7,11 @@
         "referenceId": "Order_Item__c_Reference_1__Order_Item__c_Order__c_Account_NickName"
       },
       "Order__c": "Order__c_Account_NickName",
-      "Price__c": "783297",
+      "Price__c": "23757",
       "Product__c": "Product__c_Product_Family__c_NickName",
-      "Qty_L__c": "95",
-      "Qty_M__c": "861",
-      "Qty_S__c": "184"
+      "Qty_L__c": "169",
+      "Qty_M__c": "409",
+      "Qty_S__c": "364"
     }
   ]
 }

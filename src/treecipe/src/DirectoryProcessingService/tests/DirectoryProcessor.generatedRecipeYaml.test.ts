@@ -1,3 +1,4 @@
+import { RecipeSelfReferenceWriter } from '../../RecipeWriter/RecipeSelfReferenceWriter';
 import * as childProcess from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -149,11 +150,6 @@ describe.each([
     // THE PIPELINE RUNS ONCE PER BACKEND; restoreMocks PUTS THE ConfigurationService SPIES BACK AFTER THE FIRST TEST, WHICH NOTHING LATER NEEDS
     let recipeFiles: RecipeFileOutput[];
 
-    // Example_Everything__c HAS A SELF-LOOKUP, SO faker-js WRITES IT TWICE: ITSELF AND ITS NESTED CHILD ITERATION (#188)
-    const isNestingBackend = createFakerService() instanceof FakerJSRecipeFakerService;
-    const exampleEverythingOccurrenceCount = isNestingBackend ? 2 : 1;
-    const oncePerExampleEverythingOccurrence = (recordTypeId: string) => Array(exampleEverythingOccurrenceCount).fill(recordTypeId);
-
     beforeAll(async () => {
         recipeFiles = await generateRecipeFiles(createFakerService);
     });
@@ -232,7 +228,7 @@ describe.each([
 
         expect(recipeText).toMatch(buildRecordTypeIdBlockPattern('TwoRecType', 'OneRecType'));
         expect(collectRecordTypeIdsByObject(inactiveFirstRecipeFiles.map(recipeFile => yaml.load(recipeFile.content)))).toEqual({
-            Example_Everything__c: oncePerExampleEverythingOccurrence('Example_Everything__c.TwoRecType')
+            Example_Everything__c: ['Example_Everything__c.TwoRecType']
         });
 
     });
@@ -240,7 +236,7 @@ describe.each([
     test('js-yaml loads every RecordTypeId it writes as exactly one developer name', () => {
 
         expect(collectRecordTypeIdsByObject(recipeFiles.map(recipeFile => yaml.load(recipeFile.content)))).toEqual({
-            Example_Everything__c: oncePerExampleEverythingOccurrence('Example_Everything__c.OneRecType')
+            Example_Everything__c: ['Example_Everything__c.OneRecType']
         });
 
     });
@@ -250,7 +246,7 @@ describe.each([
         const pyYamlLoadedRecipes = PythonTestHarness.loadWithPyYaml(recipeFiles.map(recipeFile => recipeFile.content));
 
         expect(collectRecordTypeIdsByObject(pyYamlLoadedRecipes)).toEqual({
-            Example_Everything__c: oncePerExampleEverythingOccurrence('Example_Everything__c.OneRecType')
+            Example_Everything__c: ['Example_Everything__c.OneRecType']
         });
 
     });
@@ -275,7 +271,7 @@ describe.each([
         const nicknames = new Set(Array.from(flatObjectRecipes.values()).map(objectRecipe => (objectRecipe as unknown as { nickname: string }).nickname));
 
         expect([...new Set(writtenObjectRecipes.map(objectRecipe => objectRecipe.object))].sort()).toEqual(Array.from(flatObjectRecipes.keys()).sort());
-        expect(writtenObjectRecipes.filter(objectRecipe => objectRecipe.object === 'Example_Everything__c')).toHaveLength(exampleEverythingOccurrenceCount);
+        expect(writtenObjectRecipes.filter(objectRecipe => objectRecipe.object === 'Example_Everything__c')).toHaveLength(1);
 
         let wiredLookupCount = 0;
         writtenObjectRecipes.forEach(writtenObjectRecipe => {
@@ -296,15 +292,14 @@ describe.each([
 
     });
 
-    test('a self-lookup is a nested child iteration for faker-js, wired to the iteration above, and a TODO in a flat snowfakery recipe (#188)', () => {
+    test('a self-lookup is written once, a TODO, in either backend: no nested copy (#733)', () => {
 
         const everythingRecipes = flattenObjectRecipes(recipeFiles.flatMap(recipeFile => yaml.load(recipeFile.content) as LoadedObjectRecipe[]))
             .filter(objectRecipe => objectRecipe.object === 'Example_Everything__c') as Array<LoadedObjectRecipe & { nickname: string }>;
 
-        expect(everythingRecipes.map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields.Example_Everything_Lookup__c])).toEqual(isNestingBackend
-            ? [['Example_Everything__c_NickName', null], ['Example_Everything__c_child_NickName', 'Example_Everything__c_NickName']]
-            : [['Example_Everything__c_NickName', null]]);
-        expect(everythingRecipes[0].friends?.map(friend => friend.object) ?? []).toEqual(isNestingBackend ? ['Example_Everything__c'] : []);
+        expect(everythingRecipes.map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields.Example_Everything_Lookup__c])).toEqual([['Example_Everything__c_NickName', null]]);
+        expect(everythingRecipes[0].friends?.map(friend => friend.object) ?? []).not.toContain('Example_Everything__c');
+        expect(recipeFiles.some(recipeFile => recipeFile.content.includes('_child_NickName'))).toBe(false);
 
     });
 
@@ -317,9 +312,7 @@ describe.each([
         const objectRecipes = flattenObjectRecipes(recipeFiles.flatMap(recipeFile => yaml.load(recipeFile.content) as LoadedObjectRecipe[]))
             .filter(objectRecipe => objectRecipe.object === objectApiName) as Array<LoadedObjectRecipe & { nickname: string }>;
 
-        expect(objectRecipes.map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields[fieldApiName]])).toEqual(isNestingBackend
-            ? [[`${objectApiName}_NickName`, null], [`${objectApiName}_child_NickName`, `${objectApiName}_NickName`]]
-            : [[`${objectApiName}_NickName`, null]]);
+        expect(objectRecipes.map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields[fieldApiName]])).toEqual([[`${objectApiName}_NickName`, null]]);
 
         const recipeText = recipeFiles.map(recipeFile => recipeFile.content).join('\n');
         expect(recipeText).toMatch(new RegExp(`^ +${fieldApiName}: ${RelationshipService.referenceIdRequiredTodo}( -- ${objectApiName})?$`, 'm'));
@@ -327,8 +320,11 @@ describe.each([
 
     });
 
-    // THE RECIPE COCKPIT'S NESTED WRITER FIXTURE IS THIS PIPELINE'S OUTPUT, SO A CHANGE TO THE LAYOUT THAT DOES NOT REGENERATE IT FAILS HERE
-    test('the first tree is byte-identical to the Recipe Cockpit\'s writer fixture for this backend', () => {
+    /*
+        THE RECIPE COCKPIT'S NESTED WRITER FIXTURE IS THIS PIPELINE'S OUTPUT BEFORE #733, WHICH WROTE A SELF-LOOKUP COPY THE
+        COCKPIT STILL READS; WITH EACH COPY REMOVED BY "Remove self-reference" IT IS TODAY'S OUTPUT, SO A LAYOUT CHANGE FAILS HERE
+    */
+    test('the first tree is byte-identical to the Recipe Cockpit\'s writer fixture for this backend, once the fixture\'s self-references are removed', () => {
 
         const fixtureFileName = createFakerService() instanceof FakerJSRecipeFakerService
             ? 'recipe-fakerjs-nested--RelationshipTree_1.yml'
@@ -339,7 +335,19 @@ describe.each([
         }
 
         const fixturePath = path.join(__dirname, '..', '..', 'RecipeCockpitService', 'tests', 'mocks', 'recipeWriter', fixtureFileName);
-        expect(recipeFiles[0].content).toBe(fs.readFileSync(fixturePath, 'utf-8'));
+        const fixtureWithoutSelfReferences = [
+            { objectApiName: 'Account', selfLookupFieldApiNames: ['ParentId'] },
+            { objectApiName: 'Contact', selfLookupFieldApiNames: ['ReportsToId'] },
+            { objectApiName: 'Example_Everything__c', selfLookupFieldApiNames: ['Example_Everything_Lookup__c'] }
+        ].reduce((recipeText, selfLookupObject) => {
+            const removeResult = RecipeSelfReferenceWriter.removeSelfReference(recipeText, { layout: 'nested', objectNickname: `${selfLookupObject.objectApiName}_NickName`, ...selfLookupObject });
+            if ( 'refusal' in removeResult ) {
+                throw new Error(removeResult.refusal.message);
+            }
+            return removeResult.recipeText;
+        }, fs.readFileSync(fixturePath, 'utf-8'));
+
+        expect(recipeFiles[0].content).toBe(fixtureWithoutSelfReferences);
 
     });
 
@@ -393,7 +401,7 @@ describe.each([
         test('every recipe file loads with js-yaml, and RecordTypeId is the selected record type in every occurrence', () => {
 
             expect(collectRecordTypeIdsByObject(selectionRecipeTexts().map(recipeText => yaml.load(recipeText)))).toEqual({
-                Example_Everything__c: oncePerExampleEverythingOccurrence('Example_Everything__c.TwoRecType')
+                Example_Everything__c: ['Example_Everything__c.TwoRecType']
             });
 
         });
@@ -667,8 +675,8 @@ describe.each([
             const copiedCounts = countByObject(copiedRecipeTexts);
             const firstBlockOnlyCounts = countByObject(firstBlockOnlyRecipeTexts);
 
-            // TWO BLOCKS, AND FOR faker-js THE SELF-LOOKUP ITERATION UNDER THE FIRST ONLY
-            expect(firstBlockOnlyCounts.get('Account')).toBe(isNestingBackend ? 3 : 2);
+            // TWO BLOCKS, AND NO SELF-LOOKUP COPY IN EITHER BACKEND (#733)
+            expect(firstBlockOnlyCounts.get('Account')).toBe(2);
             expect(copiedCounts.get('Account')).toBe(firstBlockOnlyCounts.get('Account'));
             expect(copiedCounts.get('Contact')).toBe(2 * firstBlockOnlyCounts.get('Contact'));
             expect(copiedCounts.get('Example_Everything__c')).toBe(2 * firstBlockOnlyCounts.get('Example_Everything__c'));
