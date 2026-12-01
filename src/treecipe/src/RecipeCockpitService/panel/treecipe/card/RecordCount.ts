@@ -1,5 +1,5 @@
-import { createButton, createElement } from '../../../../CockpitKit/panel/CockpitPanelElements';
-import { buildPencilGlyph } from '../../RecipeCockpitPanelBuilders';
+import { createElement } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { createPencilButton } from '../../../../CockpitKit/panel/CockpitGlyphPanel';
 import { vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { isSameOccurrence, occurrenceNicknameOf } from '../fieldRows/SelectionCascade';
 import { asCardObjectState } from './CardTypes';
@@ -18,13 +18,12 @@ import type { ITreeObjectStateView } from '../navigation/NavigationTypes';
 export function buildRecordCountElement(treeObjectState: CardObjectState): HTMLElement {
 
     const countElement = createElement('span', 'treeRecordCount');
-    const buttonElement = createButton('secondary', 'treeRecordCountButton', '', 'compact');
+    const buttonElement = createPencilButton('treeRecordCountButton');
     const valueElement = createElement('span', 'treeRecordCountValue');
     const changedElement = createElement('span', 'treeRecordCountChanged hidden', 'changed');
     const labelElement = createElement('span', 'treeRecordCountLabel');
 
-    buttonElement.appendChild(valueElement);
-    buttonElement.appendChild(buildPencilGlyph('default'));
+    buttonElement.insertBefore(valueElement, buttonElement.firstChild);
     buttonElement.appendChild(changedElement);
 
     buttonElement.addEventListener('click', function () {

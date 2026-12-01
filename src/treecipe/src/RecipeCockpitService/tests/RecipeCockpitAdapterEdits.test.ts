@@ -566,7 +566,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
             it.each([
                 ['a value that is not a number for a number field', 'Annual_Budget__c', 'plenty', 'Account.Annual_Budget__c was not changed: Type a plain number, such as 42, -7 or 3.25.'],
                 ['a picklist value its field does not declare', 'Rating__c', 'Tepid', 'Account.Rating__c was not changed: "Tepid" is not a value this picklist declares.'],
-                ['an expression, which a cell does not take', 'Legacy_Code__c', '${{ fake.Word }}', 'Account.Legacy_Code__c was not changed: a cell takes a value, not a faker expression. Use 🎲 for a generated one.']
+                ['an expression, which a cell does not take', 'Legacy_Code__c', '${{ fake.Word }}', 'Account.Legacy_Code__c was not changed: a cell takes a value, not a faker expression. Use the cell\'s sample die for a generated one.']
             ])('refuses %s, naming the field, and changes no cell', async (_description: string, fieldApiName: string, value: string, expectedWarning: string | RegExp) => {
 
                 describeTypedAccount();

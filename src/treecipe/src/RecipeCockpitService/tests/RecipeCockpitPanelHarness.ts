@@ -117,6 +117,12 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
                 return childElement;
             },
             get firstChild() { return this.children[0] ?? null; },
+            // IN THE PAGE WHEN ITS PARENTS REACH ONE OF THE DOCUMENT'S OWN ELEMENTS; A REDRAW DETACHES WHAT IT REPLACED (#738)
+            get isConnected() {
+                let currentElement: any = this;
+                while (currentElement.parentNode) { currentElement = currentElement.parentNode; }
+                return documentRootElements.includes(currentElement);
+            },
             // THE RECORD TYPES SECTION SCROLLS TO THE OBJECT "Change record types" NAMES (#321); COUNTED, SINCE THERE IS NO LAYOUT
             scrolledIntoViewCount: 0,
             scrollIntoView() { this.scrolledIntoViewCount++; },
@@ -147,6 +153,7 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
     // WHERE AN IN-PANEL CONFIRMATION IS DRAWN (#349), OUTSIDE THE BODY
     const cockpitDialogHostElement = buildFakeElement('div');
 
+    const documentRootElements = [loadStatusElement, cockpitBodyElement, cockpitMetaElement, cockpitDialogHostElement];
     const fakeDocument: any = {
         activeElement: null,
         // RUN AS CAPTURING LISTENERS, BEFORE THE TARGET'S OWN: THE PANEL'S ONE DOCUMENT LISTENER CAPTURES (#380)

@@ -76,7 +76,7 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
 
         expect(panel.isHidden(panel.findAll(accountObject, 'updaterObjectBody')[0])).toBe(false);
         expect(panel.findAll(accountObject, 'updaterRecordEditHeading')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_EDIT_HEADING);
-        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('No row marked. Mark the rows to change with ✎.');
+        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('No row marked. Mark the rows to change with the pencil at the start of each row.');
         expect(labelsOf(panel, accountObject, 'updaterRowMark')).toEqual(['Mark to update Account 001A', 'Mark to update Account 001B']);
         expect(panel.findAll(accountObject, 'updaterRowMark').map((markButton: any) => markButton.attributes['aria-pressed'])).toEqual(['false', 'false']);
         expect(panel.findAll(accountObject, 'updaterMarkedRow')).toEqual([]);
@@ -136,7 +136,7 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
         postPage(panel, ONE_MARKED);
         expect(tableRows(panel, accountObject).map((rowElement: any) => rowElement.className.includes('updaterMarkedRow'))).toEqual([true, false]);
         expect(labelsOf(panel, accountObject, 'updaterCellGenerate')).toEqual(['Generate a value for Name of Account 001A']);
-        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('1 row marked, none changed yet. Change a cell with 🎲.');
+        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('1 row marked, none changed yet. Change a cell with its sample die or its pencil.');
         expect(panel.findAll(updaterPanel, 'updaterUpdate')[0].attributes.title).toBe(RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON);
 
         postPage(panel, ONE_CHANGED, [['001A', 'Initech', '', '001Z'], ['001B', 'Globex', '', '']]);
@@ -154,7 +154,7 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
 
         const { panel, accountObject } = openLoadedTable({ markedRowIndexes: [], changedCells: [[1, 1]], editSummary: { markedRecordCount: 0, updatableRecordCount: 0, changedFieldApiNames: [], hasUnmarkedChanges: true } });
 
-        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('No row marked. Mark the rows to change with ✎. The changes on rows that are not marked are not written.');
+        expect(panel.findAll(accountObject, 'updaterRecordEditSummary')[0].textContent).toBe('No row marked. Mark the rows to change with the pencil at the start of each row. The changes on rows that are not marked are not written.');
         // THE CHANGE CAN STILL BE PUT BACK, THOUGH ITS ROW OFFERS NO 🎲
         expect(labelsOf(panel, accountObject, 'updaterCellReset')).toEqual(['Put back the loaded Name of Account 001B']);
         expect(panel.findAll(accountObject, 'updaterCellGenerate')).toEqual([]);
@@ -282,6 +282,46 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
             expect(editsPosted(panel)).toEqual([]);
             expect(panel.findAll(accountObject, 'updaterCellEditor')).toHaveLength(1);
             expect(inputElement.value).toBe('Initech');
+
+        });
+
+        // #738: THE CELL'S BOX IS THE RECORD COUNT'S: LEAVING IT SAVES, AND PRESSING Save OR Cancel DOES NOT LEAVE IT FIRST
+        it('saves when the box is left, leaves focus where the reader went, and neither Save nor Cancel blurs the box first', () => {
+
+            const { panel, accountObject } = openLoadedTable(ONE_MARKED);
+            let editor = openEditor(panel, accountObject, 0);
+            editor.inputElement.value = 'Initech';
+            editor.inputElement.dispatch('blur');
+
+            expect(editsPosted(panel)).toEqual([{ ...position, editKind: 'typeCell', rowIndex: 0, columnIndex: 1, value: 'Initech' }]);
+            expect(panel.findAll(accountObject, 'updaterCellEditor')).toEqual([]);
+            expect(panel.activeElement()).toBe(editor.inputElement);
+
+            editor = openEditor(panel, accountObject, 1);
+            let defaultsPrevented = 0;
+            ['updaterCellSave', 'updaterCellCancel'].forEach(className => {
+                panel.findAll(editor.editorElement, className)[0].dispatch('mousedown', { preventDefault: () => { defaultsPrevented++; } });
+            });
+            expect(defaultsPrevented).toBe(2);
+            editor.inputElement.value = 'Shimmer';
+            panel.findAll(editor.editorElement, 'updaterCellCancel')[0].dispatch('click');
+            // THE blur THAT FOLLOWS A CANCEL POSTS NOTHING
+            editor.inputElement.dispatch('blur');
+
+            expect(editsPosted(panel)).toHaveLength(1);
+
+        });
+
+        it('posts nothing when the box leaves the page with a table the host redrew under it', () => {
+
+            const { panel, accountObject } = openLoadedTable(ONE_MARKED);
+            const editor = openEditor(panel, accountObject, 0);
+            editor.inputElement.value = 'Initech';
+
+            postPage(panel, ONE_MARKED);
+            editor.inputElement.dispatch('blur');
+
+            expect(editsPosted(panel)).toEqual([]);
 
         });
 

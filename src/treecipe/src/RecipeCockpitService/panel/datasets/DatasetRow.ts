@@ -13,7 +13,7 @@ import {
     RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON,
     RecipeCockpitDatasetInsertStatus
 } from '../../RecipeCockpitDatasetsTabConstants';
-import { buildPencilGlyph } from '../RecipeCockpitPanelBuilders';
+import { createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { buildDatasetJourneyToggle, setDatasetJourneyExpanded } from './DatasetJourney';
 import { IDataset, IDatasetRecordCount, IDatasetRecordCountsMessage, IDatasetRecordTypes, IDatasetRowState, IDatasetsTreeState, INameEditor } from './DatasetTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
@@ -136,8 +136,7 @@ export function buildDatasetRowState(treeState: IDatasetsTreeState, dataset: IDa
     });
     primaryLineElement.appendChild(rowState.favoriteElement);
 
-    rowState.renameElement = createButton('secondary', 'historyAction treeDatasetRename');
-    rowState.renameElement.appendChild(buildPencilGlyph('default'));
+    rowState.renameElement = createPencilButton('historyAction treeDatasetRename');
     primaryLineElement.appendChild(rowState.renameElement);
 
     rowState.nameElement = createElement('span', 'treeDatasetName');

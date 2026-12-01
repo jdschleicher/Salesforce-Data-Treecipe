@@ -67,10 +67,10 @@ export const RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = 'NO FIELDS SELECTED SO 
 export const RECIPE_COCKPIT_RESET_SELECTION_LABEL = 'Reset Selections';
 
 /*
-    "Test faker value" (#718): a button at the right of a field's faker expression that runs it once
-    and shows the value under it. The words name the field, so a screen reader tells rows apart.
+    "Test faker value" (#718): a button at the right of a field's faker expression, drawn as the kit's
+    faker sample die (#738), that runs it once and shows the value under it. The words name the
+    field, so a screen reader tells rows apart.
 */
-export const RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH = '▶';
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = 'Test the faker value of ';
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = 'Generate one example value from this expression';
 export const RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = 'Generating an example…';
