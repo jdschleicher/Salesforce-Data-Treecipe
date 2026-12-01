@@ -141,7 +141,7 @@ function renderTree(tree: ICardTree, objectsByApiName: Record<string, ICardObjec
         const actionsElement = createElement('span', 'treeHeaderActions');
         actionsElement.addEventListener('click', function (event) { event.stopPropagation(); });
 
-        treeState.favoriteElement = createButton('secondary', 'treeFavorite');
+        treeState.favoriteElement = createButton('secondary', 'treeFavorite', undefined, 'compact');
         treeState.favoriteElement.addEventListener('click', function () {
             vscodeApi.postMessage({ command: 'toggleFavoriteTree', treeKey: tree.treeKey });
         });

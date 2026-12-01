@@ -8,7 +8,7 @@ The cockpit drew its edit actions four ways: an outlined pencil on the record co
 
 - **The pencil, the record count's way, on every edit.** A field's edit, a tree card's and a data set's rename, the Generate new records field edit, and the Treecipe Adapter's row mark and cell typing all draw the same pencil in the same outlined compact button as **Create [5 ✎]**. A marked row's pencil is filled, as a field's is while it holds an edit; a locked one is dashed and grey.
 - **The faker sample die.** **Test faker value** and the Adapter's cell and column generate buttons draw one icon: a white play triangle with a dark border on a mint die.
-- **A cell's box keeps what you type when you click away**, as the record count's does. Enter and **Save** keep it too; Escape and **Cancel** put the cell back. A value is never saved once another page or a new load has replaced the table, since its place would then name another record.
+- **☆ beside a pencil is the same compact size**, on a tree card's header and a data set row, so the pair lines up.
 - The help, the Adapter's notes and the full guide name *the pencil* and *the sample die* instead of the characters.
 
 ### For contributors
@@ -16,7 +16,7 @@ The cockpit drew its edit actions four ways: an outlined pencil on the record co
 - `CockpitKit/CockpitGlyphs.ts` (imports nothing): `COCKPIT_GLYPHS` (each icon's action and paths) and `COCKPIT_GLYPH_SIZES`, written into `:root` as `--sdt-glyph-size` and `--sdt-glyph-size-large`. `CockpitKit/panel/CockpitGlyphPanel.ts`: `buildCockpitGlyph`, `createPencilButton`, `createFakerSampleButton`. `CockpitKit/panel/CockpitGlyphs.css` holds every icon rule, pressed, disabled and changed included; the per-button pencil rules in `RecipeCockpitPanel.css` are gone.
 - `CockpitKit/DESIGN.md` has an **Icons** section, the style guide. `RecipeCockpitGlyphs.test.ts` fails on a pencil or sample button drawn any other way, or on a button labelled with a retired character.
 - Removed: `buildPencilGlyph`, `RECIPE_COCKPIT_FIXED_VALUE_GLYPH_PATH`, `RECIPE_COCKPIT_UPDATER_MARK_GLYPH`, `RECIPE_COCKPIT_UPDATER_TYPE_GLYPH`, `RECIPE_COCKPIT_UPDATER_GENERATE_GLYPH`, `RECIPE_COCKPIT_FAKER_VALUE_TEST_GLYPH`.
-- The contrast test holds the die's pips and triangle border to 3:1 on its face. The panel harness's elements answer `isConnected`.
+- The contrast test holds the die's pips and triangle border to 3:1 on its face.
 
 ### Not in this change
 

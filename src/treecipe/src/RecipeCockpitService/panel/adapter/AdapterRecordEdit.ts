@@ -131,9 +131,8 @@ export function describeEditSummary(editSummary: IUpdaterEditSummary): string {
 }
 
 /*
-    The input a cell's pencil opens: the cell's value to start from, Save and Cancel. Enter, Save
-    or leaving the box saves, as the record count's box does (#738); Escape and Cancel put the cell
-    back. Saving hands the text to the caller, unless nothing was typed or the value is unchanged;
+    The input a cell's pencil opens: the cell's value to start from, Save and Cancel, Enter and
+    Escape. Save hands the text to the caller, unless nothing was typed or the value is unchanged;
     either way the cell is as it was until the host's answer redraws the table. A cell the host
     says shows only part of its value starts empty: saving its text would cut the record's value.
 */
@@ -147,37 +146,26 @@ function openCellEditor(cellElement: HTMLElement, typeElement: HTMLButtonElement
     const saveElement = createButton('primary', 'updaterCellSave', 'Save', 'compact');
     const cancelElement = createButton('secondary', 'updaterCellCancel', 'Cancel', 'compact');
 
-    let isClosed = false;
-    const close = function (isFocusReturned: boolean): void {
-        if (isClosed) { return; }
-        isClosed = true;
+    const close = function (): void {
         cellElement.removeChild(editorElement);
         cellChildren.forEach(function (cellChild) { cellChild.classList.remove('hidden'); });
-        if (isFocusReturned) { focusElement(typeElement); }
+        focusElement(typeElement);
     };
-    const save = function (isFocusReturned: boolean): void {
+    const save = function (): void {
         // WHILE A RUN HOLDS THE RECORDS NOTHING CAN BE SAVED: THE TEXT TYPED STAYS IN ITS INPUT
-        if (isClosed || runLocks.updaterLoadRunningTreeKey !== null) { return; }
+        if (runLocks.updaterLoadRunningTreeKey !== null) { return; }
         const typedValue = String(inputElement.value);
-        close(isFocusReturned);
+        close();
         if (typedValue !== '' && typedValue !== startValue) { saveTypedValue(typedValue); }
     };
-    // PRESSING Save OR Cancel KEEPS FOCUS IN THE BOX, SO ITS blur DOES NOT SAVE BEFORE THE CLICK SAYS WHICH
-    const keepFocusInBox = function (event: Event): void { event.preventDefault(); };
 
     editorElement.setAttribute('role', 'group');
     editorElement.setAttribute('aria-label', 'New value for ' + cellLabel);
-    saveElement.addEventListener('mousedown', keepFocusInBox);
-    cancelElement.addEventListener('mousedown', keepFocusInBox);
-    saveElement.addEventListener('click', function () { save(true); });
-    cancelElement.addEventListener('click', function () { close(true); });
+    saveElement.addEventListener('click', save);
+    cancelElement.addEventListener('click', close);
     inputElement.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') { event.preventDefault(); save(true); }
-        if (event.key === 'Escape') { event.preventDefault(); close(true); }
-    });
-    // LEAVING THE BOX SAVES, AND FOCUS STAYS WHERE THE READER WENT; A TABLE REDRAWN UNDER THE BOX IS NOT A LEAVE
-    inputElement.addEventListener('blur', function () {
-        if (cellElement.isConnected) { save(false); }
+        if (event.key === 'Enter') { event.preventDefault(); save(); }
+        if (event.key === 'Escape') { event.preventDefault(); close(); }
     });
 
     cellChildren.forEach(function (cellChild) { cellChild.classList.add('hidden'); });
@@ -299,8 +287,6 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
                     const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, createPencilButton('updaterCellType'), 'Type a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
                         function () {
                             openCellEditor(cellElement, typeElement, isCut ? '' : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
-                                // A BROWSER CAN BLUR THE BOX WHILE ANOTHER PAGE OR LOAD REPLACES THIS TABLE: ITS POSITION WOULD THEN NAME ANOTHER RECORD
-                                if (updaterObjectState.loadedRecords !== loadedRecords || updaterObjectState.loadedRecordsPageIndex !== pageIndex) { return; }
                                 requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
                             });
                         });

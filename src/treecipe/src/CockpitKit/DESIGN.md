@@ -21,7 +21,8 @@ One action, one icon, wherever it is drawn. The icons are `COCKPIT_GLYPHS` in `C
 - **Every colour is a palette token.** The die's pips and the triangle's border are held to 3:1 on its mint face by the Recipe Cockpit's contrast test (`accent` and `text` on `chipBg`); the triangle's white fill is the inside of that border, not what makes it visible.
 - **The button says what it does.** The icon is `aria-hidden`; its button carries an `aria-label` and a `title` naming the object, field or row.
 - **A new edit or sample button uses the maker**, never a `✎`, `⌨`, `▶` or `🎲` character, and adds its class to `PENCIL_BUTTON_CLASSES` or `FAKER_SAMPLE_BUTTON_CLASSES` in `RecipeCockpitService/tests/RecipeCockpitGlyphs.test.ts`, which fails on a button drawn any other way. ↺, 🔒, ☆ and the chain link are other actions and keep their own glyphs.
-- **A single-box editor a pencil opens behaves like the record count's**: Enter or leaving the box keeps the value, Escape puts it back and focus on the pencil. An editor with its own Save and Cancel keeps focus in the box while either is pressed, so its blur does not decide for them.
+- **What leaving an editor does depends on its buttons, not its pencil.** A box with no buttons of its own (the record count, a name) keeps the value when it is left, and Escape puts it back. An editor with its own Save and Cancel (a field's, a record table cell's) decides nothing when it is left, so Tab can reach Cancel and a redraw from another save cannot save it (#738 review).
+- **A button beside a pencil is the same compact size** (☆ on a tree card and a data set row), so the pair lines up.
 
 ## Files
 

@@ -232,7 +232,6 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .sdtButton-primary:hover:not(:disabled) { filter: brightness(0.92); }
     .sdtButton-primary:active:not(:disabled) { filter: brightness(0.84); }
     .treeAddFriend { font-weight: 600; }
-    .treeFavorite { padding: 0.4rem 0.6rem; font-size: 1.1em; line-height: 1; }
     .favoritesControls { display: inline-flex; align-items: center; gap: 0.5rem; }
     .treeAddFriendChoice, .historyAction { text-decoration: underline; }
     .sdtButton-primary:disabled, .sdtButton-secondary:disabled {
@@ -289,6 +288,8 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .sdtButton-card:disabled { color: var(--sdt-disabled-text); background-color: var(--sdt-disabled-bg); border-color: var(--sdt-border); cursor: not-allowed; }
     .sdtButton-card:disabled .actionCardTitle, .sdtButton-card:disabled .actionCardDetail { color: var(--sdt-disabled-text); }
     .sdtButton-link:hover { text-decoration: underline; }
+    /* ☆ IS THE PENCIL'S COMPACT BUTTON, ITS CHARACTER AS TALL AS THE PENCIL BESIDE IT (#738); AFTER THE KINDS' STATES, WHOSE COMPACT SIZE INHERITS THE FONT */
+    .treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }
     .treeAddFriends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.5rem; }
     .treeBody { border-top: 1px solid var(--sdt-border); }
     .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; }
@@ -648,7 +649,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeHeader .nameEditorInput:focus { outline-color: var(--sdt-action); }
     .nameEditorRefusal { font-size: 0.9em; color: var(--sdt-removed); }
     .treeNameEditor .nameEditorRefusal { font-weight: 600; color: var(--sdt-on-header); }
-    .treeDatasetFavorite { font-size: 1.1em; line-height: 1; }
+    .treeDatasetFavorite { font-size: var(--sdt-glyph-size); line-height: 1; }
     .treeDatasetRename { align-self: center; }
     .treeDataset { padding: 0.3rem 0.6rem; }
     .treeDataset:hover { background-color: var(--sdt-row-hover); }

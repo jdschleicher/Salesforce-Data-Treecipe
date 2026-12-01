@@ -12,6 +12,7 @@ jest.mock('vscode', () => ({
 
 import { COCKPIT_GLYPHS, CockpitGlyphKind } from '../../CockpitKit/CockpitGlyphs';
 import { RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT } from '../RecipeCockpitPanelBundle.generated';
+import { RECIPE_COCKPIT_PANEL_STYLESHEET } from '../RecipeCockpitPanelStylesheet.generated';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
@@ -98,6 +99,19 @@ describe('RecipeCockpitService, one icon per action (#738)', () => {
                 expect(buttonElement.children[0].children.map((pathElement: any) => pathElement.attributes.class)).toEqual(['cockpitGlyphDie', 'cockpitGlyphPip', 'cockpitGlyphPlay']);
                 expect(buttonElement.attributes['aria-label']).toBeTruthy();
             });
+
+        });
+
+        // THE REVIEW OF #741: ☆ AND THE PENCIL SIT SIDE BY SIDE, SO THEY ARE ONE BUTTON SIZE AND ☆ IS AS TALL AS THE PENCIL'S ICON
+        it('draws ☆ beside a pencil in the same compact button, its character sized by the same icon token', () => {
+
+            const favoriteButtons = drawEveryGlyphButton().filter(element => element.tagName === 'button' && /\btree(?:Dataset)?Favorite\b/.test(element.className));
+            const styleSheet = RECIPE_COCKPIT_PANEL_STYLESHEET;
+
+            expect(favoriteButtons.length).toBeGreaterThan(0);
+            favoriteButtons.forEach(favoriteButton => expect(favoriteButton.className).toMatch(/^sdtButton sdtButton-secondary sdtButton-compact /));
+            expect(styleSheet).toContain('.treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }');
+            expect(styleSheet).toContain('.treeDatasetFavorite { font-size: var(--sdt-glyph-size); line-height: 1; }');
 
         });
 

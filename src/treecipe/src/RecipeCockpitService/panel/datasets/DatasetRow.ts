@@ -130,7 +130,7 @@ export function buildDatasetRowState(treeState: IDatasetsTreeState, dataset: IDa
     // FILLED IN BELOW IN THE ORDER THE ROW IS DRAWN; THE NAME EDITOR AND THE JOURNEY TOGGLE CLOSE OVER IT
     const rowState = { element: datasetElement, dataset: dataset, searchText: '', nameElement: null, favoriteElement: null, renameElement: null } as unknown as IDatasetRowState;
 
-    rowState.favoriteElement = createButton('secondary', 'historyAction treeDatasetFavorite');
+    rowState.favoriteElement = createButton('secondary', 'historyAction treeDatasetFavorite', undefined, 'compact');
     rowState.favoriteElement.addEventListener('click', function () {
         vscodeApi.postMessage({ command: 'toggleFavoriteDataset', datasetFolderName: dataset.datasetFolderName });
     });
