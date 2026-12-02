@@ -1,4 +1,6 @@
-import type { IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
+import type { FieldScopeCheckedState, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
+import type { RequiredBy } from '../../../ObjectInfoWrapper/StandardRequiredFields';
+import type { FieldMarkerFilterKind } from '../../RecipeCockpitFieldRowsConstants';
 import type { IActionCardView, ITabSearchView } from '../RecipeCockpitPanelBuilders';
 
 /*
@@ -40,6 +42,11 @@ export interface IAdapterField {
     recipeValue?: string;
     controllingField?: string;
     isOnlyInRecipeFile?: boolean;
+    // WHAT GENERATE NEW RECORDS' MARKERS AND DIE READ (#748): THE TREECIPE MODEL'S OWN FIELD CARRIES THEM; AN ORG-ONLY CHILD'S FIELD ONLY requiredBy
+    lineNumber?: number;
+    requiredBy?: RequiredBy;
+    requiredByLayoutNames?: string[];
+    validationRules?: IFieldValidationRules;
 }
 
 // A NEW CHILD'S BLOCK NAMES ITS OBJECT ONLY
@@ -51,6 +58,9 @@ export interface IAdapterObject extends IAdapterObjectName {
     fields: IAdapterField[];
     recipeFilePath: string;
     lineNumber: number;
+    // THE TREECIPE MODEL'S OWN (#748): WHICH OCCURRENCE A FIELD'S SAMPLE DIE RUNS, AND WHETHER THE HOST OFFERS ITS FIELDS AT ALL
+    nickname?: string;
+    hasIndistinctOccurrences?: boolean;
 }
 
 // ONE OF THE TREECIPE TAB'S OBJECT STATES, AS THE ADAPTER READS IT
@@ -166,6 +176,21 @@ export interface IUpdaterNewRecordsState {
     previewRows: unknown[] | null;
     isPageRequested: boolean;
     pagerElements?: { previousElement: HTMLButtonElement; nextElement: HTMLButtonElement; isPreviousAtEnd: boolean; isNextAtEnd: boolean } | null;
+    // THE TREECIPE TAB'S CONTROLS ROW (#748), PANEL-ONLY: THEY CHANGE ONLY THIS PANEL'S TICKS AND WHICH ROWS SHOW
+    object: { objectApiName: string };
+    selectAllCheckElement: HTMLElement;
+    selectAllElement: HTMLButtonElement;
+    selectAllCheckedState: FieldScopeCheckedState;
+    selectStandardCheckElement: HTMLElement;
+    selectStandardElement: HTMLButtonElement;
+    selectStandardCheckedState: FieldScopeCheckedState;
+    hideUnselectedCheckElement: HTMLElement;
+    hideUnselectedElement: HTMLButtonElement;
+    hideUnselectedLabelElement: HTMLElement;
+    isHidingUnselected: boolean;
+    markerFilterKinds: FieldMarkerFilterKind[];
+    markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;
+    emptyNoteElement: HTMLElement;
 }
 
 export type UpdaterEditKind = 'markRow' | 'unmarkRow' | 'generateCell' | 'generateColumn' | 'resetCell' | 'resetColumn' | 'resetObject' | 'typeCell' | 'catalogCell';
@@ -317,6 +342,9 @@ export interface IUpdaterFieldRowState {
     editedValueElement: HTMLElement | null;
     expressionRowElement: HTMLElement | null;
     editorElement: HTMLElement | null;
+    // GENERATE NEW RECORDS' SAMPLE DIE AND ITS EXAMPLE (#748), SET ONLY WHERE THE ROW DRAWS IT; HIDDEN WHILE THE ROW HOLDS A TYPED VALUE
+    fakerValueTestElement?: HTMLButtonElement | null;
+    fakerValueExampleElement?: HTMLElement | null;
     isEditorOpen: boolean;
 }
 

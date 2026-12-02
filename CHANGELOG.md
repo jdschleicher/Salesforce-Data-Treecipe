@@ -1,5 +1,25 @@
 # Change Log
 
+## [3.226.0] - Recipe Cockpit: the Treecipe Adapter's "Generate new records" uses the Treecipe tab's field table (#748)
+
+Slice C of epic #744, which it completes. "Generate new records" drew a plainer field list than the Treecipe tab. It now has the same controls and marks, and they act only on the fields this view fills.
+
+### Treecipe Adapter
+
+- **Above the fields:** **All fields**, **Standard fields** and **Hide unselected**, then **Required**, **VR** and **Formula** with their counts, as on the Treecipe tab. Required, VR and Formula widen each other and Hide unselected narrows them; when they leave no field the view says so.
+- **They change only this view's ticks**, which Generate records sends as before. The card's ticks on the Treecipe tab, its fixed values and the recipe file are untouched.
+- **A locked field** (the lookup to the loaded parent chosen under **Under**, a read-only or derived field, one the last load left out) keeps its reason, is left out of All fields, and stays on screen under Hide unselected.
+- **Each row's right end** has its **R**, **VR** and **F** marks, the sample die and **↗ yml**. The die runs the field's recipe expression, as on the Treecipe tab, and steps aside on a field you gave a value with the pencil.
+- **A child object only the org has** (#735): a field the org marks required carries the solid **R** in place of the "required" text, and the same boxes and filters are above its fields. It has no recipe line, so no die and no ↗ yml.
+- Generate records, the preview and its pages, Insert records and its rollback work as before for the same ticked fields. The loaded record table is unchanged.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- The Treecipe tab's pieces are shared, not copied: `FieldScope.buildScopeCheckElement` (a box whose click is the caller's), `drawFieldScopeCheck` and `isStandardFieldApiName` are exported; `FieldMarkerFilters.buildFieldMarkerFilterChecks` takes the refilter as a callback; the marker rules read `IMarkedField`; the right end of a row is `FieldRowTrailing.buildFieldRowTrailing` (new); `canTestFakerValue` and `buildFakerValueTestElements` take `IFakerValueTestObject` / `IFakerValueTestField`.
+- `AdapterNewRecords`: `chooseFieldScope` and `drawNewRecordsFieldTable`; `IUpdaterNewRecordsState` holds the controls and the filter state; `IAdapterField` gains `lineNumber`, `requiredBy`, `requiredByLayoutNames` and `validationRules`. No host change.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.225.0] - Recipe Cockpit: fields a page layout makes required, with the layouts named (#746)
 
 Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a field a layout marks **Required** shows the outlined **R** too, and its title names the layouts.

@@ -10,7 +10,17 @@ import {
 } from '../../../RecipeCockpitFieldRowsConstants';
 import { RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS } from '../../../RecipeCockpitFieldRowsConstants';
 import type { FieldMarkerFilterKind } from '../../../RecipeCockpitFieldRowsConstants';
-import type { IFieldRowField } from './FieldRowTypes';
+import type { RequiredBy } from '../../../../ObjectInfoWrapper/StandardRequiredFields';
+import type { IFieldValidationRules } from './FieldRowTypes';
+
+// WHAT THE MARKER RULES READ OF A FIELD: THE TREECIPE TAB'S ROWS AND THE ADAPTER'S GENERATE NEW RECORDS ROWS (#748) BOTH CARRY IT
+export interface IMarkedField {
+    fieldApiName: string;
+    recipeValue?: string;
+    requiredBy?: RequiredBy;
+    requiredByLayoutNames?: string[];
+    validationRules?: IFieldValidationRules;
+}
 
 /*
     Which markers a field row carries (#747), as one named list the row draws and the object's
@@ -26,11 +36,11 @@ export interface IFieldMarker {
 interface IFieldMarkerRule {
     filterKind: FieldMarkerFilterKind;
     reason: string;
-    resolve(field: IFieldRowField): IFieldMarker | undefined;
+    resolve(field: IMarkedField): IFieldMarker | undefined;
 }
 
 // THE LAYOUT NAMES THE HOST POSTED (#746), EACH A STRING; WRITTEN ONLY AS TEXT
-function readLayoutNames(field: IFieldRowField): string[] {
+function readLayoutNames(field: IMarkedField): string[] {
     return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter(layoutName => typeof layoutName === 'string' && layoutName.length > 0) : [];
 }
 
@@ -39,7 +49,7 @@ function describeAlsoRequiredByLayouts(layoutNames: string[]): string {
 }
 
 // AN APPLIED RULE AND ONE NOT APPLIED BOTH NAME THE FIELD; A NAME IS LISTED ONCE, IN THE ORDER THE HOST POSTED
-function readValidationRuleNames(field: IFieldRowField): string[] {
+function readValidationRuleNames(field: IMarkedField): string[] {
 
     const validationRules = field.validationRules;
     if (!validationRules) { return []; }
@@ -90,7 +100,7 @@ const FIELD_MARKER_RULE_BY_KIND: Readonly<Record<FieldMarkerFilterKind, Omit<IFi
 
 export const FIELD_MARKER_RULES: readonly IFieldMarkerRule[] = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map(filterKind => ({ filterKind: filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
 
-export function readFieldMarkers(field: IFieldRowField): IFieldMarker[] {
+export function readFieldMarkers(field: IMarkedField): IFieldMarker[] {
 
     const fieldMarkers: IFieldMarker[] = [];
     FIELD_MARKER_RULES.forEach(function (fieldMarkerRule) {
@@ -101,7 +111,7 @@ export function readFieldMarkers(field: IFieldRowField): IFieldMarker[] {
 
 }
 
-export function hasFieldMarker(field: IFieldRowField, filterKind: FieldMarkerFilterKind): boolean {
+export function hasFieldMarker(field: IMarkedField, filterKind: FieldMarkerFilterKind): boolean {
 
     return FIELD_MARKER_RULES.some(fieldMarkerRule => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== undefined);
 
