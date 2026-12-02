@@ -361,6 +361,45 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
     },
 
     {
+        name: 'generate new records on the Treecipe tab\'s field table (#748): All fields unticks this view\'s fields only, Required narrows the rows to the required LastName, and Generate records fills only what is ticked',
+        run: async journey => {
+
+            await chooseParent(journey);
+            await journey.click('button', 'Load records');
+            await journey.click('button', 'Generate new records of Contact');
+            const fileChangeCountBefore = journey.fileChanges.length;
+
+            await journey.click('checkbox', /^All fields of Contact: /);
+            await journey.step('All fields unticks every field the view can untick, the locked ones stay as they were, and nothing is written', () => {
+                const newRecordsPanel = journey.screen().get('region', 'Generate new records of Contact');
+                expectEqual(journey.screen().get('checkbox', /^All fields of Contact: /, newRecordsPanel).states.includes('checked'), false, 'The All fields box');
+                expectEqual(journey.screen().get('checkbox', /^Contact\.Title__c: /, newRecordsPanel).states.includes('checked'), false, 'Title__c');
+                expectEqual(journey.screen().get('checkbox', /^Contact\.AccountId: /, newRecordsPanel).states.includes('disabled'), true, 'The locked lookup');
+                expectEqual(journey.fileChanges.slice(fileChangeCountBefore), [], 'Files written');
+            });
+
+            await journey.click('checkbox', 'Required (Contact)');
+            await journey.step('Required shows LastName, with its outlined R, and hides Title__c, which is not required', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Contact');
+                screen.get('img', 'LastName is required by Salesforce (standard field)', newRecordsPanel);
+                expectEqual(screen.findAll('checkbox', /^Contact\.Title__c: /, newRecordsPanel).length, 0, 'Title__c while Required is ticked');
+            });
+
+            await journey.type('Contact records per loaded Account record', '1');
+            await journey.click('button', 'Generate records of Contact');
+            await journey.answerConfirmation('Generate records');
+            await journey.waitForNotification(/^Generated \d+ new Contact records/, 0);
+            await journey.step('the preview leaves the unticked Title__c out', () => {
+                const screen = journey.screen();
+                const [previewTable] = screen.findAll('table', undefined, screen.get('region', 'Generate new records of Contact'));
+                expectEqual(screen.findAll('columnheader', undefined, previewTable).map(header => header.name).includes('Title__c'), false, 'Title__c among the preview\'s columns');
+            });
+
+        }
+    },
+
+    {
         name: 'generate new records for an object whose own query failed (#735): its header button still opens the generate view, and its new records go under the loaded Accounts and are inserted',
         run: async journey => {
 

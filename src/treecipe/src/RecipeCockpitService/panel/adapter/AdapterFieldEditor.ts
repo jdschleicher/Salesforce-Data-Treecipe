@@ -168,6 +168,9 @@ export function drawUpdaterFieldEdit(treeState: IUpdaterFieldTreeState, updaterO
         setShown(fieldState.editedValueElement, isEdited);
     }
     if (fieldState.expressionRowElement) { setShown(fieldState.expressionRowElement, !isEdited); }
+    // THE DIE RUNS THE RECIPE'S EXPRESSION, NOT A VALUE TYPED HERE (#748), SO IT STEPS ASIDE WHILE THE ROW HOLDS ONE
+    if (fieldState.fakerValueTestElement) { setShown(fieldState.fakerValueTestElement, !isEdited); }
+    if (isEdited && fieldState.fakerValueExampleElement) { setShown(fieldState.fakerValueExampleElement, false); }
     if (fieldState.editBadgeElement) {
         fieldState.editBadgeElement.textContent = !isEdited ? '' : isExpressionValue(editedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
         setShown(fieldState.editBadgeElement, isEdited);

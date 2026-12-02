@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.228.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
+## [3.230.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
 
 Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.
 
@@ -26,7 +26,7 @@ Slice 3 of #751, which completes it. A preview made with **Generate prerequisite
 - Three Adapter journeys: a chain generated and inserted, a refused child request that rolls back parents and children, and a prerequisite the user cannot create. One rendered baseline changes, `help-section`.
 - Generate Treecipe output is unchanged; the golden files do not change.
 
-## [3.227.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
+## [3.229.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
 
 Slice 2 of #751. An object whose new records need parents the load does not have no longer stops at the list of them: its **Generate new records** view lists them with a count each, and one button generates the whole chain. Inserting it is the next slice.
 
@@ -50,7 +50,7 @@ Slice 2 of #751. An object whose new records need parents the load does not have
 - A new Adapter journey generates Contact and Visit__c from a load with no Contact. One rendered baseline changes, `help-section`.
 - Generate Treecipe output is unchanged; the golden files do not change.
 
-## [3.226.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
+## [3.228.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
 
 Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say only that the load read no records of the one parent chosen, and a second lookup the org requires was found out when the insert was refused. It now says, before anything is generated, every parent object that has to have records first, in the order to create them. Generating and inserting that chain in one run are the next two slices.
 
@@ -69,6 +69,47 @@ Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say o
 - `RecipeCockpitNewRecordPrerequisites.ts` (imports only the Adapter's constants): `findChain`, `findReason`, `describeChain`, `readGraph`, and `PREREQUISITE_LOOKUP_RULES`, the named list of what stops a chain. It already takes ticked optional lookups, which slice 2 draws.
 - `RecipeCockpitAdapterRecords.listPrerequisiteObjects` builds the tree as the load left it; `updaterRecords` carries it as `prerequisiteGraph`, and `heldUpdaterRecords` holds the copy the `generateUpdaterNewRecords` router case checks.
 - One rendered baseline changes, `help-section`: the help gains the sentence about prerequisites.
+## [3.227.0] - Recipe Cockpit: the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top, smaller, while a tab scrolls (#753)
+
+Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the top away: only the Target Org Manager stayed in view, at full height.
+
+### Recipe Cockpit
+
+- **Four bars stay at the top while a tab scrolls**, in this order: the **Target Org Manager**, the **Treecipe** dropdown with **Favorites only**, the card's header (☆, the pencil, its name and counts) and the tab strip with the selected tab marked. Every control in them works there.
+- **Each is drawn smaller once it is held at the top.** The Target Org Manager loses its title and padding, the card's header its folder and "copy of" text. Nothing shrinks while it is still where it rests, the page does not move when a bar shrinks or grows, and at the top of the panel everything looks as it did.
+- **A tab chosen in the held strip opens from its top**, not at the depth the last tab was scrolled to.
+- **A row the cockpit scrolls to, or that takes keyboard focus, stops below the bars**, however tall they are.
+- **On a short or narrow panel** the card's bars are held only while the stack fits in half the panel's height; the rest scroll away as before. The Target Org Manager is always held.
+- The run list, the Treecipes search and the insert order line scroll away as before, and so do the Troubleshooting sub-tabs.
+- The **?** help and the full guide say so. No guide picture changes: they show the top of the panel.
+
+### For contributors
+
+- `panel/shell/PinnedBars.ts` measures the bars and writes each one's `top` and, while it is compact, its slack as `margin-bottom`, on the bar itself; `<html>` gets only `scroll-padding-top`. This is the panel's one script-side style write, and the test that forbids inline style names it as the only one. Written as custom properties on `<html>` they restyled the whole document: 290 ms a change on a 25,882-node card, 7 ms on the bars.
+- `.treeCard` is `overflow: clip` (was `hidden`) and `.treecipesControls` is `display: contents`, both so their bars can stick; `html.pinnedMeasuring` turns scroll anchoring off while a bar is measured. `RecipeCockpitService/DESIGN.md` has the reasons.
+- `RecipeCockpitPanelHarness.ts` hears every window listener of a type, not only the last one added, and `hasWindowListener` is `countWindowListeners`: the pinned bars always listen for `resize`, since a shorter panel changes which bars fit.
+- No host change: no message, action or allow-list is new. Generate Treecipe output is unchanged; the golden files do not change.
+
+## [3.226.0] - Recipe Cockpit: the Treecipe Adapter's "Generate new records" uses the Treecipe tab's field table (#748)
+
+Slice C of epic #744, which it completes. "Generate new records" drew a plainer field list than the Treecipe tab. It now has the same controls and marks, and they act only on the fields this view fills.
+
+### Treecipe Adapter
+
+- **Above the fields:** **All fields**, **Standard fields** and **Hide unselected**, then **Required**, **VR** and **Formula** with their counts, as on the Treecipe tab. Required, VR and Formula widen each other and Hide unselected narrows them; when they leave no field the view says so.
+- **They change only this view's ticks**, which Generate records sends as before. The card's ticks on the Treecipe tab, its fixed values and the recipe file are untouched.
+- **A locked field** (the lookup to the loaded parent chosen under **Under**, a read-only or derived field, one the last load left out) keeps its reason, is left out of All fields, and stays on screen under Hide unselected.
+- **Each row's right end** has its **R**, **VR** and **F** marks, the sample die and **↗ yml**. The die runs the field's recipe expression, as on the Treecipe tab, and steps aside on a field you gave a value with the pencil.
+- **A child object only the org has** (#735): a field the org marks required carries the solid **R** in place of the "required" text, and the same boxes and filters are above its fields. It has no recipe line, so no die and no ↗ yml.
+- Generate records, the preview and its pages, Insert records and its rollback work as before for the same ticked fields. The loaded record table is unchanged.
+- The **?** help and the full guide say so.
+
+### For contributors
+
+- The Treecipe tab's pieces are shared, not copied: `FieldScope.buildScopeCheckElement` (a box whose click is the caller's), `drawFieldScopeCheck` and `isStandardFieldApiName` are exported; `FieldMarkerFilters.buildFieldMarkerFilterChecks` takes the refilter as a callback; the marker rules read `IMarkedField`; the right end of a row is `FieldRowTrailing.buildFieldRowTrailing` (new); `canTestFakerValue` and `buildFakerValueTestElements` take `IFakerValueTestObject` / `IFakerValueTestField`.
+- `AdapterNewRecords`: `chooseFieldScope` and `drawNewRecordsFieldTable`; `IUpdaterNewRecordsState` holds the controls and the filter state; `IAdapterField` gains `lineNumber`, `requiredBy`, `requiredByLayoutNames` and `validationRules`. No host change.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.225.0] - Recipe Cockpit: fields a page layout makes required, with the layouts named (#746)
 
 Slice A2 of epic #744. The cockpit now reads your project's page layouts, so a field a layout marks **Required** shows the outlined **R** too, and its title names the layouts.

@@ -83,6 +83,7 @@ function renderTree(tree: ICardTree, objectsByApiName: Record<string, ICardObjec
         isBodyBuilt: false,
         isExpanded: false,
         element: treeElement,
+        headerElement: treeHeaderElement,
         bodyElement: createElement('div', 'treeBody hidden'),
         searchQueries: { treecipe: '', datasets: '', troubleshooting: '', query: '', updater: '' },
         // WHAT THE READER TYPED IN EACH BOX, AS TYPED -- searchQueries IS ITS TRIMMED, LOWERCASED FORM
