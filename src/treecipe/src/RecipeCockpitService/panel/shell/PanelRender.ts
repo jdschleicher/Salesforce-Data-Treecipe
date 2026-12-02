@@ -28,6 +28,7 @@ import { applyPlaceBeforeRender, restorePlaceAfterRender, restoreScroll, savePan
 import type { CardTreeState, ICardModel } from '../treecipe/card/CardTypes';
 import type { IPanelPlace } from './PanelPlace';
 import type { IFocusTree } from '../treecipe/navigation/NavigationTypes';
+import { drawPinnedBars, type PinnedBarName, resetPinnedBars } from './PinnedBars';
 
 /*
     The model on screen (#657): what the host posted under a renderSequence, drawn from scratch.
@@ -162,6 +163,19 @@ function renderPanel(recipe: ICardModel): void {
 
 }
 
+// WHERE EACH PINNED BAR (#753) IS ON THIS MODEL: THE CARD'S TWO ARE THE SHOWN CARD'S, AND ITS TAB STRIP EXISTS ONCE THE CARD WAS OPENED
+export function readPinnedBarElement(barName: PinnedBarName): HTMLElement | null {
+
+    if (barName === 'org') { return orgSection ? orgSection.element : null; }
+    if (barName === 'picker') { return navigationState.treePickerElement ? navigationState.treePickerElement.parentElement : null; }
+
+    const shownTreeState = treeStates.find(function (treeState) { return !treeState.element.classList.contains('hidden'); });
+    if (!shownTreeState) { return null; }
+
+    return barName === 'header' ? shownTreeState.headerElement : shownTreeState.tabsElement || null;
+
+}
+
 // THE TARGET ORG MANAGER (#355) AND TREECIPES (#364) SECTIONS: A HEADER AND A BODY, WITH NO TOGGLE AND NO LISTENER
 function buildStaticCockpitSection(sectionId: string, title: string): ICockpitSection {
 
@@ -190,6 +204,7 @@ function resetPanelState(): void {
     // A NEW MODEL IS A NEW CARD (#677): THE MODAL WAS FOR THE OLD ONE, SO IT GOES, AS A RUN STARTING ON THE CARD DOES TOO
     closeCustomTreecipeDialog(false);
     resetHelpState();
+    resetPinnedBars();
     treeStates = [];
     treesViewElement = null;
     orgSection = null;
@@ -276,6 +291,8 @@ export function renderPanelGuarded(recipe: ICardModel, renderSequence: number, f
     // AFTER "rendered": WHAT A RESTORE OR A FOCUS OPENS MAY ASK THE HOST, WHICH ANSWERS ONLY ONCE THE ACK HAS ACTIVATED ITS ALLOW-LISTS
     try {
         restorePlaceAfterRender(savedPlace);
+        // MEASURED BEFORE A FOCUS OR THE SAVED OFFSET SCROLLS, SO THE ROW SCROLLED TO STOPS BELOW THE BARS (#753)
+        drawPinnedBars();
         // A FOCUS IS WHAT THE READER JUST ASKED FOR, SO IT WINS OVER WHERE THEY LAST WERE
         // AND A FOCUS THAT SCROLLED TO A ROW IS NOT SCROLLED BACK TO THE OFFSET THE PLACE SAVED
         const hasFocusScrolled = applyTreeFocus(focusTree as IFocusTree | null) === true;

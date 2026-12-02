@@ -237,6 +237,113 @@ describe('RecipeCockpitService, the Target Org Manager and Treecipes sections (#
 
         });
 
+        it('keeps the Treecipe dropdown, a card\'s header and its tab strip under the org section while a tab scrolls, each opaque and above the card (#753)', () => {
+
+            const shellHtml = RecipeCockpitShell.buildWebviewShellHtml('nonce');
+            const ruleOf = (selector: string): string => shellHtml.split('\n').find(line => line.trim().startsWith(selector + ' {')) ?? '';
+            const blockOf = (selector: string): string => new RegExp(selector.replace('.', '\\.') + ' \\{[^}]*\\}').exec(shellHtml)?.[0] ?? '';
+            const zIndexOf = (rule: string): number => Number(/z-index: (\d+);/.exec(rule)?.[1]);
+
+            const orgRule = ruleOf('#cockpitOrgSection');
+            const pickerRule = ruleOf('.treePicker');
+            const headerRule = blockOf('.treeHeader');
+            const tabsRule = ruleOf('.treeTabs');
+
+            expect(pickerRule).toContain('position: sticky; top: 0;');
+            expect(pickerRule).toContain('background-color: var(--sdt-page);');
+            expect(headerRule).toContain('position: sticky;');
+            expect(headerRule).toContain('top: 0;');
+            expect(headerRule).toContain('background-color: var(--sdt-header);');
+            expect(tabsRule).toContain('position: sticky; top: 0;');
+            expect(tabsRule).toContain('background-color: var(--sdt-surface);');
+
+            // TOP TO BOTTOM, EACH OVER THE NEXT, AND ALL OVER THE HIGHEST LAYER INSIDE A CARD
+            const cardZIndexes = [zIndexOf(orgRule), zIndexOf(pickerRule), zIndexOf(headerRule), zIndexOf(tabsRule)];
+            expect(cardZIndexes).toEqual([...cardZIndexes].sort((first, second) => second - first));
+            expect(new Set(cardZIndexes).size).toBe(4);
+            expect(zIndexOf(tabsRule)).toBeGreaterThan(2);
+
+            // THE DROPDOWN STICKS FOR AS LONG AS THE CARDS SCROLL ONLY IF ITS CONTROLS DRAW NO BOX, AND A CARD'S BARS ONLY IF THE CARD IS NOT A SCROLL BOX
+            expect(shellHtml).toContain('.treecipesControls { display: contents; }');
+            expect(blockOf('.treeCard')).toContain('overflow: clip;');
+            expect(blockOf('.treeCard')).not.toContain('overflow: hidden;');
+            expect(shellHtml).toContain('html:has(.treePicker) { scroll-padding-top: var(--sdt-pinned-org-section-scroll-padding); }');
+            // A BAR THE STACK HAS NO ROOM FOR SCROLLS AWAY, NEVER THE ORG SECTION; AND A MEASUREMENT NEVER MOVES THE PAGE
+            expect(shellHtml).toContain('.treePicker.pinnedReleased, .treeHeader.pinnedReleased, .treeTabs.pinnedReleased { position: static; }');
+            expect(shellHtml).not.toMatch(/#cockpitOrgSection\.pinnedReleased/);
+            expect(shellHtml).toContain('html.pinnedMeasuring { overflow-anchor: none; }');
+
+        });
+
+        it('holds the shown card\'s tab strip and opens a tab clicked in it from that tab\'s top, and holds nothing where there is no layout (#753)', () => {
+
+            const panel = drawRecipe(loadRecipe());
+            const shownCard = panel.treeCards().find((cardElement: any) => !panel.isHidden(cardElement));
+            const tabsElement = panel.findAll(shownCard, 'treeTabs')[0];
+            const tabElements = panel.findAll(tabsElement, 'treeTab');
+
+            // NO BAR HAS A BOX UNDER JEST, SO NOTHING IS MEASURED OR HELD UNTIL ONE IS GIVEN A PLACE
+            panel.scrollTo(900);
+            expect(panel.documentStyleProperties).toEqual({});
+            expect(tabsElement.classList.contains('pinnedCompact')).toBeFalse();
+
+            const tabsStyles: Record<string, string> = {};
+            // THE STRIP RESTS 500px DOWN THE PAGE, AT THE TOP OF ITS CARD'S BODY, AND THE PAGE IS 900px DOWN
+            Object.assign(tabsElement, {
+                style: { setProperty: (propertyName: string, propertyValue: string) => { tabsStyles[propertyName] = propertyValue; }, removeProperty: (propertyName: string) => { delete tabsStyles[propertyName]; } },
+                getClientRects: () => [{}],
+                getBoundingClientRect: () => ({ height: 40 }),
+                previousElementSibling: null,
+                parentElement: { getClientRects: () => [{}], getBoundingClientRect: () => ({ top: 500 - 900 }), parentElement: null }
+            });
+            panel.scrollTo(900);
+
+            expect(tabsElement.classList.contains('pinnedCompact')).toBeTrue();
+            expect(tabsStyles).toEqual({ top: '0px' });
+            expect(panel.documentStyleProperties).toEqual({ 'scroll-padding-top': '48px' });
+
+            const scrollToCallCount = panel.scrollToCalls.length;
+            tabElements[1].dispatch('click');
+
+            expect(tabElements[1].attributes['aria-selected']).toBe('true');
+            expect(panel.scrollToCalls.slice(scrollToCallCount)).toEqual([500]);
+
+            // ANOTHER TREECIPE CHOSEN IN THE DROPDOWN: THE CARD NOW HIDDEN GIVES UP ITS HELD STRIP AT ONCE, WITH NO SCROLL TO PROMPT IT
+            panel.scrollTo(900);
+            expect(tabsElement.classList.contains('pinnedCompact')).toBeTrue();
+            const pickerSelect = panel.findAll(panel.cockpitBodyElement, 'treePickerSelect')[0];
+            const otherOption = pickerSelect.children.find((optionElement: any) => !optionElement.selected && optionElement.value !== pickerSelect.value);
+            pickerSelect.value = otherOption.value;
+            pickerSelect.dispatch('change');
+
+            expect(panel.isHidden(shownCard)).toBeTrue();
+            expect(tabsElement.classList.contains('pinnedCompact')).toBeFalse();
+            expect(tabsStyles['margin-bottom']).toBeUndefined();
+
+        });
+
+        it('shrinks a held bar and gives the height back under it, so nothing below moves (#753)', () => {
+
+            const shellHtml = RecipeCockpitShell.buildWebviewShellHtml('nonce');
+
+            expect(shellHtml).toContain('#cockpitOrgSection.pinnedCompact > .cockpitSectionHeader { display: none; }');
+            expect(shellHtml).toContain('.treeHeader.pinnedCompact { min-height: 0; padding: 0.25rem 1rem; }');
+            // A BAR'S OFFSET AND SLACK ARE WRITTEN ON THE BAR: A CUSTOM PROPERTY ON <html> WOULD RESTYLE THE WHOLE DOCUMENT AT EVERY CHANGE
+            expect(shellHtml).not.toMatch(/--sdt-pinned-\w+-(?:top|slack)/);
+            expect(shellHtml).toContain('.treeHeader.pinnedCompact .treeFolder, .treeHeader.pinnedCompact .treeCustomCopyOf { display: none; }');
+
+            // EVERY CONTROL STAYS: NOTHING BUT THE SECTION TITLE AND A CARD'S SECONDARY TEXT IS HIDDEN
+            const hiddenWhenCompact = shellHtml.split('\n').filter(line => line.includes('.pinnedCompact') && line.includes('display: none'));
+            expect(hiddenWhenCompact).toHaveLength(2);
+
+            // THE COMPACT RULES NAME NO COLOUR OF THEIR OWN
+            shellHtml.split('\n').filter(line => line.includes('.pinnedCompact')).forEach(rule => {
+                expect(rule).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+                expect(rule).not.toContain('--vscode-');
+            });
+
+        });
+
         it('styles the sections only from the palette', () => {
 
             const shellHtml = RecipeCockpitShell.buildWebviewShellHtml('nonce');

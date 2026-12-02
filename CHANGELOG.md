@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.227.0] - Recipe Cockpit: the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top, smaller, while a tab scrolls (#753)
+
+Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the top away: only the Target Org Manager stayed in view, at full height.
+
+### Recipe Cockpit
+
+- **Four bars stay at the top while a tab scrolls**, in this order: the **Target Org Manager**, the **Treecipe** dropdown with **Favorites only**, the card's header (☆, the pencil, its name and counts) and the tab strip with the selected tab marked. Every control in them works there.
+- **Each is drawn smaller once it is held at the top.** The Target Org Manager loses its title and padding, the card's header its folder and "copy of" text. Nothing shrinks while it is still where it rests, the page does not move when a bar shrinks or grows, and at the top of the panel everything looks as it did.
+- **A tab chosen in the held strip opens from its top**, not at the depth the last tab was scrolled to.
+- **A row the cockpit scrolls to, or that takes keyboard focus, stops below the bars**, however tall they are.
+- **On a short or narrow panel** the card's bars are held only while the stack fits in half the panel's height; the rest scroll away as before. The Target Org Manager is always held.
+- The run list, the Treecipes search and the insert order line scroll away as before, and so do the Troubleshooting sub-tabs.
+- The **?** help and the full guide say so. No guide picture changes: they show the top of the panel.
+
+### For contributors
+
+- `panel/shell/PinnedBars.ts` measures the bars and writes each one's `top` and, while it is compact, its slack as `margin-bottom`, on the bar itself; `<html>` gets only `scroll-padding-top`. This is the panel's one script-side style write, and the test that forbids inline style names it as the only one. Written as custom properties on `<html>` they restyled the whole document: 290 ms a change on a 25,882-node card, 7 ms on the bars.
+- `.treeCard` is `overflow: clip` (was `hidden`) and `.treecipesControls` is `display: contents`, both so their bars can stick; `html.pinnedMeasuring` turns scroll anchoring off while a bar is measured. `RecipeCockpitService/DESIGN.md` has the reasons.
+- `RecipeCockpitPanelHarness.ts` hears every window listener of a type, not only the last one added, and `hasWindowListener` is `countWindowListeners`: the pinned bars always listen for `resize`, since a shorter panel changes which bars fit.
+- No host change: no message, action or allow-list is new. Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.226.0] - Recipe Cockpit: the Treecipe Adapter's "Generate new records" uses the Treecipe tab's field table (#748)
 
 Slice C of epic #744, which it completes. "Generate new records" drew a plainer field list than the Treecipe tab. It now has the same controls and marks, and they act only on the fields this view fills.

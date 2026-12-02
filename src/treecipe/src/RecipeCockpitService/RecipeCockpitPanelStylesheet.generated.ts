@@ -85,7 +85,19 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treecipesResultTree { font-weight: 600; }
     .treecipesResult { display: flex; gap: 0.5rem; align-items: baseline; padding-left: 0.75rem; }
     .treecipesResultKind { flex: none; min-width: 6rem; }
-    .treePicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
+    /*
+        The Treecipe dropdown, a card's header and its tab strip stay under the Target Org Manager
+        while a tab scrolls (#753). shell/PinnedBars.ts writes each one's top (the heights of the
+        bars above it) and, while it is compact (pinnedCompact), the height it gave up as a bottom
+        margin, on the bar itself. They stack under the org section's z-index 10 and over everything in a card.
+        The controls draw no box, so the dropdown sticks for as long as the cards under it scroll.
+    */
+    .treecipesControls { display: contents; }
+    /* A BAR THE STACK HAS NO ROOM FOR ON A SHORT OR NARROW PANEL SCROLLS AWAY AS IT DID BEFORE; AND NOTHING IS A SCROLL ANCHOR WHILE A BAR IS MEASURED */
+    .treePicker.pinnedReleased, .treeHeader.pinnedReleased, .treeTabs.pinnedReleased { position: static; }
+    html.pinnedMeasuring { overflow-anchor: none; }
+    .treePicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; position: sticky; top: 0; z-index: 9; background-color: var(--sdt-page); }
+    .treePicker.pinnedCompact { box-shadow: 0 1px 0 var(--sdt-border); }
     .treePickerLabel { font-weight: 600; }
     .treePickerSelect {
         color: var(--sdt-text);
@@ -163,7 +175,8 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
         border-radius: 8px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
         margin: 0.6rem 0;
-        overflow: hidden;
+        /* CLIPS THE ROUNDED CORNERS AS hidden DID, WITHOUT BECOMING THE BOX ITS HEADER AND TABS WOULD STICK TO (#753) */
+        overflow: clip;
     }
     .treeObjectHeader, .treeFieldHeader { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sdt-tree-header-gap); }
     .treeHeader {
@@ -176,7 +189,12 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
         padding: 0.8rem 1rem;
         color: var(--sdt-on-header);
         background-color: var(--sdt-header);
+        position: sticky;
+        top: 0;
+        z-index: 8;
     }
+    .treeHeader.pinnedCompact { min-height: 0; padding: 0.25rem 1rem; }
+    .treeHeader.pinnedCompact .treeFolder, .treeHeader.pinnedCompact .treeCustomCopyOf { display: none; }
     .treeHeader .muted { color: var(--sdt-on-header-muted); }
     .treeObjectHeader, .treeField, .treeDataset { transition: background-color var(--sdt-motion-hover) ease, box-shadow var(--sdt-motion-hover) ease; }
     .treeTitle { font-weight: 600; font-size: 1.1em; }
@@ -292,7 +310,9 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }
     .treeAddFriends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.5rem; }
     .treeBody { border-top: 1px solid var(--sdt-border); }
-    .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; }
+    .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; position: sticky; top: 0; z-index: 7; background-color: var(--sdt-surface); }
+    /* HELD AT THE TOP, THE STRIP IS NO LONGER ON ITS PANEL'S TOP EDGE, SO IT DRAWS THAT EDGE ITSELF */
+    .treeTabs.pinnedCompact { padding-top: 0.2rem; box-shadow: 0 1px 0 var(--sdt-action-edge); }
     /*
         An unselected tab rests in the mint, rounded-top look hover used to add (#493), and hover
         makes its label bold and underlined. Going bold must not widen the tab and shift the strip,
@@ -779,6 +799,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     html:has(#cockpitOrgSection) { scroll-padding-top: var(--sdt-pinned-org-section-scroll-padding); }
     .cockpitSectionTitle { font-weight: 600; font-size: 1.1em; color: var(--sdt-header); }
     #cockpitOrgSectionBody { padding: 0.5rem 0.6rem; margin-top: 0.4rem; background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 8px; }
+    /*
+        The org section held at the top while a tab scrolls (#753): one line, every control kept.
+        These rules are the cockpit's, not the kit's, since shell/PinnedBars.ts is what holds it.
+    */
+    #cockpitOrgSection.pinnedCompact { padding: 0.2rem 0.6rem; }
+    #cockpitOrgSection.pinnedCompact > .cockpitSectionHeader { display: none; }
+    #cockpitOrgSection.pinnedCompact > #cockpitOrgSectionBody { margin-top: 0; padding: 0.2rem 0.6rem; }
+    /* A RUN WHOSE CARDS CANNOT GENERATE HAS NO ORG SECTION, AND ITS BARS STILL COVER THE TOP (#753) */
+    html:has(.treePicker) { scroll-padding-top: var(--sdt-pinned-org-section-scroll-padding); }
     .treecipeActions, .treeInsertControls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
     /*
         The sub-panel pads its contents off its teal border (#393), and its search box drops its own

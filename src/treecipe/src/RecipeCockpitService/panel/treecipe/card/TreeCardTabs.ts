@@ -7,6 +7,7 @@ import { buildDatasetsTab } from '../../datasets/DatasetsTab';
 import { buildQueryTab, requestTreeQueries } from '../../query/QueryTab';
 import { buildTabSearch } from '../../RecipeCockpitPanelBuilders';
 import { isRestoringPlace, savePanelPlace } from '../../shell/PanelPlace';
+import { drawPinnedBars, scrollPinnedBarToRest } from '../../shell/PinnedBars';
 import { renderedSequence } from '../../shell/PanelRender';
 import { buildTroubleshootingTab, requestTroubleshootingSummary } from '../../troubleshooting/TroubleshootingTab';
 import { requestDataOrgs } from '../dataOrg/DataOrgListing';
@@ -88,6 +89,8 @@ export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
     treeState.tabStates.forEach(function (tabState) { treeState.bodyElement.appendChild(tabState.panelElement); });
     treeState.isBodyBuilt = true;
     applyStructureFilter(treeState);
+    // THE CARD HAS A TAB STRIP TO HOLD NOW (#753)
+    drawPinnedBars();
 
 }
 
@@ -150,6 +153,9 @@ export function selectTreeTab(treeStateView: ITreeStateView, tabName: string, is
 
     // AFTER THE MODEL'S "rendered" -- A CLICK CAN ONLY COME FROM A DRAWN PANEL -- AND NEVER FOR A RESTORE, WHICH IS THE PANEL'S OWN OPEN
     if (tabName === 'treecipe' && renderedSequence !== null && !isRestoringPlace && treeState.isExpanded) { requestDataOrgs(); }
+
+    // A TAB CLICKED IN THE PINNED STRIP (#753) OPENS AT ITS TOP, NOT AT THE DEPTH THE LAST TAB WAS SCROLLED TO
+    if (isAnimated) { scrollPinnedBarToRest('tabs'); }
 
     savePanelPlace();
 

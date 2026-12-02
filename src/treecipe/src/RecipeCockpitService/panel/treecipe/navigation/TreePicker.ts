@@ -23,6 +23,7 @@ import { applyTreecipesSearch } from './TreecipesSearch';
 import type { ScriptTreeState } from './NavigationTypes';
 import { findTreeState, renderedSequence, treeStates } from '../../shell/PanelRender';
 import { isRestoringPlace, savePanelPlace } from '../../shell/PanelPlace';
+import { drawPinnedBars } from '../../shell/PinnedBars';
 import { hasString, pluralize, toStringSet } from '../../RecipeCockpitPanelShared';
 import { navigationState } from './NavigationState';
 
@@ -122,6 +123,9 @@ export function applyFavoritesFilter(isAnimated?: boolean): void {
     if (navigationState.noFavoritesElement) {
         if (navigationState.isFavoritesOnly && navigationState.favoritesToggleElement !== null && shownCount === 0) { navigationState.noFavoritesElement.classList.remove('hidden'); } else { navigationState.noFavoritesElement.classList.add('hidden'); }
     }
+
+    // THE READER CHOSE ANOTHER CARD: ITS HEADER AND TABS ARE THE PINNED ONES NOW (#753)
+    if (isAnimated) { drawPinnedBars(); }
 
 }
 
