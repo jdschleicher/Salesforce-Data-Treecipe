@@ -81,6 +81,29 @@ const insertResultsOf = (journey: RecipeCockpitJourney) => {
 
 const NEW_CONTACT_COUNT = ACCOUNT_COUNT * 2;
 
+// A LOAD THAT READS NO Contact, THEN Visit__c'S GENERATE VIEW WITH ONE Contact PER LOADED Account AND 2 Visit__c PER NEW Contact PREVIEWED (#751)
+async function previewVisitsWithContacts(journey: RecipeCockpitJourney): Promise<void> {
+    const adapterLoadAnswer = journey.org.queryAnswer;
+    // THE ORG HOLDS NO Contact UNDER THE LOADED Accounts, SO THE LOAD READS NONE AND SKIPS Visit__c BELOW IT; THE INSERT'S OWN READS STILL ANSWER
+    journey.org.queryAnswer = (username, soql) => /\bFROM Contact\b/.test(soql) && !/\bCreatedById\b/.test(soql) ? { totalSize: 0, done: true, records: [] } : adapterLoadAnswer(username, soql);
+    await chooseParent(journey);
+    await journey.click('button', 'Load records');
+    await journey.click('button', 'Generate new records of Visit__c');
+    await journey.type('Visit__c records per new Contact record', '2');
+    await journey.click('button', 'Generate prerequisites and records of Visit__c');
+    await journey.answerConfirmation('Generate records');
+    await journey.waitForNotification(/^Generated \d+ new records/, 0);
+}
+
+// THE ONE RESULTS FILE OF AN OBJECT A RUN WROTE
+const objectInsertResultsOf = (journey: RecipeCockpitJourney, objectApiName: string) => {
+    const resultsPaths = [...new Set(journey.fileChanges.filter(fileChange => fileChange.relativePath.startsWith(`${INSERT_ATTEMPTS_FOLDER}/`) && fileChange.relativePath.endsWith(`-${objectApiName}-insert-results.json`)).map(fileChange => fileChange.relativePath))];
+    if ( resultsPaths.length !== 1 ) {
+        throw new Error(`expected one ${objectApiName} insert results file, but found ${JSON.stringify(resultsPaths)}.`);
+    }
+    return JSON.parse(readWorkspaceFile(journey, resultsPaths[0]));
+};
+
 export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
 
     {
@@ -597,6 +620,165 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                     kind: 'warning',
                     text: `Nothing was restored: ${path.basename(snapshotPath)} was refused, because a record of Contact in it has no Salesforce Id or no values.`
                 }, 'The refusal');
+            });
+
+        }
+    },
+    {
+        name: 'generate and insert the parents an object needs first (#751): Visit__c with no Contact loaded lists Contact to create first, one Generate makes both, and one Insert sends the Contacts, then the Visits under the Ids the org gave them',
+        run: async journey => {
+
+            // THE ORG HOLDS NO Contact UNDER THE LOADED Accounts, SO THE LOAD READS NONE AND SKIPS Visit__c BELOW IT
+            const adapterLoadAnswer = journey.org.queryAnswer;
+            journey.org.queryAnswer = (username, soql) => /\bFROM Contact\b/.test(soql) && !/\bCreatedById\b/.test(soql) ? { totalSize: 0, done: true, records: [] } : adapterLoadAnswer(username, soql);
+
+            await chooseParent(journey);
+            await journey.click('button', 'Load records');
+            await journey.click('button', 'Generate new records of Visit__c');
+
+            await journey.step('the generate view says Visit__c goes under new Contacts, lists Contact to create first with a count, and offers one button for both', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Visit__c');
+                screen.get('text', 'Add new Visit__c records under new Contact records, created first.', newRecordsPanel);
+                const prerequisites = screen.get('group', 'Created first, before Visit__c', newRecordsPanel);
+                screen.get('text', 'Contact', prerequisites);
+                screen.get('text', '0 loaded', prerequisites);
+                screen.get('textbox', 'Contact records per Account record', prerequisites);
+                expectEqual(screen.get('button', 'Generate prerequisites and records of Visit__c').states.includes('disabled'), false, 'Generate with a parent to create first');
+            });
+
+            await journey.type('Visit__c records per new Contact record', '2');
+            await journey.click('button', 'Generate prerequisites and records of Visit__c');
+
+            await journey.step('one confirmation counts both objects, parents first', () => {
+                expectEqual(confirmationTitle(journey), [`Generate ${ACCOUNT_COUNT * 3} new records of 2 objects: Visit__c and the records it needs first?`], 'The confirmation');
+            });
+
+            await journey.answerConfirmation('Generate records');
+            await journey.waitForNotification(/^Generated \d+ new records/, 0);
+
+            await journey.step('the preview shows the new Contacts, each under a loaded Account, then the Visits under them; nothing reached the org', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Visit__c');
+                screen.get('text', `${ACCOUNT_COUNT} new Contact records, 1 per Account record, the first 50 shown`, newRecordsPanel);
+                screen.get('text', `${ACCOUNT_COUNT * 2} new Visit__c records, 2 per Contact record`, newRecordsPanel);
+                expectEqual(journey.notifications.slice(-1)[0]?.text, `Generated ${ACCOUNT_COUNT * 3} new records: ${ACCOUNT_COUNT} Contact, ${ACCOUNT_COUNT * 2} Visit__c. Nothing was written to the org.`, 'The notification');
+                expectEqual(journey.org.calls.filter(orgCall => ORG_WRITE_CALL.test(orgCall.call)).length, 0, 'Org writes');
+            });
+
+            await journey.click('button', 'Insert records of Visit__c');
+            await journey.waitForConfirmation();
+            await journey.step('one confirmation names every record and the sandbox, and nothing is sent before it is answered', () => {
+                expectEqual(confirmationTitle(journey), [`Insert ${ACCOUNT_COUNT * 3} new records of 2 objects into qa · qa@example.com.qa?`], 'The confirmation');
+                expectEqual(writesSent(journey, 'insert'), [], 'Inserts before the confirmation is answered');
+            });
+            await journey.answerConfirmation('Insert records');
+            await journey.waitForNotification(/ were inserted into qa /, 0);
+
+            await journey.step('the Contacts go first, all-or-none, each under a loaded Account; every Visit__c then names the Id the org gave a new Contact, two to each', () => {
+                const inserts = writesSent(journey, 'insert');
+                expectEqual(inserts.map(insert => [insert.objectApiName, insert.records.length]), [['Contact', 200], ['Contact', 1], ['Visit__c', 200], ['Visit__c', 200], ['Visit__c', 2]], 'The insert requests, parents first');
+                expectEqual(inserts[0].options, { allowRecursive: false, allOrNone: true }, 'The options of a request');
+                const contactInserts = inserts.filter(insert => insert.objectApiName === 'Contact').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
+                expectEqual(contactInserts.map(record => record.AccountId), ACCOUNT_IDS, 'The parent of each new Contact, in load order');
+                const newContactIds = objectInsertResultsOf(journey, 'Contact').insertedRecordIds as string[];
+                const visitInserts = inserts.filter(insert => insert.objectApiName === 'Visit__c').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
+                const visitParentFieldName = Object.keys(visitInserts[0]).find(fieldName => newContactIds.includes(String(visitInserts[0][fieldName])));
+                expectEqual(visitParentFieldName !== undefined, true, 'A Visit__c lookup holds a new Contact\'s Id');
+                expectEqual(visitInserts.map(record => record[visitParentFieldName!]), newContactIds.flatMap(contactId => [contactId, contactId]), 'The parent of each new Visit__c');
+                expectEqual(writesSent(journey, 'delete'), [], 'Deletes sent');
+            });
+
+            await journey.step('each object has a results file, the one notification counts both, and the adapted data set holds both under their org Ids', () => {
+                const contactResults = objectInsertResultsOf(journey, 'Contact');
+                const visitResults = objectInsertResultsOf(journey, 'Visit__c');
+                expectEqual([contactResults.outcome, contactResults.insertedRecordIds.length, visitResults.outcome, visitResults.insertedRecordIds.length], ['completed', ACCOUNT_COUNT, 'completed', ACCOUNT_COUNT * 2], 'The results');
+                const notification = journey.notifications.slice(-1)[0];
+                expectEqual({ kind: notification?.kind, buttons: notification?.buttons }, { kind: 'information', buttons: ['View results', 'Open adapted recipe', 'Open data set'] }, 'The notification\'s kind and buttons');
+                expectEqual((notification?.text ?? '').startsWith(`${ACCOUNT_COUNT * 3} records were inserted into qa · qa@example.com.qa, parents first: ${ACCOUNT_COUNT} Contact, ${ACCOUNT_COUNT * 2} Visit__c. Their Ids are in RunArtifacts/InsertAttempts, one file per object. Load records again to see them.`), true, `The notification's text, which was: ${notification?.text}`);
+                const writtenPaths = journey.fileChanges.filter(fileChange => fileChange.change === 'written').map(fileChange => fileChange.relativePath);
+                const adaptedFileOf = (objectApiName: string) => writtenPaths.find(relativePath => new RegExp(`^treecipe/FakeDataSets/${TREE_NAME}-adapted-\\d{8}-\\d{6}/DatasetFilesForCollectionsApi/collectionsApi-${objectApiName}\\.json$`).test(relativePath));
+                const adaptedIdsOf = (objectApiName: string) => (JSON.parse(readWorkspaceFile(journey, adaptedFileOf(objectApiName)!)).records as Array<{ attributes: { referenceId: string } }>).map(record => record.attributes.referenceId.split('__').pop());
+                expectEqual(adaptedIdsOf('Contact'), contactResults.insertedRecordIds, 'The new Contacts in the adapted data set, keyed by the Ids the org gave them');
+                expectEqual(adaptedIdsOf('Visit__c'), visitResults.insertedRecordIds, 'The new Visits in the adapted data set');
+            });
+
+            await journey.step('the tab says how many were inserted where the preview was, and has nothing left to insert', () => {
+                const screen = journey.screen();
+                const newRecordsPanel = screen.get('region', 'Generate new records of Visit__c');
+                screen.get('text', `${ACCOUNT_COUNT * 2} new Visit__c records were inserted into the org. Load records again to see them.`, newRecordsPanel);
+                expectEqual(screen.get('button', 'Insert records of Visit__c').states.includes('disabled'), true, 'Insert records with nothing previewed');
+            });
+
+        }
+    },
+
+    {
+        name: 'insert the parents an object needs first (#751): a Visit__c request the org refuses stops the run, and every Visit__c and every Contact it had inserted is deleted again, children first',
+        run: async journey => {
+
+            await previewVisitsWithContacts(journey);
+
+            // THE SECOND Visit__c REQUEST FAILS WHOLE, AS ALL-OR-NONE ANSWERS: ONE RECORD'S OWN ERROR AND THE REST ROLLED BACK WITH IT
+            let visitRequestCount = 0;
+            journey.org.insertAnswer = (_username, objectApiName, records) => objectApiName === 'Visit__c' && ++visitRequestCount === 2
+                ? records.map((_record, recordIndex) => ({ success: false, errors: [{ statusCode: recordIndex === 0 ? 'FIELD_CUSTOM_VALIDATION_EXCEPTION' : 'ALL_OR_NONE_OPERATION_ROLLED_BACK', message: 'A visit needs a date.', fields: [] }] }))
+                : undefined;
+
+            await journey.click('button', 'Insert records of Visit__c');
+            await journey.answerConfirmation('Insert records');
+            await journey.waitForNotification(/^The insert of new Visit__c records and the records they need first into qa /, 0);
+
+            await journey.step('no third Visit__c request is sent; the Visits the first request saved are deleted, then every Contact', () => {
+                const inserts = writesSent(journey, 'insert');
+                expectEqual(inserts.map(insert => [insert.objectApiName, insert.records.length]), [['Contact', 200], ['Contact', 1], ['Visit__c', 200], ['Visit__c', 200]], 'The insert requests');
+                const deletes = writesSent(journey, 'delete');
+                expectEqual(deletes.map(deleteRequest => [deleteRequest.objectApiName, deleteRequest.records.length]), [['Visit__c', 200], ['Contact', 200], ['Contact', 1]], 'The delete requests, children first');
+                const contactResults = objectInsertResultsOf(journey, 'Contact');
+                const visitResults = objectInsertResultsOf(journey, 'Visit__c');
+                expectEqual([visitResults.outcome, visitResults.insertedRecordIds, visitResults.rollback.deletedRecordIds.length], ['stopped', [], 200], 'The Visit__c results');
+                expectEqual([contactResults.outcome, contactResults.insertedRecordIds, contactResults.rollback.deletedRecordIds.length, contactResults.rollback.failedRecords], ['rolledBack', [], ACCOUNT_COUNT, []], 'The Contact results');
+                expectEqual(deletes.slice(1).flatMap(deleteRequest => deleteRequest.records), contactResults.rollback.deletedRecordIds, 'The Contact Ids deleted are the Ids its results file says were rolled back');
+            });
+
+            await journey.step('one error notification says where it stopped and that the org holds none of the run\'s records; the preview is kept, and no adapted data set is written', () => {
+                const notification = journey.notifications.slice(-1)[0];
+                expectEqual(notification?.kind, 'error', 'The notification\'s kind');
+                expectEqual(/^The insert of new Visit__c records and the records they need first into qa · qa@example\.com\.qa stopped at Visit__c: the org refused a record\. The errors are in \d{8}-\d{6}-Visit__c-insert-results\.json\. The 401 records this run had inserted were deleted again, so the org holds none of them\./.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
+                expectEqual(notification?.buttons, ['View errors'], 'The notification\'s buttons');
+                const screen = journey.screen();
+                screen.get('text', `${ACCOUNT_COUNT * 2} new Visit__c records, 2 per Contact record`, screen.get('region', 'Generate new records of Visit__c'));
+                expectEqual(screen.get('button', 'Insert records of Visit__c').states.includes('disabled'), false, 'Insert records, for another try');
+                expectEqual(journey.fileChanges.some(fileChange => fileChange.relativePath.startsWith('treecipe/FakeDataSets/') && fileChange.relativePath.includes('-adapted-')), false, 'An adapted data set was written');
+            });
+
+        }
+    },
+
+    {
+        name: 'insert the parents an object needs first (#751): a prerequisite this user cannot create in the org is refused before the confirmation, naming it, and nothing is sent',
+        run: async journey => {
+
+            await previewVisitsWithContacts(journey);
+
+            const fixtureDescribeAnswer = journey.org.describeAnswer;
+            journey.org.describeAnswer = (username, describedObjectApiName) => {
+                const describe = fixtureDescribeAnswer(username, describedObjectApiName);
+                return describe && describedObjectApiName === 'Contact' ? { ...describe, createable: false } : describe;
+            };
+
+            await journey.click('button', 'Insert records of Visit__c');
+            await journey.waitForNotification(/^No new Visit__c records, and none of the records they need first, were inserted/, 0);
+
+            await journey.step('the refusal names Contact and why, no confirmation was asked, nothing was sent, and the preview is kept', () => {
+                const refusal = journey.notifications.slice(-1)[0];
+                expectEqual({ kind: refusal?.kind, text: refusal?.text }, {
+                    kind: 'warning',
+                    text: 'No new Visit__c records, and none of the records they need first, were inserted: qa · qa@example.com.qa will not take the Contact records. Contact records cannot be created by this user in the org.'
+                }, 'The refusal');
+                expectEqual(confirmationTitle(journey), [], 'Confirmations asked');
+                expectEqual(journey.org.calls.filter(orgCall => ORG_WRITE_CALL.test(orgCall.call)).length, 0, 'Org writes');
+                expectEqual(journey.screen().get('button', 'Insert records of Visit__c').states.includes('disabled'), false, 'Insert records, for another try');
             });
 
         }

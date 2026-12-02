@@ -871,6 +871,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterNewRecordsUnder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.35rem 0; }
     .updaterNewRecordsUnderSelect { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .updaterNewRecordsHeading { font-weight: 600; }
+    .updaterPrerequisites { margin: 0.35rem 0; }
+    .updaterPrerequisitesHeading { font-weight: 600; }
+    .updaterPrerequisitesNote { overflow-wrap: anywhere; }
+    .updaterPrerequisitesBox { margin: 0.35rem 0; }
+    .updaterPrerequisite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteName { font-weight: 600; overflow-wrap: anywhere; }
+    .updaterPrerequisitesOptional { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
+    .updaterPrerequisitesOptionalLookup { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+    .updaterPrerequisiteSummary { margin-top: 0.4rem; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }
     .updaterFieldHeader .fieldType { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border-radius: 0.6rem; }

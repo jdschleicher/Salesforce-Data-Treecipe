@@ -458,9 +458,149 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 // THE LOAD SKIPS AN OBJECT WHOSE PARENT HAS NO RECORDS, AND STILL OFFERS THE PARENT: THE PANEL SAYS WHY NOTHING CAN GO UNDER IT (#735)
                 expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }]);
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
-                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')}`);
+                // THE LOAD'S OWN PARENT IS NEVER A PREREQUISITE (#751): ITS WHERE DECIDES WHAT A LOAD READS
+                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')} Change the parent's WHERE in step 1 and load again.`);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
+
+            });
+
+            it('refuses an object whose parent the load read none of, naming the parent to create first, and posts the tree the reason is found from (#751)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+
+                const prerequisiteGraph = postedNamed('updaterRecords').at(-1).prerequisiteGraph;
+                expect(prerequisiteGraph.loadParentObjectApiName).toBe('Account');
+                expect(prerequisiteGraph.objects.find((prerequisiteObject: any) => prerequisiteObject.objectApiName === 'Contact'))
+                    .toMatchObject({ loadState: 'read', loadedRecordCount: 0, narrowingLookupFieldApiName: 'AccountId', isExcluded: false });
+                // SKIPPED BECAUSE NO Contact WAS LOADED ABOVE IT: IT HOLDS NONE UNDER THIS LOAD, WHICH IS NOT THE SAME AS A QUERY THAT FAILED
+                expect(prerequisiteGraph.objects.find((prerequisiteObject: any) => prerequisiteObject.objectApiName === 'OtherChildObject__c'))
+                    .toMatchObject({ loadState: 'read', loadedRecordCount: 0, narrowingLookupFieldApiName: 'Contact__c' });
+
+                await generate('OtherChildObject__c', 1, []);
+                expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: OtherChildObject__c needs records the last load does not have. Create them first, in this order: Contact · 0 loaded.');
+                expect(generateSpy).not.toHaveBeenCalled();
+
+                // Contact ITSELF GOES UNDER THE LOADED Account RECORDS, AS BEFORE
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                expect(heldNewRecords('Contact')!.records).toHaveLength(3);
+
+            });
+
+            it('generates the parents an object needs first and then its own records, each lookup set to a loaded Id or to a new record of the run, in one confirmation (#751)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }] });
+
+                expect(confirmations()).toHaveLength(1);
+                expect(confirmations()[0][0]).toBe('Generate 12 new records of 2 objects: OtherChildObject__c and the records it needs first?');
+                expect(confirmations()[0][1].detail).toContain('6 Contact records, 2 per Account record');
+                expect(confirmations()[0][1].detail).toContain('6 OtherChildObject__c records, 1 per Contact record');
+
+                // Contact IS FILLED WITH THE FIELDS ITS OWN VIEW STARTS TICKED, BY THE RECIPE'S BACKEND; THE OBJECT ASKED ABOUT HAD NONE TICKED, SO NO BACKEND RAN FOR IT
+                expect(backendRuns().map(backendRun => [backendRun.objectApiName, backendRun.valueCount])).toEqual([['Contact', 6]]);
+                expect(backendRuns()[0].fields.map((field: any) => field.fieldApiName)).toContain('LastName');
+
+                const held = heldNewRecords('OtherChildObject__c')!;
+                const accountIds = [0, 1, 2].map(recordIndex => fakeRecordId('Account', recordIndex));
+                expect(held.prerequisiteRun!.steps.map(step => [step.objectApiName, step.countPerParent, step.lookups])).toEqual([
+                    ['Contact', 2, [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isNewParent: false }]]
+                ]);
+                expect(held.prerequisiteRun!.steps[0].records.map(record => record.AccountId)).toEqual(accountIds.flatMap(accountId => [accountId, accountId]));
+                expect(held.prerequisiteRun!.objectLookups).toEqual([{ fieldApiName: 'Contact__c', parentObjectApiName: 'Contact', isNewParent: true }]);
+                expect(held.records.map(record => record.Contact__c)).toEqual([1, 2, 3, 4, 5, 6].map(recordNumber => `Contact_Adapter_Reference_${recordNumber}`));
+                expect(held.records.map(record => (record.attributes as any).referenceId)).toEqual([1, 2, 3, 4, 5, 6].map(recordNumber => `OtherChildObject__c_Adapter_Reference_${recordNumber}`));
+
+                expect(lastNewRecords()).toMatchObject({ objectApiName: 'OtherChildObject__c', parentObjectApiName: 'Contact', lookupFieldApiName: 'Contact__c', recordCount: 6,
+                    prerequisites: [{ objectApiName: 'Contact', recordCount: 6, countText: '2 per Account record' }] });
+                expect(lastNewRecords().prerequisites[0].columns[0]).toBe('AccountId');
+                expect(lastNewRecords().prerequisites[0].rows).toHaveLength(6);
+                expect(informations().at(-1)).toBe('Generated 12 new records: 6 Contact, 6 OtherChildObject__c. Nothing was written to the org.');
+
+                // NO Contact SET OF ITS OWN IS HELD: ITS RECORDS ARE THE CHAIN'S, INSERTED WITH IT
+                expect(heldNewRecords('Contact')).toBeUndefined();
+
+            });
+
+            it('refuses counts for other objects than the chain\'s, a count that is no whole number, a lookup the chain does not offer, and counts for an object that needs none (#751)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                await openCockpitAndLoad();
+
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Account', countPerParent: 1 }] });
+                expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: OtherChildObject__c needs records the last load does not have. Create them first, in this order: Contact · 0 loaded.');
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1.5 }] });
+                expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: the count of each object to create first must be a whole number of one or more.');
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 20000 }] });
+                expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: 120000 records in all, OtherChildObject__c and the objects to create first, is more than the 50000 one run generates.');
+
+                const warningCount = warnings().length;
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], optionalLookupKeys: ['OtherChildObject__c.Nothing__c'] });
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], optionalLookupKeys: 'OtherChildObject__c.Contact__c' });
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { prerequisites: [{ objectApiName: 'Account', countPerParent: 1 }] });
+                expect(warnings()).toHaveLength(warningCount);
+
+                expect(confirmations()).toEqual([]);
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(RecipeCockpitAdapterState.heldUpdaterNewRecords).toBeUndefined();
+
+            });
+
+            describe('a chain that does not finish keeps none of its records (#751)', () => {
+
+                const generateChain = async () => {
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                };
+                const expectNothingKept = () => {
+                    expect(RecipeCockpitAdapterState.heldUpdaterNewRecords).toBeUndefined();
+                    expect(postedNamed('updaterNewRecords')).toEqual([]);
+                    expect((RecipeCockpitAdapterState as any).isUpdaterLoadInFlight).toBe(false);
+                };
+
+                it('asks nothing of the backend when the confirmation is not answered Generate records', async () => {
+
+                    confirmationAnswers = {};
+                    await generateChain();
+
+                    expect(generateSpy).not.toHaveBeenCalled();
+                    expectNothingKept();
+
+                });
+
+                it('names the object the backend refused, and the one it answered another number of records for', async () => {
+
+                    generateSpy.mockResolvedValueOnce({ refusal: 'snowfakery is not installed.' });
+                    await generateChain();
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact could not be generated. snowfakery is not installed.');
+
+                    generateSpy.mockResolvedValueOnce({ records: [{ LastName: 'Only one' }] });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: snowfakery generated 1 Contact records where 3 were asked for.');
+
+                    expectNothingKept();
+
+                });
+
+                it('says so when it is cancelled, and when the model on screen changed while it ran', async () => {
+
+                    generateSpy.mockResolvedValueOnce({ isCancelled: true });
+                    await generateChain();
+                    expect(warnings().at(-1)).toBe('Generating the new OtherChildObject__c records and the records they need first was cancelled, so none were kept.');
+
+                    generateSpy.mockImplementationOnce(async (_hub: unknown, _fakerService: unknown, objectApiName: string, valueCount: number) => {
+                        panelState().recipeDataMessage = { ...panelState().recipeDataMessage! };
+                        return { records: Array.from({ length: valueCount }, () => ({ attributes: { type: objectApiName }, LastName: 'New' })) };
+                    });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                    expect(warnings().at(-1)).toBe('The new OtherChildObject__c records were not kept: the run on screen or its records changed while they were generated. Generate them again.');
+
+                    expectNothingKept();
+
+                });
 
             });
 
@@ -586,6 +726,30 @@ describe('RecipeCockpitService, the Treecipe Adapter offers every lookup to an o
 
         expect(RecipeCockpitAdapterRecords.listNewRecordsParentLookups(opportunityObject, { fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }, loadRequests))
             .toEqual([{ fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }, { fieldApiName: 'AccountId', parentObjectApiName: 'Account' }]);
+
+    });
+
+    it('counts a lookup as required only when its field or Salesforce requires it, never a page layout, and lists a required lookup outside the tree with no parent (#751)', () => {
+
+        const field = (fieldApiName: string, fieldType: string, requiredBy?: string) => ({ fieldApiName: fieldApiName, fieldType: fieldType, ...( requiredBy ? { requiredBy: requiredBy } : {} ) });
+        const recipe = { objects: [{ objectApiName: 'Opportunity', fields: [
+            field('AccountId', 'Lookup', 'standard'), field('ContactId', 'Lookup', 'layout'), field('CampaignId', 'Lookup'),
+            field('Region__c', 'MasterDetail', 'field'), field('Territory__c', 'Lookup', 'layout'), field('Name', 'Text', 'standard')
+        ] }] };
+        const treeObject = { ...opportunityObject, treeLookups: opportunityObject.treeLookups.filter(treeLookup => treeLookup.parentObjectApiName !== 'Opportunity') };
+
+        const [opportunity] = RecipeCockpitAdapterRecords.listPrerequisiteObjects(recipe as any, { objectSelection: { exclusions: [{ objectApiName: 'Opportunity' }] } } as any, [treeObject],
+            [{ objectApiName: 'Opportunity', fieldApiNames: [], whereClause: '', narrowingLookup: { fieldApiName: 'AccountId', parentObjectApiName: 'Account' } }], new Map([['Opportunity', [{ Id: '006000000000001AAA' }]]]));
+
+        expect(opportunity).toEqual({
+            objectApiName: 'Opportunity', loadState: 'read', loadedRecordCount: 1, narrowingLookupFieldApiName: 'AccountId', isExcluded: true,
+            lookups: [
+                { fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: true },
+                { fieldApiName: 'ContactId', parentObjectApiName: 'Contact', isRequired: false },
+                { fieldApiName: 'CampaignId', parentObjectApiName: 'Campaign', isRequired: false },
+                { fieldApiName: 'Region__c', isRequired: true }
+            ]
+        });
 
     });
 

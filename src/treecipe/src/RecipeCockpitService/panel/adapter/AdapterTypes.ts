@@ -131,6 +131,8 @@ export interface IUpdaterNewRecordsMessage {
     rows?: unknown;
     // SET ONCE THE RECORDS WERE INSERTED (#725): NO PREVIEW IS LEFT, ONLY HOW MANY THE ORG NOW HOLDS
     insertedRecordCount?: unknown;
+    // SET ONLY FOR RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751): EACH PARENT'S NEW RECORDS, PARENTS FIRST
+    prerequisites?: unknown;
 }
 
 export interface IUpdaterNewRecordsPageMessage {
@@ -154,6 +156,12 @@ export interface IUpdaterNewRecordsState {
     underSelectElement: HTMLSelectElement;
     // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
     drawnParentsKey: string;
+    // THE PARENTS ITS RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM, THE COUNT TYPED FOR EACH AND THE OPTIONAL LOOKUPS TICKED, BOTH KEPT BY NAME WHILE THE LIST CHANGES
+    prerequisitesElement: HTMLElement;
+    prerequisiteControlElements: HTMLInputElement[];
+    prerequisiteCountTexts: Record<string, string>;
+    tickedOptionalLookupKeys: Record<string, true>;
+    drawnPrerequisitesKey: string;
     selectedView: UpdaterObjectView;
     // SET FOR A TREE OBJECT, WHOSE HEADER BUTTON SWITCHES ITS SECTION BETWEEN THE TWO VIEWS; AN ORG-ONLY CHILD'S BLOCK HAS NEITHER
     headerButtonElement?: HTMLButtonElement;
@@ -222,6 +230,8 @@ export interface IUpdaterRecordsMessage {
     objects?: Array<IUpdaterPreviewObject | null>;
     orgLabel?: unknown;
     recordLinkSequence?: unknown;
+    // THE TREE AS THE LOAD LEFT IT (#751), READ WITH RecipeCockpitNewRecordPrerequisites.readGraph
+    prerequisiteGraph?: unknown;
 }
 
 export interface IUpdaterSnapshotsMessage {
@@ -512,6 +522,6 @@ export type AdapterPanelMessage =
     | { command: 'retrieveAdapterMetadata'; treeKey: string; renderSequence: number; parentObjectApiName: string }
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
-    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fields: IAdapterChildFieldRequest[] }
+    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; fields: IAdapterChildFieldRequest[] }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

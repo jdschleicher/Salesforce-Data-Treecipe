@@ -1,5 +1,74 @@
 # Change Log
 
+## [3.230.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
+
+Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.
+
+### Treecipe Adapter
+
+- **Insert records sends the whole chain**, one object at a time in the order under **Created first**, the object itself last. Each child is sent with the Id the org gave its new parent, in place of the reference the preview showed.
+- **Every object is checked with the org before anything is sent:** that you can create it, that the org has every field sent and lets you set it, and that no required field is missing. An object the org will not take is named in the refusal, and nothing is inserted.
+- **One confirmation** counts every object, lists each one's fields and where each lookup's Id comes from, and says how the run is undone.
+- **No all-or-none question.** Every request is all-or-none. If you cancel, the org refuses a record of any object, or a request is never answered, every record the run inserted is deleted again, children first, and the preview is kept for another try.
+- **One results file per object** in `RunArtifacts/InsertAttempts`. An object that was inserted and then deleted with the run says `rolledBack`.
+- **One notification** for the run: how many of each object were inserted, or which object it stopped at and why, with whether the org still holds any of the run's records.
+- **A completed run writes the adapted data set and adapted recipe** with every object of the chain: the loaded records, each object's new records under their org Ids, and the fields filled marked `# ADAPTED`.
+- **An object the run never reached says `notSent`** in its results file, and a results file that could not be written is not named as holding Ids: the notification lists them.
+- **A lookup only a page layout marks Required (#746) is not a prerequisite.** A layout does not hold an insert through the API, so it is offered under **Also fill** instead.
+- **A ticked Also fill box stays on screen with the reason** when what it adds cannot be created, so it can be unticked.
+- **Unchanged:** an object whose parents are loaded is inserted as before, with the all-or-none question.
+- The **?** help and the full guide describe the insert.
+
+### For contributors
+
+- `RecipeCockpitAdapterPrerequisiteInsert.ts`: `performInsert`, `findLookupReason`, `swapNewParentIds`, `writeAdaptedRun`, `showNotification`. `RecipeCockpitAdapterNewRecordsInsert.performInsert` hands it a set with a `prerequisiteRun` and its own steps (`IRecipeCockpitNewRecordInsertSteps`); `readRecordsBeforeRun` and `rollBack` are no longer private.
+- `NewRecordInsertOutcome` gains `rolledBack`.
+- Three Adapter journeys: a chain generated and inserted, a refused child request that rolls back parents and children, and a prerequisite the user cannot create. One rendered baseline changes, `help-section`.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
+## [3.229.0] - Treecipe Adapter: Generate prerequisites and records makes an object's missing parents and its own records in one run (#751, slice 2)
+
+Slice 2 of #751. An object whose new records need parents the load does not have no longer stops at the list of them: its **Generate new records** view lists them with a count each, and one button generates the whole chain. Inserting it is the next slice.
+
+### Treecipe Adapter
+
+- **Created first:** the objects to create records of before this one, parents before children, in a bordered box. Each row has the object, **0 loaded** or **not in this load**, and a count: per record of the object above it (`Opportunity records per Account record`), or in all for an object that needs no parent.
+- **Also fill:** a box for each lookup the metadata does not require whose object has no loaded records, unticked. Ticking one adds that object, and whatever it needs, to the list.
+- **Generate prerequisites and records** replaces **Generate records** while the list has an object. One confirmation counts every object and lists each one's fields; one run generates them, parents first, with the recipe's own backend. A prerequisite gets the fields its own view starts ticked; the object itself gets the fields ticked here.
+- **Every lookup the chain needs is set:** to a loaded record's Id, or to a new record of the same run, shown by its reference (`Opportunity_Adapter_Reference_3`) until it is inserted.
+- **The preview** shows each prerequisite's new records, the first 50, above the object's own.
+- **Insert records is disabled for a preview made with prerequisites**, saying so. The next slice inserts the chain, parents first, and rolls back the whole run.
+- **Changed from 3.226.0:** an object with a chain that can be created is no longer disabled with the chain as its reason. The four things that stop a chain still are the reason.
+- **Unchanged:** an object whose parents are loaded generates and inserts as before, and posts nothing new.
+- The **?** help and the full guide describe the list. A picture of the generate view with **Created first** is to be taken for the guide.
+
+### For contributors
+
+- `RecipeCockpitNewRecordPrerequisites`: `listSteps`, `planRecordCounts`, `describeStepCount`, and `primaryLookupFieldApiName` on a step.
+- `generateUpdaterNewRecords` takes `prerequisites` and `optionalLookupKeys`; `RecipeCockpitAdapterNewRecords.performGenerateWithPrerequisites` runs the chain and holds it on the object (`prerequisiteRun`); `updaterNewRecords` carries `prerequisites[]`.
+- The load plans columns for tree objects it does not reach (`prerequisiteColumnPlansByObjectApiName`).
+- A new Adapter journey generates Contact and Visit__c from a load with no Contact. One rendered baseline changes, `help-section`.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
+## [3.228.0] - Treecipe Adapter: an object that cannot take new records names the parents to create first (#751, slice 1)
+
+Slice 1 of #751. In the Treecipe Adapter, **Generate new records** used to say only that the load read no records of the one parent chosen, and a second lookup the org requires was found out when the insert was refused. It now says, before anything is generated, every parent object that has to have records first, in the order to create them. Generating and inserting that chain in one run are the next two slices.
+
+### Treecipe Adapter
+
+- **The reason lists the whole chain, parents first.** `Quote needs records the last load does not have. Create them first, in this order: Case · not in this load → Opportunity · 0 loaded.` A parent counts when it is the object chosen under **Under** and the load read none of it, or when another lookup of the object is required by its metadata (a master-detail field, or `<required>`) and its object has no loaded records. Each parent in the list is checked the same way, so a parent's own required parents come before it.
+- **0 loaded** is an object the load read none of; **not in this load** is an object of the tree that is not below the parent chosen in step 1.
+- **Four things are named instead of a chain**, since no order of creating records gets past them: a required lookup to an object that is not in the treecipe, a parent the load could not read (the org may hold records of it), a parent excluded on the Treecipe tab, and two objects that each require the other.
+- **The parent chosen in step 1 is never in the chain.** When the load read none of it, the reason says to change its WHERE and load again.
+- **Changed:** an object whose parent under **Under** has records, and which has another metadata-required lookup to a tree object with no loaded records, could generate a preview before and was refused at **Insert records**. **Generate records** is now disabled for it, with the chain as the reason.
+- **Unchanged:** an object whose parents are loaded generates and inserts as before. A child object only the org has keeps its own reasons. Nothing new is written to the org.
+- The **?** help and the full guide describe the reason.
+
+### For contributors
+
+- `RecipeCockpitNewRecordPrerequisites.ts` (imports only the Adapter's constants): `findChain`, `findReason`, `describeChain`, `readGraph`, and `PREREQUISITE_LOOKUP_RULES`, the named list of what stops a chain. It already takes ticked optional lookups, which slice 2 draws.
+- `RecipeCockpitAdapterRecords.listPrerequisiteObjects` builds the tree as the load left it; `updaterRecords` carries it as `prerequisiteGraph`, and `heldUpdaterRecords` holds the copy the `generateUpdaterNewRecords` router case checks.
+- One rendered baseline changes, `help-section`: the help gains the sentence about prerequisites.
 ## [3.227.0] - Recipe Cockpit: the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top, smaller, while a tab scrolls (#753)
 
 Deep in a long tab, the org, the Treecipe and the tabs were a scroll back to the top away: only the Target Org Manager stayed in view, at full height.

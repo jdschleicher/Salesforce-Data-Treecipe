@@ -87,6 +87,8 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL = 'Generating�
 // THE INSERT OF THE RECORDS PREVIEWED (#725): ONLY THOSE, INTO THE SANDBOX THEY WERE GENERATED UNDER
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL = 'Insert records';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL = 'Inserting…';
+// THE SAME BUTTON FOR A PREVIEW MADE WITH THE PARENTS IT NEEDS FIRST (#751)
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE = 'Insert the records previewed below, the objects created first before this one, in the sandbox or scratch org they were loaded from. If any record is refused, every record of the run is deleted again. You are asked to confirm first.';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE = 'Insert the records previewed below under the loaded records, in the sandbox or scratch org they were loaded from. You are asked to confirm first.';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_PREVIEW_REASON = 'Generate records first: only the records previewed here are inserted.';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = 'A preview only: nothing is written to the org or the recipe file.';
@@ -105,6 +107,12 @@ export class NewRecordsReason {
         return 'The preview is under ' + previewLookupFieldApiName + ', and Under now names ' + chosenLookupFieldApiName + '. Generate records again, or choose ' + previewLookupFieldApiName + '.';
     }
 }
+// THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM IN Generate new records, EACH WITH A COUNT
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = 'Created first';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked.';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = 'Also fill';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = 'Generate prerequisites and records';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = 'The preview was made for other prerequisites than the ones listed now. Generate records again.';
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
 export const RECIPE_COCKPIT_UPDATER_RESET_GLYPH = '↺';
 // THE CELL SHOWS ONLY PART OF A LONG VALUE, OR ONE WITH LINE BREAKS, SO ITS EDITOR STARTS EMPTY AND SAYS WHAT SAVING DOES

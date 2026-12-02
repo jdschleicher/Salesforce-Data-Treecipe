@@ -45,6 +45,10 @@ import type {
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import type { IRecipeCockpitHubForDatasetsTab } from './RecipeCockpitDatasetsHost';
+import {
+    INewRecordPrerequisiteGraph,
+    RecipeCockpitNewRecordPrerequisites
+} from './RecipeCockpitNewRecordPrerequisites';
 // TYPES ONLY: THE HUB IMPORTS THIS FILE'S TAB, AND A HOST NEVER LOADS THE HUB'S CODE
 import type { IRecipeCockpitHubForTreecipeDataOrgs } from './RecipeCockpitTreecipeDataOrgs';
 import type { RecipeCockpitService } from './RecipeCockpitService';
@@ -193,6 +197,17 @@ export interface IRecipeCockpitUpdaterNewRecordsMessage {
     rows: string[][];
     // SET ONCE THE RECORDS WERE INSERTED (#725): THE HOST HAS LET THEM GO, SO THERE IS NO PREVIEW, ONLY HOW MANY THE ORG NOW HOLDS
     insertedRecordCount?: number;
+    // SET ONLY FOR RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751): EACH PREREQUISITE'S NEW RECORDS, PARENTS FIRST, THE FIRST PAGE OF EACH
+    prerequisites?: IRecipeCockpitUpdaterPrerequisitePreview[];
+}
+
+export interface IRecipeCockpitUpdaterPrerequisitePreview {
+    objectApiName: string;
+    recordCount: number;
+    // "1 per Account record", OR "3 in all" FOR AN OBJECT THAT NEEDS NO PARENT
+    countText: string;
+    columns: string[];
+    rows: string[][];
 }
 
 export interface IRecipeCockpitUpdaterNewRecordsPageMessage {
@@ -221,6 +236,8 @@ export interface IRecipeCockpitUpdaterRecordsMessage {
     treeKey: string;
     orgLabel: string;
     objects: IRecipeCockpitUpdaterObjectRecordsViewModel[];
+    // EVERY OBJECT OF THE TREE AS THIS LOAD LEFT IT (#751): THE PANEL FINDS THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST FROM IT, AS THE HOST DOES
+    prerequisiteGraph: INewRecordPrerequisiteGraph;
     // SET ONLY WHEN AN OBJECT'S PREVIEW LINKS A RECORD (#556)
     recordLinkSequence?: number;
 }
@@ -385,7 +402,9 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: number }
     | { kind: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
     | { kind: 'updateUpdaterRecords'; treeKey: string }
-    | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[] }
+    | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[];
+        // SET ONLY WHEN THE OBJECT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH, PARENTS FIRST, AND THE OPTIONAL LOOKUPS TICKED
+        prerequisiteCounts?: Array<{ objectApiName: string; countPerParent: number }>; tickedOptionalLookupKeys?: string[] }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { kind: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
     | { kind: 'loadUpdaterSnapshots'; treeKey: string }
@@ -732,11 +751,67 @@ export class RecipeCockpitAdapterHost {
                 if ( !RecipeCockpitRecipeWriter.isRecordCount(countPerParent) ) {
                     return refuse('the count per parent record must be a whole number of one or more.');
                 }
-                if ( parentRecordCount === 0 ) {
-                    return refuse(NewRecordsReason.describeNoParents(objectApiName, target.parentObjectApiName));
+                /*
+                    The parents its records need first (#751), found again from the load the host
+                    holds by the rules the panel drew them with. A rule that stops the chain is the
+                    refusal. A chain that can be created must come with a count for each of its
+                    objects and nothing else, and its optional lookups ticked must be ones it offers.
+                */
+                const { prerequisites, optionalLookupKeys } = panelMessage;
+                const tickedOptionalLookupKeys = optionalLookupKeys === undefined ? [] : optionalLookupKeys;
+                if ( !Array.isArray(tickedOptionalLookupKeys) || tickedOptionalLookupKeys.some(lookupKey => typeof lookupKey !== 'string') ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
-                if ( countPerParent * parentRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
-                    return refuse(`${countPerParent} per record under ${parentRecordCount} ${target.parentObjectApiName} records is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one block generates.`);
+                const prerequisiteGraph = heldRecords.prerequisiteGraph;
+                const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: target.lookupFieldApiName, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] });
+                if ( chain?.blocker ) {
+                    return refuse(chain.blocker.reason);
+                }
+                const offeredTickedLookupKeys = new Set(( chain?.optionalLookups ?? [] ).filter(optionalLookup => optionalLookup.isTicked)
+                    .map(optionalLookup => RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName)));
+                if ( ( tickedOptionalLookupKeys as string[] ).some(lookupKey => !offeredTickedLookupKeys.has(lookupKey)) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                let prerequisiteCounts: Array<{ objectApiName: string; countPerParent: number }> | undefined;
+
+                if ( chain && chain.prerequisites.length > 0 ) {
+
+                    const requestedCounts = new Map<string, unknown>();
+                    for ( const candidatePrerequisite of Array.isArray(prerequisites) ? prerequisites as unknown[] : [] ) {
+                        const prerequisiteRecord = candidatePrerequisite && typeof candidatePrerequisite === 'object' ? candidatePrerequisite as Record<string, unknown> : undefined;
+                        if ( typeof prerequisiteRecord?.objectApiName === 'string' ) {
+                            requestedCounts.set(prerequisiteRecord.objectApiName, prerequisiteRecord.countPerParent);
+                        }
+                    }
+                    // THE PANEL DREW ANOTHER CHAIN THAN THE HOST FINDS: THE REASON IS THE CHAIN AS IT IS NOW
+                    if ( requestedCounts.size !== chain.prerequisites.length || chain.prerequisites.some(prerequisite => !requestedCounts.has(prerequisite.objectApiName)) ) {
+                        return refuse(RecipeCockpitNewRecordPrerequisites.describeChain(objectApiName, chain.prerequisites));
+                    }
+                    if ( chain.prerequisites.some(prerequisite => !RecipeCockpitRecipeWriter.isRecordCount(requestedCounts.get(prerequisite.objectApiName))) ) {
+                        return refuse('the count of each object to create first must be a whole number of one or more.');
+                    }
+
+                    prerequisiteCounts = chain.prerequisites.map(prerequisite => ({ objectApiName: prerequisite.objectApiName, countPerParent: requestedCounts.get(prerequisite.objectApiName) as number }));
+                    const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(RecipeCockpitNewRecordPrerequisites.listSteps(objectApiName, chain), prerequisiteGraph.objects,
+                        new Map([...prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]));
+                    const totalRecordCount = ( stepCounts ?? [] ).reduce((total, stepCount) => total + stepCount.recordCount, 0);
+                    if ( !stepCounts || totalRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
+                        return refuse(`${totalRecordCount} records in all, ${objectApiName} and the objects to create first, is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one run generates.`);
+                    }
+
+                } else {
+
+                    if ( prerequisites !== undefined && !( Array.isArray(prerequisites) && prerequisites.length === 0 ) ) {
+                        return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                    }
+                    if ( parentRecordCount === 0 ) {
+                        return refuse(NewRecordsReason.describeNoParents(objectApiName, target.parentObjectApiName));
+                    }
+                    if ( countPerParent * parentRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
+                        return refuse(`${countPerParent} per record under ${parentRecordCount} ${target.parentObjectApiName} records is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one block generates.`);
+                    }
+
                 }
                 if ( !Array.isArray(fields) ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
@@ -758,7 +833,10 @@ export class RecipeCockpitAdapterHost {
                     fieldRequests.push(value === undefined ? { fieldApiName: fieldApiName } : { fieldApiName: fieldApiName, value: value as string });
                 }
 
-                return { kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests };
+                return {
+                    kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests,
+                    ...( prerequisiteCounts ? { prerequisiteCounts: prerequisiteCounts, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] } : {} )
+                };
 
             }
 

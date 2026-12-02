@@ -3,7 +3,7 @@
   "displayName": "Salesforce Data Treecipe",
   "description": "source-fidelity driven development, pairs well with cumulus-ci",
   "icon": "images/datatreecipe.png",
-  "version": "3.227.0",
+  "version": "3.230.0",
   "engines": {
     "vscode": "^1.94.0"
   },

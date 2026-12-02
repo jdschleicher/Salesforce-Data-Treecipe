@@ -1,18 +1,19 @@
 ---
 name: pr-flow
-description: Full PR pipeline — compile, tests, lint, debug audit, dual backend sync check, commit, push, create PR, code review, criteria check, pr-diagram, pr-body ToC. One command to ship.
+description: Full PR pipeline — compile, tests, lint, debug audit, dual backend sync check, cockpit section modules check, commit, push, create PR, code review, criteria check, pr-diagram, pr-body ToC. One command to ship.
 ---
 
 You are the full PR pipeline orchestrator for Salesforce Data Treecipe (VS Code Extension). Run every check in the correct order, gate on failures, and produce a fully reviewed, documented PR.
 
 ## Overview
 
-1. **Phase 1** — Pre-commit checks (compile, tests, lint, debug audit, dual backend sync, supply chain)
+1. **Phase 1** — Pre-commit checks (compile, tests, lint, debug audit, dual backend sync, supply chain, cockpit section modules)
 2. **Phase 2** — Commit, push, create PR
 3. **Phase 3** — Triple code review (`/code-review`)
 4. **Phase 4** — PR diagrams (`/pr-diagram`)
 5. **Phase 5** — Criteria check (`/criteria-check`)
 6. **Phase 6** — Contract test check (`/contract-test`) if faker services changed
+   **Phase 6b** — Cockpit section modules report (`/cockpit-section-modules`) if cockpit front-end files changed
 7. **Phase 7** — Deploy check (`/deploy-check`)
 8. **Phase 8** — PR body ToC (`/pr-body`)
 
@@ -74,6 +75,15 @@ If any matches: verify same field type handlers exist in both backends. BLOCKER 
 git diff --name-only HEAD 2>/dev/null | grep -E "package\.json|package-lock\.json" || true
 ```
 If matches: invoke `/supply-chain-check`. Gate on result — ACTION REQUIRED or CRITICAL THREAT = stop.
+
+**1h. Cockpit section modules (if cockpit front-end files changed):**
+```bash
+git diff --name-only origin/main...HEAD 2>/dev/null | grep -E "/panel/|RecipeCockpitService/RecipeCockpit[A-Za-z]+\.ts$|CockpitKit/" | grep -v "\.generated\.ts" || true
+```
+If any matches: invoke `/cockpit-section-modules` and keep its report for Phase 6b. It checks what no test can: that each new section of the screen has a panel module of its own, each new run a host file of its own, each rule the panel and host share one host-free copy, and that no redraw repeats work. It runs HERE, before the commit, because an extraction is cheapest before the code is pushed and reviewed.
+
+- ✅ PASS or ⚠️ PASS WITH FOLLOW-UPS: continue. Name the follow-ups in the PR body.
+- ❌ EXTRACT BEFORE MERGE: stop and tell the user which modules it names. Extract (the skill's Step 4) and run Phase 1 again, or continue only if the user says to ship as is.
 
 **Gate:** If ANY check fails (not warns), stop. Tell the user what failed. Do not proceed to Phase 2.
 
@@ -162,6 +172,14 @@ If no faker service files changed: skip and note "Skipped (no faker service chan
 
 ---
 
+## Phase 6b — Cockpit Section Modules Report (conditional)
+
+If Phase 1h ran: post its report as a PR comment (the skill's Step 5 format, ending with the attribution footer). If review fixes since Phase 1 touched cockpit front-end files, run `/cockpit-section-modules` again first and post that run's report.
+
+If Phase 1h did not run: skip and note "Skipped (no cockpit front-end changes)".
+
+---
+
 ## Phase 7 — Deploy Check
 
 Invoke `/deploy-check`. This verifies the extension package can be built correctly.
@@ -197,6 +215,7 @@ Invoke `/pr-body` to aggregate all skill report verdicts and update the PR body 
 | PR Diagrams | ✅ Generated |
 | Criteria Check | ✅ PASS |
 | Contract Test | ✅ PASS / ⏭️ SKIPPED |
+| Section Modules | ✅ PASS / ⚠️ FOLLOW-UPS / ⏭️ SKIPPED |
 | Deploy Check | ✅ PASS |
 | PR Body | ✅ Updated |
 

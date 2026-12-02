@@ -15,7 +15,11 @@ import {
     RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE,
     RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL
 } from './RecipeCockpitAdapterEdits';
-import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
+import {
+    IRecipeCockpitHeldPrerequisiteStep,
+    RecipeCockpitAdapterState
+} from './RecipeCockpitAdapterState';
+import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
 // TYPES ONLY: THE HOST LOADS THIS FILE, NEVER THE OTHER WAY
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -214,20 +218,12 @@ export class RecipeCockpitAdapterNewRecords {
             }
 
             if ( fieldRequest.value === undefined ) {
-                const generation = columnPlan.generation;
-                if ( !generation ) {
+                const plannedField = this.planFieldFromItsPlan(columnPlan);
+                if ( !plannedField ) {
                     refuse(`${fieldLabel}: ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NO_EXPRESSION_REASON}`);
                     return;
                 }
-                // AS AN UPDATE RECORDS IT (#448): THE RECIPE'S OWN VALUE KEEPS ITS LINES, AN ORG-ONLY FIELD IS ADDED TO THE BLOCK
-                const adaptedRecipeField = {
-                    valueText: generation.recipeValueText ?? generation.valueText,
-                    ...( generation.source === 'orgExpression' ? {} : { isRecipeValue: true as const } ),
-                    ...( columnPlan.typing.isOrgOnly ? { isOrgOnly: true as const } : {} )
-                };
-                plannedFields.push(generation.source === 'recipeFixed'
-                    ? { fieldApiName: columnPlan.fieldApiName, source: 'recipeFixed', shownValue: generation.valueText, fixedValue: generation.fixedValue, adaptedRecipeField: adaptedRecipeField }
-                    : { fieldApiName: columnPlan.fieldApiName, source: generation.source, shownValue: this.readScalarText(generation.valueText), valueText: generation.valueText, adaptedRecipeField: adaptedRecipeField });
+                plannedFields.push(plannedField);
                 continue;
             }
 
@@ -251,6 +247,11 @@ export class RecipeCockpitAdapterNewRecords {
                 ? { fieldApiName: columnPlan.fieldApiName, source: 'expression', shownValue: fieldRequest.value, valueText: typedScalar, adaptedRecipeField: typedRecipeField }
                 : { fieldApiName: columnPlan.fieldApiName, source: 'fixed', shownValue: fieldRequest.value, fixedValue: RecipeCockpitAdapterState.toUpdaterFixedValue(fieldRequest.value, valueKind), adaptedRecipeField: typedRecipeField });
 
+        }
+
+        if ( generateAction.prerequisiteCounts ) {
+            await this.performGenerateWithPrerequisites(hub, cockpitPanel, panelState, generateAction, generateValues, fakerService, plannedFields);
+            return;
         }
 
         const parentRecordIdsByRecord = RecipeCockpitRecordCreation.spreadParentIds(parentRecordIds, countPerParent);
@@ -382,6 +383,266 @@ export class RecipeCockpitAdapterNewRecords {
         VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
             `Generated ${describeRecords(records.length, `new ${objectApiName}`)}, ${countPerParent} per loaded ${parentObjectApiName} record. Nothing was written to the org.`));
 
+    }
+
+    // A FIELD FILLED FROM WHAT THE LOAD PLANNED FOR ITS COLUMN: THE TREECIPE TAB'S FIXED VALUE OR EDIT FIRST, THEN THE RECIPE'S EXPRESSION. UNDEFINED WHEN THE PLAN HAS NOTHING TO GENERATE FROM
+    private static planFieldFromItsPlan(columnPlan: IRecipeCockpitUpdaterColumnPlan): IPlannedNewRecordField | undefined {
+
+        const generation = columnPlan.generation;
+        if ( !generation || !columnPlan.typing || columnPlan.lockReason !== undefined ) {
+            return undefined;
+        }
+
+        // AS AN UPDATE RECORDS IT (#448): THE RECIPE'S OWN VALUE KEEPS ITS LINES, AN ORG-ONLY FIELD IS ADDED TO THE BLOCK
+        const adaptedRecipeField = {
+            valueText: generation.recipeValueText ?? generation.valueText,
+            ...( generation.source === 'orgExpression' ? {} : { isRecipeValue: true as const } ),
+            ...( columnPlan.typing.isOrgOnly ? { isOrgOnly: true as const } : {} )
+        };
+
+        return generation.source === 'recipeFixed'
+            ? { fieldApiName: columnPlan.fieldApiName, source: 'recipeFixed', shownValue: generation.valueText, fixedValue: generation.fixedValue, adaptedRecipeField: adaptedRecipeField }
+            : { fieldApiName: columnPlan.fieldApiName, source: generation.source, shownValue: this.readScalarText(generation.valueText), valueText: generation.valueText, adaptedRecipeField: adaptedRecipeField };
+
+    }
+
+    /*
+        Generate records for an object that needs parents the load does not have (#751): each
+        prerequisite's new records first, parents before children, then the object's own, in one
+        confirmation and one run. A prerequisite is filled with every field the load planned a
+        value for -- the fields its own Generate new records view starts ticked; the object asked
+        about with the fields the reader ticked. Every lookup the chain needs is set: to a loaded
+        record's Id, or to the referenceId of a new record generated earlier in this run, which the
+        insert swaps for the Id the org gives it. Held with the object, and let go with it.
+    */
+    private static async performGenerateWithPrerequisites(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
+                                                          panelState: IRecipeCockpitPanelState,
+                                                          generateAction: GenerateNewRecordsAction,
+                                                          generateValues: RecipeCockpitUpdaterValueGenerator,
+                                                          fakerService: Parameters<RecipeCockpitUpdaterValueGenerator>[0],
+                                                          objectPlannedFields: IPlannedNewRecordField[]) {
+
+        const { treeKey, renderSequence, objectApiName, countPerParent } = generateAction;
+        const clickedRecipeDataMessage = panelState.recipeDataMessage;
+        const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
+        const refuse = (reason: string) => VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No new ${objectApiName} records were generated: ${reason}`));
+
+        if ( !clickedRecipeDataMessage || !heldRecords || !generateAction.prerequisiteCounts ) {
+            return;
+        }
+
+        const prerequisiteGraph = heldRecords.prerequisiteGraph;
+        const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: generateAction.lookupFieldApiName, tickedOptionalLookupKeys: generateAction.tickedOptionalLookupKeys });
+        const steps = chain && !chain.blocker ? RecipeCockpitNewRecordPrerequisites.listSteps(objectApiName, chain) : [];
+        const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps, prerequisiteGraph.objects,
+            new Map([...generateAction.prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]));
+
+        if ( !chain || chain.prerequisites.length === 0 || !stepCounts || chain.underLookupFieldApiName === undefined ) {
+            refuse('the objects to create first are no longer the ones counted. Generate the records again.');
+            return;
+        }
+
+        const describeRecords = (count: number, describedObjectApiName: string) => `${count} ${describedObjectApiName} ${count === 1 ? 'record' : 'records'}`;
+        const describeCount = (stepCount: typeof stepCounts[number]) => stepCount.primaryParentObjectApiName === undefined
+            ? `${stepCount.countPerParent} in all`
+            : `${stepCount.countPerParent} per ${stepCount.primaryParentObjectApiName} record`;
+        const prerequisiteObjectApiNames = new Set(chain.prerequisites.map(prerequisite => prerequisite.objectApiName));
+
+        const plannedSteps = steps.map((step, stepIndex) => {
+            const columnPlans = heldRecords.newRecordsTargetsByObjectApiName.get(step.objectApiName)?.columnPlans ?? heldRecords.prerequisiteColumnPlansByObjectApiName.get(step.objectApiName) ?? [];
+            const primaryLookup = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+            return {
+                step: step,
+                stepCount: stepCounts[stepIndex],
+                // THE LOOKUP THE COUNT IS PER RECORD OF FIRST, AS THE PREVIEW'S COLUMNS RUN
+                lookups: [...( primaryLookup ? [primaryLookup] : [] ), ...step.lookups.filter(wiredLookup => wiredLookup !== primaryLookup)]
+                    .map(wiredLookup => ({ ...wiredLookup, isNewParent: prerequisiteObjectApiNames.has(wiredLookup.parentObjectApiName) })),
+                plannedFields: step.objectApiName === objectApiName ? objectPlannedFields : columnPlans.flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? [])
+            };
+        });
+        const totalRecordCount = stepCounts.reduce((total, stepCount) => total + stepCount.recordCount, 0);
+
+        const answer = await hub.confirmInPanel(
+            `Generate ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects: ${objectApiName} and the records it needs first?`,
+            {
+                summary: [
+                    ...plannedSteps.map(plannedStep => `${describeRecords(plannedStep.stepCount.recordCount, plannedStep.step.objectApiName)}, ${describeCount(plannedStep.stepCount)}`),
+                    '',
+                    `Created in this order, parents first. Generated by the recipe's own backend, ${fakerService}. ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOTE}`
+                ],
+                // AN EXPRESSION TYPED HERE IS CODE THE BACKEND RUNS, SO IT STAYS ON SCREEN RATHER THAN FOLDED IN THE FIELDS SECTION
+                warnings: objectPlannedFields
+                    .filter(plannedField => plannedField.source === 'expression')
+                    .map(plannedField => `Runs the expression typed for ${objectApiName}.${plannedField.fieldApiName}: ${plannedField.shownValue}`),
+                sections: plannedSteps.map(plannedStep => ({
+                    title: `Fields of ${plannedStep.step.objectApiName}`,
+                    count: plannedStep.lookups.length + plannedStep.plannedFields.length,
+                    lines: [
+                        ...plannedStep.lookups.map(wiredLookup => `  ${wiredLookup.fieldApiName} -- ${wiredLookup.isNewParent ? `a new ${wiredLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${wiredLookup.parentObjectApiName} record`}`),
+                        ...plannedStep.plannedFields.map(plannedField => `  ${plannedField.fieldApiName} -- ${SOURCE_LABELS[plannedField.source]}: ${plannedField.shownValue}`)
+                    ]
+                }))
+            },
+            RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL
+        );
+
+        const isStillCurrent = () => hub.recipeCockpitPanel === cockpitPanel
+                                    && hub.recipeCockpitPanelState === panelState
+                                    && panelState.recipeDataMessage === clickedRecipeDataMessage
+                                    && RecipeCockpitAdapterState.heldUpdaterRecords === heldRecords;
+
+        if ( answer !== RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL || !isStillCurrent() ) {
+            return;
+        }
+
+        // EACH STEP'S RECORDS AS ITS BACKEND RUN ANSWERED THEM, OR WHY THE WHOLE RUN KEEPS NONE
+        const generatedRecordsByStep: Record<string, unknown>[][] = [];
+        let stopText: string | undefined;
+
+        await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification,
+            title: RecipeYamlScalar.escapeForNotification(`Recipe Cockpit: generating ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects with ${fakerService}`),
+            cancellable: true
+        }, async (progress, cancellationToken) => {
+
+            for ( const plannedStep of plannedSteps ) {
+
+                const stepObjectApiName = plannedStep.step.objectApiName;
+                const recordCount = plannedStep.stepCount.recordCount;
+                const generatedFields = plannedStep.plannedFields.flatMap(plannedField => plannedField.valueText === undefined ? [] : [{ fieldApiName: plannedField.fieldApiName, valueText: plannedField.valueText }]);
+                // EVERY FIELD FIXED: THERE IS NOTHING FOR A BACKEND TO GENERATE, SO NONE RUNS
+                const generation = generatedFields.length === 0
+                    ? { records: Array.from({ length: recordCount }, (): Record<string, unknown> => ({ attributes: { type: stepObjectApiName } })) }
+                    : await generateValues(fakerService, stepObjectApiName, recordCount, generatedFields, () => cancellationToken.isCancellationRequested,
+                                           (generatedCount: number) => progress.report({ message: `${stepObjectApiName}: ${generatedCount} of ${recordCount}` }));
+
+                if ( 'refusal' in generation ) {
+                    stopText = `No new ${objectApiName} records were generated: ${stepObjectApiName} could not be generated. ${generation.refusal}`;
+                    return;
+                }
+                if ( 'isCancelled' in generation ) {
+                    stopText = `Generating the new ${objectApiName} records and the records they need first was cancelled, so none were kept.`;
+                    return;
+                }
+                // A RUN THAT ANSWERED ANOTHER NUMBER OF RECORDS WOULD LEAVE A PARENT WITH TOO FEW OR A RECORD WITH NO PARENT
+                if ( generation.records.length !== recordCount ) {
+                    stopText = `No new ${objectApiName} records were generated: ${fakerService} generated ${generation.records.length} ${stepObjectApiName} records where ${recordCount} were asked for.`;
+                    return;
+                }
+
+                generatedRecordsByStep.push(generation.records);
+
+            }
+
+        });
+
+        if ( stopText === undefined && !isStillCurrent() ) {
+            stopText = `The new ${objectApiName} records were not kept: the run on screen or its records changed while they were generated. Generate them again.`;
+        }
+        if ( stopText !== undefined ) {
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(stopText));
+            return;
+        }
+
+        // WHAT A LOOKUP CAN POINT AT: THE referenceIds OF THE NEW RECORDS OF A STEP ALREADY BUILT, ELSE THE Ids THE LOAD READ
+        const newReferenceIdsByObjectApiName = new Map<string, string[]>();
+        const listParentIds = (parentObjectApiName: string) => newReferenceIdsByObjectApiName.get(parentObjectApiName) ?? this.listLoadedRecordIds(parentObjectApiName);
+
+        const heldSteps = plannedSteps.map((plannedStep, stepIndex): IRecipeCockpitHeldPrerequisiteStep | undefined => {
+
+            const stepObjectApiName = plannedStep.step.objectApiName;
+            const records = generatedRecordsByStep[stepIndex];
+            const parentIdsByLookup = plannedStep.lookups.map((wiredLookup, lookupIndex) => {
+                const parentIds = listParentIds(wiredLookup.parentObjectApiName);
+                // THE FIRST LOOKUP IS THE ONE THE COUNT IS PER RECORD OF, WHEN THE STEP HAS ONE: ITS PARENTS EACH GET countPerParent IN A ROW. ANY OTHER TAKES ITS PARENTS IN TURN
+                return lookupIndex === 0 && plannedStep.step.primaryLookupFieldApiName !== undefined
+                    ? RecipeCockpitRecordCreation.spreadParentIds(parentIds, plannedStep.stepCount.countPerParent) ?? []
+                    : records.map((_record, recordIndex) => parentIds[recordIndex % parentIds.length]);
+            });
+            if ( parentIdsByLookup.some(parentIds => parentIds.length !== records.length || parentIds.some(parentId => parentId === undefined)) ) {
+                return undefined;
+            }
+
+            const referenceIds = records.map((_record, recordIndex) => `${stepObjectApiName}_Adapter_Reference_${recordIndex + 1}`);
+            records.forEach((record, recordIndex) => {
+                const attributes = record.attributes && typeof record.attributes === 'object' ? record.attributes as Record<string, unknown> : {};
+                record.attributes = { ...attributes, referenceId: referenceIds[recordIndex] };
+                plannedStep.lookups.forEach((wiredLookup, lookupIndex) => { record[wiredLookup.fieldApiName] = parentIdsByLookup[lookupIndex][recordIndex]; });
+                plannedStep.plannedFields.forEach(plannedField => {
+                    record[plannedField.fieldApiName] = plannedField.valueText === undefined ? plannedField.fixedValue : record[plannedField.fieldApiName] ?? null;
+                });
+            });
+            newReferenceIdsByObjectApiName.set(stepObjectApiName, referenceIds);
+
+            return {
+                objectApiName: stepObjectApiName,
+                countPerParent: plannedStep.stepCount.countPerParent,
+                lookups: plannedStep.lookups,
+                columnFieldApiNames: [...plannedStep.lookups.map(wiredLookup => wiredLookup.fieldApiName), ...plannedStep.plannedFields.map(plannedField => plannedField.fieldApiName)],
+                records: records,
+                adaptedRecipeFields: plannedStep.plannedFields.map(plannedField => ({ objectApiName: stepObjectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField }))
+            };
+
+        });
+
+        const objectStep = heldSteps[heldSteps.length - 1];
+        if ( !objectStep || heldSteps.some(heldStep => heldStep === undefined) ) {
+            refuse('a new record was left with no record to go under. Load the records again, then generate them again.');
+            return;
+        }
+        const prerequisiteSteps = heldSteps.slice(0, -1) as IRecipeCockpitHeldPrerequisiteStep[];
+        const underLookup = objectStep.lookups[0];
+
+        if ( RecipeCockpitAdapterState.heldUpdaterNewRecords?.resultKey !== heldRecords.resultKey ) {
+            RecipeCockpitAdapterState.heldUpdaterNewRecords = { resultKey: heldRecords.resultKey, byObjectApiName: new Map() };
+        }
+        RecipeCockpitAdapterState.heldUpdaterNewRecords.byObjectApiName.set(objectApiName, {
+            parentObjectApiName: underLookup.parentObjectApiName,
+            lookupFieldApiName: underLookup.fieldApiName,
+            countPerParent: countPerParent,
+            columnFieldApiNames: objectStep.columnFieldApiNames,
+            records: objectStep.records,
+            adaptedRecipeFields: objectStep.adaptedRecipeFields,
+            isOrgOnlyObject: false,
+            prerequisiteRun: { steps: prerequisiteSteps, objectLookups: objectStep.lookups }
+        });
+
+        const firstPage = this.buildPage(objectApiName, 0);
+        if ( !firstPage ) {
+            return;
+        }
+
+        const newRecordsMessage: IRecipeCockpitUpdaterNewRecordsMessage = {
+            command: 'updaterNewRecords',
+            renderSequence: renderSequence,
+            treeKey: treeKey,
+            objectApiName: objectApiName,
+            parentObjectApiName: underLookup.parentObjectApiName,
+            lookupFieldApiName: underLookup.fieldApiName,
+            countPerParent: countPerParent,
+            recordCount: objectStep.records.length,
+            pageCount: Math.ceil(objectStep.records.length / RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE),
+            columns: firstPage.columns,
+            rows: firstPage.rows,
+            prerequisites: prerequisiteSteps.map((prerequisiteStep, stepIndex) => {
+                const tablePage = RecipeCockpitQuery.buildTablePage(prerequisiteStep.records, prerequisiteStep.columnFieldApiNames, [], 0, RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE);
+                return { objectApiName: prerequisiteStep.objectApiName, recordCount: prerequisiteStep.records.length, countText: describeCount(stepCounts[stepIndex]), columns: tablePage.columns, rows: tablePage.rows };
+            })
+        };
+        panelState.updaterNewRecordsMessages = [...( panelState.updaterNewRecordsMessages ?? [] ).filter(heldMessage => heldMessage.objectApiName !== objectApiName), newRecordsMessage];
+        hub.postToPanel(cockpitPanel, newRecordsMessage);
+
+        VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
+            `Generated ${describeRecords(totalRecordCount, 'new')}: ${plannedSteps.map(plannedStep => `${plannedStep.stepCount.recordCount} ${plannedStep.step.objectApiName}`).join(', ')}. Nothing was written to the org.`));
+
+    }
+
+    // THE Ids OF AN OBJECT'S LOADED RECORDS, IN LOAD ORDER
+    private static listLoadedRecordIds(objectApiName: string): string[] {
+        return ( RecipeCockpitAdapterState.heldUpdaterRecords?.recordsByObjectApiName.get(objectApiName) ?? [] ).flatMap(loadedRecord => {
+            const loadedRecordId = RecipeCockpitQuery.readLinkedRecordId(loadedRecord, 'Id');
+            return loadedRecordId === undefined ? [] : [loadedRecordId];
+        });
     }
 
     // AN EXPRESSION IS PLANNED AS THE DOUBLE-QUOTED SCALAR A RECIPE HOLDS IT AS; A CONFIRMATION SHOWS THE EXPRESSION ITSELF
