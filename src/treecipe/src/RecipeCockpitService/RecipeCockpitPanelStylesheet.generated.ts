@@ -942,7 +942,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterOrgHintListHeading { font-weight: 600; font-size: 0.92em; }
     .updaterOrgHint { display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
     .updaterOrgHintObject { font-weight: 600; }
-    .updaterOrgChangeChip, .adapterChildRequired { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border: 1px dashed var(--sdt-accent); border-radius: 0.6rem; }
+    .updaterOrgChangeChip { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border: 1px dashed var(--sdt-accent); border-radius: 0.6rem; }
     .adapterChildAdd { margin-left: auto; }
     .adapterChildEditor { margin: 0.35rem 0 0.25rem 2.1rem; padding: 0.4rem 0.6rem; border: 1px solid var(--sdt-border); border-left: 3px solid var(--sdt-accent); border-radius: 4px; }
     .adapterChildHeading { font-weight: 600; overflow-wrap: anywhere; }

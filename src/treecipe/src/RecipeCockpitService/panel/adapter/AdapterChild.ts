@@ -174,7 +174,9 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
                     fieldTypeWithSize: String(childField.fieldTypeWithSize || ''),
                     recipeValue: typeof childField.expression === 'string' ? childField.expression : '',
                     controllingField: '',
-                    isOnlyInRecipeFile: false
+                    isOnlyInRecipeFile: false,
+                    // THE ORG'S <required> IS THE FIELD'S OWN DEFINITION, SO ITS SOLID R (#748) TAKES THE PLACE OF THE OLD "required" TEXT
+                    ...( childField.isRequired === true ? { requiredBy: 'field' as const } : {} )
                 },
                 fieldKey: updaterFieldKeyOf(childObjectApiName, fieldApiName),
                 lockReason: typeof childField.lockReason === 'string' ? childField.lockReason : '',
@@ -188,7 +190,6 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
                 isTicked: fieldState.field.recipeValue !== '',
                 decorateRow: function (rowElement: HTMLElement) {
                     const headerElement = rowElement.firstChild as HTMLElement;
-                    if (childField.isRequired === true) { headerElement.appendChild(createElement('span', 'adapterChildRequired', 'required')); }
                     if (fieldState.orgOnlyNote) { headerElement.appendChild(createElement('span', 'updaterFieldNote muted', fieldState.orgOnlyNote)); }
                 }
             };
