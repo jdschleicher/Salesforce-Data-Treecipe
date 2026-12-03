@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.232.1] - Security: dependency updates clear both critical advisories and every advisory in the packaged extension
+
+`npm audit` reported 26 advisories (2 critical, 12 high). It now reports 5, none critical, and none in anything the extension ships.
+
+### Shipped in the extension
+
+- **`js-yaml` 4.1.0 → 4.3.2.** Fixes prototype pollution through the YAML merge key (`<<`) and four ways a crafted recipe file could stall the parser.
+- **`@faker-js/faker` 9.7.0 → 10.6.0.** Fixes code execution through `helpers.fake`. The extension never calls it, but a faker-js recipe can.
+- **Under `@salesforce/core` 8.10.0, by lockfile only:** `websocket-driver` 0.7.4 → 0.8.3 (critical), `form-data`, `jws`, `fast-uri`, `ajv`, `fast-copy` and `@jsforce/jsforce-node` 3.8.1 → 3.13.4 (`csv-parse`).
+
+### What a user gets differently
+
+- **A faker-js recipe run with a fixed seed gives different values than before**: faker 10 draws them in a different order. The golden data sets were rewritten for that reason; the same 131 value lines changed, and no field, key or recipe line did.
+- Snowfakery recipes and every generated recipe file are unchanged.
+
+### Development tooling
+
+- `jsforce` 3.8.1 → 3.13.4, `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` 8.31.1 → 8.74.0, and by lockfile only `cross-spawn` 7.0.6 → 7.1.2 (critical), `tmp` (removed), `brace-expansion`, `minimatch`, `picomatch`, `glob`, `browserslist`, `@babel/core`, `diff`, `@humanfs/node`.
+- `jest.config.js` transforms `@faker-js/faker`, which ships ES modules only from version 10.
+
+### Still open
+
+- 5 advisories (1 high, 4 moderate), all under `@vscode/test-cli` (`mocha`, `serialize-javascript`, `glob`, `minimatch`). No published version of it clears them. It runs only `npm run vscode-test` on a developer's machine and is not packaged.
+
 ## [3.232.0] - Recipe Cockpit: a Branches tab names the objects a tree's hierarchies share and lists the branches that hang off them (#765)
 
 Slice A of epic #764. A tree that several product teams share through Account was drawn as one list of objects. The new tab shows where one hierarchy ends and the next begins, with no org.

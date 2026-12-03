@@ -3,8 +3,11 @@ module.exports = {
     preset: 'ts-jest',
     testEnvironment: 'node',
     transform: {
-        '^.+\\.ts$': 'ts-jest'
+        '^.+\\.ts$': 'ts-jest',
+        // @faker-js/faker 10 SHIPS ES MODULES ONLY, WHICH JEST'S COMMONJS RUNTIME CANNOT LOAD UNTRANSFORMED
+        'node_modules/@faker-js/faker/.+\\.js$': ['ts-jest', { diagnostics: false, isolatedModules: true, tsconfig: { allowJs: true, module: 'commonjs', target: 'es2022' } }]
     },
+    transformIgnorePatterns: ['/node_modules/(?!@faker-js/faker/)'],
     testPathIgnorePatterns: [
         "force-app/main/default/*",
         "force-app/test/*",
