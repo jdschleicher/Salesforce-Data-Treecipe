@@ -3,7 +3,7 @@
   "displayName": "Salesforce Data Treecipe",
   "description": "source-fidelity driven development, pairs well with cumulus-ci",
   "icon": "images/datatreecipe.png",
-  "version": "3.230.0",
+  "version": "3.230.1",
   "engines": {
     "vscode": "^1.94.0"
   },
@@ -132,7 +132,10 @@
           },
           "salesforce-data-treecipe.metadataDeployMethod": {
             "type": "string",
-            "enum": ["cli", "jsforce"],
+            "enum": [
+              "cli",
+              "jsforce"
+            ],
             "enumDescriptions": [
               "Deploy through the Salesforce CLI: sf project deploy start --manifest",
               "Deploy on the org's connection through the Metadata API, without the Salesforce CLI. Falls back to the CLI when sfdx-project.json has replacements, .forceignore covers a file being deployed, or a source file is not found"
@@ -142,7 +145,10 @@
           },
           "salesforce-data-treecipe.metadataRetrieveMethod": {
             "type": "string",
-            "enum": ["cli", "jsforce"],
+            "enum": [
+              "cli",
+              "jsforce"
+            ],
             "enumDescriptions": [
               "Retrieve through the Salesforce CLI: sf project retrieve start --manifest",
               "Retrieve on the org's connection through the Metadata API, without the Salesforce CLI, and write the files in source format where the CLI writes them"

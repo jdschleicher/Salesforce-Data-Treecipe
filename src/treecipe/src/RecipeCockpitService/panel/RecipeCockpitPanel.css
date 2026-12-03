@@ -740,6 +740,19 @@
     /* A TABLE OF EVERY RECIPE FIELD IS WIDE (#720): A CELL KEEPS A READABLE WIDTH AND WRAPS INSIDE IT, AND THE TABLE SCROLLS SIDEWAYS IN ITS WRAP */
     .updaterRecords .treeQueryTable td { white-space: normal; min-width: 9rem; max-width: 24rem; overflow-wrap: anywhere; }
     .updaterRecords .treeQueryTable td .treeQueryRecordLink { white-space: nowrap; }
+    /* Update AND Id STAY AT THE LEFT WHILE THE TABLE SCROLLS SIDEWAYS (#752); ITS CELL BORDERS ARE .sdtRowTable-pinnedColumns' */
+    .updaterRecords .treeQueryTable .updaterPinnedCell { position: sticky; z-index: 1; background-color: var(--sdt-surface); }
+    .updaterRecords .treeQueryTable .updaterMarkedRow .updaterPinnedCell { background-color: var(--sdt-row-hover); }
+    .updaterRecords .treeQueryTable th.updaterPinnedMark, .updaterRecords .treeQueryTable td.updaterPinnedMark { box-sizing: border-box; width: 4rem; min-width: 4rem; max-width: 4rem; }
+    .updaterRecords .treeQueryTable .updaterPinnedMark { left: 0; }
+    .updaterRecords .treeQueryTable .updaterPinnedId { left: 4rem; }
+    /* THE EDGE THE OTHER COLUMNS PASS UNDER */
+    .updaterRecords .treeQueryTable .updaterPinnedLast { box-shadow: 2px 0 0 var(--sdt-border); }
+    /* IN A NARROW PANEL THE PAIR WOULD COVER THE COLUMNS IT IS THERE TO READ: Id SCROLLS AGAIN, THE PENCIL STAYS */
+    @media (max-width: 32rem) {
+        .updaterRecords .treeQueryTable .updaterPinnedId { position: static; box-shadow: none; }
+        .updaterRecords .treeQueryTable .updaterPinnedMark { box-shadow: 2px 0 0 var(--sdt-border); }
+    }
     .updaterFilterRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .updaterFilterRow .tabSearch { flex: 1 1 16rem; min-width: 0; }
     .updaterFilterRow .updaterRetrieveMetadata { margin-right: 0.6rem; }
@@ -786,6 +799,15 @@
     .sdtRowTable { border-collapse: collapse; font-size: 0.9em; }
     .sdtRowTable th, .sdtRowTable td { border: 1px solid var(--sdt-border); padding: 0.15rem 0.4rem; text-align: left; vertical-align: top; }
     .sdtRowTable th { white-space: nowrap; }
+    /*
+        A table that pins columns (#752): a sticky cell of a border-collapse table leaves its
+        borders behind and lets the cells under it show through them, so each cell draws its own
+        right and bottom border instead.
+    */
+    .sdtRowTable-pinnedColumns { border-collapse: separate; border-spacing: 0; }
+    .sdtRowTable-pinnedColumns th, .sdtRowTable-pinnedColumns td { border-width: 0 1px 1px 0; }
+    .sdtRowTable-pinnedColumns th { border-top-width: 1px; }
+    .sdtRowTable-pinnedColumns th:first-child, .sdtRowTable-pinnedColumns td:first-child { border-left-width: 1px; }
     .treeQueryTableWrap { max-height: 24rem; }
     .historyTableWrap { max-height: 28rem; }
     .historyTable { width: 100%; }

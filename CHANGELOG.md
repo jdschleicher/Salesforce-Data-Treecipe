@@ -1,5 +1,17 @@
 # Change Log
 
+## [3.230.1] - Treecipe Adapter: the Update and Id columns of the loaded record table stay at the left while it scrolls sideways (#752)
+
+Under epic #719. The loaded record table scrolls sideways through every recipe field, and the row's pencil and the record's Id scrolled out of view with it.
+
+### Treecipe Adapter
+
+- **The Update column and the Id column stay at the left** of **Edit existing records** while the other columns scroll under them, headers included. You can see which record a cell belongs to, open it, and mark its row from any column.
+- **A marked row keeps its tint** in the pinned columns, and an edge after the Id shows where the other columns pass under.
+- **In a narrow panel only the Update column stays**, so the pinned columns never cover the ones you are scrolling to read.
+- **A table the org would not read the Id for** keeps only the Update column in place. A table that fits without scrolling looks as before.
+- The Query tab's tables and the **Generate new records** preview are unchanged.
+
 ## [3.230.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
 
 Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.

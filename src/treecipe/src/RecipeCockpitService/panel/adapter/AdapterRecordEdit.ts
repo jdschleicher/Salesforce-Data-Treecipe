@@ -248,8 +248,16 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
 
     const rowTable = buildRowTable({
         className: 'treeQueryTable',
+        hasPinnedColumns: true,
         columns: [{ key: 'mark', label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function (column, columnIndex) { return { key: String(columnIndex), label: column }; }))
     });
+
+    // Update AND Id STAY AT THE LEFT WHILE THE TABLE SCROLLS SIDEWAYS (#752). A LOAD THAT COULD NOT READ Id PUTS A LOOKUP FIRST, WHICH SCROLLS
+    const isIdPinned = idColumnIndex === 0 && columns[0] === 'Id';
+    const pinnedMarkClassName = 'updaterPinnedCell updaterPinnedMark' + (isIdPinned ? '' : ' updaterPinnedLast');
+    const pinnedIdClassName = 'updaterPinnedCell updaterPinnedId updaterPinnedLast';
+    rowTable.headerElements[0].className = pinnedMarkClassName;
+    if (isIdPinned) { rowTable.headerElements[1].className = pinnedIdClassName; }
 
     // A COLUMN THAT CAN BE CHANGED HEADS WITH ITS 🎲 AND ↺; A LOCKED ONE SAYS WHY
     columns.forEach(function (column, columnIndex) {
@@ -277,7 +285,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
         const isMarked = markedRowIndexes.has(rowIndex);
         const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : 'row ' + (rowIndex + 1);
         const rowElement = createElement('tr', isMarked ? 'treeQueryRow updaterMarkedRow' : 'treeQueryRow');
-        const markCellElement = createElement('td', 'updaterMarkCell');
+        const markCellElement = createElement('td', 'updaterMarkCell ' + pinnedMarkClassName);
         const markElement = editButton('markRow:' + rowIndex, createPencilButton('updaterRowMark'), (isMarked ? 'Marked to update — click to leave ' : 'Mark to update ') + objectApiName + ' ' + rowName, false,
             function () { requestUpdaterEdit(treeState, updaterObjectState, isMarked ? 'unmarkRow' : 'markRow', { rowIndex: rowIndex }); });
         markElement.setAttribute('aria-pressed', isMarked ? 'true' : 'false');
@@ -290,7 +298,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             const columnEdit = columnEdits[columnIndex];
             const isChanged = changedCellKeys.has(rowIndex + ':' + columnIndex);
             const isCut = cutCellKeys.has(rowIndex + ':' + columnIndex);
-            const cellElement = createElement('td', isChanged ? 'updaterChangedCell' : '');
+            const cellElement = createElement('td', (isChanged ? 'updaterChangedCell ' : '') + (isIdPinned && columnIndex === 0 ? pinnedIdClassName : ''));
             const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
 
             if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== '') {
