@@ -11,6 +11,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import {
+    RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE,
     RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL,
     RECIPE_COCKPIT_BRANCHES_MARK_SHARED_LABEL,
     RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE,
@@ -37,17 +38,24 @@ const loadRecipe = () => {
     return RecipeCockpitModelBuild.loadRecipeRunByRuns(recipeRuns, BRANCHES_WORKSPACE_ROOT, 'recipe-2026-11-20T10-00-00').recipeViewModel;
 };
 
-const openCockpit = () => {
+// A RUN WHOSE OBJECTS WRAPPER HELD NO RELATIONSHIP TREE DATA: EVERY CARD OBJECT WITH NO LOOKUP
+const loadRecipeWithoutLookups = () => {
+    const recipe = loadRecipe();
+    recipe.trees.forEach(tree => tree.objects.forEach(treeObject => { treeObject.parentLookups = []; }));
+    return recipe;
+};
+
+const openCockpit = (recipe = loadRecipe()) => {
     const panel = runPanelScript();
-    panel.postToPanel({ command: 'recipeData', recipe: loadRecipe(), renderSequence: RENDER_SEQUENCE });
+    panel.postToPanel({ command: 'recipeData', recipe: recipe, renderSequence: RENDER_SEQUENCE });
     panel.postToPanel({ command: 'rendered' });
     panel.expandAllTrees();
     const cardTitled = (treeTitle: string) => panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeTitle')[0].textContent === treeTitle);
     return { panel, sharedCard: cardTitled(SHARED_TREE_KEY), leadCard: cardTitled('Lead-ONLY') };
 };
 
-const openBranchesTab = (treeKey = SHARED_TREE_KEY) => {
-    const cockpit = openCockpit();
+const openBranchesTab = (treeKey = SHARED_TREE_KEY, recipe = loadRecipe()) => {
+    const cockpit = openCockpit(recipe);
     const treeCard = treeKey === SHARED_TREE_KEY ? cockpit.sharedCard : cockpit.leadCard;
     cockpit.panel.openTab(treeCard, RECIPE_COCKPIT_BRANCHES_TAB_LABEL);
     const { panel } = cockpit;
@@ -160,6 +168,28 @@ describe('The Branches tab, panel half (#765)', () => {
 
         expect(leadTab.textsOf('treeBranchesNote')).toEqual([RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE]);
         expect(leadTab.branches()).toEqual([{ name: 'Lead', count: '1 object', objects: ['Lead'] }]);
+
+    });
+
+    test('a tree with no lookups is every object its own branch, none suggested, and the note says why', () => {
+
+        const { postChoices, textsOf, sharedRows, branches } = openBranchesTab(SHARED_TREE_KEY, loadRecipeWithoutLookups());
+
+        postChoices();
+
+        expect(sharedRows()).toEqual([]);
+        expect(textsOf('treeBranchesNote')).toEqual([RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE]);
+        expect(branches().map((branch: { name: string }) => branch.name)).toEqual(['Account', 'Opportunity', 'OpportunityLineItem', 'Claim__c', 'Case']);
+
+    });
+
+    test('a not shared mark the tree no longer suggests does not change the note', () => {
+
+        const { postChoices, textsOf } = openBranchesTab('Lead-ONLY');
+
+        postChoices([], ['Lead', 'Gone__c']);
+
+        expect(textsOf('treeBranchesNote')).toEqual([RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE]);
 
     });
 

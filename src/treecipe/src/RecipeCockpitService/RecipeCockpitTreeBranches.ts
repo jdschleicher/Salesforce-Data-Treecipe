@@ -10,8 +10,8 @@
     one branch, listed in the tree's insert order and named after its first object. An object that
     looks up to two parts ties them into one branch, until the reader marks it shared.
 
-    An object is SUGGESTED as shared only when it has no parent in the tree and taking it out leaves
-    two or more parts. An object with a parent is never suggested, although removing it would also
+    An object is SUGGESTED as shared only when it has no parent in the tree and taking it out splits
+    the part it is in into two or more. An object with a parent is never suggested, although removing it would also
     split the tree (Opportunity splits Account from OpportunityLineItem): that is every parent in a
     hierarchy, not what several hierarchies share. The reader marks those. As in
     RecipeCockpitObjectSelection, only a lookup to an object EARLIER in insert order is a parent, so
@@ -51,6 +51,8 @@ export interface ITreeBranches {
     sharedObjects: ITreeBranchSharedObject[];
     branches: ITreeBranch[];
     objectCount: number;
+    // HOW MANY OBJECTS THE RULE SUGGESTS AND THE READER MARKED NOT SHARED
+    turnedDownSuggestionCount: number;
 }
 
 export const NO_BRANCH_SHARED_CHOICES: IBranchSharedChoices = Object.freeze({
@@ -91,14 +93,20 @@ export class RecipeCockpitTreeBranches {
                     .filter(branchIndex => branchIndex !== undefined)).size
             }));
 
-        return { sharedObjects: sharedObjects, branches: branches, objectCount: lookupGraph.objectApiNames.length };
+        return {
+            sharedObjects: sharedObjects,
+            branches: branches,
+            objectCount: lookupGraph.objectApiNames.length,
+            turnedDownSuggestionCount: [...suggested].filter(objectApiName => markedNotShared.has(objectApiName)).length
+        };
 
     }
 
     /*
         The reader's choices after one "Mark shared" or "Mark not shared". Only a choice that differs
-        from the suggestion is kept, so undoing a mark leaves nothing stored. An object the tree does
-        not list changes nothing.
+        from the suggestion is kept, so undoing a mark leaves nothing stored, and a mark from before
+        the tree was regenerated is dropped when it names an object the tree no longer lists or says
+        what the rule now suggests. An object the tree does not list changes nothing.
     */
     static applySharedChoice(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices, objectApiName: string, isShared: boolean): IBranchSharedChoices {
 
@@ -108,15 +116,15 @@ export class RecipeCockpitTreeBranches {
             return sharedChoices;
         }
 
-        const isSuggested = this.listSuggestedSharedObjectApiNames(lookupGraph).includes(objectApiName);
-        const withoutObject = (objectApiNames: readonly string[]) => objectApiNames.filter(candidateObjectApiName => candidateObjectApiName !== objectApiName);
-        const markedShared = withoutObject(sharedChoices.markedSharedObjectApiNames);
-        const markedNotShared = withoutObject(sharedChoices.markedNotSharedObjectApiNames);
+        const suggested = new Set(this.listSuggestedSharedObjectApiNames(lookupGraph));
+        const isOtherListedObject = (candidateObjectApiName: string) => candidateObjectApiName !== objectApiName && lookupGraph.tiedObjectApiNames.has(candidateObjectApiName);
+        const markedShared = sharedChoices.markedSharedObjectApiNames.filter(markedObjectApiName => isOtherListedObject(markedObjectApiName) && !suggested.has(markedObjectApiName));
+        const markedNotShared = sharedChoices.markedNotSharedObjectApiNames.filter(markedObjectApiName => isOtherListedObject(markedObjectApiName) && suggested.has(markedObjectApiName));
 
-        if ( isShared && !isSuggested ) {
+        if ( isShared && !suggested.has(objectApiName) ) {
             markedShared.push(objectApiName);
         }
-        if ( !isShared && isSuggested ) {
+        if ( !isShared && suggested.has(objectApiName) ) {
             markedNotShared.push(objectApiName);
         }
 
@@ -157,11 +165,17 @@ export class RecipeCockpitTreeBranches {
 
     }
 
-    // ONE WALK OF THE TREE PER OBJECT WITH NO PARENT: A GENERATED TREE HAS A HANDFUL OF THOSE, HOWEVER WIDE IT IS
+    /*
+        One walk of the tree per object with no parent. A tree may already be in several parts (a
+        run with no lookup data has one per object), so an object is suggested only when taking it
+        out leaves MORE parts than the tree had: its own part fell into two or more.
+    */
     private static listSuggestedSharedObjectApiNames(lookupGraph: IBranchLookupGraph): string[] {
 
+        const partCount = this.listParts(lookupGraph, new Set()).length;
+
         return lookupGraph.objectApiNames.filter(objectApiName => (
-            !lookupGraph.hasInsertOrderParent.has(objectApiName) && this.listParts(lookupGraph, new Set([objectApiName])).length > 1
+            !lookupGraph.hasInsertOrderParent.has(objectApiName) && this.listParts(lookupGraph, new Set([objectApiName])).length > partCount
         ));
 
     }

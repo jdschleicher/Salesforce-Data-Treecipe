@@ -19,8 +19,10 @@ export const RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS: Readonly<Record<'sugg
     marked: 'Marked by you'
 });
 
-// WITH NO SHARED OBJECT: THE TREE NOTHING SPLITS, THEN THE TREE WHOSE SUGGESTION THE READER TURNED DOWN
+// WITH NO SHARED OBJECT: THE TREE NOTHING SPLITS, THE TREE ALREADY IN SEVERAL BRANCHES, THEN THE TREE WHOSE SUGGESTION THE READER TURNED DOWN
 export const RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE = 'No object splits this tree, so it is one branch. Mark an object shared to split it.';
+
+export const RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE = 'No lookup ties these branches together, so no object is shared. Mark an object shared to split its branch.';
 
 export const RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE = 'No object is marked shared. Mark an object shared to split the tree.';
 

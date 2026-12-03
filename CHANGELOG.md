@@ -11,7 +11,7 @@ Slice A of epic #764. A tree that several product teams share through Account wa
 - **Branches** lists each branch under the name of its first object, with its object count and its objects in insert order.
 - **Mark shared** and **Mark not shared** change the list and redraw the branches. The marks are kept for the tree in this workspace, and carry over when the same objects are regenerated.
 - **An object that looks up to two branches joins them into one branch** until you mark it shared.
-- **A tree no object splits is one branch**, and the tab says so.
+- **A tree no object splits is one branch**, and the tab says so. A tree with no lookups between its objects lists each as its own branch and suggests none.
 - A lookup cycle (`Account ⇄ Contact`), an object written more than once and a self-reference copy each appear once.
 
 ### Not changed

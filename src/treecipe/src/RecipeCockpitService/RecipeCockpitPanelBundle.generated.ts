@@ -1181,6 +1181,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     marked: "Marked by you"
   });
   var RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE = "No object splits this tree, so it is one branch. Mark an object shared to split it.";
+  var RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE = "No lookup ties these branches together, so no object is shared. Mark an object shared to split its branch.";
   var RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE = "No object is marked shared. Mark an object shared to split the tree.";
   var RECIPE_COCKPIT_BRANCHES_NO_BRANCH_NOTE = "Every object is shared, so no branch is left. Mark an object not shared to bring its branch back.";
   var RECIPE_COCKPIT_BRANCHES_BRANCH_GROUP_LABEL = "Branch";
@@ -1217,26 +1218,32 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         reason: suggested.has(objectApiName) ? "suggested" : "marked",
         branchCount: new Set([...lookupGraph.tiedObjectApiNames.get(objectApiName) ?? []].map((tiedObjectApiName) => branchIndexByObjectApiName.get(tiedObjectApiName)).filter((branchIndex) => branchIndex !== void 0)).size
       }));
-      return { sharedObjects, branches, objectCount: lookupGraph.objectApiNames.length };
+      return {
+        sharedObjects,
+        branches,
+        objectCount: lookupGraph.objectApiNames.length,
+        turnedDownSuggestionCount: [...suggested].filter((objectApiName) => markedNotShared.has(objectApiName)).length
+      };
     }
     /*
         The reader's choices after one "Mark shared" or "Mark not shared". Only a choice that differs
-        from the suggestion is kept, so undoing a mark leaves nothing stored. An object the tree does
-        not list changes nothing.
+        from the suggestion is kept, so undoing a mark leaves nothing stored, and a mark from before
+        the tree was regenerated is dropped when it names an object the tree no longer lists or says
+        what the rule now suggests. An object the tree does not list changes nothing.
     */
     static applySharedChoice(treeObjects, sharedChoices, objectApiName, isShared) {
       const lookupGraph = this.buildLookupGraph(treeObjects);
       if (!lookupGraph.tiedObjectApiNames.has(objectApiName)) {
         return sharedChoices;
       }
-      const isSuggested = this.listSuggestedSharedObjectApiNames(lookupGraph).includes(objectApiName);
-      const withoutObject = (objectApiNames) => objectApiNames.filter((candidateObjectApiName) => candidateObjectApiName !== objectApiName);
-      const markedShared = withoutObject(sharedChoices.markedSharedObjectApiNames);
-      const markedNotShared = withoutObject(sharedChoices.markedNotSharedObjectApiNames);
-      if (isShared && !isSuggested) {
+      const suggested = new Set(this.listSuggestedSharedObjectApiNames(lookupGraph));
+      const isOtherListedObject = (candidateObjectApiName) => candidateObjectApiName !== objectApiName && lookupGraph.tiedObjectApiNames.has(candidateObjectApiName);
+      const markedShared = sharedChoices.markedSharedObjectApiNames.filter((markedObjectApiName) => isOtherListedObject(markedObjectApiName) && !suggested.has(markedObjectApiName));
+      const markedNotShared = sharedChoices.markedNotSharedObjectApiNames.filter((markedObjectApiName) => isOtherListedObject(markedObjectApiName) && suggested.has(markedObjectApiName));
+      if (isShared && !suggested.has(objectApiName)) {
         markedShared.push(objectApiName);
       }
-      if (!isShared && isSuggested) {
+      if (!isShared && suggested.has(objectApiName)) {
         markedNotShared.push(objectApiName);
       }
       return { markedSharedObjectApiNames: this.sortNames(markedShared), markedNotSharedObjectApiNames: this.sortNames(markedNotShared) };
@@ -1267,9 +1274,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }));
       return { objectApiNames, tiedObjectApiNames, hasInsertOrderParent };
     }
-    // ONE WALK OF THE TREE PER OBJECT WITH NO PARENT: A GENERATED TREE HAS A HANDFUL OF THOSE, HOWEVER WIDE IT IS
+    /*
+        One walk of the tree per object with no parent. A tree may already be in several parts (a
+        run with no lookup data has one per object), so an object is suggested only when taking it
+        out leaves MORE parts than the tree had: its own part fell into two or more.
+    */
     static listSuggestedSharedObjectApiNames(lookupGraph) {
-      return lookupGraph.objectApiNames.filter((objectApiName) => !lookupGraph.hasInsertOrderParent.has(objectApiName) && this.listParts(lookupGraph, /* @__PURE__ */ new Set([objectApiName])).length > 1);
+      const partCount = this.listParts(lookupGraph, /* @__PURE__ */ new Set()).length;
+      return lookupGraph.objectApiNames.filter((objectApiName) => !lookupGraph.hasInsertOrderParent.has(objectApiName) && this.listParts(lookupGraph, /* @__PURE__ */ new Set([objectApiName])).length > partCount);
     }
     // WHAT IS LEFT TIED TOGETHER ONCE THE GIVEN OBJECTS ARE TAKEN OUT: EACH PART IN INSERT ORDER, THE PARTS BY THEIR FIRST OBJECT
     static listParts(lookupGraph, removedObjectApiNames) {
@@ -1452,12 +1464,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     sectionElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING);
     return sectionElement;
   }
-  function drawSharedObjects(sectionElement, treeBranches, isReaderMarked, markObjectShared) {
+  function drawSharedObjects(sectionElement, treeBranches, markObjectShared) {
     const markButtons = [];
     sectionElement.textContent = "";
     sectionElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + " (" + treeBranches.sharedObjects.length + ")"));
     if (treeBranches.sharedObjects.length === 0) {
-      sectionElement.appendChild(createElement("div", "treeBranchesNote muted", isReaderMarked ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE));
+      const noSharedObjectNote = treeBranches.turnedDownSuggestionCount > 0 ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE : treeBranches.branches.length > 1 ? RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE;
+      sectionElement.appendChild(createElement("div", "treeBranchesNote muted", noSharedObjectNote));
       return markButtons;
     }
     const sharedTable = buildRowTable({ className: "treeBranchesSharedTable", columns: RECIPE_COCKPIT_BRANCHES_SHARED_COLUMNS });
@@ -1524,7 +1537,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const markedObjectApiName = branchesTab.markedObjectApiName;
     branchesTab.sharedChoices = sharedChoices;
     branchesTab.markedObjectApiName = null;
-    drawSharedObjects(branchesTab.sharedObjectsElement, treeBranches, sharedChoices.markedNotSharedObjectApiNames.length > 0, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, treeBranches, markObjectShared)).filter(function(markButton) {
+    drawSharedObjects(branchesTab.sharedObjectsElement, treeBranches, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, treeBranches, markObjectShared)).filter(function(markButton) {
       return markButton.objectApiName === markedObjectApiName;
     }).forEach(function(markButton) {
       focusElement(markButton.buttonElement);

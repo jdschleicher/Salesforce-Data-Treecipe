@@ -1,5 +1,6 @@
 import { createButton, createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
+    RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE,
     RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL,
     RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE,
     RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE,
@@ -24,7 +25,7 @@ export function buildSharedObjectsSection(): HTMLElement {
 
 }
 
-export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, isReaderMarked: boolean, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
+export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -32,7 +33,10 @@ export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITr
     sectionElement.appendChild(createElement('div', 'treeBranchesHeading', RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + ' (' + treeBranches.sharedObjects.length + ')'));
 
     if (treeBranches.sharedObjects.length === 0) {
-        sectionElement.appendChild(createElement('div', 'treeBranchesNote muted', isReaderMarked ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE));
+        const noSharedObjectNote = treeBranches.turnedDownSuggestionCount > 0 ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE
+            : treeBranches.branches.length > 1 ? RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE
+            : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE;
+        sectionElement.appendChild(createElement('div', 'treeBranchesNote muted', noSharedObjectNote));
         return markButtons;
     }
 

@@ -79,8 +79,9 @@ export class RecipeCockpitBranchesHost {
                                 panelState: IRecipeCockpitPanelState): RecipeCockpitBranchesPanelAction | undefined {
 
         const { treeKey } = panelMessage;
+        const drawnTree = typeof treeKey === 'string' ? this.findDrawnTree(panelState, treeKey) : undefined;
 
-        if ( typeof treeKey !== 'string' || !this.findDrawnTree(panelState, treeKey) ) {
+        if ( typeof treeKey !== 'string' || !drawnTree ) {
             return undefined;
         }
 
@@ -99,10 +100,9 @@ export class RecipeCockpitBranchesHost {
             case 'setBranchObjectShared': {
 
                 const { objectApiName, shared } = panelMessage;
-                const drawnTree = this.findDrawnTree(panelState, treeKey);
 
                 if ( !SalesforceApiName.isApiName(objectApiName) || typeof shared !== 'boolean'
-                        || !drawnTree?.objects.some(treeObject => treeObject.objectApiName === objectApiName) ) {
+                        || !drawnTree.objects.some(treeObject => treeObject.objectApiName === objectApiName) ) {
                     return undefined;
                 }
 

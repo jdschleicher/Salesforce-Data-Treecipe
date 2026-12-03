@@ -40,7 +40,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
                     { branchName: 'Claim__c', objectApiNames: ['Claim__c'] },
                     { branchName: 'Case', objectApiNames: ['Case'] }
                 ],
-                objectCount: 5
+                objectCount: 5,
+                turnedDownSuggestionCount: 0
             });
 
         });
@@ -58,7 +59,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
             expect(RecipeCockpitTreeBranches.findBranches([treeObject('Account'), treeObject('Contact', 'Account')])).toEqual({
                 sharedObjects: [],
                 branches: [{ branchName: 'Account', objectApiNames: ['Account', 'Contact'] }],
-                objectCount: 2
+                objectCount: 2,
+                turnedDownSuggestionCount: 0
             });
 
         });
@@ -80,7 +82,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
             expect(RecipeCockpitTreeBranches.findBranches(SHARED_ACCOUNT_TREE, { markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: ['Account'] })).toEqual({
                 sharedObjects: [],
                 branches: [{ branchName: 'Account', objectApiNames: ['Account', 'Opportunity', 'OpportunityLineItem', 'Claim__c', 'Case'] }],
-                objectCount: 5
+                objectCount: 5,
+                turnedDownSuggestionCount: 1
             });
 
         });
@@ -112,7 +115,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
                     { branchName: 'Case', objectApiNames: ['Case'] },
                     { branchName: 'Asset', objectApiNames: ['Asset'] }
                 ],
-                objectCount: 4
+                objectCount: 4,
+                turnedDownSuggestionCount: 0
             });
 
         });
@@ -135,7 +139,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
             expect(RecipeCockpitTreeBranches.findBranches([treeObject('Contact', 'Account', 'User')])).toEqual({
                 sharedObjects: [],
                 branches: [{ branchName: 'Contact', objectApiNames: ['Contact'] }],
-                objectCount: 1
+                objectCount: 1,
+                turnedDownSuggestionCount: 0
             });
 
         });
@@ -150,7 +155,8 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
                     { branchName: 'constructor', objectApiNames: ['constructor'] },
                     { branchName: 'toString', objectApiNames: ['toString'] }
                 ],
-                objectCount: 3
+                objectCount: 3,
+                turnedDownSuggestionCount: 0
             });
 
         });
@@ -179,6 +185,40 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
 
             expect(treeBranches.branches).toEqual([]);
             expect(treeBranches.sharedObjects.map(sharedObject => sharedObject.branchCount)).toEqual([0, 0]);
+
+        });
+
+        test('a tree with no lookups suggests nothing: each object is a branch of its own', () => {
+
+            expect(RecipeCockpitTreeBranches.findBranches([treeObject('Account'), treeObject('Contact'), treeObject('Case')])).toEqual({
+                sharedObjects: [],
+                branches: [
+                    { branchName: 'Account', objectApiNames: ['Account'] },
+                    { branchName: 'Contact', objectApiNames: ['Contact'] },
+                    { branchName: 'Case', objectApiNames: ['Case'] }
+                ],
+                objectCount: 3,
+                turnedDownSuggestionCount: 0
+            });
+
+        });
+
+        test('an object is suggested only for splitting its own part, not for the parts the tree is already in', () => {
+
+            const twoPartTree = [treeObject('Account'), treeObject('Contact', 'Account'), treeObject('Lead')];
+
+            expect(RecipeCockpitTreeBranches.findBranches(twoPartTree).sharedObjects).toEqual([]);
+            expect(RecipeCockpitTreeBranches.findBranches([...SHARED_ACCOUNT_TREE, treeObject('Lead')]).sharedObjects)
+                .toEqual([{ objectApiName: 'Account', reason: 'suggested', branchCount: 3 }]);
+
+        });
+
+        test('a not shared mark on an object the rule no longer suggests is no suggestion turned down', () => {
+
+            const treeBranches = RecipeCockpitTreeBranches.findBranches([treeObject('Account'), treeObject('Contact', 'Account')],
+                { markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: ['Account', 'Gone__c'] });
+
+            expect(treeBranches.turnedDownSuggestionCount).toBe(0);
 
         });
 
@@ -218,6 +258,15 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
             const sharedChoices = { markedSharedObjectApiNames: ['Opportunity'], markedNotSharedObjectApiNames: [] };
 
             expect(RecipeCockpitTreeBranches.applySharedChoice(SHARED_ACCOUNT_TREE, sharedChoices, 'Lead', true)).toBe(sharedChoices);
+
+        });
+
+        test('a mark leaves behind the marks the tree no longer needs: an object it does not list, and one the rule now decides the same way', () => {
+
+            const staleChoices = { markedSharedObjectApiNames: ['Account', 'Gone__c'], markedNotSharedObjectApiNames: ['Opportunity', 'Removed__c'] };
+
+            expect(RecipeCockpitTreeBranches.applySharedChoice(SHARED_ACCOUNT_TREE, staleChoices, 'Case', true))
+                .toEqual({ markedSharedObjectApiNames: ['Case'], markedNotSharedObjectApiNames: [] });
 
         });
 

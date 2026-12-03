@@ -70,7 +70,7 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
     branchesTab.markedObjectApiName = null;
 
     // A MARKED OBJECT'S ROW MOVES TO THE OTHER SECTION: A KEYBOARD READER STAYS ON IT RATHER THAN AT THE TOP OF THE PAGE
-    drawSharedObjects(branchesTab.sharedObjectsElement, treeBranches, sharedChoices.markedNotSharedObjectApiNames.length > 0, markObjectShared)
+    drawSharedObjects(branchesTab.sharedObjectsElement, treeBranches, markObjectShared)
         .concat(drawBranchList(branchesTab.branchListElement, treeBranches, markObjectShared))
         .filter(function (markButton) { return markButton.objectApiName === markedObjectApiName; })
         .forEach(function (markButton) { focusElement(markButton.buttonElement); });

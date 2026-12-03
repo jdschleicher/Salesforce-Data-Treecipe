@@ -79,7 +79,8 @@ describe('RecipeCockpitBranchesHost (#765)', () => {
                 { branchName: 'Claim__c', objectApiNames: ['Claim__c'] },
                 { branchName: 'Case', objectApiNames: ['Case'] }
             ],
-            objectCount: 5
+            objectCount: 5,
+            turnedDownSuggestionCount: 0
         });
 
     });
