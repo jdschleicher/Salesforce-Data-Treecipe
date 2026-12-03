@@ -246,6 +246,21 @@ describe.each(BACKENDS)('RecipeCockpitService, a self-reference in a %s recipe (
         });
 
 
+        it('offers nothing on an object whose blocks cannot be told apart by nickname', () => {
+
+            const accountBlockLines = layout === 'nested'
+                ? ['- object: Account', '  nickname: Account_NickName', '  count: 1', '  fields:', '    Name: Second', `    ParentId: ${TODO} -- Account`, '']
+                : ['', '- object: Account', '  nickname: Account_NickName', '  count: 1', '  fields:', '    Name: Second', `    ParentId: ${TODO}`, ''];
+            fs.writeFileSync(recipeFilePath, `${recipeText.replace(/\n$/, '')}\n${accountBlockLines.join('\n')}`);
+
+            const recipeViewModel = loadModel();
+
+            expect(findObject(recipeViewModel, 'Account').hasIndistinctOccurrences).toBe(true);
+            expect(findObject(recipeViewModel, 'Account')).not.toHaveProperty('selfReference');
+            expect(RecipeCockpitDrawnModel.collectSelfReferenceTargets(recipeViewModel).size).toBe(0);
+
+        });
+
         it('keeps the row of another block of a friend\'s object that the person wrote, which is no part of the self-reference', () => {
 
             const ownContactBlock = layout === 'nested'
@@ -827,6 +842,28 @@ describe.each(BACKENDS)('RecipeCockpitService, a self-reference in a %s recipe (
 
             expect(readRecipe()).toBe(recipeText);
             expect(showWarningMessageSpy.mock.calls[1][0]).toContain('the recipe no longer holds one');
+            expect(showInformationMessageSpy).not.toHaveBeenCalled();
+
+        });
+
+        it('refuses when a ticked friend\'s nickname is no longer unique in the recipe', async () => {
+
+            await openRenderedCockpit();
+            const secondContactLines = layout === 'nested'
+                ? ['    - object: Contact', '      nickname: Contact_NickName', '      count: 1', '      fields:', '        LastName: Twin', '        AccountId: Account_NickName']
+                : ['', '- object: Contact', '  nickname: Contact_NickName', '  count: 1', '  fields:', '    LastName: Twin', `    AccountId: ${TODO}`];
+            const withTwin = layout === 'nested'
+                ? recipeText.replace('    # Opportunity (Parents: Account)\n', `${secondContactLines.join('\n')}\n    # Opportunity (Parents: Account)\n`)
+                : `${recipeText.replace(/\n$/, '')}\n${secondContactLines.join('\n')}\n`;
+            expect(withTwin).not.toBe(recipeText);
+            fs.writeFileSync(recipeFilePath, withTwin);
+            confirmationMock().mockResolvedValue(RECIPE_COCKPIT_SELF_REFERENCE_CONFIRM_SAVE_LABEL);
+
+            await receivedMessageHandler(SAVE_BOTH_MESSAGE);
+
+            expect(readRecipe()).toBe(withTwin);
+            expect(showWarningMessageSpy).toHaveBeenCalledTimes(1);
+            expect(showWarningMessageSpy.mock.calls[0][0]).toContain('The self-reference of Account (Account_NickName) was not set up');
             expect(showInformationMessageSpy).not.toHaveBeenCalled();
 
         });
