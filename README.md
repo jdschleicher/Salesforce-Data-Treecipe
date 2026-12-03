@@ -519,10 +519,10 @@ How it works:
 * **The cockpit deploys no metadata.** There is no "Deploy this metadata…" button: deploy the tree's objects and fields, and its permission sets, with your usual deploy (for example `sf project deploy start`). **+ New scratch org** deploys nothing either: it creates and selects the org, and its notification can copy the deploy command for you
 * **To regenerate a recipe**, run **Generate Treecipe** from the Command Palette. It reads the object metadata **in your workspace**, not the org, so retrieve the org's changes first (for example `sf project retrieve start`) for them to reach the recipe. Then choose the new run in the cockpit's run selector
 * **Every tab has its own search box.** It filters only that tab of that card, keeps its text when you switch tabs or collapse the card, and starts empty when a new run is drawn. It matches only what the tab draws:
-  * **Treecipe**: object and field names, labels, the type with its size, controlling fields and faker expressions. Typing an object's name shows all of its fields
+  * **Treecipe**: object and field names, labels, the type with its size, controlling fields and faker expressions. Typing an object's name shows all of its fields. **Field**, **Object** and **Faker**, at the end of the box, choose which of these it reads
   * **Previously Used Data Sets**: the data set folder name
   * **Query**: each query's object, kind, notes and text
-* **A search never hides an object.** One with nothing matching stays listed, collapsed and marked *no matching fields*, so a search never looks like missing data. Previously Used Data Sets hides the rows that do not match and says how many are left
+* **A search hides an object with nothing matching.** The Treecipe tab and the Treecipe Adapter show only the objects with a match, say **No objects match** when there is none, and bring every object back when the search is cleared. Previously Used Data Sets hides the rows that do not match and says how many are left
 * **Switch runs from the selector** in the toolbar. Each run is labelled with when it was generated (UTC) and which faker backend wrote it
 * **Click an object name, or a field's `↗ yml`,** to open the recipe `.yml` at that exact line. Each field row also shows its faker expression
 * **Fields that only the recipe file carries are shown too.** Standard-field mappings such as `Account.Name`, and the record type line, are written straight into the recipe and are not in the wrapper file. They appear marked *read from the recipe file*

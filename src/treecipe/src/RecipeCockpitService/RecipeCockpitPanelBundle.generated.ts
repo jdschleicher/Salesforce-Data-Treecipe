@@ -674,6 +674,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitNavigationConstants.ts
   var RECIPE_COCKPIT_AUTO_EXPAND_OBJECT_LIMIT = 25;
   var RECIPE_COCKPIT_AUTO_EXPAND_ROW_BUDGET = 2e3;
+  var RECIPE_COCKPIT_SEARCH_SCOPES = [
+    { scope: "field", label: "Field", title: "Search field API names, labels and types" },
+    { scope: "object", label: "Object", title: "Search object API names, nicknames and friends" },
+    { scope: "faker", label: "Faker", title: "Search the recipe value of each field" }
+  ];
+  function readUncheckedSearchScopes(savedScopes) {
+    const savedNames = Array.isArray(savedScopes) ? savedScopes : [];
+    const uncheckedSearchScopes = RECIPE_COCKPIT_SEARCH_SCOPES.map(function(searchScope) {
+      return searchScope.scope;
+    }).filter(function(scope) {
+      return savedNames.indexOf(scope) !== -1;
+    });
+    return uncheckedSearchScopes.length < RECIPE_COCKPIT_SEARCH_SCOPES.length ? uncheckedSearchScopes : [];
+  }
+  var RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = "What the search reads";
+  var RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = "The search has to read at least one of Field, Object and Faker";
+  var RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the search or a filter to see every object.";
   var RECIPE_COCKPIT_FRIEND_EMOJI = "👥";
   var RECIPE_COCKPIT_PARENT_NICKNAME_EMOJI = "🌳";
   var RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT = "Click to go to a child reference";
@@ -6241,7 +6258,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function openTreeObjectRow(treeState, treeObjectState, fieldState) {
     treeObjectState.isExpandedByReader = true;
     setTreeObjectExpanded(treeObjectState, true, false);
-    if (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains("hidden")) {
+    if (treeObjectState.isHiddenByStructure || fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains("hidden")) {
       const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true || readActiveMarkerFilterKinds(treeObjectState).length > 0;
       treeObjectState.isHidingUnselected = false;
       treeObjectState.isTodosOnly = false;
@@ -6268,6 +6285,59 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (focusElement2 && typeof focusElement2.focus === "function") {
       focusElement2.focus();
     }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/navigation/SearchScopes.ts
+  function isSearchScopeOn(treeState, searchScope) {
+    return (treeState.uncheckedSearchScopes || []).indexOf(searchScope) === -1;
+  }
+  function buildSearchScopeChecks(treeState, onChange) {
+    const groupElement = createElement("span", "tabSearchScopes");
+    groupElement.setAttribute("role", "group");
+    groupElement.setAttribute("aria-label", RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL + " (" + displayTitleOf(treeState.tree) + ")");
+    treeState.searchScopeChecks = RECIPE_COCKPIT_SEARCH_SCOPES.map(function(searchScope) {
+      const checkElement = createElement("span", "treeRecordTypeFieldsCheck tabSearchScope");
+      const toggleElement = createButton("check", "treeFieldInclude tabSearchScopeToggle");
+      const labelElement = createElement("span", "treeRecordTypeFieldsLabel", searchScope.label);
+      const toggleScope = function() {
+        const isOn = isSearchScopeOn(treeState, searchScope.scope);
+        const uncheckedSearchScopes = (treeState.uncheckedSearchScopes || []).filter(function(scope) {
+          return scope !== searchScope.scope;
+        });
+        if (isOn) {
+          uncheckedSearchScopes.push(searchScope.scope);
+        }
+        if (uncheckedSearchScopes.length === RECIPE_COCKPIT_SEARCH_SCOPES.length) {
+          return;
+        }
+        treeState.uncheckedSearchScopes = uncheckedSearchScopes;
+        onChange();
+      };
+      toggleElement.setAttribute("role", "checkbox");
+      toggleElement.setAttribute("aria-label", searchScope.label + " (" + displayTitleOf(treeState.tree) + ")");
+      toggleElement.addEventListener("click", toggleScope);
+      labelElement.addEventListener("click", toggleScope);
+      checkElement.appendChild(toggleElement);
+      checkElement.appendChild(labelElement);
+      groupElement.appendChild(checkElement);
+      return { scope: searchScope.scope, title: searchScope.title, toggleElement, labelElement };
+    });
+    drawSearchScopeChecks(treeState);
+    return groupElement;
+  }
+  function drawSearchScopeChecks(treeState) {
+    const searchScopeChecks = treeState.searchScopeChecks || [];
+    const tickedCount = searchScopeChecks.filter(function(scopeCheck) {
+      return isSearchScopeOn(treeState, scopeCheck.scope);
+    }).length;
+    searchScopeChecks.forEach(function(scopeCheck) {
+      const isOn = isSearchScopeOn(treeState, scopeCheck.scope);
+      const title = isOn && tickedCount === 1 ? RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE : scopeCheck.title;
+      scopeCheck.toggleElement.textContent = isOn ? "✓" : "";
+      scopeCheck.toggleElement.setAttribute("aria-checked", isOn ? "true" : "false");
+      scopeCheck.toggleElement.setAttribute("title", title);
+      scopeCheck.labelElement.setAttribute("title", title);
+    });
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/navigation/StructureFilter.ts
@@ -6380,6 +6450,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     drawRecordTypeFieldsToggle(treeState);
     drawTodosToggle(treeState);
+    drawSearchScopeChecks(treeState);
     treeState.objectStates.forEach(function(treeObjectState) {
       filterTreeObjectRows(treeState, treeObjectState);
     });
@@ -6415,7 +6486,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const activeMarkerFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
     const isMarkerFiltered = activeMarkerFilterKinds.length > 0;
     const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected || isMarkerFiltered;
-    const isObjectNameMatch = !searchQuery || treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1;
+    const searchScopes = { isFieldOn: isSearchScopeOn(treeState, "field"), isFakerOn: isSearchScopeOn(treeState, "faker") };
+    const isObjectNameMatch = !searchQuery || isSearchScopeOn(treeState, "object") && (treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1);
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
     const objectFieldSelection = isHidingUnselected ? findObjectFieldSelection(treeObjectState.tree, treeObjectState.object.objectApiName, occurrenceNicknameOf(treeObjectState.object)) : null;
@@ -6424,7 +6496,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (isSelected) {
         selectedFieldCount++;
       }
-      fieldState.isMatch = isSelected && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field) && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isObjectTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery));
+      fieldState.isMatch = isSelected && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field) && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isObjectTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery, searchScopes));
       if (fieldState.isMatch) {
         objectMatchingFieldCount++;
       }
@@ -6435,6 +6507,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeObjectState.matchingFieldCount = objectMatchingFieldCount;
     treeObjectState.hasMatchingObjectTodos = hasMatchingObjectTodos;
     treeObjectState.isFilteredByStructure = isObjectFiltered;
+    const isCardTodosOnly = isTodosOnlyIn(treeState);
+    const isCardFiltered = !!searchQuery || isRecordTypeFieldsOnly || isCardTodosOnly;
+    const isKeptByNameAlone = !!searchQuery && isObjectNameMatch && !isRecordTypeFieldsOnly && !isCardTodosOnly;
+    treeObjectState.isHiddenByStructure = isCardFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && !isKeptByNameAlone;
+    setShown(treeObjectState.element, !treeObjectState.isHiddenByStructure);
     drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [
       { isOn: isHidingUnselected, label: RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL },
       { isOn: isObjectTodosOnly, label: RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL },
@@ -6483,6 +6560,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         isAnyObjectFiltered = true;
       }
     });
+    if (treeState.noObjectsMatchElement) {
+      setShown(treeState.noObjectsMatchElement, treeState.objectStates.every(function(treeObjectState) {
+        return treeObjectState.isHiddenByStructure === true;
+      }));
+    }
     treeState.structureSearch.matchCountElement.textContent = !isAnyObjectFiltered ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
   }
   function buildTreeObjectKey(treeKey, objectApiName) {
@@ -7189,6 +7271,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "A field Salesforce sets itself from another lookup, such as a Quote's AccountId, which always comes from its Opportunity, is marked read only and its pencil is disabled. It names the record its lookup holds now, such as the Opportunity in the Quote's OpportunityId, says which account that record holds, and links to that row like a nickname. While that lookup is still a TODO, it names the record in its own value, such as Opportunity_NickName.AccountId. Wiring the lookup leaves that value as generated. It is never sent to Salesforce on insert.",
         "A field Salesforce calculates or fills in itself, such as a formula, a roll-up summary, an auto number or an Opportunity's ExpectedRevenue, is written as READ ONLY with the reason and also marked read only, its pencil disabled; a formula field shows its formula, a long one cut to two lines with Show formula to open it all. Treecipe never sends it to Salesforce, and an insert also leaves out any field the target org says Salesforce fills itself, with a warning naming them.",
         "A friend (an object nested under another's friends: in a faker-js recipe) shows a 👥 chip per parent, reading that parent's nickname, such as Account_NickName, the same on every friend of it. Click a chip to jump to that parent. A parent with friends shows 👥 and how many after its nickname: click it to list them under Click to go to a friend, each numbered, such as Account_NickName-2: Case, and jump to one.",
+        "While a card's Treecipe search, Click to show fields with open TODOs or Click to show record type impacted fields only is on, an object with nothing matching is hidden, header and all, and the list says No objects match when none is left. Clear them and every object is back, opened or closed as you left it. An object's own Hide unselected, TODOs only, Required, VR and Formula never hide the object itself, since their boxes are inside it. Field, Object and Faker, at the end of the search box, choose what the search reads: field API names, labels and types; object API names, nicknames and friends; each field's recipe value. All three start ticked, at least one always stays ticked, and each card remembers them. The Treecipe Adapter's filter hides an object with no matching row the same way.",
         "Generate Treecipe marks what still needs a hand edit with a TODO comment, such as a lookup with no parent yet or a validation rule it could not apply. Tick Click to show fields with open TODOs, in the tile under a card's Treecipe search, to see just the fields and objects with one, or open its Troubleshooting tab, whose TODO's list shows them all: one card per object, which you click to open, then each TODO under its field with a link to its line. Its Open list holds the TODOs still in the recipe, and Removed the ones you took out. The same tile holds Click to show record type impacted fields only, for the picklist fields a record type restricts, and Manage record types, which opens the record types the tree is generated with.",
         "The Troubleshooting tab shows one area at a time: TODO's, Fields, Permissions, Validation Rules, Record Types, Global Value Sets and History, each with its own search. It opens on the one you chose last. Each action there is a card you click anywhere on, saying when you would need it and, when it cannot run, why.",
         "History lists every Troubleshooting step taken for the tree, from every run of it, in one table: when it ran, the step (a deploy, a retrieve, Assign permission sets or Generate permission set), the org, how it ended and what it counted, the run, and its files, each a link that opens it. Click a column's header to sort by it, and again to turn the order; it starts newest first. A step from before this was recorded shows Not recorded, since only its time and files are known.",
@@ -7412,16 +7495,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function resetFieldSearchTexts() {
     fieldSearchTexts = /* @__PURE__ */ new Map();
   }
-  function searchTextOf(field) {
-    let fieldSearchText = fieldSearchTexts.get(field);
-    if (fieldSearchText === void 0) {
-      fieldSearchText = [field.fieldApiName, field.fieldLabel, field.controllingField, field.recipeValue].join("\\n").toLowerCase();
-      fieldSearchTexts.set(field, fieldSearchText);
+  function searchTextsOf(field) {
+    let searchTexts = fieldSearchTexts.get(field);
+    if (searchTexts === void 0) {
+      searchTexts = {
+        fieldText: [field.fieldApiName, field.fieldLabel, field.controllingField].join("\\n").toLowerCase(),
+        fakerText: String(field.recipeValue === void 0 || field.recipeValue === null ? "" : field.recipeValue).toLowerCase()
+      };
+      fieldSearchTexts.set(field, searchTexts);
     }
-    return fieldSearchText;
+    return searchTexts;
   }
-  function isFieldTextMatch(fieldState, searchQuery) {
-    return searchTextOf(fieldState.field).indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1;
+  function isFieldTextMatch(fieldState, searchQuery, searchScopes) {
+    const searchTexts = searchTextsOf(fieldState.field);
+    return searchScopes.isFieldOn && (searchTexts.fieldText.indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1) || searchScopes.isFakerOn && searchTexts.fakerText.indexOf(searchQuery) !== -1;
   }
   function formatParentLookups(treeObject, disabledFieldApiNames) {
     if (!treeObject.parentLookups || treeObject.parentLookups.length === 0) {
@@ -8946,6 +9033,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     structureElement.appendChild(loadRowElement);
     treeState.updaterObjectsElement = createElement("div", "updaterObjects");
     structureElement.appendChild(treeState.updaterObjectsElement);
+    treeState.updaterNoObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+    structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
     treeState.updaterStructureStepElement = structureElement;
     panelElement.appendChild(structureElement);
     const snapshotsElement = createElement("div", "updaterSnapshots");
@@ -9398,9 +9487,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const searchQuery = treeState.searchQueries.updater;
     let totalFieldCount = 0;
     let matchingFieldCount = 0;
+    let shownObjectCount = 0;
     updaterObjectStates.forEach(function(updaterObjectState) {
       const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
       let objectMatchingFieldCount = 0;
+      let hasMatchingOrgOnlyField = false;
       updaterObjectState.fieldStates.forEach(function(fieldState) {
         fieldState.isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || fieldState.orgSearchText !== "" && fieldState.orgSearchText.indexOf(searchQuery) !== -1;
         if (fieldState.isMatch) {
@@ -9415,7 +9506,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (orgOnlyFieldState.rowElement) {
           setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch);
         }
+        if (orgOnlyFieldState.isMatch) {
+          hasMatchingOrgOnlyField = true;
+        }
       });
+      const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
+      setShown(updaterObjectState.element, isObjectShown);
+      if (isObjectShown) {
+        shownObjectCount++;
+      }
       const objectFieldCount = updaterObjectState.fieldStates.length;
       updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
       totalFieldCount += objectFieldCount;
@@ -9424,6 +9523,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawUpdaterObjectCount(updaterObjectState);
     });
     updaterSearch.matchCountElement.textContent = !searchQuery ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
+    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
     if (!searchQuery) {
       updaterObjectStates.forEach(function(updaterObjectState) {
         setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
@@ -11258,6 +11358,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     structureElement.appendChild(buildTreecipeHeader(treeState));
     const structureSearch = buildTabSearch(treeState, "treecipe", "Search objects, fields and faker expressions", applyStructureFilter);
     treeState.structureSearch = structureSearch;
+    structureSearch.element.insertBefore(buildSearchScopeChecks(treeState, function() {
+      applyStructureFilter(treeState);
+      savePanelPlace();
+    }), structureSearch.matchCountElement);
     structureElement.appendChild(structureSearch.element);
     const filterTileElement = createElement("div", "treecipeFilterTile");
     filterTileElement.setAttribute("role", "group");
@@ -11275,7 +11379,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawFriendChips(treeObjectState);
       structureElement.appendChild(treeObjectState.element);
     });
-    if (treeState.objectStates.length === 0) {
+    if (treeState.objectStates.length > 0) {
+      treeState.noObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+      structureElement.appendChild(treeState.noObjectsMatchElement);
+    } else {
       structureElement.appendChild(createElement("div", "treeEmpty muted", "This tree has no objects with a recipe."));
     }
     treeState.tabStates = [];
@@ -11488,11 +11595,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       hasSearch = true;
     }
     const selectedTab = treeState.selectedTab || "treecipe";
+    const uncheckedSearchScopes = treeState.uncheckedSearchScopes || [];
     const expandedJourneyDatasetFolderNames = Object.keys(treeState.expandedJourneyDatasetFolderNames || {});
     if (expandedJourneyDatasetFolderNames.length > 0) {
       hasSearch = true;
     }
-    if (selectedTab === "treecipe" && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0 && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0 && Object.keys(fieldMarkerFilterObjectKeys).length === 0) {
+    if (selectedTab === "treecipe" && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && uncheckedSearchScopes.length === 0 && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0 && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0 && Object.keys(fieldMarkerFilterObjectKeys).length === 0) {
       return null;
     }
     const treePlace = {
@@ -11517,6 +11625,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (isTodosOnlyIn(treeState)) {
       treePlace.isTodosOnly = true;
+    }
+    if (uncheckedSearchScopes.length > 0) {
+      treePlace.uncheckedSearchScopes = uncheckedSearchScopes;
     }
     if (todosOnlyObjectKeys.length > 0) {
       treePlace.todosOnlyObjectKeys = todosOnlyObjectKeys;
@@ -11753,6 +11864,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       });
       treeState.isRecordTypeFieldsOnly = savedTree.isRecordTypeFieldsOnly === true;
       treeState.isTodosOnly = savedTree.isTodosOnly === true;
+      treeState.uncheckedSearchScopes = readUncheckedSearchScopes(savedTree.uncheckedSearchScopes);
       treeState.updaterExpandedObjectKeys = /* @__PURE__ */ Object.create(null);
       (Array.isArray(savedTree.updaterExpandedObjectKeys) ? savedTree.updaterExpandedObjectKeys : []).forEach(function(objectKey) {
         if (typeof objectKey === "string") {

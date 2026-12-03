@@ -29,6 +29,8 @@ import { applyStructureFilter } from '../treecipe/navigation/StructureFilter';
 import { isRecordTypeFieldsOnlyIn } from '../treecipe/recordTypes/RecordTypeFieldsToggle';
 import { setRecordTypesExpanded } from '../treecipe/recordTypes/RecordTypesSection';
 import { drawObjectTodosToggle, isObjectTodosOnlyIn, isTodosOnlyIn } from '../treecipe/recordTypes/TodosToggles';
+import { readUncheckedSearchScopes } from '../../RecipeCockpitNavigationConstants';
+import type { RecipeCockpitSearchScope } from '../../RecipeCockpitNavigationConstants';
 import { isHelpOpen, restoreHelpExpanded } from './Help';
 import { findTreeState, renderedRunFolderName, renderedSequence, treeStates } from './PanelRender';
 import type { CardObjectState, CardTreeState, ICardModel } from '../treecipe/card/CardTypes';
@@ -54,6 +56,7 @@ export interface ITreePlace {
     isRecordTypesExpanded?: true;
     isRecordTypeFieldsOnly?: true;
     isTodosOnly?: true;
+    uncheckedSearchScopes?: RecipeCockpitSearchScope[];
     todosOnlyObjectKeys?: string[];
     hideUnselectedObjectKeys?: string[];
     fieldMarkerFilterObjectKeys?: Partial<Record<FieldMarkerFilterKind, string[]>>;
@@ -99,6 +102,7 @@ interface ISavedTreePlace {
     expandedJourneyDatasetFolderNames?: unknown;
     isRecordTypeFieldsOnly?: unknown;
     isTodosOnly?: unknown;
+    uncheckedSearchScopes?: unknown;
     updaterExpandedObjectKeys?: unknown;
     updaterParentObjectApiName?: unknown;
     updaterStep?: unknown;
@@ -206,12 +210,13 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
     if (isUpdaterStructureStep || treeState.updaterParentObjectApiName || treeState.updaterParentWhereText) { hasSearch = true; }
 
     const selectedTab = treeState.selectedTab || 'treecipe';
+    const uncheckedSearchScopes = treeState.uncheckedSearchScopes || [];
 
     const expandedJourneyDatasetFolderNames = Object.keys(treeState.expandedJourneyDatasetFolderNames || {});
     if (expandedJourneyDatasetFolderNames.length > 0) { hasSearch = true; }
 
     if (selectedTab === 'treecipe' && !hasSearch && !treeState.isDatasetFavoritesOnly && !treeState.isRecordTypesExpanded
-            && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0
+            && !isRecordTypeFieldsOnlyIn(treeState) && !isTodosOnlyIn(treeState) && uncheckedSearchScopes.length === 0 && expandedObjectKeys.length === 0 && openPicklistKeys.length === 0
             && todosOnlyObjectKeys.length === 0 && hideUnselectedObjectKeys.length === 0 && Object.keys(fieldMarkerFilterObjectKeys).length === 0) {
         return null;
     }
@@ -230,6 +235,7 @@ function buildTreePlace(treeState: CardTreeState): ITreePlace | null {
     if (treeState.isRecordTypesExpanded) { treePlace.isRecordTypesExpanded = true; }
     if (isRecordTypeFieldsOnlyIn(treeState)) { treePlace.isRecordTypeFieldsOnly = true; }
     if (isTodosOnlyIn(treeState)) { treePlace.isTodosOnly = true; }
+    if (uncheckedSearchScopes.length > 0) { treePlace.uncheckedSearchScopes = uncheckedSearchScopes; }
     if (todosOnlyObjectKeys.length > 0) { treePlace.todosOnlyObjectKeys = todosOnlyObjectKeys; }
     if (hideUnselectedObjectKeys.length > 0) { treePlace.hideUnselectedObjectKeys = hideUnselectedObjectKeys; }
     if (Object.keys(fieldMarkerFilterObjectKeys).length > 0) { treePlace.fieldMarkerFilterObjectKeys = fieldMarkerFilterObjectKeys; }
@@ -484,6 +490,7 @@ function restoreSavedTrees(savedPlace: IPanelPlace): void {
         // APPLIED BY THE applyStructureFilter BELOW, OR BY THE TREECIPE TAB WHEN IT IS BUILT
         treeState.isRecordTypeFieldsOnly = savedTree.isRecordTypeFieldsOnly === true;
         treeState.isTodosOnly = savedTree.isTodosOnly === true;
+        treeState.uncheckedSearchScopes = readUncheckedSearchScopes(savedTree.uncheckedSearchScopes);
 
         // READ BEFORE THE UPDATER TAB IS BUILT, WHICH DRAWS THEM. A PLACE SAVED BEFORE #721 MAY NAME CHOSEN FIELDS: THE CARD HAS NONE NOW, SO THEY ARE NOT READ
         treeState.updaterExpandedObjectKeys = Object.create(null);

@@ -1,4 +1,4 @@
-import { setShownWithMotion } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { setShown, setShownWithMotion } from '../../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_AUTO_EXPAND_OBJECT_LIMIT, RECIPE_COCKPIT_AUTO_EXPAND_ROW_BUDGET } from '../../../RecipeCockpitNavigationConstants';
 import { RECIPE_COCKPIT_TODOS_VIEWS } from '../../../RecipeCockpitTroubleshootingConstants';
 import { selectTroubleshootingSubTab } from '../../troubleshooting/TroubleshootingTab';
@@ -22,6 +22,7 @@ import { savePanelPlace } from '../../shell/PanelPlace';
 import { ensureTreeBodyBuilt, selectTreeTab } from '../card/TreeCardTabs';
 import { setTreeObjectExpanded } from '../card/TreeObjectRow';
 import { navigationState } from './NavigationState';
+import { drawSearchScopeChecks, isSearchScopeOn } from './SearchScopes';
 
 /*
     The Treecipe tab's own filter (its search, "Record type fields only", "TODOs only" and "Hide
@@ -156,10 +157,10 @@ export function expandMatchesWithinBudget<RowState>(rowStates: RowState[], match
 }
 
 /*
-    The Structure tab's search, over its own card only. It narrows rows and never hides an
-    OBJECT: one with no match stays on screen, collapsed and labelled, because hiding it would
-    make a search look like a truncation -- the reader could not tell "not in the recipe" from
-    "filtered away". A cleared search gives back what the reader had opened.
+    The Treecipe tab's search and checks, over its own card only. An object with nothing matching
+    is hidden, header included (#762), so the few that match are not buried; "No objects match"
+    and the tab's count say a filter did it. A cleared search gives back every object, opened or
+    closed as the reader left it.
 */
 export function applyStructureFilter(treeStateView: ITreeStateView): void {
 
@@ -168,6 +169,7 @@ export function applyStructureFilter(treeStateView: ITreeStateView): void {
 
     drawRecordTypeFieldsToggle(treeState);
     drawTodosToggle(treeState);
+    drawSearchScopeChecks(treeState);
 
     treeState.objectStates.forEach(function (treeObjectState) { filterTreeObjectRows(treeState, treeObjectState); });
     drawStructureMatchCount(treeState);
@@ -210,7 +212,10 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     const activeMarkerFilterKinds = readActiveMarkerFilterKinds(treeObjectState);
     const isMarkerFiltered = activeMarkerFilterKinds.length > 0;
     const isObjectFiltered = !!searchQuery || isRecordTypeFieldsOnly || isObjectTodosOnly || isHidingUnselected || isMarkerFiltered;
-    const isObjectNameMatch = !searchQuery || treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1;
+    // Field, Object AND Faker (#762) SAY WHAT THE SEARCH READS; A NAME MATCH SHOWS EVERY FIELD OF ITS OBJECT
+    const searchScopes = { isFieldOn: isSearchScopeOn(treeState, 'field'), isFakerOn: isSearchScopeOn(treeState, 'faker') };
+    const isObjectNameMatch = !searchQuery
+        || ( isSearchScopeOn(treeState, 'object') && (treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1) );
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
     const objectFieldSelection = isHidingUnselected ? findObjectFieldSelection(treeObjectState.tree, treeObjectState.object.objectApiName, occurrenceNicknameOf(treeObjectState.object)) : null;
@@ -222,7 +227,7 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
             && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field)
             && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null)
             && (!isObjectTodosOnly || fieldState.todos.length > 0)
-            && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery));
+            && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery, searchScopes));
         if (fieldState.isMatch) { objectMatchingFieldCount++; }
         applyTreeFieldVisibility(fieldState);
     });
@@ -232,6 +237,17 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     treeObjectState.matchingFieldCount = objectMatchingFieldCount;
     treeObjectState.hasMatchingObjectTodos = hasMatchingObjectTodos;
     treeObjectState.isFilteredByStructure = isObjectFiltered;
+
+    /*
+        Hidden only by the CARD's search and checks. An object left empty by its own Hide
+        unselected, TODOs only, Required, VR or Formula stays, with its note: their switches are
+        in its body, so hiding it would leave no way to turn them off.
+    */
+    const isCardTodosOnly = isTodosOnlyIn(treeState);
+    const isCardFiltered = !!searchQuery || isRecordTypeFieldsOnly || isCardTodosOnly;
+    const isKeptByNameAlone = !!searchQuery && isObjectNameMatch && !isRecordTypeFieldsOnly && !isCardTodosOnly;
+    treeObjectState.isHiddenByStructure = isCardFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && !isKeptByNameAlone;
+    setShown(treeObjectState.element, !treeObjectState.isHiddenByStructure);
 
     drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [
         { isOn: isHidingUnselected, label: RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL },
@@ -273,7 +289,7 @@ function drawMarkerFilterEmptyNote(treeObjectState: INavigationObjectState, isSh
 
 }
 
-// THE TAB'S COUNT: "N of M fields" WHENEVER ANY FILTER, A CARD'S OR ONE OBJECT'S OWN, HIDES A ROW
+// THE TAB'S COUNT: "N of M fields" WHENEVER ANY FILTER, A CARD'S OR ONE OBJECT'S OWN, HIDES A ROW; AND "No objects match" WHEN EVERY OBJECT IS HIDDEN (#762)
 export function drawStructureMatchCount(treeStateView: ITreeStateView): void {
 
     const treeState = asNavigationTreeState(treeStateView);
@@ -286,6 +302,10 @@ export function drawStructureMatchCount(treeStateView: ITreeStateView): void {
         matchingFieldCount += treeObjectState.matchingFieldCount;
         if (treeObjectState.isFilteredByStructure) { isAnyObjectFiltered = true; }
     });
+
+    if (treeState.noObjectsMatchElement) {
+        setShown(treeState.noObjectsMatchElement, treeState.objectStates.every(function (treeObjectState) { return treeObjectState.isHiddenByStructure === true; }));
+    }
 
     ( treeState.structureSearch as NonNullable<INavigationTreeState['structureSearch']> ).matchCountElement.textContent = !isAnyObjectFiltered
         ? pluralize(totalFieldCount, 'field', 'fields')

@@ -16,6 +16,8 @@ import { requestDataOrgs } from '../dataOrg/DataOrgListing';
 import { drawFriendChips } from '../navigation/Friends';
 import { drawObjectNickname } from '../navigation/Nicknames';
 import { applyStructureFilter } from '../navigation/StructureFilter';
+import { buildSearchScopeChecks } from '../navigation/SearchScopes';
+import { RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE } from '../../../RecipeCockpitNavigationConstants';
 import { appendRecordTypeFieldsToggle } from '../recordTypes/RecordTypeFieldsToggle';
 import { appendUnavailableRecordTypesButton, buildRecordTypesSection, listRecordTypeObjects } from '../recordTypes/RecordTypesSection';
 import { appendTodosToggle } from '../recordTypes/TodosToggles';
@@ -45,6 +47,11 @@ export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
 
     const structureSearch = buildTabSearch(treeState, 'treecipe', 'Search objects, fields and faker expressions', applyStructureFilter);
     treeState.structureSearch = structureSearch;
+    // Field, Object AND Faker (#762) END THE SEARCH BOX, BEFORE ITS COUNT
+    structureSearch.element.insertBefore(buildSearchScopeChecks(treeState, function () {
+        applyStructureFilter(treeState);
+        savePanelPlace();
+    }), structureSearch.matchCountElement);
     structureElement.appendChild(structureSearch.element);
 
     // THE SEARCH HAS ITS OWN ROW; THE TWO CHECKS AND "Manage record types" SHARE ONE TILE UNDER IT, AND THE SECTION OPENS UNDER THE TILE (#490)
@@ -67,7 +74,10 @@ export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
         structureElement.appendChild(treeObjectState.element);
     });
 
-    if (treeState.objectStates.length === 0) {
+    if (treeState.objectStates.length > 0) {
+        treeState.noObjectsMatchElement = createElement('div', 'treeNoObjectsMatch muted hidden', RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+        structureElement.appendChild(treeState.noObjectsMatchElement);
+    } else {
         structureElement.appendChild(createElement('div', 'treeEmpty muted', 'This tree has no objects with a recipe.'));
     }
 
