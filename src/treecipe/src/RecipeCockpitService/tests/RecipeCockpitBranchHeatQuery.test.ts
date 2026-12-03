@@ -9,6 +9,7 @@ import {
     IBranchHeatOrgSource,
     IBranchHeatTreeObject,
     RECIPE_COCKPIT_BRANCH_HEAT_PARENT_ID_CAP,
+    RECIPE_COCKPIT_BRANCH_HEAT_ROOT_PICKLIST_CAP,
     RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE,
     RecipeCockpitBranchHeatQuery
 } from '../RecipeCockpitBranchHeatQuery';
@@ -34,7 +35,8 @@ const idPage = (prefix: string, count: number, totalSize = count) => ({ totalSiz
 
 /*
     An org that answers by the object a query reads FROM. Every query it was sent is kept, so a
-    test reads exactly what reached the org.
+    test reads exactly what reached the org. A record read below the root that names no parent, and
+    a count given as one number, are put under the FIRST parent Id the query names.
 */
 const buildOrg = (answersByObjectApiName: Record<string, (soql: string) => unknown>) => {
     const sentQueries: string[] = [];
@@ -46,10 +48,18 @@ const buildOrg = (answersByObjectApiName: Record<string, (soql: string) => unkno
         }
         return answersByObjectApiName[objectApiName](soql);
     };
+    const firstParentIdOf = (soql: string) => / IN \('(\w+)'/.exec(soql)?.[1] ?? '';
     const orgSource: IBranchHeatOrgSource = {
-        query: async (soql: string) => answer(soql),
+        query: async (soql: string) => {
+            const page = answer(soql) as { records: Record<string, unknown>[] };
+            const lookupFieldApiName = /^SELECT Id, (\w+) FROM \w+ WHERE/.exec(soql)?.[1];
+            return lookupFieldApiName === undefined ? page : { ...page, records: page.records.map(record => ({ [lookupFieldApiName]: firstParentIdOf(soql), ...record })) };
+        },
         queryMore: async () => { throw new Error('No second page'); },
-        countRecords: async (countQuery: string) => answer(countQuery) as number
+        countRecordsByField: async (groupedCountQuery: string) => {
+            const counts = answer(groupedCountQuery);
+            return typeof counts === 'number' ? ( counts > 0 ? [{ fieldValue: firstParentIdOf(groupedCountQuery), recordCount: counts }] : [] ) : counts as { fieldValue: string; recordCount: number }[];
+        }
     };
     return { orgSource, sentQueries };
 };
@@ -129,22 +139,24 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
                 rootObjectApiName: 'Account',
                 whereClause: '',
                 isRootSampled: false,
+                sampledRootCount: 2,
+                rootValueFields: [],
                 objectCounts: [
-                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false },
-                    { objectApiName: 'Opportunity', status: 'counted', recordCount: 3, isUnderPartialSet: false },
-                    { objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 7, isUnderPartialSet: false },
-                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false },
-                    { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false },
+                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
+                    { objectApiName: 'Opportunity', status: 'counted', recordCount: 3, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
+                    { objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 7, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
+                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
+                    { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
                     { objectApiName: 'Lead', status: 'notUnderRoot' }
                 ],
                 isCancelled: false
             });
             expect(sentQueries).toEqual([
                 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201',
-                `SELECT Id FROM Opportunity WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}')`,
-                `SELECT COUNT() FROM OpportunityLineItem WHERE OpportunityId IN ('${recordId('006', 0)}', '${recordId('006', 1)}', '${recordId('006', 2)}')`,
-                `SELECT COUNT() FROM Claim__c WHERE Account__c IN ('${recordId('001', 0)}', '${recordId('001', 1)}')`,
-                `SELECT COUNT() FROM Case WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}')`
+                `SELECT Id, AccountId FROM Opportunity WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}')`,
+                `SELECT OpportunityId, COUNT(Id) recordCount FROM OpportunityLineItem WHERE OpportunityId IN ('${recordId('006', 0)}', '${recordId('006', 1)}', '${recordId('006', 2)}') GROUP BY OpportunityId`,
+                `SELECT Account__c, COUNT(Id) recordCount FROM Claim__c WHERE Account__c IN ('${recordId('001', 0)}', '${recordId('001', 1)}') GROUP BY Account__c`,
+                `SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('${recordId('001', 0)}', '${recordId('001', 1)}') GROUP BY AccountId`
             ]);
             sentQueries.forEach(sentQuery => expect(sentQuery).toMatch(/^SELECT /));
 
@@ -162,7 +174,7 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
             const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', ''));
 
             expect(heatCounts.isRootSampled).toBeTrue();
-            expect(heatCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'counted', recordCount: RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE, isUnderPartialSet: false });
+            expect(heatCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'counted', recordCount: RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) });
 
         });
 
@@ -189,9 +201,9 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
             const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', ''));
 
-            expect(heatCounts.objectCounts[1]).toEqual({ objectApiName: 'Opportunity', status: 'counted', recordCount: 5000, isUnderPartialSet: false });
+            expect(heatCounts.objectCounts[1]).toEqual({ objectApiName: 'Opportunity', status: 'counted', recordCount: 5000, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) });
             // 2,000 Opportunity Ids ARE 14 PARTS OF 150, EACH ANSWERED 3
-            expect(heatCounts.objectCounts[2]).toEqual({ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 42, isUnderPartialSet: true });
+            expect(heatCounts.objectCounts[2]).toEqual({ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 42, isUnderPartialSet: true, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) });
 
         });
 
@@ -208,9 +220,9 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
             const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, middleTree, 'Account', ''));
 
-            expect(heatCounts.objectCounts[1]).toEqual({ objectApiName: 'Contact', status: 'counted', recordCount: RECIPE_COCKPIT_BRANCH_HEAT_PARENT_ID_CAP + 11, isUnderPartialSet: false });
-            expect(heatCounts.objectCounts[2]).toMatchObject({ objectApiName: 'Case', isUnderPartialSet: true });
-            expect(sentQueries.filter(sentQuery => /FROM Contact/.test(sentQuery)).map(sentQuery => sentQuery.slice(0, 15))).toEqual(['SELECT Id FROM ', 'SELECT COUNT() ']);
+            expect(heatCounts.objectCounts[1]).toEqual({ objectApiName: 'Contact', status: 'counted', recordCount: RECIPE_COCKPIT_BRANCH_HEAT_PARENT_ID_CAP + 11, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) });
+            expect(heatCounts.objectCounts[2]).toMatchObject({ objectApiName: 'Case', isUnderPartialSet: true, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) });
+            expect(sentQueries.filter(sentQuery => /FROM Contact/.test(sentQuery)).map(sentQuery => sentQuery.slice(0, 15))).toEqual(['SELECT Id, Acco', 'SELECT AccountI']);
 
         });
 
@@ -231,8 +243,8 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
             expect(opportunityCount.status === 'failed' && opportunityCount.failureReason.length).toBe(300);
             expect(heatCounts.objectCounts[2]).toEqual({ objectApiName: 'OpportunityLineItem', status: 'failed', failureReason: 'Opportunity, above it, was not counted.' });
             expect(heatCounts.objectCounts.slice(3, 5)).toEqual([
-                { objectApiName: 'Claim__c', status: 'counted', recordCount: 5, isUnderPartialSet: false },
-                { objectApiName: 'Case', status: 'counted', recordCount: 6, isUnderPartialSet: false }
+                { objectApiName: 'Claim__c', status: 'counted', recordCount: 5, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
+                { objectApiName: 'Case', status: 'counted', recordCount: 6, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) }
             ]);
 
         });
@@ -292,6 +304,85 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
         });
 
+        test('each object lists the sampled root records it holds data under, followed down two levels', async () => {
+
+            const accountIds = [0, 1, 2].map(index => recordId('001', index));
+            const { orgSource } = buildOrg({
+                Account: () => idPage('001', 3),
+                // TWO OPPORTUNITIES UNDER THE FIRST ACCOUNT, ONE UNDER THE THIRD
+                Opportunity: () => ({ totalSize: 3, done: true, records: [
+                    { Id: recordId('006', 0), AccountId: accountIds[0] }, { Id: recordId('006', 1), AccountId: accountIds[0] }, { Id: recordId('006', 2), AccountId: accountIds[2] }
+                ] }),
+                // LINE ITEMS ONLY UNDER THE THIRD ACCOUNT'S OPPORTUNITY; A GROUP OF NONE AND A PARENT THE COUNT NEVER READ PLACE NOTHING
+                OpportunityLineItem: () => [{ fieldValue: recordId('006', 2), recordCount: 5 }, { fieldValue: recordId('006', 0), recordCount: 0 }, { fieldValue: recordId('006', 9), recordCount: 1 }],
+                Claim__c: () => [{ fieldValue: accountIds[1], recordCount: 4 }, { fieldValue: accountIds[2], recordCount: 1 }],
+                Case: () => 0
+            });
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', ''));
+
+            expect(heatCounts.sampledRootCount).toBe(3);
+            expect(heatCounts.objectCounts.slice(0, 5).map(objectCount => objectCount.status === 'counted' && [objectCount.recordCount, objectCount.rootPositions, objectCount.isRootSetPartial])).toEqual([
+                [3, [0, 1, 2], false],
+                [3, [0, 2], false],
+                [6, [2], false],
+                [5, [1, 2], false],
+                [0, [], false]
+            ]);
+
+        });
+
+        test('past the Id cap an object and the objects below it say their root records may be a part', async () => {
+
+            const { orgSource } = buildOrg({
+                Account: () => idPage('001', 1),
+                Opportunity: () => idPage('006', RECIPE_COCKPIT_BRANCH_HEAT_PARENT_ID_CAP, 5000),
+                OpportunityLineItem: () => 3,
+                Claim__c: () => 1,
+                Case: () => 0
+            });
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', ''));
+
+            expect(heatCounts.objectCounts.slice(1, 4).map(objectCount => objectCount.status === 'counted' && objectCount.isRootSetPartial)).toEqual([true, true, false]);
+
+        });
+
+        test('reads the root\'s record type and picklists with its Ids, and lists each value with the root records that hold it', async () => {
+
+            const { orgSource, sentQueries } = buildOrg({
+                Account: () => ({ totalSize: 4, done: true, records: [
+                    { Id: recordId('001', 0), RecordType: { attributes: { type: 'RecordType' }, DeveloperName: 'Retail' }, Industry: 'Banking', Rating: null },
+                    { Id: recordId('001', 1), RecordType: { DeveloperName: 'Wholesale' }, Industry: 'Banking', Rating: 'Hot' },
+                    { Id: recordId('001', 2), RecordType: null, Industry: '', Rating: 7 },
+                    { Id: recordId('001', 3), RecordType: { DeveloperName: 'Retail' }, Industry: 'Apparel', Rating: 'x'.repeat(256) }
+                ] }),
+                Opportunity: () => idPage('006', 0), Claim__c: () => 0, Case: () => 0
+            });
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', "Name != null", () => false,
+                { hasRecordType: true, picklistFieldApiNames: ['Industry', 'Rating'] }));
+
+            expect(sentQueries[0]).toBe('SELECT Id, RecordType.DeveloperName, Industry, Rating FROM Account WHERE Name != null ORDER BY CreatedDate DESC LIMIT 201');
+            expect(heatCounts.rootValueFields).toEqual([
+                { kind: 'recordType', fieldApiName: '', values: [{ value: 'Retail', rootPositions: [0, 3] }, { value: 'Wholesale', rootPositions: [1] }] },
+                { kind: 'picklist', fieldApiName: 'Industry', values: [{ value: 'Apparel', rootPositions: [3] }, { value: 'Banking', rootPositions: [0, 1] }] },
+                { kind: 'picklist', fieldApiName: 'Rating', values: [{ value: 'Hot', rootPositions: [1] }] }
+            ]);
+
+        });
+
+        test('reads at most 20 of the root\'s picklists, and refuses one that is no field api name', () => {
+
+            const manyPicklists = Array.from({ length: RECIPE_COCKPIT_BRANCH_HEAT_ROOT_PICKLIST_CAP + 5 }, (_unused, index) => `Pick${index}__c`);
+            const rootQuery = RecipeCockpitBranchHeatQuery.buildRootQuery(SHARED_ACCOUNT_TREE, 'Account', '', { hasRecordType: false, picklistFieldApiNames: manyPicklists });
+
+            expect('query' in rootQuery && rootQuery.query.split(',')).toHaveLength(RECIPE_COCKPIT_BRANCH_HEAT_ROOT_PICKLIST_CAP + 1);
+            expect(RecipeCockpitBranchHeatQuery.buildRootQuery(SHARED_ACCOUNT_TREE, 'Account', '', { hasRecordType: false, picklistFieldApiNames: ['Industry FROM User--'] }))
+                .toEqual({ refusal: expect.stringContaining('is not a field api name') });
+
+        });
+
         test('refuses before any query when the WHERE or the root is refused', async () => {
 
             const { orgSource, sentQueries } = buildOrg({});
@@ -311,6 +402,30 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
             expect(heatCounts.objectCounts.map(objectCount => objectCount.objectApiName)).toEqual(['Account', 'Opportunity']);
 
+        });
+
+    });
+
+    describe('listRootValueRequest (#767)', () => {
+
+        const fields = [
+            { fieldApiName: 'Name', fieldType: 'Text' },
+            { fieldApiName: 'Type', fieldType: 'Picklist' },
+            { fieldApiName: 'Channels__c', fieldType: 'MultiselectPicklist' },
+            { fieldApiName: 'Rating', fieldType: 'Picklist' }
+        ];
+
+        test('reads single-select picklists in the tree\'s order, and no multi-select', () => {
+            expect(RecipeCockpitBranchHeatQuery.listRootValueRequest({ fields: fields })).toEqual({ hasRecordType: false, picklistFieldApiNames: ['Type', 'Rating'] });
+        });
+
+        test('reads the record type only when the tree lists two or more', () => {
+            expect(RecipeCockpitBranchHeatQuery.listRootValueRequest({ fields: [], recordTypes: [{}] }).hasRecordType).toBe(false);
+            expect(RecipeCockpitBranchHeatQuery.listRootValueRequest({ fields: [], recordTypes: [{}, {}] }).hasRecordType).toBe(true);
+        });
+
+        test('an object the recipe does not hold is read with nothing', () => {
+            expect(RecipeCockpitBranchHeatQuery.listRootValueRequest(undefined)).toEqual({ hasRecordType: false, picklistFieldApiNames: [] });
         });
 
     });

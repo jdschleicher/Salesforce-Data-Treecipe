@@ -146,8 +146,8 @@ export interface IOrgDescribeRequestOptions {
     isCancellationRequested?: () => boolean;
 }
 
-// WHAT queryRecordCount SENDS: A QUERY THAT STARTS AS ONE COUNT OF ONE OBJECT AND HOLDS NO SECOND STATEMENT, NEVER ONE THAT READS RECORDS
-const RECORD_COUNT_QUERY_PATTERN = /^SELECT COUNT\(\) FROM \w+( [^;]*)?$/;
+// WHAT queryRecordCountsByField SENDS: ONE COUNT OF ONE OBJECT'S RECORDS PER VALUE OF ONE FIELD, WITH NO SECOND STATEMENT, NEVER A QUERY THAT READS RECORDS
+const GROUPED_RECORD_COUNT_QUERY_PATTERN = /^SELECT (\w+), COUNT\(Id\) recordCount FROM \w+ [^;]* GROUP BY \1$/;
 
 // THE ONE METHOD OF A CONNECTION THE ORGANIZATION AND PARENT ID QUERIES CALL
 export interface IOrgQuerySource {
@@ -448,23 +448,36 @@ export class SalesforceOrgService {
     }
 
     /*
-        How many records one SELECT COUNT() query matches (#766): the answer's totalSize, held to a
-        whole number that is not negative. Any other query is refused before it is sent, and an
-        answer without that number THROWS: a caller never reads it as "none".
+        How many records of one object each value of one field has (#766, #767): the answer of one
+        "SELECT <field>, COUNT(Id) recordCount FROM <object> … GROUP BY <field>". Any other query
+        is refused before it is sent. A row whose value is no text is left out; an answer with no
+        records list, a count that is not a whole number, or more groups than one answer holds
+        THROWS: a caller never reads it as "none".
     */
-    static async queryRecordCount(querySource: IOrgQuerySource, countQuery: string): Promise<number> {
+    static async queryRecordCountsByField(querySource: IOrgQuerySource, groupedCountQuery: string): Promise<{ fieldValue: string; recordCount: number }[]> {
 
-        if ( !RECORD_COUNT_QUERY_PATTERN.test(countQuery) ) {
-            throw new Error('Only a SELECT COUNT() query is counted.');
+        const fieldApiName = GROUPED_RECORD_COUNT_QUERY_PATTERN.exec(groupedCountQuery)?.[1];
+
+        if ( fieldApiName === undefined ) {
+            throw new Error('Only a count of records grouped by one field is counted.');
         }
 
-        const totalSize = this.asRecord(await querySource.query(countQuery))?.totalSize;
+        const queryAnswer = this.asRecord(await querySource.query(groupedCountQuery));
 
-        if ( typeof totalSize !== 'number' || !Number.isInteger(totalSize) || totalSize < 0 ) {
-            throw new Error('The org answered the count without a number of records.');
+        if ( !queryAnswer || !Array.isArray(queryAnswer.records) || queryAnswer.done === false ) {
+            throw new Error('The org answered the count without its list of counts, or with more than one answer holds.');
         }
 
-        return totalSize;
+        return queryAnswer.records
+            .map(groupRecord => this.asRecord(groupRecord))
+            .filter((groupRecord): groupRecord is Record<string, unknown> => groupRecord !== undefined && typeof groupRecord[fieldApiName] === 'string')
+            .map(groupRecord => {
+                const recordCount = groupRecord.recordCount;
+                if ( typeof recordCount !== 'number' || !Number.isInteger(recordCount) || recordCount < 0 ) {
+                    throw new Error('The org answered the count without a number of records.');
+                }
+                return { fieldValue: groupRecord[fieldApiName] as string, recordCount: recordCount };
+            });
 
     }
 

@@ -1,10 +1,12 @@
+import type { IBranchAffinity, IBranchAffinityCount } from '../../RecipeCockpitBranchAffinity';
 import type { IBranchSharedChoices, IBranchTreeObject, ITreeBranches } from '../../RecipeCockpitTreeBranches';
 
 // WHAT THIS TAB POSTS; THE HOST'S ROUTER CHECKS EACH FIELD AGAIN (RecipeCockpitBranchesHost.routePanelMessage)
 export type BranchesPanelMessage =
     | { command: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
     | { command: 'setBranchObjectShared'; treeKey: string; objectApiName: string; shared: boolean }
-    | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string };
+    | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
+    | { command: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number };
 
 // WHAT THE HOST POSTS (IRecipeCockpitTreeBranchChoicesMessage), READ AS UNTRUSTED
 export interface ITreeBranchChoicesMessage {
@@ -23,6 +25,8 @@ export interface ITreeBranchHeatMessage {
     whereClause?: unknown;
     isRootSampled?: unknown;
     objectCounts?: unknown;
+    sampledRootCount?: unknown;
+    rootValueFields?: unknown;
 }
 
 // ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT
@@ -38,6 +42,8 @@ export interface IBranchHeat {
     whereClause: string;
     isRootSampled: boolean;
     countsByObjectApiName: Map<string, BranchHeatObjectCount>;
+    // WHAT THE BRANCH LINES ARE WORKED OUT FROM (#767): THE ROOT RECORDS EACH OBJECT HOLDS DATA UNDER, AND THE ROOT'S VALUES
+    affinityCount: IBranchAffinityCount;
     // THE TARGET ORG MANAGER LABEL THEY ARRIVED UNDER: UNDER ANOTHER, THEY ARE ANOTHER ORG'S AND ARE LET GO
     countedOrgPickerLabel: string;
 }
@@ -51,6 +57,9 @@ export interface IBranchHeatControls {
 
 // A CLICK ON "Mark shared" OR "Mark not shared": THE SECTIONS DRAW THE BUTTON, THE TAB POSTS IT
 export type MarkBranchObjectShared = (objectApiName: string, isShared: boolean) => void;
+
+// A CLICK ON "Use as the Adapter's parent query": WHERE THE VALUE IS IN THE COUNT, NEVER THE VALUE
+export type UseBranchParentQuery = (valueFieldIndex: number, valueIndex: number) => void;
 
 // A SECTION'S MARK BUTTONS BY THE OBJECT EACH MARKS, SO THE TAB CAN PUT FOCUS BACK ON A ROW THAT MOVED
 export interface IBranchMarkButton {
@@ -67,6 +76,8 @@ export interface IBranchesTabState {
     // THE BRANCHES OF THE LAST ANSWER, KEPT SO A COUNT REDRAWS THEM WITHOUT WORKING THEM OUT AGAIN
     treeBranches: ITreeBranches | null;
     heat: IBranchHeat | null;
+    // WHAT THE COUNT SAYS ABOUT EACH BRANCH (#767), WORKED OUT ONCE WHEN THE COUNT OR THE BRANCHES CHANGE; EMPTY WITH NO COUNT
+    branchAffinities: IBranchAffinity[];
     // THE OBJECT WHOSE BUTTON WAS CLICKED: ITS ROW MOVES, AND FOCUS FOLLOWS IT
     markedObjectApiName: string | null;
 }

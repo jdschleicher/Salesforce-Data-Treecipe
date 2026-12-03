@@ -1,5 +1,6 @@
 import { createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_BRANCHES_INTRO, RECIPE_COCKPIT_BRANCHES_READING_NOTE } from '../../RecipeCockpitBranchesConstants';
+import { RecipeCockpitBranchAffinity } from '../../RecipeCockpitBranchAffinity';
 import { RecipeCockpitTreeBranches } from '../../RecipeCockpitTreeBranches';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { renderedSequence, treeStates } from '../shell/PanelRender';
@@ -27,6 +28,8 @@ const vscodeApi: { postMessage(message: BranchesPanelMessage): void } = cockpitV
     KEY and the object's NAME; the host stores it and posts every mark back, and that answer
     redraws the tab. No org is asked until "Count records" is pressed (#766), which posts the
     tree's KEY and the reader's WHERE; the counts the host answers with are drawn on the same rows.
+    What the counts say about each branch (#767) is worked out here with RecipeCockpitBranchAffinity
+    whenever the counts or the marks change, so a mark needs no new count.
 */
 export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HTMLElement): void {
 
@@ -49,6 +52,7 @@ export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HT
         sharedChoices: null,
         treeBranches: null,
         heat: null,
+        branchAffinities: [],
         markedObjectApiName: null
     };
     drawBranchHeatControls(heatControls, undefined, findSelectedDataOrgLabel(), null);
@@ -89,6 +93,7 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
         branchesTab.heat = null;
     }
+    deriveBranchAffinities(branchesTab);
 
     // A MARKED OBJECT'S ROW MOVES TO THE OTHER SECTION: A KEYBOARD READER STAYS ON IT RATHER THAN AT THE TOP OF THE PAGE
     drawBranchesTab(treeState, branchesTab)
@@ -110,6 +115,7 @@ export function renderTreeBranchHeat(heatMessage: ITreeBranchHeatMessage): void 
     if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) { return; }
 
     branchesTab.heat = heat;
+    deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab);
 
 }
@@ -130,6 +136,7 @@ export function drawBranchHeat(): void {
 
         if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
             branchesTab.heat = null;
+            deriveBranchAffinities(branchesTab);
             drawBranchesTab(treeState, branchesTab);
             return;
         }
@@ -148,13 +155,24 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         vscodeApi.postMessage({ command: 'setBranchObjectShared', treeKey: treeKey, objectApiName: objectApiName, shared: isShared });
     };
 
+    const useParentQuery = function (valueFieldIndex: number, valueIndex: number) {
+        vscodeApi.postMessage({ command: 'useBranchParentQuery', treeKey: treeKey, valueFieldIndex: valueFieldIndex, valueIndex: valueIndex });
+    };
+
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
 
     if (!branchesTab.treeBranches) { return []; }
 
     return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
-        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared));
+        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery));
 
+}
+
+// ONCE PER COUNT AND PER ANSWER OF MARKS, NEVER PER DRAW: THE HOST APPLIES THE SAME RULE WHEN A VALUE IS HANDED TO THE ADAPTER
+function deriveBranchAffinities(branchesTab: IBranchesTabState): void {
+    branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches
+        ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount)
+        : [];
 }
 
 // THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE, READ FROM THE BRANCHES ALREADY WORKED OUT; UNKNOWN UNTIL THE TREE'S MARKS ARE READ

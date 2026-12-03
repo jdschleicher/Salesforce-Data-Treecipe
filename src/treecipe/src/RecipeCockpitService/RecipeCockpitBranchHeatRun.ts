@@ -7,12 +7,14 @@ import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceServic
 import {
     BranchHeatObjectCount,
     IBranchHeatCounts,
+    IBranchHeatRootValueRequest,
     IBranchHeatTreeObject,
     RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE,
     RecipeCockpitBranchHeatQuery
 } from './RecipeCockpitBranchHeatQuery';
 // TYPES ONLY: THE BRANCHES HOST CALLS THIS RUN, AND A RUN NEVER LOADS THE HUB'S CODE
 import type { RecipeCockpitService } from './RecipeCockpitService';
+import type { IBranchRootValueField } from './RecipeCockpitBranchAffinity';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import type { IRecipeCockpitPanelState, RecipeCockpitHostMessage } from './RecipeCockpitViewModel';
 
@@ -41,6 +43,9 @@ export interface IRecipeCockpitTreeBranchHeatMessage {
     whereClause: string;
     isRootSampled: boolean;
     objectCounts: BranchHeatObjectCount[];
+    // WHAT THE PANEL SAYS ABOUT BRANCHES FROM (#767): HOW MANY ROOT RECORDS WERE SAMPLED, AND THE VALUES READ WITH THEM
+    sampledRootCount: number;
+    rootValueFields: IBranchRootValueField[];
 }
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_ORG_PLACEHOLDER = 'Select the org to count records in; it becomes the Target Org Manager selection';
@@ -63,7 +68,7 @@ export interface IBranchHeatDrawnTree {
     objects: readonly IBranchHeatTreeObject[];
 }
 
-interface IHeldBranchHeatCounts {
+export interface IHeldBranchHeatCounts {
     orgUsername: string;
     orgLabel: string;
     heatCounts: IBranchHeatCounts;
@@ -101,24 +106,36 @@ export class RecipeCockpitBranchHeatRun {
     */
     static postHeldCounts(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string | undefined, renderSequence: number) {
 
-        const treeFolderKey = this.buildTreeFolderKey(hub.recipeCockpitPanelState, drawnTree);
-        const heldCounts = this.heldCountsByTreeFolder.get(treeFolderKey);
+        const heldCounts = this.findHeldCounts(hub.recipeCockpitPanelState, drawnTree, rootObjectApiName);
 
-        if ( !heldCounts ) {
-            return;
+        if ( heldCounts ) {
+            hub.postToPanel(cockpitPanel, this.buildHeatMessage(drawnTree.treeKey, renderSequence, heldCounts));
         }
-
-        if ( hub.recipeCockpitPanelState.dataOrgSelection?.orgDetail.username !== heldCounts.orgUsername
-                || heldCounts.heatCounts.rootObjectApiName !== rootObjectApiName ) {
-            this.heldCountsByTreeFolder.delete(treeFolderKey);
-            return;
-        }
-
-        hub.postToPanel(cockpitPanel, this.buildHeatMessage(drawnTree.treeKey, renderSequence, heldCounts));
 
     }
 
-    static async countFromPanel(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string, whereClause: string) {
+    // THE COUNTS HELD FOR A TREE WHILE THEY ARE STILL ITS OWN: THE SELECTED ORG'S, UNDER ITS COUNT ROOT. ANY OTHER ARE LET GO
+    static findHeldCounts(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string | undefined): IHeldBranchHeatCounts | undefined {
+
+        const treeFolderKey = this.buildTreeFolderKey(panelState, drawnTree);
+        const heldCounts = this.heldCountsByTreeFolder.get(treeFolderKey);
+
+        if ( !heldCounts ) {
+            return undefined;
+        }
+
+        if ( panelState.dataOrgSelection?.orgDetail.username !== heldCounts.orgUsername
+                || heldCounts.heatCounts.rootObjectApiName !== rootObjectApiName ) {
+            this.heldCountsByTreeFolder.delete(treeFolderKey);
+            return undefined;
+        }
+
+        return heldCounts;
+
+    }
+
+    static async countFromPanel(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string, whereClause: string,
+                                rootValueRequest: IBranchHeatRootValueRequest) {
 
         const notRunning: IRecipeCockpitTreeBranchHeatStateMessage = { command: 'treeBranchHeatState', isRunning: false, treeKey: drawnTree.treeKey };
 
@@ -127,7 +144,7 @@ export class RecipeCockpitBranchHeatRun {
             return;
         }
 
-        const rootQueryBuild = RecipeCockpitBranchHeatQuery.buildRootQuery(drawnTree.objects, rootObjectApiName, whereClause);
+        const rootQueryBuild = RecipeCockpitBranchHeatQuery.buildRootQuery(drawnTree.objects, rootObjectApiName, whereClause, rootValueRequest);
 
         if ( 'refusal' in rootQueryBuild ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${BRANCH_HEAT_REFUSAL_PREFIX}: ${rootQueryBuild.refusal}`));
@@ -139,7 +156,7 @@ export class RecipeCockpitBranchHeatRun {
         this.setRunState(hub, { command: 'treeBranchHeatState', isRunning: true, treeKey: drawnTree.treeKey });
 
         try {
-            await this.performCount(hub, cockpitPanel, drawnTree, rootObjectApiName, whereClause);
+            await this.performCount(hub, cockpitPanel, drawnTree, rootObjectApiName, whereClause, rootValueRequest);
         } finally {
             this.isCountInFlight = false;
             this.setRunState(hub, notRunning);
@@ -147,7 +164,8 @@ export class RecipeCockpitBranchHeatRun {
 
     }
 
-    private static async performCount(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string, whereClause: string) {
+    private static async performCount(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree,
+                                      rootObjectApiName: string, whereClause: string, rootValueRequest: IBranchHeatRootValueRequest) {
 
         const panelState = hub.recipeCockpitPanelState;
         const renderSequence = panelState.recipeDataMessage?.renderSequence;
@@ -186,8 +204,8 @@ export class RecipeCockpitBranchHeatRun {
                 return await RecipeCockpitBranchHeatQuery.countTreeRecords({
                     query: querySource.query,
                     queryMore: async (nextRecordsUrl: string) => await connection.queryMore(nextRecordsUrl),
-                    countRecords: (countQuery: string) => SalesforceOrgService.queryRecordCount(querySource, countQuery)
-                }, drawnTree.objects, rootObjectApiName, whereClause, () => cancellationToken.isCancellationRequested);
+                    countRecordsByField: (groupedCountQuery: string) => SalesforceOrgService.queryRecordCountsByField(querySource, groupedCountQuery)
+                }, drawnTree.objects, rootObjectApiName, whereClause, () => cancellationToken.isCancellationRequested, rootValueRequest);
             });
         } catch (countError) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`Counting records in ${orgLabel} failed: ${RecipeCockpitUntrustedValue.describeThrown(countError)}`));
@@ -269,7 +287,9 @@ export class RecipeCockpitBranchHeatRun {
             rootObjectApiName: heldCounts.heatCounts.rootObjectApiName,
             whereClause: heldCounts.heatCounts.whereClause,
             isRootSampled: heldCounts.heatCounts.isRootSampled,
-            objectCounts: heldCounts.heatCounts.objectCounts
+            objectCounts: heldCounts.heatCounts.objectCounts,
+            sampledRootCount: heldCounts.heatCounts.sampledRootCount,
+            rootValueFields: heldCounts.heatCounts.rootValueFields
         };
 
     }

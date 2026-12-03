@@ -10,6 +10,27 @@
           "type": "Text",
           "length": 80,
           "recipeValue": "${{fake.Company}}"
+        },
+        {
+          "objectName": "Account",
+          "fieldName": "Type",
+          "fieldLabel": "Account Type",
+          "type": "Picklist",
+          "picklistValues": [
+            {
+              "picklistOptionApiName": "Customer",
+              "label": "Customer",
+              "default": false,
+              "isActive": true
+            },
+            {
+              "picklistOptionApiName": "Prospect",
+              "label": "Prospect",
+              "default": false,
+              "isActive": true
+            }
+          ],
+          "recipeValue": "${{ random_choice('Customer','Prospect') }}"
         }
       ],
       "RelationshipDetail": {

@@ -191,7 +191,7 @@ src/
     │   │   ├── shell/                        # The model on screen and its failure path, the reader's place, help and the CHANGELOG button (#657); PinnedBars.ts holds the org section, Treecipe dropdown, card header and tab strip at the top while a tab scrolls (#753)
     │   │   ├── adapter/                      # The Treecipe Adapter tab: steps, field editor, load and update, the record table to edit (#721), the Generate new records tab (#722), retrieve, add child (#641)
     │   │   ├── datasets/                     # Previously Used Data Sets: the tab, a row and its insert journey (#642)
-    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list; the count's controls and a row's Records cell (#766)
+    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list; the count's controls and a row's Records cell (#766); what the count says about a branch (#767)
     │   │   ├── query/                        # The Query tab (#640)
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
     │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors
@@ -239,6 +239,7 @@ src/
     │   ├── RecipeCockpitQueryHost.ts         # The Query tab's host half (#665): its router cases, actions and state, handed its commands by the hub; tests/RecipeCockpitTabHosts.test.ts holds each tab host to the pattern
     │   ├── RecipeCockpitBranchesHost.ts      # The Branches tab's host half (#765): router cases, and the reader's shared object marks kept per tree folder in workspaceState; reads no org and no file itself
     │   ├── RecipeCockpitBranchHeatRun.ts     # "Count records" on the Branches tab (#766): the run's host file, its counts held in memory per tree folder and org; RecipeCockpitBranchHeatQuery.ts (no vscode) is what it asks the org: Ids level by level, COUNT() for a leaf, caps and floors
+    │   ├── RecipeCockpitBranchParentQuery.ts # "Use as the Adapter's parent query" on a branch (#767): the run's host file, the WHERE built from the held counts and handed to the Adapter's step 1; RecipeCockpitBranchAffinity.ts (imports nothing) is the rule the panel and it share: which branches travel together, and the value that explains one
     │   ├── RecipeCockpitTreeBranches.ts      # A tree's shared objects and the branches that hang off them (#765): one rule the panel and the host share; imports nothing
     │   ├── RecipeCockpitTroubleshootingHost.ts # The Troubleshooting tab's host half (#666): router cases and actions; RecipeCockpitTroubleshootingRuns.ts (deploys, retrieves, permission sets) and RecipeCockpitTroubleshootingViews.ts (summary, Validation Rules, History) are the rest of it
     │   ├── RecipeCockpitDatasetsHost.ts      # The Previously Used Data Sets tab's host half (#667): router cases, actions, a row's insert, counts, journey, names and favourites

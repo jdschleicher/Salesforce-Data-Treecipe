@@ -6,15 +6,18 @@ import {
     RECIPE_COCKPIT_BRANCHES_MARK_SHARED_LABEL,
     RECIPE_COCKPIT_BRANCHES_NO_BRANCH_NOTE
 } from '../../RecipeCockpitBranchesConstants';
+import type { IBranchAffinity } from '../../RecipeCockpitBranchAffinity';
 import type { ITreeBranch, ITreeBranches } from '../../RecipeCockpitTreeBranches';
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
 import { pluralize } from '../RecipeCockpitPanelShared';
-import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import { buildBranchAffinityLine } from './BranchAffinityLine';
+import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
 import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
 
 /*
     The Branches tab's list of branches (#765): each branch under its name and object count, its
-    objects in the tree's insert order, each with the button that marks it shared.
+    objects in the tree's insert order, each with the button that marks it shared. After a count,
+    a branch's header is followed by what the count says about it (#767, BranchAffinityLine).
 */
 export function buildBranchList(): HTMLElement {
 
@@ -25,7 +28,9 @@ export function buildBranchList(): HTMLElement {
 
 }
 
-export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
+// branchAffinities: ONE PER BRANCH IN THE BRANCHES' ORDER, OR NONE WHEN NO COUNT SAYS ANYTHING ABOUT THEM
+export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, branchAffinities: readonly IBranchAffinity[],
+                               markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -37,12 +42,15 @@ export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBran
         return markButtons;
     }
 
-    treeBranches.branches.forEach(function (branch) { listElement.appendChild(buildBranch(branch, heat, markObjectShared, markButtons)); });
+    treeBranches.branches.forEach(function (branch, branchIndex) {
+        const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
+        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons));
+    });
     return markButtons;
 
 }
 
-function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
+function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
 
     const branchElement = createElement('div', 'treeBranch');
     const headerElement = createElement('div', 'treeBranchHeader');
@@ -74,6 +82,7 @@ function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, markObjectSh
     });
 
     branchElement.appendChild(headerElement);
+    branchElement.appendChild(affinityLineElement);
     branchElement.appendChild(branchTable.wrapElement);
     return branchElement;
 

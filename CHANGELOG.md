@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.234.0] - Recipe Cockpit: after a count, each branch says which branches travel with it and the record type or picklist value that explains it (#767)
+
+Slice C of epic #764. A count showed how much data each branch holds, but not which branches hold it under the same records, or what kind of record a branch belongs to.
+
+### Recipe Cockpit
+
+- **Each branch says how many of the counted root records it holds data under**, on a line below its name. The lines appear when the tree has a shared object.
+- **Travels with** names the branches that hold data under nearly the same root records: 80% or more of them shared.
+- **The value that explains a branch**: a record type or picklist value of the root object that 90% or more of the branch's root records have, and fewer than 90% of all the counted root records do. The line gives the share.
+- **Use as the Adapter's parent query** opens the Treecipe Adapter on step 1 with the root object as the parent and that value as its WHERE. Nothing is loaded until you press Load records there.
+- **If the Adapter already holds loaded records for the tree**, the button says to choose Change parent object there first, and changes nothing.
+- **A branch under fewer than 10 root records** says "Too few records to say."
+- **Marking an object shared or not shared** redraws these lines from the count already made. No new count is needed.
+- The record type is read when the tree lists two or more for the root object. Single-select picklists in the tree are read, up to 20. Multi-select picklists are not.
+
+### Changed
+
+- A count sends the same number of requests as before. An object with nothing below it is now counted per parent record (`COUNT(Id) … GROUP BY` its lookup) instead of with one `COUNT()`, and the root object's query also reads its record type and picklists.
+- An org that refuses the grouped count for an object shows the reason on that object's row; the others are still counted.
+
+### Not changed
+
+- Recipes, data sets and every other tab. No file is written, and the button asks no org.
+
 ## [3.233.0] - Recipe Cockpit: the Branches tab counts a tree's records in an org and tints each object by how many it holds (#766)
 
 Slice B of epic #764. The Branches tab showed how a tree divides, but not which branches hold data in an org.

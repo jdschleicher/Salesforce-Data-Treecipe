@@ -1217,6 +1217,114 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = "Not counted: ";
   var RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = "Not under ";
   var RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = "or more: an object above it holds more records than the 2,000 this count reads under";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL = "What the count says about branch";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX = "Data under ";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST = "at least ";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE = "Too few records to say.";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX = "Travels with ";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX = "% shared";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_HAVE_VALUE_TEXT = "% of them have ";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL = "Record type";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE = "No record type or picklist value explains this branch.";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE = "Not every record of this branch was read, so the shares are of the ones that were.";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL = "Use as the Adapter’s parent query";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = "Opens the Treecipe Adapter on step 1 with this object as the parent and this value as its WHERE. Nothing is loaded until you press Load there.";
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitBranchAffinity.ts
+  var RECIPE_COCKPIT_BRANCH_TRAVELS_TOGETHER_SHARE = 0.8;
+  var RECIPE_COCKPIT_BRANCH_EXPLAINING_VALUE_SHARE = 0.9;
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_MIN_ROOT_RECORDS = 10;
+  var RecipeCockpitBranchAffinity = class {
+    /*
+        One answer per branch, in the branches' order. A branch travels with each other branch
+        whose root records overlap its own enough; the value that explains it is the one with the
+        largest share, the first field and value winning a tie.
+    */
+    static describeBranches(branches, affinityCount) {
+      const branchRootSets = branches.map((branch) => this.findBranchRootSet(branch.objectApiNames, affinityCount));
+      return branches.map((branch, branchIndex) => {
+        const rootSet = branchRootSets[branchIndex];
+        const isTooFew = rootSet.rootPositions.size < RECIPE_COCKPIT_BRANCH_AFFINITY_MIN_ROOT_RECORDS;
+        const branchAffinity = {
+          branchName: branch.branchName,
+          rootRecordCount: rootSet.rootPositions.size,
+          isTooFew,
+          isPartial: rootSet.isPartial,
+          travelsWith: []
+        };
+        if (isTooFew) {
+          return branchAffinity;
+        }
+        branches.forEach((otherBranch, otherBranchIndex) => {
+          const otherRootPositions = branchRootSets[otherBranchIndex].rootPositions;
+          if (otherBranchIndex === branchIndex || otherRootPositions.size < RECIPE_COCKPIT_BRANCH_AFFINITY_MIN_ROOT_RECORDS) {
+            return;
+          }
+          const sharedCount = this.countShared(rootSet.rootPositions, otherRootPositions);
+          const eitherCount = rootSet.rootPositions.size + otherRootPositions.size - sharedCount;
+          if (sharedCount / eitherCount >= RECIPE_COCKPIT_BRANCH_TRAVELS_TOGETHER_SHARE) {
+            branchAffinity.travelsWith.push({ branchName: otherBranch.branchName, sharedPercent: Math.floor(100 * sharedCount / eitherCount) });
+          }
+        });
+        const explainingValue = this.findExplainingValue(rootSet.rootPositions, affinityCount);
+        if (explainingValue) {
+          branchAffinity.explainingValue = explainingValue;
+        }
+        return branchAffinity;
+      });
+    }
+    /*
+        A tree's answers. With no shared object its branches are separate parts of the tree, not
+        data under the same root records, so nothing is said about them.
+    */
+    static describeTreeBranches(treeBranches, affinityCount) {
+      return treeBranches.sharedObjects.length > 0 ? this.describeBranches(treeBranches.branches, affinityCount) : [];
+    }
+    static findBranchRootSet(objectApiNames, affinityCount) {
+      const rootPositions = /* @__PURE__ */ new Set();
+      let isPartial = false;
+      objectApiNames.forEach((objectApiName) => {
+        const objectRootSet = affinityCount.objectRootSets.get(objectApiName);
+        if (!objectRootSet) {
+          return;
+        }
+        objectRootSet.rootPositions.forEach((rootPosition) => rootPositions.add(rootPosition));
+        isPartial = isPartial || objectRootSet.isPartial;
+      });
+      return { rootPositions, isPartial };
+    }
+    static findExplainingValue(branchRootPositions, affinityCount) {
+      let explainingValue;
+      let largestShare = 0;
+      affinityCount.rootValueFields.forEach((rootValueField, valueFieldIndex) => {
+        rootValueField.values.forEach((rootValue, valueIndex) => {
+          const shareOfBranch = this.countShared(branchRootPositions, new Set(rootValue.rootPositions)) / branchRootPositions.size;
+          const shareOfSample = rootValue.rootPositions.length / affinityCount.sampledRootCount;
+          if (shareOfBranch >= RECIPE_COCKPIT_BRANCH_EXPLAINING_VALUE_SHARE && shareOfSample < RECIPE_COCKPIT_BRANCH_EXPLAINING_VALUE_SHARE && shareOfBranch > largestShare) {
+            largestShare = shareOfBranch;
+            explainingValue = {
+              valueFieldIndex,
+              valueIndex,
+              kind: rootValueField.kind,
+              fieldApiName: rootValueField.fieldApiName,
+              value: rootValue.value,
+              sharePercent: Math.floor(100 * shareOfBranch)
+            };
+          }
+        });
+      });
+      return explainingValue;
+    }
+    static countShared(rootPositions, otherRootPositions) {
+      let sharedCount = 0;
+      rootPositions.forEach((rootPosition) => {
+        if (otherRootPositions.has(rootPosition)) {
+          sharedCount++;
+        }
+      });
+      return sharedCount;
+    }
+  };
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitTreeBranches.ts
   var NO_BRANCH_SHARED_CHOICES = Object.freeze({
@@ -1512,6 +1620,81 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return Object.keys(stringSet).length > 0;
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchAffinityLine.ts
+  var SAMPLED_ROOT_COUNT_MAX = 1e3;
+  var ROOT_VALUE_FIELD_MAX = 50;
+  var ROOT_VALUE_MAX = 1e3;
+  var ROOT_VALUE_TEXT_MAX_LENGTH = 255;
+  function readBranchAffinityCount(heatMessage) {
+    const sampledRootCount = typeof heatMessage.sampledRootCount === "number" && Number.isInteger(heatMessage.sampledRootCount) ? Math.min(Math.max(heatMessage.sampledRootCount, 0), SAMPLED_ROOT_COUNT_MAX) : 0;
+    const readRootPositions = function(postedPositions) {
+      return (Array.isArray(postedPositions) ? postedPositions.slice(0, SAMPLED_ROOT_COUNT_MAX) : []).filter(function(postedPosition) {
+        return typeof postedPosition === "number" && Number.isInteger(postedPosition) && postedPosition >= 0 && postedPosition < sampledRootCount;
+      });
+    };
+    const asRecord = function(postedValue) {
+      return typeof postedValue === "object" && postedValue !== null ? postedValue : {};
+    };
+    const objectRootSets = /* @__PURE__ */ new Map();
+    (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
+      const candidateCount = asRecord(postedCount);
+      if (typeof candidateCount.objectApiName !== "string" || candidateCount.status !== "counted") {
+        return;
+      }
+      objectRootSets.set(candidateCount.objectApiName, { rootPositions: readRootPositions(candidateCount.rootPositions), isPartial: candidateCount.isRootSetPartial === true });
+    });
+    const rootValueFields = (Array.isArray(heatMessage.rootValueFields) ? heatMessage.rootValueFields.slice(0, ROOT_VALUE_FIELD_MAX) : []).map(function(postedField) {
+      const candidateField = asRecord(postedField);
+      return {
+        kind: candidateField.kind === "recordType" ? "recordType" : "picklist",
+        fieldApiName: typeof candidateField.fieldApiName === "string" ? candidateField.fieldApiName.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH) : "",
+        // A VALUE KEEPS ITS PLACE TOO: ONE THAT IS NOT TEXT IS READ AS HELD BY NO RECORD, SO IT EXPLAINS NOTHING
+        values: (Array.isArray(candidateField.values) ? candidateField.values.slice(0, ROOT_VALUE_MAX) : []).map(function(postedValue) {
+          const candidateValue = asRecord(postedValue);
+          return typeof candidateValue.value === "string" ? { value: candidateValue.value.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH), rootPositions: readRootPositions(candidateValue.rootPositions) } : { value: "", rootPositions: [] };
+        })
+      };
+    });
+    return { sampledRootCount, rootValueFields, objectRootSets };
+  }
+  function buildBranchAffinityLine(heat, branchAffinity, useParentQuery) {
+    const lineElement = createElement("div", "treeBranchAffinity muted");
+    if (!heat || !branchAffinity) {
+      return lineElement;
+    }
+    lineElement.setAttribute("role", "group");
+    lineElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL + " " + branchAffinity.branchName);
+    lineElement.appendChild(createElement("span", "treeBranchAffinityUnder", RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX + (branchAffinity.isPartial ? RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST : "") + branchAffinity.rootRecordCount + " of " + heat.affinityCount.sampledRootCount + " " + heat.rootObjectApiName + (heat.affinityCount.sampledRootCount === 1 ? " record." : " records.")));
+    if (branchAffinity.isTooFew) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityTooFew", RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE));
+      return lineElement;
+    }
+    if (branchAffinity.travelsWith.length > 0) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityTravels", RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX + branchAffinity.travelsWith.map(function(otherBranch) {
+        return otherBranch.branchName + " (" + otherBranch.sharedPercent + RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX + ")";
+      }).join(", ") + "."));
+    }
+    const explainingValue = branchAffinity.explainingValue;
+    if (!explainingValue) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE));
+    } else {
+      const valueFieldLabel = explainingValue.kind === "recordType" ? RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL : explainingValue.fieldApiName;
+      const valueText = valueFieldLabel + " = " + explainingValue.value;
+      const useButton = createButton("secondary", "treeBranchUseParentQuery", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL, "compact");
+      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", explainingValue.sharePercent + RECIPE_COCKPIT_BRANCH_AFFINITY_HAVE_VALUE_TEXT + valueText + "."));
+      useButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL + ": " + valueText);
+      useButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE);
+      useButton.addEventListener("click", function() {
+        useParentQuery(explainingValue.valueFieldIndex, explainingValue.valueIndex);
+      });
+      lineElement.appendChild(useButton);
+    }
+    if (branchAffinity.isPartial) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityPartial", RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE));
+    }
+    return lineElement;
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatCell.ts
   var FAILURE_REASON_MAX_LENGTH = 300;
   function readBranchHeat(heatMessage, countedOrgPickerLabel) {
@@ -1538,6 +1721,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       whereClause: typeof heatMessage.whereClause === "string" ? heatMessage.whereClause : "",
       isRootSampled: heatMessage.isRootSampled === true,
       countsByObjectApiName,
+      affinityCount: readBranchAffinityCount(heatMessage),
       countedOrgPickerLabel
     };
   }
@@ -1594,7 +1778,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_LIST_HEADING);
     return listElement;
   }
-  function drawBranchList(listElement, treeBranches, heat, markObjectShared) {
+  function drawBranchList(listElement, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery) {
     const markButtons = [];
     listElement.textContent = "";
     listElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_LIST_HEADING + " (" + treeBranches.branches.length + ")"));
@@ -1602,12 +1786,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCHES_NO_BRANCH_NOTE));
       return markButtons;
     }
-    treeBranches.branches.forEach(function(branch) {
-      listElement.appendChild(buildBranch(branch, heat, markObjectShared, markButtons));
+    treeBranches.branches.forEach(function(branch, branchIndex) {
+      const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons));
     });
     return markButtons;
   }
-  function buildBranch(branch, heat, markObjectShared, markButtons) {
+  function buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -1632,6 +1817,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       branchTable.bodyElement.appendChild(rowElement);
     });
     branchElement.appendChild(headerElement);
+    branchElement.appendChild(affinityLineElement);
     branchElement.appendChild(branchTable.wrapElement);
     return branchElement;
   }
@@ -1766,6 +1952,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       sharedChoices: null,
       treeBranches: null,
       heat: null,
+      branchAffinities: [],
       markedObjectApiName: null
     };
     drawBranchHeatControls(heatControls, void 0, findSelectedDataOrgLabel(), null);
@@ -1795,6 +1982,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
       branchesTab.heat = null;
     }
+    deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab).filter(function(markButton) {
       return markButton.objectApiName === markedObjectApiName;
     }).forEach(function(markButton) {
@@ -1812,6 +2000,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     branchesTab.heat = heat;
+    deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab);
   }
   function drawBranchHeat() {
@@ -1823,6 +2012,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
         branchesTab.heat = null;
+        deriveBranchAffinities(branchesTab);
         drawBranchesTab(treeState, branchesTab);
         return;
       }
@@ -1835,11 +2025,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       branchesTab.markedObjectApiName = objectApiName;
       vscodeApi2.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
     };
+    const useParentQuery = function(valueFieldIndex, valueIndex) {
+      vscodeApi2.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
+    };
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
     if (!branchesTab.treeBranches) {
       return [];
     }
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared));
+    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery));
+  }
+  function deriveBranchAffinities(branchesTab) {
+    branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount) : [];
   }
   function findCountRootObjectApiName(branchesTab) {
     return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : void 0;
@@ -7450,7 +7646,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
         "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
-        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared: its 200 newest records, or those a WHERE you type matches. Each object under them is then counted, and its row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many, because an object above it held more than 2,000 records. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org."
+        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared: its 200 newest records, or those a WHERE you type matches. Each object under them is then counted, and its row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many, because an object above it held more than 2,000 records. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
+        "After a count, when the tree has a shared object, each branch also says how many of the counted root records it holds data under. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. Marking objects redraws these lines from the same count."
       ]
     },
     {
@@ -9315,6 +9512,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       treeState.updaterParentSelectElement.focus();
     }
     savePanelPlace();
+  }
+  function fillUpdaterParentStep(treeState, parentObjectApiName, whereText) {
+    if (treeState.updaterRecordsMessage) {
+      return;
+    }
+    treeState.updaterParentObjectApiName = parentObjectApiName;
+    treeState.updaterParentWhereText = whereText.slice(0, RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH);
+    treeState.updaterStep = "parent";
+    if (!treeState.updaterParentStepElement) {
+      return;
+    }
+    const optionIndex = treeState.updaterCardObjectApiNames.indexOf(parentObjectApiName);
+    if (optionIndex !== -1) {
+      treeState.updaterParentSelectElement.value = String(optionIndex);
+    }
+    treeState.updaterParentWhereInputElement.value = treeState.updaterParentWhereText;
+    drawUpdaterStep(treeState);
   }
   function drawUpdaterParentChip(treeState) {
     if (!treeState.updaterParentChipElement) {
@@ -16077,6 +16291,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     drawUpdaterLoadButtons();
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterParentQueryHandOff.ts
+  function renderBranchParentQuery(parentQueryMessage) {
+    const { parentObjectApiName, whereClause } = parentQueryMessage;
+    if (renderedSequence === null || parentQueryMessage.renderSequence !== renderedSequence || typeof parentObjectApiName !== "string" || typeof whereClause !== "string") {
+      return;
+    }
+    const treeState = treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === parentQueryMessage.treeKey;
+    });
+    if (!treeState) {
+      return;
+    }
+    fillUpdaterParentStep(treeState, parentObjectApiName, whereClause);
+    selectTreeTab(treeState, "updater", true);
+    focusElement(treeState.updaterParentWhereInputElement);
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/shell/CockpitMeta.ts
   var cockpitVersionElement = null;
   var cockpitChangelogElement = null;
@@ -16305,6 +16536,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "treeBranchHeat") {
       renderTreeBranchHeat(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "branchParentQuery") {
+      renderBranchParentQuery(hostMessage);
       return;
     }
     if (hostMessage.command === "treeValidationRules") {

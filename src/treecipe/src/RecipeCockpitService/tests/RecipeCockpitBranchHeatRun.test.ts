@@ -67,8 +67,12 @@ const buildHub = (panelState: IRecipeCockpitPanelState, resolvedOrg: unknown = P
     return { hub, cockpitPanel, postedMessages, resolveSelectedReadOrg };
 };
 
+// ACCOUNTS CARRY THE PICKLIST THE FIXTURE'S TREE LISTS: Customer, THEN Prospect, IN TURN
 const idPage = (prefix: string, count: number) => ({
-    totalSize: count, done: true, records: Array.from({ length: count }, (_unused, index) => ({ Id: `${prefix}${String(index).padStart(12, '0')}` }))
+    totalSize: count, done: true, records: Array.from({ length: count }, (_unused, index) => ({
+        Id: `${prefix}${String(index).padStart(12, '0')}`,
+        ...( prefix === '001' ? { Type: index % 2 === 0 ? 'Customer' : 'Prospect' } : {} )
+    }))
 });
 
 /*
@@ -79,8 +83,15 @@ const connectOrg = (answersByObjectApiName: Record<string, () => unknown>) => {
     const connection = {
         query: jest.fn().mockImplementation(async (soql: string) => {
             const objectApiName = /\bFROM (\w+)/.exec(soql)?.[1] ?? '';
-            const answer = answersByObjectApiName[objectApiName]();
-            return typeof answer === 'number' ? { totalSize: answer, done: true, records: [] } : answer;
+            const answer = answersByObjectApiName[objectApiName]() as number | { records?: Record<string, unknown>[] };
+            // EVERY RECORD BELOW THE ROOT IS PUT UNDER THE FIRST PARENT THE QUERY NAMES
+            const narrowing = /WHERE (\w+) IN \('([^']+)'/.exec(soql);
+            if ( typeof answer === 'number' ) {
+                return { totalSize: answer > 0 ? 1 : 0, done: true, records: answer > 0 && narrowing ? [{ [narrowing[1]]: narrowing[2], recordCount: answer }] : [] };
+            }
+            return narrowing && Array.isArray(answer.records)
+                ? { ...answer, records: answer.records.map(record => ({ [narrowing[1]]: narrowing[2], ...record })) }
+                : answer;
         }),
         queryMore: jest.fn(),
         insert: jest.fn(), update: jest.fn(), upsert: jest.fn(), destroy: jest.fn(), delete: jest.fn(), create: jest.fn(),
@@ -121,7 +132,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
         expect(resolveSelectedReadOrg).toHaveBeenCalledTimes(1);
         expect(getConnection).toHaveBeenCalledWith(PRODUCTION_ORG.username);
-        expect(sentQueries()[0]).toBe('SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201');
+        expect(sentQueries()[0]).toBe('SELECT Id, Type FROM Account ORDER BY CreatedDate DESC LIMIT 201');
         expect(postedMessages).toEqual([
             { command: 'treeBranchHeatState', isRunning: true, treeKey: SHARED_TREE_KEY },
             {
@@ -133,12 +144,15 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
                 whereClause: '',
                 isRootSampled: false,
                 objectCounts: [
-                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false },
-                    { objectApiName: 'Opportunity', status: 'counted', recordCount: 3, isUnderPartialSet: false },
-                    { objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 7, isUnderPartialSet: false },
-                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false },
-                    { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false }
-                ]
+                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, rootPositions: [0, 1], isRootSetPartial: false },
+                    { objectApiName: 'Opportunity', status: 'counted', recordCount: 3, isUnderPartialSet: false, rootPositions: [0], isRootSetPartial: false },
+                    { objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 7, isUnderPartialSet: false, rootPositions: [0], isRootSetPartial: false },
+                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false, rootPositions: [], isRootSetPartial: false },
+                    { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, rootPositions: [0], isRootSetPartial: false }
+                ],
+                // WHAT THE BRANCH LINES ARE WORKED OUT FROM (#767): THE SAMPLE'S SIZE AND THE ROOT'S PICKLIST VALUES
+                sampledRootCount: 2,
+                rootValueFields: [{ kind: 'picklist', fieldApiName: 'Type', values: [{ value: 'Customer', rootPositions: [0] }, { value: 'Prospect', rootPositions: [1] }] }]
             },
             { command: 'treeBranchHeatState', isRunning: false, treeKey: SHARED_TREE_KEY }
         ]);
@@ -155,7 +169,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         await countRecords(hub, cockpitPanel, "Industry = 'Energy'");
 
         expect(sentQueries().length).toBeGreaterThan(1);
-        sentQueries().forEach(sentQuery => expect(sentQuery).toMatch(/^SELECT (Id|COUNT\(\)) FROM \w+/));
+        sentQueries().forEach(sentQuery => expect(sentQuery).toMatch(/^SELECT (Id(, \w+)?|\w+, COUNT\(Id\) recordCount) FROM \w+/));
         expect(sentQueries()[0]).toContain("WHERE Industry = 'Energy' ORDER BY");
         ['insert', 'update', 'upsert', 'destroy', 'delete', 'create', 'request', 'requestPost', 'requestPatch', 'requestDelete']
             .forEach(writeMethod => expect(connection[writeMethod as 'insert']).not.toHaveBeenCalled());

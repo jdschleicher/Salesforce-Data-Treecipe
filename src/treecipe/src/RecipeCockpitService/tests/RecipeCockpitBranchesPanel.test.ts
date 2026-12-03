@@ -11,6 +11,10 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import {
+    RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL,
     RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE,
     RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE,
     RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL,
@@ -23,6 +27,7 @@ import {
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL
 } from '../RecipeCockpitBranchesConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
+import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 
 /*
@@ -452,6 +457,201 @@ describe('The Branches tab, panel half (#765)', () => {
 
             expect(panel.findAll(tabPanel(), 'treeBranchHeatFailed')[0].textContent).toBe('Not counted: <img src=x onerror=alert(1)>');
             expect(panel.findAll(tabPanel(), 'treeBranchHeatFailed')[0].children).toEqual([]);
+
+        });
+
+    });
+
+    describe('what a count says about a branch (#767)', () => {
+
+        const positions = (firstPosition: number, lastPosition: number) => Array.from({ length: lastPosition - firstPosition + 1 }, (_unused, index) => firstPosition + index);
+        const UNDER = (objectApiName: string, rootPositions: number[], isRootSetPartial = false) =>
+            ({ objectApiName, status: 'counted', recordCount: rootPositions.length, isUnderPartialSet: false, rootPositions, isRootSetPartial });
+        /*
+            20 Accounts counted. Opportunity holds data under the first 12, Claim__c under the first
+            11 of those, Case under the last 8. Customer is the Type of the first 12.
+        */
+        const AFFINITY_COUNTS = [UNDER('Account', positions(0, 19)), UNDER('Opportunity', positions(0, 11)), UNDER('OpportunityLineItem', positions(0, 5)),
+            UNDER('Claim__c', positions(0, 10)), UNDER('Case', positions(12, 19))];
+        const TYPE_FIELD = { kind: 'picklist', fieldApiName: 'Type', values: [{ value: 'Customer', rootPositions: positions(0, 11) }, { value: 'Prospect', rootPositions: positions(12, 19) }] };
+
+        const openAffinityTab = () => {
+            const tab = openBranchesTab();
+            const { panel, tabPanel } = tab;
+            const postHeat = (overrides: Record<string, unknown> = {}) => panel.postToPanel({
+                command: 'treeBranchHeat', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, orgLabel: 'qa · qa@acme.example',
+                rootObjectApiName: 'Account', whereClause: '', isRootSampled: false, objectCounts: AFFINITY_COUNTS, sampledRootCount: 20, rootValueFields: [TYPE_FIELD], ...overrides
+            });
+            const lines = () => panel.findAll(tabPanel(), 'treeBranchAffinity').map((lineElement: any) => lineElement.children.map((childElement: any) => childElement.textContent));
+            const useButtons = () => panel.findAll(tabPanel(), 'treeBranchUseParentQuery');
+            const sharedCard = panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeTitle')[0].textContent === SHARED_TREE_KEY);
+            return { ...tab, postHeat, lines, useButtons, sharedCard };
+        };
+
+        test('before a count a branch says nothing', () => {
+
+            const { postChoices, lines, useButtons } = openAffinityTab();
+
+            postChoices();
+
+            expect(lines()).toEqual([[], [], []]);
+            expect(useButtons()).toEqual([]);
+
+        });
+
+        test('after a count each branch says the root records it is under, what travels with it and the value that explains it', () => {
+
+            const { postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices();
+            postHeat();
+
+            expect(lines()).toEqual([
+                ['Data under 12 of 20 Account records.', 'Travels with Claim__c (91% shared).', '100% of them have Type = Customer.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL],
+                ['Data under 11 of 20 Account records.', 'Travels with Opportunity (91% shared).', '100% of them have Type = Customer.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL],
+                ['Data under 8 of 20 Account records.', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE]
+            ]);
+
+        });
+
+        test('the button posts the tree key and where the value is in the count, never the value', () => {
+
+            const { postChoices, postHeat, useButtons, posted } = openAffinityTab();
+
+            postChoices();
+            postHeat();
+
+            expect(useButtons().map((buttonElement: any) => buttonElement.attributes['aria-label']))
+                .toEqual(Array(2).fill(RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL + ': Type = Customer'));
+
+            useButtons()[0].dispatch('click');
+
+            expect(posted('useBranchParentQuery')).toEqual([{ command: 'useBranchParentQuery', treeKey: SHARED_TREE_KEY, valueFieldIndex: 0, valueIndex: 0 }]);
+
+        });
+
+        test('a record type is named as one, and a branch no value explains says so', () => {
+
+            const { postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices();
+            postHeat({ rootValueFields: [{ kind: 'recordType', fieldApiName: '', values: [{ value: 'Retail_Account', rootPositions: positions(0, 9) }] }] });
+
+            expect(lines()[0]).toEqual(['Data under 12 of 20 Account records.', 'Travels with Claim__c (91% shared).', RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE]);
+            expect(lines()[1].slice(2)).toEqual(['90% of them have Record type = Retail_Account.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL]);
+
+        });
+
+        test('a branch not read whole says "at least", and that its shares are of the records read', () => {
+
+            const { postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices();
+            postHeat({ objectCounts: [...AFFINITY_COUNTS.slice(0, 2), UNDER('OpportunityLineItem', positions(0, 5), true), ...AFFINITY_COUNTS.slice(3)] });
+
+            expect(lines()[0][0]).toBe('Data under at least 12 of 20 Account records.');
+            expect(lines()[0].at(-1)).toBe(RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE);
+            expect(lines()[1]).not.toContain(RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE);
+
+        });
+
+        test('a mark that keeps the count root redraws the lines for the new branches, and counts nothing again', () => {
+
+            const { postChoices, postHeat, lines, posted, branches } = openAffinityTab();
+
+            postChoices();
+            postHeat();
+            postChoices(['Opportunity']);
+
+            expect(branches().map((branch: { name: string }) => branch.name)).toEqual(['OpportunityLineItem', 'Claim__c', 'Case']);
+            expect(lines().map((line: string[]) => line[0])).toEqual([
+                'Data under 6 of 20 Account records.', 'Data under 11 of 20 Account records.', 'Data under 8 of 20 Account records.'
+            ]);
+            expect(posted('countBranchRecords')).toEqual([]);
+
+        });
+
+        test('a tree with no shared object says nothing about its branches', () => {
+
+            const { postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices([], ['Account']);
+            postHeat({ rootObjectApiName: 'Account' });
+
+            lines().forEach((line: string[]) => expect(line).toEqual([]));
+
+        });
+
+        test('reads the root records and values as untrusted, and draws every value as text', () => {
+
+            const { panel, tabPanel, postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices();
+            postHeat({
+                sampledRootCount: 20,
+                objectCounts: [UNDER('Opportunity', [...positions(0, 11), 20, -1, 1.5, '3' as never, 999999]), { objectApiName: 'Case', status: 'counted', recordCount: 3, rootPositions: 'all' }, null, 7],
+                rootValueFields: [null, 'Type', { kind: 'picklist', fieldApiName: 'Type', values: [7, { value: 9 }, { value: '<img src=x onerror=alert(1)>', rootPositions: positions(0, 11) }] }]
+            });
+
+            expect(lines()[0]).toEqual(['Data under 12 of 20 Account records.', '100% of them have Type = <img src=x onerror=alert(1)>.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL]);
+            panel.findAll(tabPanel(), 'treeBranchAffinityValue').forEach((valueElement: any) => expect(valueElement.children).toEqual([]));
+            expect(lines()[2]).toEqual(['Data under 0 of 20 Account records.', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE]);
+
+            // THE VALUE KEPT ITS PLACE AMONG THE ONES LEFT OUT: ITS INDEXES ARE THE HOST'S
+            panel.findAll(tabPanel(), 'treeBranchUseParentQuery')[0].dispatch('click');
+            expect(panel.postedHostMessages.filter(hostMessage => hostMessage.command === 'useBranchParentQuery'))
+                .toEqual([{ command: 'useBranchParentQuery', treeKey: SHARED_TREE_KEY, valueFieldIndex: 2, valueIndex: 2 }]);
+
+            expect(() => postHeat({ sampledRootCount: 'many', rootValueFields: 'none', objectCounts: 'none' })).not.toThrow();
+
+        });
+
+        describe('the hand-off to the Treecipe Adapter', () => {
+
+            const postParentQuery = (panel: any, overrides: Record<string, unknown> = {}) => panel.postToPanel({
+                command: 'branchParentQuery', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, parentObjectApiName: 'Account', whereClause: "Type = 'Customer'", ...overrides
+            });
+            const selectedTab = (panel: any, treeCard: any) => panel.findAll(treeCard, 'treeTab').find((tabElement: any) => tabElement.attributes['aria-selected'] === 'true').textContent;
+            const parentStep = (panel: any, treeCard: any) => ({
+                where: panel.findAll(treeCard, 'updaterParentWhereInput')[0].value,
+                parent: ['Account', 'Opportunity', 'OpportunityLineItem', 'Claim__c', 'Case'][Number(panel.findAll(treeCard, 'updaterParentSelect')[0].value)],
+                isShown: !panel.findAll(treeCard, 'updaterParentStep')[0].classList.contains('hidden')
+            });
+
+            test('opens the Adapter on step 1 with the parent and WHERE filled, and posts no load', () => {
+
+                const { panel, sharedCard } = openAffinityTab();
+
+                postParentQuery(panel);
+
+                expect(selectedTab(panel, sharedCard)).toBe(RECIPE_COCKPIT_UPDATER_TAB_LABEL);
+                expect(parentStep(panel, sharedCard)).toEqual({ where: "Type = 'Customer'", parent: 'Account', isShown: true });
+                expect(panel.postedHostMessages.filter(hostMessage => /^(loadUpdater|updater)/.test(String(hostMessage.command)) && hostMessage.command !== 'loadUpdaterSnapshots')).toEqual([]);
+
+            });
+
+            test('an Adapter already on step 2 under another parent goes back to step 1 with the new one', () => {
+
+                const { panel, sharedCard } = openAffinityTab();
+
+                panel.openAdapterStructure(sharedCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
+                postParentQuery(panel, { parentObjectApiName: 'Opportunity', whereClause: "StageName = 'Closed Won'" });
+
+                expect(parentStep(panel, sharedCard)).toEqual({ where: "StageName = 'Closed Won'", parent: 'Opportunity', isShown: true });
+
+            });
+
+            test('one for another model, another tree or without text changes nothing', () => {
+
+                const { panel, sharedCard } = openAffinityTab();
+
+                postParentQuery(panel, { renderSequence: RENDER_SEQUENCE + 1 });
+                postParentQuery(panel, { treeKey: 'Another-Tree' });
+                postParentQuery(panel, { whereClause: 7 });
+
+                expect(selectedTab(panel, sharedCard)).toBe(RECIPE_COCKPIT_BRANCHES_TAB_LABEL);
+
+            });
 
         });
 

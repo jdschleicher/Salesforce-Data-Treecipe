@@ -860,6 +860,9 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeBranchHeader { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
     .treeBranchesObject { white-space: nowrap; }
+    .treeBranchAffinity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0.15rem 0 0.3rem; }
+    .treeBranchAffinity:empty { display: none; }
+    .treeBranchAffinityValue { color: var(--sdt-text); overflow-wrap: anywhere; }
     /* THE RECORD COUNT (#766): THE WHERE BOX AND BUTTON ON ONE WRAPPING ROW; A Records CELL IS ITS NUMBER ON ITS BUCKET'S TINT, --sdt-text ON EACH */
     .treeBranchHeatControls { margin: 0.25rem 0.6rem 0.5rem; }
     .treeBranchHeatRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

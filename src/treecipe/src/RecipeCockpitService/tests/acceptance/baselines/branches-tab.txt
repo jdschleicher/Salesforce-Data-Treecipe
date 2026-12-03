@@ -31,7 +31,7 @@ text "· 5 objects"
 button "Mark Account-thru-Case as a favorite"
 button "Rename Account-thru-Case" [collapsed]
 text "Account-thru-Case"
-text "5 objects · 9 fields"
+text "5 objects · 10 fields"
 tablist ""
   tab "Treecipe"
   tab "Previously Used Data Sets"

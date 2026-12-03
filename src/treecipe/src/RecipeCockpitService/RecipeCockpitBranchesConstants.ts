@@ -87,3 +87,33 @@ export const RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = 'Not counted: ';
 export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = 'Not under ';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = 'or more: an object above it holds more records than the 2,000 this count reads under';
+
+/*
+    What a count says about a branch (#767), under its header. The line is composed from these and
+    the count's numbers: "Data under 120 of 200 Account records. Travels with Case (92% shared).
+    96% of them have Type = Customer."
+*/
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL = 'What the count says about branch';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX = 'Data under ';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST = 'at least ';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE = 'Too few records to say.';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX = 'Travels with ';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX = '% shared';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_HAVE_VALUE_TEXT = '% of them have ';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL = 'Record type';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE = 'No record type or picklist value explains this branch.';
+
+// NOT EVERY RECORD OF THE BRANCH WAS PLACED UNDER A ROOT RECORD (THE 2,000 Id CAP): THE SHARES ARE OF THE ONES THAT WERE
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE = 'Not every record of this branch was read, so the shares are of the ones that were.';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL = 'Use as the Adapter’s parent query';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = 'Opens the Treecipe Adapter on step 1 with this object as the parent and this value as its WHERE. Nothing is loaded until you press Load there.';
