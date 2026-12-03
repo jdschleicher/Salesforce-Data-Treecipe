@@ -4,6 +4,7 @@ import { RECIPE_COCKPIT_GENERATE_TREECIPE_ACTION_LABEL, RECIPE_COCKPIT_GENERATE_
 import { requestUpdaterSnapshots } from '../adapter/AdapterLoadAndUpdate';
 import { requestDatasetJourney } from '../datasets/DatasetJourney';
 import { resetDatasetRecordCounts } from '../datasets/DatasetRow';
+import { requestTreeBranchChoices } from '../branches/BranchesTab';
 import { requestTreeQueries } from '../query/QueryTab';
 import { buildActionCard } from '../RecipeCockpitPanelBuilders';
 import { cockpitBodyElement, vscodeApi } from '../RecipeCockpitPanelConnection';
@@ -303,6 +304,8 @@ export function renderPanelGuarded(recipe: ICardModel, renderSequence: number, f
         treeStates.forEach(function (treeState) { if (treeState.isTroubleshootingSummaryWanted) { requestTroubleshootingSummary(treeState); } });
         // AND A QUERY TAB'S QUERIES (#367)
         treeStates.forEach(function (treeState) { if (treeState.isTreeQueriesWanted) { requestTreeQueries(treeState); } });
+        // AND A BRANCHES TAB'S SHARED OBJECT MARKS (#765)
+        treeStates.forEach(function (treeState) { if (treeState.isBranchChoicesWanted) { requestTreeBranchChoices(treeState); } });
         // AND AN UPDATER TAB'S SNAPSHOTS (#419)
         treeStates.forEach(function (treeState) { if (treeState.isUpdaterSnapshotsWanted) { requestUpdaterSnapshots(treeState); } });
         // AND A DATA SET ROW'S JOURNEY (#471)

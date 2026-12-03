@@ -30,6 +30,7 @@ tablist ""
   tab "Troubleshooting"
   tab "Query"
   tab "Treecipe Adapter" [selected]
+  tab "Branches"
 tabpanel "Treecipe Adapter"
   text "1. Choose the parent object, and query for the parent records you expect"
   label "Parent object"

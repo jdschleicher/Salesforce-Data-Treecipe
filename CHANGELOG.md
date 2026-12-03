@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.232.0] - Recipe Cockpit: a Branches tab names the objects a tree's hierarchies share and lists the branches that hang off them (#765)
+
+Slice A of epic #764. A tree that several product teams share through Account was drawn as one list of objects. The new tab shows where one hierarchy ends and the next begins, with no org.
+
+### Recipe Cockpit
+
+- **Branches is the last tab of every card with a folder.** It reads the tree's lookups, asks no org and writes no file.
+- **Shared objects** lists each object the branches hang off, why it is listed, and how many branches hang off it. An object is suggested when it has no parent in the tree and the tree splits without it.
+- **Branches** lists each branch under the name of its first object, with its object count and its objects in insert order.
+- **Mark shared** and **Mark not shared** change the list and redraw the branches. The marks are kept for the tree in this workspace, and carry over when the same objects are regenerated.
+- **An object that looks up to two branches joins them into one branch** until you mark it shared.
+- **A tree no object splits is one branch**, and the tab says so. A tree with no lookups between its objects lists each as its own branch and suggests none.
+- A lookup cycle (`Account ⇄ Contact`), an object written more than once and a self-reference copy each appear once.
+
+### Not changed
+
+- Recipes, data sets and every other tab. The rendered baselines gain only the **Branches** tab button.
+
 ## [3.231.1] - Treecipe Adapter: the Update and Id columns of the loaded record table stay at the left while it scrolls sideways (#752)
 
 Under epic #719. The loaded record table scrolls sideways through every recipe field, and the row's pencil and the record's Id scrolled out of view with it.
@@ -12,6 +30,7 @@ Under epic #719. The loaded record table scrolls sideways through every recipe f
 - **In a narrow panel only the Update column stays**, so the pinned columns never cover the ones you are scrolling to read.
 - **A table the org would not read the Id for** keeps only the Update column in place. A table that fits without scrolling looks as before.
 - The Query tab's tables and the **Generate new records** preview are unchanged.
+
 ## [3.231.0] - Recipe Cockpit: "Set up self-reference" after an object's count box adds the copy and the friends you choose to the recipe, and "+ Add friend" is gone (#733, part 2)
 
 Part 2 of #733, which completes it. Since 3.219.0 Generate Treecipe leaves a lookup to the object's own type (`Account.ParentId`, `Contact.ReportsToId`) as a TODO and writes no copy. The Recipe Cockpit now sets one up when you ask.

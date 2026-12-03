@@ -1,0 +1,51 @@
+# Relationship Tree: RelationshipTree_1
+# Objects must be processed in this order for proper lookup resolution
+
+# Level 0 - Account
+# Account (Children: Opportunity, Claim__c, Case)
+
+- object: Account
+  nickname: Account_NickName
+  count: 1
+  fields:
+    Name: ${{fake.Company}}
+
+# Level 1 - Opportunity
+# Opportunity (Parents: Account | Children: OpportunityLineItem)
+
+- object: Opportunity
+  nickname: Opportunity_NickName
+  count: 1
+  fields:
+    Name: ${{fake.CatchPhrase}}
+    AccountId: ### TODO -- REFERENCE ID REQUIRED
+
+# Level 2 - OpportunityLineItem
+# OpportunityLineItem (Parents: Opportunity)
+
+- object: OpportunityLineItem
+  nickname: OpportunityLineItem_NickName
+  count: 1
+  fields:
+    Quantity: ${{ random_number(min=1, max=99) }}
+    OpportunityId: ### TODO -- REFERENCE ID REQUIRED
+
+# Level 1 - Claim__c
+# Claim__c (Parents: Account)
+
+- object: Claim__c
+  nickname: Claim__c_NickName
+  count: 1
+  fields:
+    Summary__c: ${{fake.Sentence}}
+    Account__c: ### TODO -- REFERENCE ID REQUIRED
+
+# Level 1 - Case
+# Case (Parents: Account)
+
+- object: Case
+  nickname: Case_NickName
+  count: 1
+  fields:
+    Subject: ${{fake.Sentence}}
+    AccountId: ### TODO -- REFERENCE ID REQUIRED

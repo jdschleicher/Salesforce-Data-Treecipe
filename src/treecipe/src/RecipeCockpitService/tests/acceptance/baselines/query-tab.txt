@@ -30,6 +30,7 @@ tablist ""
   tab "Troubleshooting"
   tab "Query" [selected]
   tab "Treecipe Adapter"
+  tab "Branches"
 tabpanel "Query"
   searchbox "Search queries (Account-thru-Visit__c)" = ""
   text "9 queries"

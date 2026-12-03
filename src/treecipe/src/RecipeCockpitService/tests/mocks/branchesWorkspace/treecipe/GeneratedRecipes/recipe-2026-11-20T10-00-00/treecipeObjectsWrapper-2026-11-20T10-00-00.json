@@ -1,0 +1,211 @@
+{
+  "ObjectToObjectInfoMap": {
+    "Account": {
+      "ApiName": "Account",
+      "Fields": [
+        {
+          "objectName": "Account",
+          "fieldName": "Name",
+          "fieldLabel": "Account Name",
+          "type": "Text",
+          "length": 80,
+          "recipeValue": "${{fake.Company}}"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "Account",
+        "level": 0,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {},
+        "childObjectToFieldReferences": {
+          "Opportunity": [
+            "AccountId"
+          ],
+          "Claim__c": [
+            "Account__c"
+          ],
+          "Case": [
+            "AccountId"
+          ]
+        }
+      }
+    },
+    "Opportunity": {
+      "ApiName": "Opportunity",
+      "Fields": [
+        {
+          "objectName": "Opportunity",
+          "fieldName": "Name",
+          "fieldLabel": "Name",
+          "type": "Text",
+          "length": 80,
+          "recipeValue": "${{fake.CatchPhrase}}"
+        },
+        {
+          "objectName": "Opportunity",
+          "fieldName": "AccountId",
+          "fieldLabel": "Account",
+          "type": "Lookup",
+          "referenceTo": "Account",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "Opportunity",
+        "level": 1,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {
+          "Account": [
+            "AccountId"
+          ]
+        },
+        "childObjectToFieldReferences": {
+          "OpportunityLineItem": [
+            "OpportunityId"
+          ]
+        }
+      }
+    },
+    "OpportunityLineItem": {
+      "ApiName": "OpportunityLineItem",
+      "Fields": [
+        {
+          "objectName": "OpportunityLineItem",
+          "fieldName": "Quantity",
+          "fieldLabel": "Quantity",
+          "type": "Number",
+          "precision": 2,
+          "scale": 0,
+          "recipeValue": "${{ random_number(min=1, max=99) }}"
+        },
+        {
+          "objectName": "OpportunityLineItem",
+          "fieldName": "OpportunityId",
+          "fieldLabel": "Opportunity",
+          "type": "Lookup",
+          "referenceTo": "Opportunity",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "OpportunityLineItem",
+        "level": 2,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {
+          "Opportunity": [
+            "OpportunityId"
+          ]
+        },
+        "childObjectToFieldReferences": {}
+      }
+    },
+    "Claim__c": {
+      "ApiName": "Claim__c",
+      "Fields": [
+        {
+          "objectName": "Claim__c",
+          "fieldName": "Summary__c",
+          "fieldLabel": "Summary",
+          "type": "Text",
+          "length": 80,
+          "recipeValue": "${{fake.Sentence}}"
+        },
+        {
+          "objectName": "Claim__c",
+          "fieldName": "Account__c",
+          "fieldLabel": "Account",
+          "type": "Lookup",
+          "referenceTo": "Account",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "Claim__c",
+        "level": 1,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {
+          "Account": [
+            "Account__c"
+          ]
+        },
+        "childObjectToFieldReferences": {}
+      }
+    },
+    "Case": {
+      "ApiName": "Case",
+      "Fields": [
+        {
+          "objectName": "Case",
+          "fieldName": "Subject",
+          "fieldLabel": "Subject",
+          "type": "Text",
+          "length": 80,
+          "recipeValue": "${{fake.Sentence}}"
+        },
+        {
+          "objectName": "Case",
+          "fieldName": "AccountId",
+          "fieldLabel": "Account",
+          "type": "Lookup",
+          "referenceTo": "Account",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "Case",
+        "level": 1,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {
+          "Account": [
+            "AccountId"
+          ]
+        },
+        "childObjectToFieldReferences": {}
+      }
+    },
+    "Lead": {
+      "ApiName": "Lead",
+      "Fields": [
+        {
+          "objectName": "Lead",
+          "fieldName": "Company",
+          "fieldLabel": "Company",
+          "type": "Text",
+          "length": 80,
+          "recipeValue": "${{fake.Company}}"
+        }
+      ],
+      "RelationshipDetail": {
+        "objectApiName": "Lead",
+        "level": 0,
+        "isProcessed": true,
+        "parentObjectToFieldReferences": {},
+        "childObjectToFieldReferences": {}
+      }
+    }
+  },
+  "RecipeFiles": [
+    {
+      "fileName": "recipe_relationshiptree_1.yml",
+      "content": "",
+      "objectCount": 5,
+      "maxLevel": 2,
+      "objects": [
+        "Account",
+        "Opportunity",
+        "OpportunityLineItem",
+        "Claim__c",
+        "Case"
+      ]
+    },
+    {
+      "fileName": "recipe_relationshiptree_2.yml",
+      "content": "",
+      "objectCount": 1,
+      "maxLevel": 0,
+      "objects": [
+        "Lead"
+      ]
+    }
+  ]
+}

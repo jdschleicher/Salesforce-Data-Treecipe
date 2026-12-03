@@ -652,6 +652,14 @@
     .actionCardReason { -webkit-line-clamp: 1; }
     .actionCardReason { font-style: italic; }
     .treeQueryIntro, .updaterIntro { margin: 0.25rem 0.6rem 0.5rem; }
+    /* THE BRANCHES TAB (#765): TWO HEADED SECTIONS OF COLUMN TABLES; A BRANCH IS ITS NAME, ITS COUNT, THEN ITS TABLE */
+    .treeBranchesIntro, .treeBranchesShared, .treeBranchesList { margin: 0.25rem 0.6rem 0.5rem; }
+    .treeBranchesHeading { font-weight: 600; margin-top: 0.5rem; }
+    .treeBranchesNote { margin-top: 0.2rem; }
+    .treeBranch { margin-top: 0.5rem; }
+    .treeBranchHeader { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+    .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
+    .treeBranchesObject { white-space: nowrap; }
     .updaterSummary { margin: 0 0.6rem 0.5rem; font-weight: 600; }
     /* THE TREECIPE UPDATER TAB (#415) DRAWS ITS ROWS AS THE TREECIPE TAB DOES, UNDER ITS OWN CLASSES */
     .updaterObjectHeader, .updaterFieldHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

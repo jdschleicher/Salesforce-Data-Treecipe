@@ -1,0 +1,236 @@
+import * as vscode from 'vscode';
+
+import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
+import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
+import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
+// TYPES ONLY: THE HUB IMPORTS THIS HOST, AND A HOST NEVER LOADS THE HUB'S CODE; IT CALLS IT THROUGH IRecipeCockpitHubForBranchesTab
+import type { RecipeCockpitService } from './RecipeCockpitService';
+import {
+    IBranchSharedChoices,
+    NO_BRANCH_SHARED_CHOICES,
+    RecipeCockpitTreeBranches
+} from './RecipeCockpitTreeBranches';
+import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
+import type {
+    IRecipeCockpitPanelMessage,
+    IRecipeCockpitPanelState,
+    IRecipeCockpitTreeViewModel,
+    IRecipeCockpitWorkspaceState
+} from './RecipeCockpitViewModel';
+
+/*
+    The Branches tab's host half (#765): the two messages it answers, and the reader's shared
+    object marks it keeps. The branches themselves are drawn by the panel from the model it
+    already holds, with RecipeCockpitTreeBranches; this host stores what the reader changed and
+    posts it back. It reads no org and no file.
+*/
+
+/*
+    What the reader marked on one tree's Branches tab, read when the tab is opened and posted again
+    after each mark. renderSequence names the model it was read for; the panel drops it for another.
+*/
+export interface IRecipeCockpitTreeBranchChoicesMessage extends IBranchSharedChoices {
+    command: 'treeBranchChoices';
+    renderSequence: number;
+    treeKey: string;
+}
+
+// THE READER'S SHARED OBJECT MARKS (#765), BY TREE FOLDER: THE ONE IDENTITY A TREE KEEPS ACROSS RUNS
+export const RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY = 'treecipe.recipeCockpit.branchSharedObjects';
+
+export const RECIPE_COCKPIT_BRANCH_CHOICES_VERSION = 1;
+
+// THE MOST FOLDERS, AND MARKS PER FOLDER AND KIND, THE STORE IS READ FOR, AND THE LONGEST FOLDER NAME IT KEEPS
+const RECIPE_COCKPIT_BRANCH_CHOICES_MAX_FOLDERS = 10000;
+const RECIPE_COCKPIT_BRANCH_CHOICES_MAX_MARKS = 2000;
+const RECIPE_COCKPIT_BRANCH_CHOICES_FOLDER_NAME_MAX_LENGTH = 1000;
+
+export type IRecipeCockpitHubForBranchesTab = Readonly<Pick<typeof RecipeCockpitService,
+    'postToPanel' |
+    'recipeCockpitPanel' |
+    'recipeCockpitPanelState' |
+    'recipeCockpitWorkspaceState'>>;
+
+// THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE HAS A case FOR IT
+export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared'] as const;
+
+export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared'] as const;
+
+export type RecipeCockpitBranchesPanelAction =
+    | { kind: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
+    | { kind: 'setBranchObjectShared'; treeKey: string; objectApiName: string; isShared: boolean };
+
+export class RecipeCockpitBranchesHost {
+
+    static isBranchesCommand(command: unknown): boolean {
+        return RECIPE_COCKPIT_BRANCHES_COMMANDS.some(branchesCommand => branchesCommand === command);
+    }
+
+    static isBranchesPanelAction(panelAction: { kind: string }): panelAction is RecipeCockpitBranchesPanelAction {
+        return RECIPE_COCKPIT_BRANCHES_ACTION_KINDS.some(branchesActionKind => branchesActionKind === panelAction.kind);
+    }
+
+    /*
+        The Branches tab posts the tree's KEY and, to mark, an object's NAME and whether it is now
+        shared. The key must be a card with a folder the panel confirmed drawing, and the object one
+        that card lists; what the mark stores is worked out by the host from the same tree.
+    */
+    static routePanelMessage(panelMessage: IRecipeCockpitPanelMessage,
+                                panelState: IRecipeCockpitPanelState): RecipeCockpitBranchesPanelAction | undefined {
+
+        const { treeKey } = panelMessage;
+        const drawnTree = typeof treeKey === 'string' ? this.findDrawnTree(panelState, treeKey) : undefined;
+
+        if ( typeof treeKey !== 'string' || !drawnTree ) {
+            return undefined;
+        }
+
+        switch ( panelMessage.command ) {
+
+            case 'loadTreeBranchChoices': {
+
+                const { renderSequence } = panelMessage;
+
+                return renderSequence === panelState.recipeDataMessage?.renderSequence
+                    ? { kind: 'loadTreeBranchChoices', treeKey: treeKey, renderSequence: renderSequence as number }
+                    : undefined;
+
+            }
+
+            case 'setBranchObjectShared': {
+
+                const { objectApiName, shared } = panelMessage;
+
+                if ( !SalesforceApiName.isApiName(objectApiName) || typeof shared !== 'boolean'
+                        || !drawnTree.objects.some(treeObject => treeObject.objectApiName === objectApiName) ) {
+                    return undefined;
+                }
+
+                return { kind: 'setBranchObjectShared', treeKey: treeKey, objectApiName: objectApiName, isShared: shared };
+
+            }
+
+        }
+
+        return undefined;
+
+    }
+
+    static async executePanelAction(hub: IRecipeCockpitHubForBranchesTab, cockpitPanel: vscode.WebviewPanel, panelAction: RecipeCockpitBranchesPanelAction) {
+
+        const drawnTree = this.findDrawnTree(hub.recipeCockpitPanelState, panelAction.treeKey);
+        const renderSequence = hub.recipeCockpitPanelState.recipeDataMessage?.renderSequence;
+
+        if ( !drawnTree || renderSequence === undefined ) {
+            return;
+        }
+
+        const choicesByFolderName = this.readBranchChoices(hub.recipeCockpitWorkspaceState);
+        let sharedChoices = choicesByFolderName.get(drawnTree.folderName) ?? NO_BRANCH_SHARED_CHOICES;
+
+        if ( panelAction.kind === 'setBranchObjectShared' ) {
+
+            const markedChoices = RecipeCockpitTreeBranches.applySharedChoice(drawnTree.objects, sharedChoices, panelAction.objectApiName, panelAction.isShared);
+            choicesByFolderName.set(drawnTree.folderName, markedChoices);
+
+            // A MARK THAT WAS NOT KEPT IS NOT DRAWN: THE NEXT OPEN WOULD NOT SHOW IT
+            if ( await this.writeBranchChoices(hub.recipeCockpitWorkspaceState, choicesByFolderName) ) {
+                sharedChoices = markedChoices;
+            }
+
+        }
+
+        if ( hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState.recipeDataMessage?.renderSequence === renderSequence ) {
+            hub.postToPanel(cockpitPanel, {
+                command: 'treeBranchChoices',
+                renderSequence: renderSequence,
+                treeKey: panelAction.treeKey,
+                markedSharedObjectApiNames: [...sharedChoices.markedSharedObjectApiNames],
+                markedNotSharedObjectApiNames: [...sharedChoices.markedNotSharedObjectApiNames]
+            });
+        }
+
+    }
+
+    // A CARD WITH A FOLDER THE PANEL CONFIRMED DRAWING: THE ONLY CARD THAT HAS A BRANCHES TAB
+    private static findDrawnTree(panelState: IRecipeCockpitPanelState, treeKey: string): IRecipeCockpitTreeViewModel | undefined {
+
+        return panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey)
+            ? panelState.recipeDataMessage?.recipe.trees.find(tree => tree.treeKey === treeKey && tree.folderName !== '')
+            : undefined;
+
+    }
+
+    /*
+        The marks as workspaceState kept them, each checked on its own: a bounded folder name, and
+        only names that are Salesforce api names. A Map, so a folder named __proto__ is a key like
+        any other. A name the tree no longer lists is left for RecipeCockpitTreeBranches to ignore.
+    */
+    static readBranchChoices(workspaceState: IRecipeCockpitWorkspaceState | undefined): Map<string, IBranchSharedChoices> {
+
+        const choicesByFolderName = new Map<string, IBranchSharedChoices>();
+        let storedChoices: unknown;
+
+        try {
+            storedChoices = workspaceState?.get<unknown>(RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY);
+        } catch {
+            return choicesByFolderName;
+        }
+
+        if ( !RecipeCockpitUntrustedValue.isPlainRecord(storedChoices) || storedChoices.version !== RECIPE_COCKPIT_BRANCH_CHOICES_VERSION
+                || !RecipeCockpitUntrustedValue.isPlainRecord(storedChoices.choicesByFolderName) ) {
+            return choicesByFolderName;
+        }
+
+        const storedByFolderName = storedChoices.choicesByFolderName;
+        const readMarks = (storedMarks: unknown): string[] => ( Array.isArray(storedMarks) ? storedMarks : [] )
+            .slice(0, RECIPE_COCKPIT_BRANCH_CHOICES_MAX_MARKS)
+            .filter((storedMark): storedMark is string => SalesforceApiName.isApiName(storedMark));
+
+        Object.keys(storedByFolderName).slice(0, RECIPE_COCKPIT_BRANCH_CHOICES_MAX_FOLDERS).forEach(folderName => {
+
+            const storedFolderChoices = storedByFolderName[folderName];
+
+            if ( folderName === '' || folderName.length > RECIPE_COCKPIT_BRANCH_CHOICES_FOLDER_NAME_MAX_LENGTH || !RecipeCockpitUntrustedValue.isPlainRecord(storedFolderChoices) ) {
+                return;
+            }
+
+            const markedShared = readMarks(storedFolderChoices.markedSharedObjectApiNames);
+            const markedNotShared = readMarks(storedFolderChoices.markedNotSharedObjectApiNames);
+
+            if ( markedShared.length + markedNotShared.length > 0 ) {
+                choicesByFolderName.set(folderName, { markedSharedObjectApiNames: markedShared, markedNotSharedObjectApiNames: markedNotShared });
+            }
+
+        });
+
+        return choicesByFolderName;
+
+    }
+
+    static async writeBranchChoices(workspaceState: IRecipeCockpitWorkspaceState | undefined, choicesByFolderName: Map<string, IBranchSharedChoices>): Promise<boolean> {
+
+        if ( !workspaceState ) {
+            VSCodeWorkspaceService.showWarningMessage('The Recipe Cockpit has no workspace to keep shared object marks in. Open a folder and re-open the cockpit.');
+            return false;
+        }
+
+        // fromEntries DEFINES EACH KEY, SO A FOLDER NAMED __proto__ IS STORED RATHER THAN SET AS A PROTOTYPE
+        const storedByFolderName = Object.fromEntries([...choicesByFolderName]
+            .filter(([, sharedChoices]) => sharedChoices.markedSharedObjectApiNames.length + sharedChoices.markedNotSharedObjectApiNames.length > 0)
+            .map(([folderName, sharedChoices]) => [folderName, {
+                markedSharedObjectApiNames: [...sharedChoices.markedSharedObjectApiNames],
+                markedNotSharedObjectApiNames: [...sharedChoices.markedNotSharedObjectApiNames]
+            }]));
+
+        try {
+            await workspaceState.update(RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY, { version: RECIPE_COCKPIT_BRANCH_CHOICES_VERSION, choicesByFolderName: storedByFolderName });
+            return true;
+        } catch (updateError) {
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`The shared object mark could not be saved: ${RecipeCockpitUntrustedValue.describeThrown(updateError)}`));
+            return false;
+        }
+
+    }
+
+}

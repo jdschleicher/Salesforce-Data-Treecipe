@@ -31,6 +31,10 @@ import type {
     RecipeCockpitAdapterPanelAction
 } from './RecipeCockpitAdapterHost';
 import type {
+    IRecipeCockpitTreeBranchChoicesMessage,
+    RecipeCockpitBranchesPanelAction
+} from './RecipeCockpitBranchesHost';
+import type {
     IRecipeCockpitConfirmContent,
     IRecipeCockpitConfirmOrg,
     IRecipeCockpitConfirmSection
@@ -827,6 +831,8 @@ export interface IRecipeCockpitPanelMessage {
     place?: unknown;
     nickname?: unknown;
     included?: unknown;
+    // THE BRANCHES TAB (#765): WHETHER THE NAMED OBJECT IS NOW SHARED
+    shared?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;
@@ -1210,6 +1216,7 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitMetadataDeployStateMessage
                                         | IRecipeCockpitTroubleshootingSummaryMessage
                                         | IRecipeCockpitTreeQueriesMessage
+                                        | IRecipeCockpitTreeBranchChoicesMessage
                                         | IRecipeCockpitTreeValidationRulesMessage
                                         | IRecipeCockpitTreeQueryStateMessage
                                         | IRecipeCockpitTreeQueryResultMessage
@@ -1357,6 +1364,7 @@ export type RecipeCockpitPanelAction =
     | RecipeCockpitDatasetsPanelAction
     | RecipeCockpitAdapterPanelAction
     | RecipeCockpitRecordLinksPanelAction
+    | RecipeCockpitBranchesPanelAction
     | RecipeCockpitCustomTreecipePanelAction
     | RecipeCockpitTreecipeOrgPanelAction
     | RecipeCockpitTreecipePanelAction

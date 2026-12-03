@@ -7,6 +7,7 @@ import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
 import { renderDatasetJourney } from './datasets/DatasetJourney';
 import { renderDatasetRecordCounts } from './datasets/DatasetRow';
 import { renderDatasetAdded, renderDatasetLastInsert, renderDatasetPreferences } from './datasets/DatasetsTab';
+import { renderTreeBranchChoices } from './branches/BranchesTab';
 import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from './query/QueryTab';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
@@ -255,6 +256,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'treeQueries') {
         renderTreeQueries(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'treeBranchChoices') {
+        renderTreeBranchChoices(hostMessage);
         return;
     }
 

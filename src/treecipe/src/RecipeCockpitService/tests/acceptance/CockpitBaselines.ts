@@ -47,6 +47,14 @@ export const BASELINE_SCREENS: IBaselineScreen[] = [
     { name: 'troubleshooting-tab', show: () => showOn(openPlain('historyWorkspace'), journey => journey.openTab('Troubleshooting')) },
     { name: 'query-tab', show: () => showOn(openTreecipeTabJourney(), journey => journey.openTab('Query')) },
     { name: 'adapter-tab', show: () => showOn(openTreecipeTabJourney(), journey => journey.openTab('Treecipe Adapter')) },
+    // ACCOUNT SHARED BY THREE HIERARCHIES (#765)
+    {
+        name: 'branches-tab',
+        show: () => showOn(openPlain('branchesWorkspace'), async journey => {
+            await journey.chooseTree('Account-thru-Case');
+            await journey.openTab('Branches');
+        })
+    },
     {
         name: 'field-editor',
         show: () => showOn(openTreecipeTabJourney(), async journey => {
