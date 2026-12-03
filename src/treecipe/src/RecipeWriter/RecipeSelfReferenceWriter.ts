@@ -17,9 +17,10 @@ import {
 
     faker-js ('nested') writes the copy as the LAST friend of the object's occurrence and its
     friends under its own friends: block; FakerJSRecipeProcessor resolves each nickname to the
-    record it is generated under. snowfakery ('flat') writes each block at the top level right
-    after the object's block, wired by bare nickname as wireLookups writes it, which the insert
-    resolves to the first record holding that nickname.
+    record it is generated under. snowfakery ('flat') writes each block at the top level, the copy
+    right after the object's block and each friend's copy right after the block it was copied
+    from, wired by bare nickname as wireLookups writes it, which the insert resolves to the first
+    record holding that nickname.
 
     Every write is a line patch -- every line it does not add or remove keeps its bytes and its
     ending -- and is read back through the same locate rule before it is returned. Remove takes out
@@ -58,9 +59,22 @@ export interface ISelfReferenceCopyFriend {
     sourceNickname?: string;
 }
 
+/*
+    An occurrence the copy could carry as a friend, and what decides whether setup takes it: a
+    friend is copied only when one of its one-line fields is named as a lookup to the object or
+    already holds the object's nickname.
+*/
+export interface ISelfReferenceFriendSource {
+    objectApiName: string;
+    nickname: string;
+    oneLineFieldApiNames: string[];
+    fieldApiNamesHoldingObjectNickname: string[];
+}
+
 export interface ISelfReferenceReading {
     copyNickname?: string;
     friends: ISelfReferenceCopyFriend[];
+    friendSources: ISelfReferenceFriendSource[];
 }
 
 export type RecipeSelfReferenceReadResult =
@@ -70,6 +84,21 @@ export type RecipeSelfReferenceReadResult =
 export type RecipeSelfReferenceWriteResult =
     | { isApplied: true; recipeText: string; copyNickname: string; addedFriendNicknames: string[]; removedFriendNicknames: string[] }
     | { isApplied: false; refusal: IRecipeWriterRefusal };
+
+/*
+    A recipe split and scanned once. A card reads the self-reference of every object that has a
+    self-lookup, and a split and scan per object took 135 ms each at 11,000 objects.
+*/
+export interface IScannedSelfReferenceRecipe {
+    recipeLines: IRecipeLines;
+    scannedObjects: IScannedObject[];
+}
+
+// A SCANNED OBJECT'S ONE-LINE FIELDS, IN ORDER AND BY THE VALUE THEY HOLD
+interface IOneLineFields {
+    fieldApiNames: string[];
+    fieldApiNamesByValue: Map<string, string[]>;
+}
 
 interface ILocatedSelfReference {
     recipeLines: IRecipeLines;
@@ -94,6 +123,13 @@ interface IOutsideReference {
     nickname: string;
 }
 
+// ONE FRIEND'S COPY, READY TO WRITE, AND THE BLOCK IT WAS COPIED FROM
+interface IFriendBlock {
+    source: IScannedObject;
+    nickname: string;
+    lines: string[];
+}
+
 interface ILineSplice {
     startIndex: number;
     endIndex: number;
@@ -105,11 +141,19 @@ const SELF_REFERENCE_COUNT = 1;
 const SELF_REFERENCE_HEADING_PATTERN = /^# [A-Za-z][A-Za-z0-9_]* \((Child iteration of the |Added by the Recipe Cockpit under )/;
 const LINE_BREAK_INSIDE_LINE_PATTERN = /[\r\u0085\u2028\u2029]/;
 
+// READ ONCE PER SCANNED OBJECT: EVERY TARGET OF ONE SCAN ASKS EVERY OTHER BLOCK WHICH FIELDS HOLD ITS NICKNAME
+const ONE_LINE_FIELDS_BY_SCANNED_OBJECT = new WeakMap<IScannedObject, IOneLineFields>();
+
 export class RecipeSelfReferenceWriter {
 
-    static readSelfReference(recipeText: string, target: ISelfReferenceTarget): RecipeSelfReferenceReadResult {
+    static scanRecipe(recipeText: string): IScannedSelfReferenceRecipe {
+        const recipeLines = RecipeCockpitRecipeWriter.splitRecipeLines(recipeText);
+        return { recipeLines: recipeLines, scannedObjects: RecipeCockpitRecipeWriter.scanRecipeObjects(recipeLines.lines) };
+    }
 
-        const located = this.locate(recipeText, target);
+    static readSelfReference(recipe: string | IScannedSelfReferenceRecipe, target: ISelfReferenceTarget): RecipeSelfReferenceReadResult {
+
+        const located = this.locate(recipe, target);
         if ( 'refusal' in located ) {
             return { isRead: false, refusal: located.refusal };
         }
@@ -122,7 +166,18 @@ export class RecipeSelfReferenceWriter {
                     objectApiName: copyFriend.scannedObject.objectApiName,
                     nickname: copyFriend.scannedObject.nicknames[0],
                     ...( copyFriend.sourceNickname !== undefined ? { sourceNickname: copyFriend.sourceNickname } : {} )
-                }))
+                })),
+                friendSources: located.friendSources
+                    .filter(friendSource => friendSource.nicknames.length === 1)
+                    .map(friendSource => {
+                        const oneLineFields = this.readOneLineFields(located.recipeLines.lines, friendSource);
+                        return {
+                            objectApiName: friendSource.objectApiName,
+                            nickname: friendSource.nicknames[0],
+                            oneLineFieldApiNames: oneLineFields.fieldApiNames,
+                            fieldApiNamesHoldingObjectNickname: oneLineFields.fieldApiNamesByValue.get(target.objectNickname) ?? []
+                        };
+                    })
             }
         };
 
@@ -180,13 +235,12 @@ export class RecipeSelfReferenceWriter {
                 ...( friendBlocks.length > 0 ? [`${RecipeCockpitRecipeWriter.getObjectLayout(topOccurrence.objectIndent + FRIENDS_INDENT_STEP).propertyIndent}friends:`] : [] ),
                 ...friendBlocks.flatMap(friendBlock => friendBlock.lines)
             ]
-            : [
-                ...this.buildFlatBlockLines(copyHeading, copyLines),
-                ...friendBlocks.flatMap(friendBlock => friendBlock.lines)
-            ];
+            : this.buildFlatBlockLines(copyHeading, copyLines);
 
         const insertIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, topOccurrence) + 1;
-        const patchedText = this.applySplices(recipeLines, [{ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }]);
+        const patchedText = this.applySplices(recipeLines, request.layout === 'nested'
+            ? [{ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }]
+            : this.buildFlatFriendInserts(lines, friendBlocks, insertIndex, insertedLines));
 
         return this.readBack(patchedText, request, {
             expectedObjectCount: scannedObjects.length + 1 + friendBlocks.length,
@@ -262,10 +316,12 @@ export class RecipeSelfReferenceWriter {
             removedFriends.forEach(removedFriend => splices.push({ ...this.findBlockSpan(lines, removedFriend.scannedObject, request.layout), newLines: [] }));
         }
 
-        if ( friendBlocks.length > 0 ) {
-            const groupLastIndex = Math.max(...[copy, ...copyFriends.map(copyFriend => copyFriend.scannedObject)]
-                .map(scannedObject => RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, scannedObject)));
-            const insertIndex = ( request.layout === 'nested' ? RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, copy) : groupLastIndex ) + 1;
+        const copyEndIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, copy) + 1;
+
+        if ( request.layout === 'flat' ) {
+            splices.push(...this.buildFlatFriendInserts(lines, friendBlocks, copyEndIndex));
+        } else if ( friendBlocks.length > 0 ) {
+            const insertIndex = copyEndIndex;
             splices.push({
                 startIndex: insertIndex,
                 endIndex: insertIndex,
@@ -350,7 +406,7 @@ export class RecipeSelfReferenceWriter {
         as a copy of another occurrence of its object with a one-line field holding the copy's
         nickname. A block the person wrote that merely points at the copy is never part of it.
     */
-    private static locate(recipeText: string, target: ISelfReferenceTarget): ILocatedSelfReference | { isApplied: false; refusal: IRecipeWriterRefusal } {
+    private static locate(recipe: string | IScannedSelfReferenceRecipe, target: ISelfReferenceTarget): ILocatedSelfReference | { isApplied: false; refusal: IRecipeWriterRefusal } {
 
         const { objectApiName, objectNickname, selfLookupFieldApiNames, layout } = target;
 
@@ -371,9 +427,8 @@ export class RecipeSelfReferenceWriter {
             return this.refuse('invalid-field-api-name', `"${invalidFieldApiName}" is not a field api name.`, target);
         }
 
-        const recipeLines = RecipeCockpitRecipeWriter.splitRecipeLines(recipeText);
+        const { recipeLines, scannedObjects } = typeof recipe === 'string' ? this.scanRecipe(recipe) : recipe;
         const lines = recipeLines.lines;
-        const scannedObjects = RecipeCockpitRecipeWriter.scanRecipeObjects(lines);
 
         const topOccurrences = scannedObjects.filter(scannedObject => scannedObject.objectApiName === objectApiName && scannedObject.nicknames.includes(objectNickname));
         if ( topOccurrences.length === 0 ) {
@@ -485,9 +540,9 @@ export class RecipeSelfReferenceWriter {
                                         request: ISelfReferenceRequest,
                                         topNickname: string,
                                         copyNickname: string,
-                                        heldNicknames: Set<string>): { nickname: string; lines: string[] }[] | { isApplied: false; refusal: IRecipeWriterRefusal } {
+                                        heldNicknames: Set<string>): IFriendBlock[] | { isApplied: false; refusal: IRecipeWriterRefusal } {
 
-        const friendBlocks: { nickname: string; lines: string[] }[] = [];
+        const friendBlocks: IFriendBlock[] = [];
 
         for ( const source of sources ) {
 
@@ -516,6 +571,7 @@ export class RecipeSelfReferenceWriter {
                 : `# ${source.objectApiName} (Added by the Recipe Cockpit under ${copyNickname}, copied from ${sourceNickname})`;
 
             friendBlocks.push({
+                source: source,
                 nickname: friendNickname,
                 lines: request.layout === 'nested'
                     ? [`${' '.repeat(source.objectIndent + FRIENDS_INDENT_STEP)}${heading}`, ...friendBlock.lines]
@@ -566,6 +622,26 @@ export class RecipeSelfReferenceWriter {
 
     }
 
+    /*
+        Where a flat recipe gets each friend's copy: right after the block it was copied from, so
+        the block the person generated stays the first of its object and the copy reads as a later
+        occurrence of it. A source written above the self-reference copy would have its copy above
+        the nickname it points at, so that one goes right after the self-reference copy instead.
+    */
+    private static buildFlatFriendInserts(lines: string[], friendBlocks: readonly IFriendBlock[], copyEndIndex: number, copyBlockLines: string[] = []): ILineSplice[] {
+
+        // SET UP WRITES THE SELF-REFERENCE COPY ITSELF AT copyEndIndex, AHEAD OF ANY FRIEND THAT LANDS THERE
+        const insertedLinesByIndex = new Map<number, string[]>(copyBlockLines.length > 0 ? [[copyEndIndex, copyBlockLines]] : []);
+
+        friendBlocks.forEach(friendBlock => {
+            const insertIndex = Math.max(RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, friendBlock.source) + 1, copyEndIndex);
+            insertedLinesByIndex.set(insertIndex, [...( insertedLinesByIndex.get(insertIndex) ?? [] ), ...friendBlock.lines]);
+        });
+
+        return [...insertedLinesByIndex].map(([insertIndex, insertedLines]) => ({ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }));
+
+    }
+
     // A FLAT RECIPE'S BLOCK, AS RelationshipService WRITES ONE: A BLANK LINE, ITS HEADING, A BLANK LINE, THE BLOCK
     private static buildFlatBlockLines(heading: string, blockLines: string[]): string[] {
         return ['', heading, '', ...blockLines];
@@ -609,7 +685,7 @@ export class RecipeSelfReferenceWriter {
         const lineEndings = recipeLines.lineEndings.slice();
         const defaultLineEnding = lineEndings.find(lineEnding => lineEnding) ?? '\n';
 
-        [...splices].sort((first, second) => second.startIndex - first.startIndex).forEach(splice => {
+        [...splices].sort((first, second) => second.startIndex - first.startIndex || second.endIndex - first.endIndex).forEach(splice => {
 
             const { startIndex, endIndex, newLines } = splice;
 
@@ -728,9 +804,31 @@ export class RecipeSelfReferenceWriter {
 
     // WHETHER ONE OF THE OBJECT'S ONE-LINE FIELDS -- ANY, OR ONLY THOSE NAMED -- HOLDS EXACTLY value
     private static hasOneLineFieldValue(lines: string[], scannedObject: IScannedObject, value: string, onlyFieldApiNames?: readonly string[]): boolean {
-        return scannedObject.fields.some(scannedField => scannedField.endIndex === scannedField.startIndex + 1
-                                                            && ( !onlyFieldApiNames || onlyFieldApiNames.includes(scannedField.fieldApiName) )
-                                                            && this.readOneLineValue(lines, scannedObject, scannedField) === value);
+        const fieldApiNamesHoldingValue = this.readOneLineFields(lines, scannedObject).fieldApiNamesByValue.get(value) ?? [];
+        return onlyFieldApiNames
+            ? fieldApiNamesHoldingValue.some(fieldApiName => onlyFieldApiNames.includes(fieldApiName))
+            : fieldApiNamesHoldingValue.length > 0;
+    }
+
+    private static readOneLineFields(lines: string[], scannedObject: IScannedObject): IOneLineFields {
+
+        const knownOneLineFields = ONE_LINE_FIELDS_BY_SCANNED_OBJECT.get(scannedObject);
+        if ( knownOneLineFields ) {
+            return knownOneLineFields;
+        }
+
+        const oneLineFields: IOneLineFields = { fieldApiNames: [], fieldApiNamesByValue: new Map() };
+        scannedObject.fields
+            .filter(scannedField => scannedField.endIndex === scannedField.startIndex + 1)
+            .forEach(scannedField => {
+                const value = this.readOneLineValue(lines, scannedObject, scannedField);
+                oneLineFields.fieldApiNames.push(scannedField.fieldApiName);
+                oneLineFields.fieldApiNamesByValue.set(value, [...( oneLineFields.fieldApiNamesByValue.get(value) ?? [] ), scannedField.fieldApiName]);
+            });
+        ONE_LINE_FIELDS_BY_SCANNED_OBJECT.set(scannedObject, oneLineFields);
+
+        return oneLineFields;
+
     }
 
     private static describe(target: ISelfReferenceTarget): string {

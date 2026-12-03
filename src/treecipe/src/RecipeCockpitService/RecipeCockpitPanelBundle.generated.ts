@@ -1272,8 +1272,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
     insertRunningTreeKey: null,
     insertRunningDatasetFolderName: null,
-    // WHETHER A FRIEND IS BEING ADDED, AND "Wire to…" / "Wire TODO lookups" (#151)
-    isAddFriendRunning: false,
+    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
     isWireLookupRunning: false,
     // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
     isScratchOrgRunning: false,
@@ -2317,7 +2316,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_PICKLIST_RESET_LABEL = "Reset to generated";
   var RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON = "Tick at least one value to save.";
   var RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE = "This field has an edit that is not a choice of its values. Saving a choice replaces it.";
-  var RECIPE_COCKPIT_ADD_FRIEND_ACTION_LABEL = "+ Add friend";
   var RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL = "Wire to…";
   var RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX = "Create ";
   var RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX = " in recipe";
@@ -2523,68 +2521,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/LookupWiring.ts
   var vscodeApi4 = vscodeApi;
-  var addFriendButtonElements = [];
   var wireLookupButtonElements = [];
   var lookupDecisions = [];
   function resetLookupButtons() {
-    addFriendButtonElements = [];
     wireLookupButtonElements = [];
     lookupDecisions = [];
   }
   var lookupWiringIndexByTree = /* @__PURE__ */ new WeakMap();
   var addableParentIndexByTree = /* @__PURE__ */ new WeakMap();
   var emptyLookupIndexByTree = /* @__PURE__ */ new WeakMap();
-  function appendAddFriendControls(treeKey, object, objectHeaderElement) {
-    const friendObjectApiNames = object.iteration && object.iteration.insertableFriendObjectApiNames || [];
-    if (friendObjectApiNames.length === 0) {
-      return;
-    }
-    const addFriendElement = createButton("secondary", "treeAddFriend", RECIPE_COCKPIT_ADD_FRIEND_ACTION_LABEL);
-    const addFriendsElement = createElement("div", "treeAddFriends hidden");
-    addFriendElement.setAttribute("title", "Add one of the friends of " + object.objectApiName + " under " + object.nickname);
-    addFriendElement.setAttribute("aria-label", "Add friend under " + object.nickname);
-    addFriendElement.setAttribute("aria-expanded", "false");
-    addFriendElement.addEventListener("click", function() {
-      const isOpening = addFriendsElement.classList.contains("hidden");
-      if (isOpening) {
-        addFriendsElement.classList.remove("hidden");
-      } else {
-        addFriendsElement.classList.add("hidden");
-      }
-      addFriendElement.setAttribute("aria-expanded", isOpening ? "true" : "false");
-    });
-    addFriendsElement.appendChild(createElement("span", "muted", "Add under " + object.nickname + ":"));
-    friendObjectApiNames.forEach(function(friendObjectApiName) {
-      const choiceElement = createButton("secondary", "treeAddFriendChoice", "+ " + friendObjectApiName);
-      choiceElement.setAttribute("aria-label", "Add " + friendObjectApiName + " under " + object.nickname);
-      choiceElement.addEventListener("click", function() {
-        if (runLocks.isAddFriendRunning) {
-          return;
-        }
-        setAddFriendRunning(true);
-        vscodeApi4.postMessage({
-          command: "addIterationFriend",
-          treeKey,
-          objectApiName: object.objectApiName,
-          objectNickname: object.nickname,
-          friendObjectApiName
-        });
-      });
-      choiceElement.disabled = runLocks.isAddFriendRunning;
-      addFriendButtonElements.push(choiceElement);
-      addFriendsElement.appendChild(choiceElement);
-    });
-    addFriendButtonElements.push(addFriendElement);
-    objectHeaderElement.appendChild(addFriendElement);
-    objectHeaderElement.appendChild(addFriendsElement);
-    addFriendElement.disabled = runLocks.isAddFriendRunning;
-  }
-  function setAddFriendRunning(isRunning) {
-    runLocks.isAddFriendRunning = isRunning;
-    addFriendButtonElements.forEach(function(buttonElement) {
-      buttonElement.disabled = isRunning;
-    });
-  }
   function lookupWiringKeyOf(objectApiName, objectNickname, fieldApiName) {
     return objectApiName + "\\n" + (objectNickname || "") + "\\n" + fieldApiName;
   }
@@ -5144,6 +5089,290 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitSelfReferenceConstants.ts
+  var RECIPE_COCKPIT_SELF_REFERENCE_SET_UP_LABEL = "Set up self-reference";
+  var RECIPE_COCKPIT_SELF_REFERENCE_EDIT_LABEL = "Edit self-reference treecipe";
+  var RECIPE_COCKPIT_SELF_REFERENCE_SAME_STRUCTURE_LABEL = "Use the same relationship structure as this Treecipe";
+  var RECIPE_COCKPIT_SELF_REFERENCE_MODES_LABEL = "Which friends the copy gets";
+  var RECIPE_COCKPIT_SELF_REFERENCE_CHOOSE_FRIENDS_LABEL = "Choose friends";
+  var RECIPE_COCKPIT_SELF_REFERENCE_SAVE_LABEL = "Save";
+  var RECIPE_COCKPIT_SELF_REFERENCE_CANCEL_LABEL = "Cancel";
+  var RECIPE_COCKPIT_SELF_REFERENCE_REMOVE_LABEL = "Remove self-reference";
+  var RECIPE_COCKPIT_SELF_REFERENCE_NO_FRIENDS_NOTE = "This object has no friend with a lookup to it, so the copy is added on its own.";
+  var RECIPE_COCKPIT_SELF_REFERENCE_FRIENDS_ADDED_NOTE = "The copy gets a copy of each of these friends:";
+  var RECIPE_COCKPIT_SELF_REFERENCE_CHOOSE_NOTE = "Tick the friends the copy gets. Unticking a friend also unticks the friends nested under it.";
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/selfReference/SelfReferenceDialog.ts
+  var selfReferenceOverlayElement = null;
+  var selfReferenceOpenerElement = null;
+  function readSelfReference(postedSelfReference) {
+    if (typeof postedSelfReference !== "object" || postedSelfReference === null) {
+      return null;
+    }
+    const posted = postedSelfReference;
+    if (!Array.isArray(posted.friendChoices)) {
+      return null;
+    }
+    const friendChoices = [];
+    posted.friendChoices.forEach(function(postedChoice) {
+      if (typeof postedChoice !== "object" || postedChoice === null) {
+        return;
+      }
+      const choice = postedChoice;
+      if (typeof choice.objectApiName !== "string" || typeof choice.nickname !== "string") {
+        return;
+      }
+      const parentChoice = typeof choice.nestedUnderNickname === "string" ? friendChoices.filter(function(candidate) {
+        return candidate.nickname === choice.nestedUnderNickname;
+      })[0] : void 0;
+      friendChoices.push({
+        objectApiName: choice.objectApiName,
+        nickname: choice.nickname,
+        nestedUnderNickname: parentChoice ? parentChoice.nickname : void 0,
+        isOnCopy: choice.isOnCopy === true,
+        depth: parentChoice ? parentChoice.depth + 1 : 0
+      });
+    });
+    return { hasCopy: typeof posted.copyNickname === "string" && posted.copyNickname !== "", friendChoices };
+  }
+  function describeFriendChoice(friendChoice) {
+    return friendChoice.objectApiName + " · " + friendChoice.nickname;
+  }
+  function buildSelfReferenceButton(treeKey, object) {
+    const selfReference = readSelfReference(object.selfReference);
+    const objectNickname = object.nickname || object.recipeNickname;
+    if (!selfReference || !objectNickname) {
+      return null;
+    }
+    const label = selfReference.hasCopy ? RECIPE_COCKPIT_SELF_REFERENCE_EDIT_LABEL : RECIPE_COCKPIT_SELF_REFERENCE_SET_UP_LABEL;
+    const buttonElement = createButton("secondary", "treeSelfReference", label, "compact");
+    buttonElement.setAttribute("aria-label", label + " for " + object.objectApiName + " · " + objectNickname);
+    buttonElement.setAttribute("title", selfReference.hasCopy ? "Change which friends the copy of " + object.objectApiName + " under " + objectNickname + " gets, or remove the copy from the recipe" : "Add a copy of " + object.objectApiName + " to the recipe whose lookup to " + object.objectApiName + " points at " + objectNickname + ", with the friends you choose");
+    buttonElement.addEventListener("click", function() {
+      if (runLocks.isWireLookupRunning) {
+        return;
+      }
+      selfReferenceOpenerElement = buttonElement;
+      openSelfReferenceDialog(treeKey, object.objectApiName, objectNickname, label, selfReference);
+    });
+    return buttonElement;
+  }
+  function postSelfReference(panelMessage) {
+    setWireLookupRunning(true);
+    closeSelfReferenceDialog(false);
+    vscodeApi.postMessage(panelMessage);
+  }
+  function openSelfReferenceDialog(treeKey, objectApiName, objectNickname, label, selfReference) {
+    closeSelfReferenceDialog(false);
+    const friendChoices = selfReference.friendChoices;
+    const isEveryFriendOnCopy = friendChoices.every(function(friendChoice) {
+      return friendChoice.isOnCopy;
+    });
+    let mode = selfReference.hasCopy && !isEveryFriendOnCopy ? "chooseFriends" : "sameStructure";
+    const tickedNicknames = friendChoices.filter(function(friendChoice) {
+      return selfReference.hasCopy ? friendChoice.isOnCopy : true;
+    }).map(function(friendChoice) {
+      return friendChoice.nickname;
+    });
+    const overlayElement = createElement("div", "confirmOverlay selfReferenceOverlay");
+    const dialogElement = createElement("div", "confirmDialog selfReferenceDialog");
+    const titleElement = createElement("h2", "confirmTitle", label + ": " + objectApiName + " · " + objectNickname);
+    const bodyElement = createElement("div", "confirmBody");
+    const actionsElement = createElement("div", "confirmActions");
+    const modeGroupElement = createElement("div", "selfReferenceModes");
+    const friendsElement = createElement("div", "selfReferenceFriends");
+    titleElement.setAttribute("id", "selfReferenceTitle");
+    bodyElement.setAttribute("tabindex", "0");
+    dialogElement.setAttribute("role", "dialog");
+    dialogElement.setAttribute("aria-modal", "true");
+    dialogElement.setAttribute("aria-labelledby", "selfReferenceTitle");
+    modeGroupElement.setAttribute("role", "radiogroup");
+    modeGroupElement.setAttribute("aria-label", RECIPE_COCKPIT_SELF_REFERENCE_MODES_LABEL);
+    const modeLabels = { sameStructure: RECIPE_COCKPIT_SELF_REFERENCE_SAME_STRUCTURE_LABEL, chooseFriends: RECIPE_COCKPIT_SELF_REFERENCE_CHOOSE_FRIENDS_LABEL };
+    const modeNames = ["sameStructure", "chooseFriends"];
+    const radioElements = [];
+    let friendCheckElements = [];
+    const isTicked = function(friendChoice) {
+      return tickedNicknames.indexOf(friendChoice.nickname) !== -1;
+    };
+    const isNestedUnder = function(friendChoice, ancestorNickname) {
+      let parentNickname = friendChoice.nestedUnderNickname;
+      while (parentNickname !== void 0) {
+        if (parentNickname === ancestorNickname) {
+          return true;
+        }
+        const currentParentNickname = parentNickname;
+        parentNickname = friendChoices.filter(function(candidate) {
+          return candidate.nickname === currentParentNickname;
+        })[0].nestedUnderNickname;
+      }
+      return false;
+    };
+    const drawFriends = function() {
+      friendsElement.textContent = "";
+      friendCheckElements = [];
+      if (friendChoices.length === 0) {
+        friendsElement.appendChild(createElement("div", "selfReferenceNote muted", RECIPE_COCKPIT_SELF_REFERENCE_NO_FRIENDS_NOTE));
+        return;
+      }
+      friendsElement.appendChild(createElement("div", "selfReferenceNote muted", mode === "sameStructure" ? RECIPE_COCKPIT_SELF_REFERENCE_FRIENDS_ADDED_NOTE : RECIPE_COCKPIT_SELF_REFERENCE_CHOOSE_NOTE));
+      const listElement = createElement("div", "selfReferenceFriendList");
+      listElement.setAttribute("role", "group");
+      listElement.setAttribute("aria-label", "Friends of " + objectApiName);
+      friendChoices.forEach(function(friendChoice) {
+        const rowElement = createElement("div", "selfReferenceFriend selfReferenceFriendDepth" + Math.min(friendChoice.depth, 4));
+        const friendLabel = describeFriendChoice(friendChoice);
+        if (mode === "chooseFriends") {
+          const checkElement = createButton("check", "selfReferenceFriendCheck", isTicked(friendChoice) ? "✓" : "");
+          const labelElement = createElement("span", "selfReferenceFriendLabel", friendLabel);
+          const toggleFriend = function() {
+            if (isTicked(friendChoice)) {
+              friendChoices.filter(function(candidate) {
+                return candidate === friendChoice || isNestedUnder(candidate, friendChoice.nickname);
+              }).forEach(function(candidate) {
+                const tickedIndex = tickedNicknames.indexOf(candidate.nickname);
+                if (tickedIndex !== -1) {
+                  tickedNicknames.splice(tickedIndex, 1);
+                }
+              });
+            } else {
+              tickedNicknames.push(friendChoice.nickname);
+            }
+            const friendIndex = friendChoices.indexOf(friendChoice);
+            drawFriends();
+            focusElement(friendCheckElements[friendIndex]);
+          };
+          checkElement.setAttribute("role", "checkbox");
+          checkElement.setAttribute("aria-checked", isTicked(friendChoice) ? "true" : "false");
+          checkElement.setAttribute("aria-label", friendLabel);
+          checkElement.addEventListener("click", toggleFriend);
+          labelElement.addEventListener("click", toggleFriend);
+          rowElement.appendChild(checkElement);
+          rowElement.appendChild(labelElement);
+          friendCheckElements.push(checkElement);
+        } else {
+          rowElement.appendChild(createElement("span", "selfReferenceFriendLabel", friendLabel));
+        }
+        listElement.appendChild(rowElement);
+      });
+      friendsElement.appendChild(listElement);
+    };
+    const drawModes = function() {
+      radioElements.forEach(function(radioElement, modeIndex) {
+        const isChosen = modeNames[modeIndex] === mode;
+        radioElement.setAttribute("aria-checked", isChosen ? "true" : "false");
+        radioElement.textContent = isChosen ? "●" : "";
+      });
+      drawFriends();
+    };
+    modeNames.forEach(function(modeName) {
+      const rowElement = createElement("div", "confirmModeRow");
+      const radioElement = createButton("check", "confirmModeRadio");
+      const labelElement = createElement("span", "confirmModeLabel", modeLabels[modeName]);
+      const chooseMode = function() {
+        mode = modeName;
+        drawModes();
+      };
+      radioElement.setAttribute("role", "radio");
+      radioElement.setAttribute("aria-label", modeLabels[modeName]);
+      radioElement.addEventListener("click", chooseMode);
+      labelElement.addEventListener("click", chooseMode);
+      rowElement.appendChild(radioElement);
+      rowElement.appendChild(labelElement);
+      modeGroupElement.appendChild(rowElement);
+      radioElements.push(radioElement);
+    });
+    drawModes();
+    const saveElement = createButton("primary", "selfReferenceSave", RECIPE_COCKPIT_SELF_REFERENCE_SAVE_LABEL);
+    const removeElement = selfReference.hasCopy ? createButton("secondary", "selfReferenceRemove", RECIPE_COCKPIT_SELF_REFERENCE_REMOVE_LABEL) : null;
+    const cancelElement = createButton("secondary", "selfReferenceCancel", RECIPE_COCKPIT_SELF_REFERENCE_CANCEL_LABEL);
+    saveElement.addEventListener("click", function() {
+      postSelfReference({
+        command: "saveSelfReference",
+        treeKey,
+        objectApiName,
+        objectNickname,
+        friends: friendChoices.filter(function(friendChoice) {
+          return mode === "sameStructure" || isTicked(friendChoice);
+        }).map(function(friendChoice) {
+          return { objectApiName: friendChoice.objectApiName, nickname: friendChoice.nickname };
+        })
+      });
+    });
+    if (removeElement) {
+      removeElement.addEventListener("click", function() {
+        postSelfReference({ command: "removeSelfReference", treeKey, objectApiName, objectNickname });
+      });
+    }
+    cancelElement.addEventListener("click", function() {
+      closeSelfReferenceDialog(true);
+    });
+    bodyElement.appendChild(modeGroupElement);
+    bodyElement.appendChild(friendsElement);
+    actionsElement.appendChild(saveElement);
+    if (removeElement) {
+      actionsElement.appendChild(removeElement);
+    }
+    actionsElement.appendChild(cancelElement);
+    dialogElement.appendChild(titleElement);
+    dialogElement.appendChild(bodyElement);
+    dialogElement.appendChild(actionsElement);
+    overlayElement.appendChild(dialogElement);
+    dialogElement.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        if (typeof event.preventDefault === "function") {
+          event.preventDefault();
+        }
+        closeSelfReferenceDialog(true);
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      const focusableElements = [bodyElement].concat(radioElements, friendCheckElements, [saveElement], removeElement ? [removeElement] : [], [cancelElement]);
+      const currentIndex = focusableElements.indexOf(document.activeElement);
+      const nextIndex = event.shiftKey ? currentIndex <= 0 ? focusableElements.length - 1 : currentIndex - 1 : currentIndex === -1 || currentIndex === focusableElements.length - 1 ? 0 : currentIndex + 1;
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      focusElement(focusableElements[nextIndex]);
+    });
+    overlayElement.addEventListener("mousedown", function(event) {
+      if (event.target === overlayElement && typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+    });
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.setAttribute("inert", "");
+      }
+    });
+    if (!isMotionReduced()) {
+      dialogElement.classList.add("motionReveal");
+    }
+    cockpitDialogHostElement.appendChild(overlayElement);
+    selfReferenceOverlayElement = overlayElement;
+    focusElement(saveElement);
+  }
+  function closeSelfReferenceDialog(isFocusReturned) {
+    if (!selfReferenceOverlayElement) {
+      return;
+    }
+    cockpitDialogHostElement.textContent = "";
+    selfReferenceOverlayElement = null;
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.removeAttribute("inert");
+      }
+    });
+    if (isFocusReturned && selfReferenceOpenerElement && !selfReferenceOpenerElement.disabled) {
+      focusElement(selfReferenceOpenerElement);
+    }
+    if (isFocusReturned) {
+      selfReferenceOpenerElement = null;
+    }
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/card/CardTypes.ts
   function asCardTreeState(treeStateView) {
     return treeStateView;
@@ -5452,14 +5681,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (tree.folderName && !object.hasIndistinctOccurrences && typeof object.recordCount === "number") {
       objectHeaderElement.appendChild(buildRecordCountElement(treeObjectState));
     }
+    const selfReferenceButtonElement = buildSelfReferenceButton(treeKey, object);
+    if (selfReferenceButtonElement) {
+      objectHeaderElement.appendChild(selfReferenceButtonElement);
+    }
     if (formatParentLookups(treeObject)) {
       objectHeaderElement.appendChild(treeObjectState.lookupsElement);
     }
     objectHeaderElement.appendChild(treeObjectState.exclusionElement);
     objectHeaderElement.appendChild(treeObjectState.countElement);
-    if (object.iteration) {
-      appendAddFriendControls(treeKey, treeObjectState.object, objectHeaderElement);
-    }
     if (tree.folderName && !object.iteration) {
       objectHeaderElement.appendChild(buildObjectRefreshButton(treeKey, object));
     }
@@ -6693,7 +6923,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Record counts: each object's row says what is created, such as Create 5 Contact record(s) per Account, the 5 drawn with a pencil (a friend's count is record(s) per parent record). Click the count to change it: Enter keeps it, Escape cancels. A count that differs from the recipe's says changed.",
         "Record types: tick them under Manage record types, and the next Generate fake data and insert uses them. Its confirmation offers A data set for each record type, one data set per combination of one record type per object, inserted one after another, each with its own row; or One data set with the record types folded together, where each ticked record type gets its own records, with its own children and picklist values. When one of several data sets fails or is cancelled, the ones before it stay and the ones after it are not started, and above 10 data sets only the folded choice can be picked. The recipe is built again from your object metadata for that data set, so what was written into the recipe file is not in it (lines edited by hand, lookups wired on the card, parents or friends added on it), and no new run is written.",
         "The rules box: a field generated without the limits its validation rules set. Beside it, ↗ and a rule's name open that rule's .validationRule-meta.xml file at its formula, for each rule the field names, applied or not.",
-        "Nested copies: an object written more than once, such as the copy under a self-lookup, a friend added under it or a record type block, is a row of its own, indented under the row it is nested in. Each copy keeps its own unticked fields, count, rules box and edit, so changing one leaves the others as they are. A setting saved before copies had their own still applies to every copy until you change one."
+        "Nested copies: an object written more than once, such as a record type block or a second block you wrote yourself, is a row of its own, indented under the row it is nested in. Each copy keeps its own unticked fields, count, rules box and edit, so changing one leaves the others as they are. A setting saved before copies had their own still applies to every copy until you change one."
       ]
     },
     {
@@ -6706,7 +6936,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Create <parent> in recipe, on a lookup that is still a TODO: adds a standard parent object, such as Account, above the child that needs it. In a faker-js recipe it can instead become the parent of the child's whole block, which moves under it. A parent with no template, such as a custom object, draws it disabled and says why.",
         "Use existing <parent> from org…, beside it: pick any connected org, then search the parent or enter a record Id, which is checked in that org. The Id is written as the lookup's value and the row shows org record and the org; the insert checks the Id exists in the org it inserts into. Clear, under the pencil, puts the TODO back.",
         "Get latest detail, the red refresh arrow at the end of an object's row: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next retrieves that object and lists what is new or changed against your project, kind by kind. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run.",
-        "+ Add friend beside the copy of an object nested under itself: adds one of the object's friends under that copy. The card draws each nested copy, and its friends, indented right under the row it is nested in.",
+        "Set up self-reference, after the count box of an object that looks up to itself, such as Account through ParentId: opens a window that adds a copy of the object to the recipe, with a count of 1 and its lookup pointed at the object above it. Use the same relationship structure as this Treecipe gives the copy a copy of every friend that looks up to the object; Choose friends lets you tick which, and unticking a friend also unticks the friends nested under it. Save asks once, then writes the recipe. Once the recipe holds the copy the button reads Edit self-reference treecipe: change the ticks and Save, or Remove self-reference, which takes the copy and its friends out again and leaves every other line as it was. Generate Treecipe no longer writes this copy itself; the lookup is a TODO until you set it up. The card draws no row for the copy or its friends, so open the recipe file to change their own lines.",
         "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays.",
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
         "Edit values (under a picklist's faker value): opens a tile for each of its values, ticked for what the field generates now. Untick the values you do not want and Save, which is enabled once the ticks change: the field's expression is rewritten to choose only the ticked ones, by the recipe's own backend, and saved like an edit. Once the field has an edit, Reset to generated, beside Save, puts the old lines back. While the tiles are open Edit values is hidden: Save or Cancel ends the edit (× and Escape also close it without saving, and are the way out while the values load). Each record type's own values are listed under the tiles; saving replaces the field's commented record type lines until Reset to generated puts them back.",
@@ -10524,7 +10754,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const treeHeaderElement = createElement("div", "treeHeader");
     const treeState = {
       tree,
-      objectStates: tree.objects.map(function(treeObject) {
+      objectStates: tree.objects.filter(function(treeObject) {
+        return !treeObject.isSelfReferenceMember;
+      }).map(function(treeObject) {
         return { treeObject, object: resolveTreeObject(treeObject, objectsByApiName) };
       }).filter(function(resolved) {
         return resolved.object !== null;
@@ -11890,6 +12122,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     cockpitBodyElement.textContent = "";
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
+    closeSelfReferenceDialog(false);
     closeCustomTreecipeDialog(false);
     resetHelpState();
     resetPinnedBars();
@@ -15496,10 +15729,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "insertState") {
       setInsertRunning(hostMessage.isRunning ? hostMessage.treeKey : null, hostMessage.datasetFolderName);
-      return;
-    }
-    if (hostMessage.command === "addFriendState") {
-      setAddFriendRunning(!!hostMessage.isRunning);
       return;
     }
     if (hostMessage.command === "wireLookupState") {

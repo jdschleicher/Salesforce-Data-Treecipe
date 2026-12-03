@@ -219,13 +219,11 @@
     .noMotion > .toggleGlyph { transition: none; }
     .toggleGlyph path { fill: none; stroke: var(--sdt-accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
     /* include: ../../CockpitKit/panel/CockpitButtonKinds.primary.css */
-    .treeAddFriend { font-weight: 600; }
     .favoritesControls { display: inline-flex; align-items: center; gap: 0.5rem; }
-    .treeAddFriendChoice, .historyAction { text-decoration: underline; }
+    .historyAction { text-decoration: underline; }
     /* include: ../../CockpitKit/panel/CockpitButtonKinds.state.css */
     /* ☆ IS THE PENCIL'S COMPACT BUTTON, ITS CHARACTER AS TALL AS THE PENCIL BESIDE IT (#738); AFTER THE KINDS' STATES, WHOSE COMPACT SIZE INHERITS THE FONT */
     .treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }
-    .treeAddFriends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.5rem; }
     .treeBody { border-top: 1px solid var(--sdt-border); }
     .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; position: sticky; top: 0; z-index: 7; background-color: var(--sdt-surface); }
     /* HELD AT THE TOP, THE STRIP IS NO LONGER ON ITS PANEL'S TOP EDGE, SO IT DRAWS THAT EDGE ITSELF */
@@ -972,6 +970,7 @@
     /* include: ../../CockpitKit/panel/CockpitConfirmDialog.css */
     /* include: treecipe/objectRefresh/ObjectRefreshDialog.css */
     /* include: treecipe/customTreecipe/CustomTreecipeDialog.css */
+    /* include: treecipe/selfReference/SelfReferenceDialog.css */
     /* include: treecipe/fakerPicker/FakerPicker.css */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

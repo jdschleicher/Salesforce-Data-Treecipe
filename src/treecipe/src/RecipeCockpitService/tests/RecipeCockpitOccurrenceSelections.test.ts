@@ -609,7 +609,40 @@ describe('RecipeCockpitService, settings of one occurrence (#467)', () => {
 
     });
 
+    describe('a recipe written before #733, whose copy Generate Treecipe wrote', () => {
+
+        it('reads the copy as a self-reference to edit and draws no row for it, while its own settings still reach the filtered recipe', () => {
+
+            const recipe = loadModel();
+            const accountObject = recipe.objects.find(objectViewModel => objectViewModel.objectApiName === 'Account');
+            const tree = recipe.trees.find(candidateTree => candidateTree.treeKey === TREE_KEY);
+
+            expect(accountObject.selfReference).toEqual({
+                copyNickname: ITERATION_NICKNAME,
+                friendChoices: [{ objectApiName: 'Contact', nickname: 'Contact_NickName' }, { objectApiName: 'Opportunity', nickname: 'Opportunity_NickName' }]
+            });
+            // THE COPY STAYS IN THE CARD'S LIST, SO WHAT WAS STORED FOR IT (#467) IS STILL APPLIED AT GENERATION
+            expect(tree.objects.filter(treeObject => treeObject.isSelfReferenceMember).map(treeObject => treeObject.iterationNickname)).toEqual([ITERATION_NICKNAME]);
+
+            const panel = runPanelScript();
+            panel.postToPanel({ command: 'recipeData', recipe: recipe, renderSequence: 1 });
+            panel.expandAllTrees();
+
+            expect(panel.objectElements().map((objectElement: any) => panel.objectNameOf(objectElement))).toEqual(['Account', 'Contact', 'Case', 'Opportunity']);
+            expect(panel.findAll(panel.objectElements()[0], 'treeSelfReference').map((buttonElement: any) => buttonElement.textContent)).toEqual(['Edit self-reference treecipe']);
+
+        });
+
+    });
+
     describe('the panel script', () => {
+
+        // A SELF-REFERENCE COPY HAS NO ROW (#733), SO THE SECOND Account HERE IS ONE THE METADATA GIVES NO SELF-LOOKUP FOR: A LATER OCCURRENCE LIKE ANY OTHER
+        beforeEach(() => {
+            const wrapperWithoutSelfLookup = JSON.parse(JSON.stringify(OBJECTS_WRAPPER));
+            wrapperWithoutSelfLookup.ObjectToObjectInfoMap.Account.RelationshipDetail.parentObjectToFieldReferences = {};
+            fs.writeFileSync(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', RUN_FOLDER_NAME, 'treecipeObjectsWrapper-2026-10-01T00-00-00.json'), JSON.stringify(wrapperWithoutSelfLookup));
+        });
 
         const renderModel = (recipe = loadModel()) => {
             const panel = runPanelScript();

@@ -41,6 +41,7 @@ import {
 } from './RecipeCockpitRemovedTodoStore';
 import { RecipeCockpitTreeHistory } from './RecipeCockpitTreeHistory';
 import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
+import { RecipeCockpitSelfReferenceModel } from './RecipeCockpitSelfReferenceModel';
 import type { RecipeCockpitTodoRemoveLock } from './RecipeCockpitTroubleshootingConstants';
 import { RecipeCockpitValidationRuleList } from './RecipeCockpitValidationRuleList';
 import type {
@@ -486,10 +487,15 @@ export class RecipeCockpitModelBuild {
 
     }
 
+    // THE BACKEND A RUN'S RECIPES ARE FOR, WHICH ITS FOLDER NAME SAYS
+    static readRunFakerService(runFolderName: string): 'faker-js' | 'snowfakery' {
+        return runFolderName.startsWith(FAKER_JS_RUN_FOLDER_PREFIX) ? 'faker-js' : 'snowfakery';
+    }
+
     static buildRunLabel(recipeRun: IRecipeCockpitRun, isLatestRun: boolean): string {
 
         const generatedAt = recipeRun.generatedAtTimestamp.replace('T', ' ').replace('Z', ' UTC');
-        const fakerService = recipeRun.runFolderName.startsWith(FAKER_JS_RUN_FOLDER_PREFIX) ? 'faker-js' : 'snowfakery';
+        const fakerService = this.readRunFakerService(recipeRun.runFolderName);
 
         return `${generatedAt} · ${fakerService}${isLatestRun ? ' · latest' : ''}`;
 
@@ -650,6 +656,8 @@ export class RecipeCockpitModelBuild {
         const removedTodosByTreeKey = new Map<string, IRemovedTodoComment[]>();
         const fixedValueNotices: string[] = [];
 
+        const objectsByApiName = new Map(recipeViewModel.objects.map(objectViewModel => [objectViewModel.objectApiName, objectViewModel]));
+
         recipeViewModel.trees.forEach(tree => {
             const treeHistory = treeHistoryBuild.historiesByTreeKey.get(tree.treeKey);
             if ( treeHistory ) {
@@ -677,6 +685,12 @@ export class RecipeCockpitModelBuild {
                 }
                 if ( tree.folderName && pinnedFixedValues.valuesByObject.size > 0 ) {
                     pinnedFixedValuesByFolderName.set(tree.folderName, pinnedFixedValues.valuesByObject);
+                }
+                // "Set up self-reference" (#733) ON A CARD WITH A FOLDER; THE RUN'S FOLDER SAYS WHICH BACKEND ITS RECIPES ARE FOR
+                const selfReferenceRecipeText = recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath);
+                if ( tree.folderName && selfReferenceRecipeText !== undefined ) {
+                    RecipeCockpitSelfReferenceModel.attachTreeSelfReferences(tree, objectsByApiName, runFakerRecipeFilePath, selfReferenceRecipeText,
+                        RecipeCockpitSelfReferenceModel.layoutOf(this.readRunFakerService(selectedRun.runFolderName)));
                 }
                 const removedTodos = this.readRemovedTodos(runFakerRecipeFilePath, workspaceRoot, recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath));
                 fixedValueNotices.push(...removedTodos.notices);
@@ -1533,7 +1547,6 @@ export class RecipeCockpitModelBuild {
             }
 
             const parentScannedObject = scannedObjectsByHeaderIndex.get(scannedObject.parentHeaderIndex);
-            const insertableFriendObjectApiNames = RecipeCockpitRecipeWriter.listInsertableFriendObjectApiNames(scannedObjects, scannedObject, scannedFriendIndex);
             const iterationRecordCount = RecipeCockpitRecipeWriter.readObjectCount(lines, scannedObject);
             firstObjectEntry.iterations = [...(firstObjectEntry.iterations ?? []), {
                 nickname: nickname,
@@ -1541,8 +1554,7 @@ export class RecipeCockpitModelBuild {
                 ...( iterationRecordCount !== undefined ? { recordCount: iterationRecordCount } : {} ),
                 ...( parentScannedObject ? { parentObjectApiName: parentScannedObject.objectApiName } : {} ),
                 ...( parentScannedObject?.nicknames.length === 1 ? { parentNickname: parentScannedObject.nicknames[0] } : {} ),
-                fieldEntries: this.readRecipeSourceFieldEntries(scannedObject, lines),
-                ...( insertableFriendObjectApiNames.length > 0 ? { insertableFriendObjectApiNames: insertableFriendObjectApiNames } : {} )
+                fieldEntries: this.readRecipeSourceFieldEntries(scannedObject, lines)
             }];
             this.attachRecipeSourceTodos(firstObjectEntry.iterations[firstObjectEntry.iterations.length - 1], scannedObject, lines, false);
 
@@ -1724,7 +1736,6 @@ export class RecipeCockpitModelBuild {
                             recipeValue: fieldEntry.valueText,
                             ...( fieldEntry.todos ? { todos: this.buildFieldTodoViewModels(fieldEntry.todos, fieldEntry.valueText) } : {} )
                         })),
-                        ...( iteration.insertableFriendObjectApiNames ? { insertableFriendObjectApiNames: iteration.insertableFriendObjectApiNames.slice() } : {} ),
                         ...( iteration.todos ? { todos: iteration.todos.slice() } : {} )
                     }))
                 } : {} )

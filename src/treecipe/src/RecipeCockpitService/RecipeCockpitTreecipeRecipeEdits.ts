@@ -41,8 +41,8 @@ import { ConfigurationService } from '../ConfigurationService/ConfigurationServi
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 
 /*
-    The Treecipe tab's recipe edits (moved out of the hub by #688): a friend on a self-lookup
-    iteration, lookup wiring, a parent object added from a template, "Use existing … from org", and
+    The Treecipe tab's recipe edits (moved out of the hub by #688): lookup wiring, a parent object
+    added from a template, "Use existing … from org", and
     a TODO removed or restored. It also holds the line patches and sidecar file writes a fixed value
     and Get latest object detail make, so the Treecipe tab's files load one way and this one loads
     no other host.
@@ -50,7 +50,6 @@ import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 
 export const RECIPE_COCKPIT_ORG_RECORD_ENTER_ID_LABEL = 'Enter a record Id';
 export const RECIPE_COCKPIT_ORG_RECORD_CONFIRM_LABEL = 'Use this record';
-export const RECIPE_COCKPIT_ADD_FRIEND_CONFIRM_LABEL = 'Add';
 export const RECIPE_COCKPIT_WIRE_LOOKUP_CONFIRM_LABEL = 'Wire';
 // HOW MANY LOOKUPS THE WIRE-ALL CONFIRMATION NAMES BEFORE IT COUNTS THE REST
 export const RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_SHOWN = 12;
@@ -610,98 +609,7 @@ export class RecipeCockpitTreecipeRecipeEdits {
     }
 
     /*
-        Adds one friend beneath a self-lookup iteration (#197): a host-side confirmation naming the
-        file, the friend and the iteration, then RecipeCockpitRecipeWriter.insertFriend on the file as
-        it is NOW -- the writer re-checks everything against the current text, so an edit made since
-        the model was drawn is refused or built on rather than overwritten -- and the run reloaded
-        with the card open on its Structure tab, where the new friend is drawn under the iteration.
-
-        Only a write reloads. Whatever else it ended in -- cancelled, refused, the file gone -- the
-        rows on screen are still the file's, and the closing addFriendState gives back the "+"
-        buttons the panel disabled on the click.
-    */
-    static async addFriendToIteration(hub: IRecipeCockpitHubForTreecipeTab, cockpitPanel: vscode.WebviewPanel,
-                                                panelState: IRecipeCockpitPanelState,
-                                                addFriendAction: Extract<RecipeCockpitPanelAction, { kind: 'addIterationFriend' }>) {
-
-        const { treeKey, objectApiName, iterationNickname, friendObjectApiName, recipeFilePath } = addFriendAction;
-        const isPanelStillCurrent = () => hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState === panelState;
-        const recipeFileLabel = RecipeYamlScalar.escapeForNotification(path.basename(recipeFilePath));
-        // THE RUN THE FILE BELONGS TO, READ AT THE CLICK -- THE READER CAN SWITCH RUNS WHILE THE MODAL IS OPEN, AND THE RELOAD SHOWS WHAT WAS WRITTEN
-        const writtenRunFolderName = panelState.recipeDataMessage.recipe.selectedRunFolderName;
-
-        panelState.addFriendStateMessage = { command: 'addFriendState', isRunning: true };
-        hub.postToPanel(cockpitPanel, panelState.addFriendStateMessage);
-
-        try {
-
-            const isAdded = await this.writeFriendToIteration(hub, recipeFilePath, recipeFileLabel, panelState.workspaceRoot, objectApiName, iterationNickname, friendObjectApiName);
-
-            if ( isAdded && isPanelStillCurrent() ) {
-                await hub.loadRecipeIntoPanel(cockpitPanel, panelState.workspaceRoot, writtenRunFolderName, { treeKey: treeKey, tab: 'treecipe' });
-            }
-
-        } finally {
-
-            panelState.addFriendStateMessage = undefined;
-
-            if ( isPanelStillCurrent() ) {
-                hub.postToPanel(cockpitPanel, { command: 'addFriendState', isRunning: false });
-            }
-
-        }
-
-    }
-
-    // WHETHER THE FILE WAS WRITTEN; EVERY OTHER ENDING HAS ALREADY BEEN SAID TO THE READER, OR WAS THEIR OWN CANCEL
-    private static async writeFriendToIteration(hub: IRecipeCockpitHubForTreecipeTab, recipeFilePath: string,
-                                                recipeFileLabel: string,
-                                                workspaceRoot: string,
-                                                objectApiName: string,
-                                                iterationNickname: string,
-                                                friendObjectApiName: string): Promise<boolean> {
-
-        if ( !hub.isUsableWorkspacePath(recipeFilePath, workspaceRoot) ) {
-            VSCodeWorkspaceService.showWarningMessage(`The recipe file "${recipeFileLabel}" no longer exists in this workspace, so ${friendObjectApiName} was not added. Re-open the Recipe Cockpit to load the runs currently on disk.`);
-            return false;
-        }
-
-        const confirmation = await hub.confirmInPanel(
-            `Add ${friendObjectApiName} under ${iterationNickname}?`,
-            {
-                summary: [`This writes to "${path.basename(recipeFilePath)}": a copy of the ${friendObjectApiName} block under the ${objectApiName} above ${iterationNickname}, nested under ${iterationNickname} with a nickname of its own, its lookups to that ${objectApiName} pointed at ${iterationNickname}. Every other line of the file is left as it is.`]
-            },
-            RECIPE_COCKPIT_ADD_FRIEND_CONFIRM_LABEL
-        );
-
-        if ( confirmation !== RECIPE_COCKPIT_ADD_FRIEND_CONFIRM_LABEL ) {
-            return false;
-        }
-
-        // CHECKED AGAIN AFTER THE MODAL: THE FILE CAN HAVE BEEN REPLACED WHILE IT WAS OPEN
-        if ( !hub.isUsableWorkspacePath(recipeFilePath, workspaceRoot) ) {
-            VSCodeWorkspaceService.showWarningMessage(`The recipe file "${recipeFileLabel}" no longer exists in this workspace, so ${friendObjectApiName} was not added.`);
-            return false;
-        }
-
-        const insertResult = RecipeCockpitRecipeWriter.insertFriend(fs.readFileSync(recipeFilePath, 'utf-8'), objectApiName, iterationNickname, friendObjectApiName);
-
-        if ( 'refusal' in insertResult ) {
-            VSCodeWorkspaceService.showWarningMessage(`${friendObjectApiName} was not added to "${recipeFileLabel}": ${RecipeYamlScalar.escapeForNotification(insertResult.refusal.message)}`);
-            return false;
-        }
-
-        fs.writeFileSync(recipeFilePath, insertResult.recipeText);
-
-        VSCodeWorkspaceService.showInformationMessage(`Added ${friendObjectApiName} as ${insertResult.edit.friendNickname} under ${iterationNickname} in "${recipeFileLabel}".`);
-
-        return true;
-
-    }
-
-    /*
-        Wires a card's TODO lookups to nicknames in its recipe FILE (#151) -- the one Recipe Cockpit
-        write besides Add friend, and shaped like it: the host picks the nickname (a quick pick when
+        Wires a card's TODO lookups to nicknames in its recipe FILE (#151) -- the host picks the nickname (a quick pick when
         the lookup has more than one, none for "Wire TODO lookups", which only takes lookups with
         one), a modal names the file and every change, and RecipeCockpitRecipeWriter.wireLookups
         writes against the file as it is NOW, refusing the whole batch if any lookup is no longer
@@ -732,7 +640,8 @@ export class RecipeCockpitTreecipeRecipeEdits {
     }
 
     /*
-        One write to a card's recipe file at a time, for a wiring and an added parent alike. Only a
+        One write to a card's recipe file at a time, for a wiring, an added parent and a
+        self-reference (#733) alike. Only a
         write reloads, onto the card's Treecipe tab; every other ending gives the buttons back through
         the closing wireLookupState.
     */

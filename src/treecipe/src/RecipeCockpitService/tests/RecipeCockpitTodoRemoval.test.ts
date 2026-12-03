@@ -222,15 +222,11 @@ describe('RecipeCockpitService, removing and restoring TODOs (#391)', () => {
 
         });
 
-        it('shares the one recipe write with a wiring, and waits for an Add friend in flight', () => {
+        it('shares the one recipe write with a wiring', () => {
 
             const panelState = buildActivePanelState();
             panelState.wireLookupStateMessage = { command: 'wireLookupState', isRunning: true };
             expect(RecipeCockpitService.routePanelMessage(removeMessage(PHONE_TODO.lineNumber), panelState)).toBeUndefined();
-
-            panelState.wireLookupStateMessage = undefined;
-            panelState.addFriendStateMessage = { command: 'addFriendState', isRunning: true };
-            expect(RecipeCockpitService.routePanelMessage(removeMessage(PHONE_TODO.lineNumber), panelState)).toEqual(NOTHING_RUNS);
 
         });
 

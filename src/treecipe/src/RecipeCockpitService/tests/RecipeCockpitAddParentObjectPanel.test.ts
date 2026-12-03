@@ -185,7 +185,7 @@ describe.each(BACKENDS)('RecipeCockpitService, adding a lookup\'s parent to a %s
 
         it('routes by names to the host-only recipe file, never a path or parent the message carries', () => {
 
-            expect(RecipeCockpitService.routePanelMessage({ ...ADD_ACCOUNT_MESSAGE, filePath: '/etc/passwd', friendObjectApiName: 'Evil__c' }, buildActivePanelState())).toEqual({
+            expect(RecipeCockpitService.routePanelMessage({ ...ADD_ACCOUNT_MESSAGE, filePath: '/etc/passwd', friends: ['Evil__c'] }, buildActivePanelState())).toEqual({
                 kind: 'addParentObject',
                 treeKey: TREE_KEY,
                 recipeFilePath: recipeFilePath,
@@ -219,15 +219,11 @@ describe.each(BACKENDS)('RecipeCockpitService, adding a lookup\'s parent to a %s
 
         });
 
-        it('shares the wiring\'s one-write lock and waits for an Add friend', () => {
+        it('shares the wiring\'s one-write lock', () => {
 
             const panelState = buildActivePanelState();
             panelState.wireLookupStateMessage = { command: 'wireLookupState', isRunning: true };
             expect(RecipeCockpitService.routePanelMessage(ADD_ACCOUNT_MESSAGE, panelState)).toBeUndefined();
-
-            panelState.wireLookupStateMessage = undefined;
-            panelState.addFriendStateMessage = { command: 'addFriendState', isRunning: true };
-            expect(RecipeCockpitService.routePanelMessage(ADD_ACCOUNT_MESSAGE, panelState)).toEqual(NOTHING_RUNS);
 
         });
 
