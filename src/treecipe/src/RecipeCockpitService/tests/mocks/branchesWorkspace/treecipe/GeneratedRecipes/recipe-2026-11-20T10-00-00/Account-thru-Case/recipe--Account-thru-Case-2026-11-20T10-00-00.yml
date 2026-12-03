@@ -9,6 +9,7 @@
   count: 1
   fields:
     Name: ${{fake.Company}}
+    Type: ${{ random_choice('Customer','Prospect') }}
 
 # Level 1 - Opportunity
 # Opportunity (Parents: Account | Children: OpportunityLineItem)

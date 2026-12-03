@@ -6,6 +6,7 @@ import {
     RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE,
     RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX
 } from '../../RecipeCockpitBranchesConstants';
+import { readBranchAffinityCount } from './BranchAffinityLine';
 import type { BranchHeatObjectCount, IBranchHeat, ITreeBranchHeatMessage } from './BranchesTypes';
 
 /*
@@ -46,6 +47,7 @@ export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPi
         whereClause: typeof heatMessage.whereClause === 'string' ? heatMessage.whereClause : '',
         isRootSampled: heatMessage.isRootSampled === true,
         countsByObjectApiName: countsByObjectApiName,
+        affinityCount: readBranchAffinityCount(heatMessage),
         countedOrgPickerLabel: countedOrgPickerLabel
     };
 

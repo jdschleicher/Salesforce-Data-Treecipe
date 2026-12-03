@@ -34,6 +34,7 @@ import type {
     IRecipeCockpitTreeBranchHeatMessage,
     IRecipeCockpitTreeBranchHeatStateMessage
 } from './RecipeCockpitBranchHeatRun';
+import type { IRecipeCockpitBranchParentQueryMessage } from './RecipeCockpitBranchParentQuery';
 import type {
     IRecipeCockpitTreeBranchChoicesMessage,
     RecipeCockpitBranchesPanelAction
@@ -839,6 +840,9 @@ export interface IRecipeCockpitPanelMessage {
     shared?: unknown;
     // THE BRANCHES TAB'S COUNT (#766): THE READER'S WHERE FOR THE ROOT OBJECT
     rootWhereClause?: unknown;
+    // useBranchParentQuery (#767): WHERE THE EXPLAINING VALUE IS IN THE COUNT THE HOST HOLDS
+    valueFieldIndex?: unknown;
+    valueIndex?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;
@@ -1225,6 +1229,7 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitTreeBranchChoicesMessage
                                         | IRecipeCockpitTreeBranchHeatStateMessage
                                         | IRecipeCockpitTreeBranchHeatMessage
+                                        | IRecipeCockpitBranchParentQueryMessage
                                         | IRecipeCockpitTreeValidationRulesMessage
                                         | IRecipeCockpitTreeQueryStateMessage
                                         | IRecipeCockpitTreeQueryResultMessage

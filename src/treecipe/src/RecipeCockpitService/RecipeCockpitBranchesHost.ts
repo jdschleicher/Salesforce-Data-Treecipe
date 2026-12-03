@@ -4,10 +4,12 @@ import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from './RecipeCockpitAdapterConstants';
+import { RecipeCockpitBranchHeatQuery } from './RecipeCockpitBranchHeatQuery';
 import {
     IRecipeCockpitHubForBranchHeat,
     RecipeCockpitBranchHeatRun
 } from './RecipeCockpitBranchHeatRun';
+import { RecipeCockpitBranchParentQuery } from './RecipeCockpitBranchParentQuery';
 // TYPES ONLY: THE HUB IMPORTS THIS HOST, AND A HOST NEVER LOADS THE HUB'S CODE; IT CALLS IT THROUGH IRecipeCockpitHubForBranchesTab
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import {
@@ -29,7 +31,8 @@ import type {
     marks it keeps. The branches themselves are drawn by the panel from the model it already
     holds, with RecipeCockpitTreeBranches; this host stores what the reader changed and posts it
     back. It reads no file, and no org but through the count it hands to
-    RecipeCockpitBranchHeatRun (#766).
+    RecipeCockpitBranchHeatRun (#766), and hands a branch's explaining value to
+    RecipeCockpitBranchParentQuery (#767).
 */
 
 /*
@@ -59,14 +62,15 @@ export type IRecipeCockpitHubForBranchesTab = Readonly<Pick<typeof RecipeCockpit
     'recipeCockpitWorkspaceState'>> & IRecipeCockpitHubForBranchHeat;
 
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE HAS A case FOR IT
-export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords'] as const;
+export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery'] as const;
 
-export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords'] as const;
+export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery'] as const;
 
 export type RecipeCockpitBranchesPanelAction =
     | { kind: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
     | { kind: 'setBranchObjectShared'; treeKey: string; objectApiName: string; isShared: boolean }
-    | { kind: 'countBranchRecords'; treeKey: string; rootWhereClause: string };
+    | { kind: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
+    | { kind: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number };
 
 export class RecipeCockpitBranchesHost {
 
@@ -129,6 +133,18 @@ export class RecipeCockpitBranchesHost {
 
             }
 
+            // TWO INDEXES INTO THE COUNT THE HOST HOLDS, NEVER THE VALUE: THE RUN FINDS THE VALUE AND CHECKS IT EXPLAINS A BRANCH
+            case 'useBranchParentQuery': {
+
+                const { valueFieldIndex, valueIndex } = panelMessage;
+                const isIndex = (candidateIndex: unknown): candidateIndex is number => Number.isInteger(candidateIndex) && ( candidateIndex as number ) >= 0;
+
+                return isIndex(valueFieldIndex) && isIndex(valueIndex)
+                    ? { kind: 'useBranchParentQuery', treeKey: treeKey, valueFieldIndex: valueFieldIndex, valueIndex: valueIndex }
+                    : undefined;
+
+            }
+
         }
 
         return undefined;
@@ -150,8 +166,18 @@ export class RecipeCockpitBranchesHost {
         if ( panelAction.kind === 'countBranchRecords' ) {
             const rootObjectApiName = RecipeCockpitTreeBranches.findCountRootObjectApiName(drawnTree.objects, sharedChoices);
             if ( rootObjectApiName !== undefined ) {
-                await RecipeCockpitBranchHeatRun.countFromPanel(hub, cockpitPanel, drawnTree, rootObjectApiName, panelAction.rootWhereClause);
+                // THE ROOT'S RECORD TYPES AND FIELDS ARE THE RECIPE'S, WHICH A CARD'S OBJECT NAMES: WHAT ITS SAMPLE IS READ WITH (#767)
+                const rootObject = hub.recipeCockpitPanelState.recipeDataMessage?.recipe.objects.find(recipeObject => recipeObject.objectApiName === rootObjectApiName);
+                await RecipeCockpitBranchHeatRun.countFromPanel(hub, cockpitPanel, drawnTree, rootObjectApiName, panelAction.rootWhereClause,
+                    RecipeCockpitBranchHeatQuery.listRootValueRequest(rootObject));
             }
+            return;
+        }
+
+        if ( panelAction.kind === 'useBranchParentQuery' ) {
+            const treeBranches = RecipeCockpitTreeBranches.findBranches(drawnTree.objects, sharedChoices);
+            RecipeCockpitBranchParentQuery.useFromPanel(hub, cockpitPanel, drawnTree, treeBranches,
+                RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches), panelAction.valueFieldIndex, panelAction.valueIndex, renderSequence);
             return;
         }
 

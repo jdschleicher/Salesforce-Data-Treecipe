@@ -3,6 +3,7 @@ import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_V
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
 import { clearUpdaterRecords, drawUpdaterLoadButtons, renderUpdaterParentChange, renderUpdaterRecords, renderUpdaterRecordsPage, renderUpdaterSnapshots } from './adapter/AdapterLoadAndUpdate';
+import { renderBranchParentQuery } from './adapter/AdapterParentQueryHandOff';
 import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
 import { renderDatasetJourney } from './datasets/DatasetJourney';
 import { renderDatasetRecordCounts } from './datasets/DatasetRow';
@@ -272,6 +273,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'treeBranchHeat') {
         renderTreeBranchHeat(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'branchParentQuery') {
+        renderBranchParentQuery(hostMessage);
         return;
     }
 

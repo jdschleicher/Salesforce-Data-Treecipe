@@ -1,9 +1,17 @@
 import { RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY } from '../../RecipeCockpitBranchesHost';
 import {
+    RECIPE_COCKPIT_UPDATER_NEXT_LABEL,
+    RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER
+} from '../../RecipeCockpitAdapterConstants';
+import {
+    RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL,
     RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE,
     RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS,
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL
 } from '../../RecipeCockpitBranchesConstants';
+import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../../RecipeCockpitShellConstants';
 import { RecipeCockpitJourney } from './RecipeCockpitJourney';
 import { expectEqual } from './TreecipeTabWorkspace';
 
@@ -26,6 +34,9 @@ const SINGLE_TREE_NAME = 'Lead-ONLY';
 const ORG_LISTING_CALLS = ['Org.create', 'org.refreshAuth'];
 // WHAT CHOOSING AN ORG AND COUNTING MAY DO: LIST, CHECK THE CHOSEN ORG, AND QUERY. NOTHING THAT WRITES
 const ORG_READ_CALLS = [...ORG_LISTING_CALLS, 'connection.query', 'connection.describe'];
+
+const AFFINITY_GROUP_PATTERN = new RegExp(`^${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} `);
+const USE_PARENT_QUERY_BUTTON_PATTERN = new RegExp(`^${RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL}`);
 
 export async function openBranchesJourney(): Promise<RecipeCockpitJourney> {
     const journey = new RecipeCockpitJourney();
@@ -52,20 +63,58 @@ const queriesSent = (journey: RecipeCockpitJourney) => journey.org.calls
     .filter(orgCall => orgCall.call === 'connection.query' && !/\bFROM\s+Organization\b/.test(String(orgCall.args[0])))
     .map(orgCall => String(orgCall.args[0]));
 
-const idRecords = (objectApiName: string, recordIds: string[]) => recordIds.map(recordId => ({ attributes: { type: objectApiName }, Id: recordId }));
+/*
+    An org as a count finds it: Accounts with their Type, Opportunities each under an Account, and
+    for each object with nothing below it, how many records each parent holds. A count's queries
+    are answered from it: Ids with the lookup they were narrowed by, or a count grouped by it.
+*/
+interface ICountedOrg {
+    accounts: { Id: string; Type: string }[];
+    opportunities: { Id: string; AccountId: string }[];
+    recordCountsByParentId: Record<string, Record<string, number>>;
+}
 
-// qa AS THE COUNT JOURNEY FINDS IT: 2 Accounts, 3 Opportunities UNDER THEM, AND A COUNT FOR EACH LEAF OBJECT
+function answerCountQuery(countedOrg: ICountedOrg, soql: string) {
+    const objectApiName = ( /\bFROM (\w+)/.exec(soql) || [] )[1];
+    const lookupFieldApiName = ( /WHERE (\w+) IN \(/.exec(soql) || [] )[1];
+    const narrowedToIds = [...soql.matchAll(/'(\w{18})'/g)].map(idMatch => idMatch[1]);
+    const records: Record<string, unknown>[] =
+        objectApiName === 'Account' ? countedOrg.accounts.map(account => ({ attributes: { type: 'Account' }, ...account }))
+        : objectApiName === 'Opportunity' ? countedOrg.opportunities.filter(opportunity => narrowedToIds.includes(opportunity.AccountId)).map(opportunity => ({ attributes: { type: 'Opportunity' }, ...opportunity }))
+        : narrowedToIds.filter(parentId => ( countedOrg.recordCountsByParentId[objectApiName]?.[parentId] ?? 0 ) > 0)
+            .map(parentId => ({ attributes: { type: 'AggregateResult' }, [lookupFieldApiName]: parentId, recordCount: countedOrg.recordCountsByParentId[objectApiName][parentId] }));
+    return { totalSize: records.length, done: true, records: records };
+}
+
+// qa AS THE COUNT JOURNEY FINDS IT: 2 Accounts, 3 Opportunities UNDER THEM, AND RECORDS OF EACH LEAF OBJECT
 const ACCOUNT_IDS = ['001000000000001AAA', '001000000000002AAA'];
 const OPPORTUNITY_IDS = ['006000000000001AAA', '006000000000002AAA', '006000000000003AAA'];
-const LEAF_RECORD_COUNTS: Record<string, number> = { OpportunityLineItem: 12, Claim__c: 0, Case: 1500 };
+const SMALL_ORG: ICountedOrg = {
+    accounts: ACCOUNT_IDS.map(accountId => ({ Id: accountId, Type: 'Customer' })),
+    opportunities: OPPORTUNITY_IDS.map((opportunityId, opportunityIndex) => ({ Id: opportunityId, AccountId: ACCOUNT_IDS[opportunityIndex % 2] })),
+    recordCountsByParentId: {
+        OpportunityLineItem: Object.fromEntries(OPPORTUNITY_IDS.map(opportunityId => [opportunityId, 4])),
+        Case: { [ACCOUNT_IDS[0]]: 1000, [ACCOUNT_IDS[1]]: 500 }
+    }
+};
 
-function answerCountQuery(soql: string) {
-    const objectApiName = ( /\bFROM (\w+)/.exec(soql) || [] )[1];
-    if ( objectApiName === 'Account' ) { return { totalSize: ACCOUNT_IDS.length, done: true, records: idRecords('Account', ACCOUNT_IDS) }; }
-    if ( objectApiName === 'Opportunity' ) { return { totalSize: OPPORTUNITY_IDS.length, done: true, records: idRecords('Opportunity', OPPORTUNITY_IDS) }; }
-    if ( objectApiName in LEAF_RECORD_COUNTS ) { return { totalSize: LEAF_RECORD_COUNTS[objectApiName], done: true, records: [] }; }
-    return undefined;
-}
+/*
+    qa AS THE BRANCH LINE JOURNEY FINDS IT: 20 Accounts, the first 12 Customers and the rest
+    Prospects. Every Customer has an Opportunity with a line item, the first 11 a Claim__c, and
+    every Prospect a Case.
+*/
+const paddedId = (prefix: string, recordIndex: number) => `${prefix}${String(recordIndex).padStart(12, '0')}AAA`;
+const SEGMENTED_ACCOUNT_IDS = Array.from({ length: 20 }, (_unused, accountIndex) => paddedId('001', accountIndex));
+const CUSTOMER_ACCOUNT_IDS = SEGMENTED_ACCOUNT_IDS.slice(0, 12);
+const SEGMENTED_ORG: ICountedOrg = {
+    accounts: SEGMENTED_ACCOUNT_IDS.map((accountId, accountIndex) => ({ Id: accountId, Type: accountIndex < 12 ? 'Customer' : 'Prospect' })),
+    opportunities: CUSTOMER_ACCOUNT_IDS.map((accountId, accountIndex) => ({ Id: paddedId('006', accountIndex), AccountId: accountId })),
+    recordCountsByParentId: {
+        OpportunityLineItem: Object.fromEntries(CUSTOMER_ACCOUNT_IDS.map((_accountId, accountIndex) => [paddedId('006', accountIndex), 1])),
+        Claim__c: Object.fromEntries(CUSTOMER_ACCOUNT_IDS.slice(0, 11).map(accountId => [accountId, 1])),
+        Case: Object.fromEntries(SEGMENTED_ACCOUNT_IDS.slice(12).map(accountId => [accountId, 2]))
+    }
+};
 
 export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
 
@@ -152,7 +201,7 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
         name: 'the Branches tab: Count records reads the tree under Account from the chosen org with SELECTs only, and each row shows its count',
         run: async journey => {
 
-            journey.org.queryAnswer = (_username, soql) => answerCountQuery(soql);
+            journey.org.queryAnswer = (_username, soql) => answerCountQuery(SMALL_ORG, soql);
             await journey.pickOrg('qa');
 
             await journey.step('choosing an org sends no query for this tab: nothing is counted until the button is pressed', () => {
@@ -163,15 +212,15 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
             await journey.click('button', 'Count records in qa');
             await journey.waitForNotification(/Counted/, notificationCountBefore);
 
-            await journey.step('only SELECTs were sent: the newest Accounts, the Opportunities under them by Id, and a COUNT() for each object with nothing below it', () => {
+            await journey.step('only SELECTs were sent: the newest Accounts with their picklist, the Opportunities under them by Id, and a count grouped by parent for each object with nothing below it', () => {
                 const accountIdList = ACCOUNT_IDS.map(accountId => `'${accountId}'`).join(', ');
                 const opportunityIdList = OPPORTUNITY_IDS.map(opportunityId => `'${opportunityId}'`).join(', ');
                 expectEqual(queriesSent(journey), [
-                    'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201',
-                    `SELECT Id FROM Opportunity WHERE AccountId IN (${accountIdList})`,
-                    `SELECT COUNT() FROM OpportunityLineItem WHERE OpportunityId IN (${opportunityIdList})`,
-                    `SELECT COUNT() FROM Claim__c WHERE Account__c IN (${accountIdList})`,
-                    `SELECT COUNT() FROM Case WHERE AccountId IN (${accountIdList})`
+                    'SELECT Id, Type FROM Account ORDER BY CreatedDate DESC LIMIT 201',
+                    `SELECT Id, AccountId FROM Opportunity WHERE AccountId IN (${accountIdList})`,
+                    `SELECT OpportunityId, COUNT(Id) recordCount FROM OpportunityLineItem WHERE OpportunityId IN (${opportunityIdList}) GROUP BY OpportunityId`,
+                    `SELECT Account__c, COUNT(Id) recordCount FROM Claim__c WHERE Account__c IN (${accountIdList}) GROUP BY Account__c`,
+                    `SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN (${accountIdList}) GROUP BY AccountId`
                 ], 'The queries sent');
                 expectEqual(journey.org.calls.filter(orgCall => !ORG_READ_CALLS.includes(orgCall.call)).map(orgCall => orgCall.call), [], 'The org calls that are not reads');
                 expectEqual(journey.fileChanges, [], 'The file changes');
@@ -198,6 +247,62 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
                 screen.get('text', '1,500 records · 0 of 1 object empty', screen.get('group', 'Branch Case'));
                 expectEqual(journey.notifications.slice(notificationCountBefore).map(notification => ({ kind: notification.kind, text: notification.text })),
                     [{ kind: 'information', text: 'Counted 5 objects under 2 Account records in qa · qa@example.com.qa.' }], 'The notifications');
+            });
+
+            await journey.step('under 2 Account records no branch claims anything', () => {
+                const screen = journey.screen();
+                ['Opportunity', 'Claim__c', 'Case'].forEach(branchName =>
+                    screen.get('text', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE, screen.get('group', `${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} ${branchName}`)));
+                expectEqual(screen.findAll('button', USE_PARENT_QUERY_BUTTON_PATTERN).length, 0, 'The parent query buttons');
+            });
+
+        }
+    },
+
+    {
+        name: 'the Branches tab: after a count each branch says what travels with it and the value that explains it, and its button opens the Adapter on step 1 with that value as the WHERE',
+        run: async journey => {
+
+            journey.org.queryAnswer = (_username, soql) => answerCountQuery(SEGMENTED_ORG, soql);
+            await journey.pickOrg('qa');
+
+            await journey.step('before a count no branch says anything, and no query was sent', () => {
+                expectEqual(journey.screen().findAll('group', AFFINITY_GROUP_PATTERN).length, 0, 'The branch lines before a count');
+                expectEqual(queriesSent(journey), [], 'The queries sent before a count');
+            });
+
+            const notificationCountBefore = journey.notifications.length;
+            await journey.click('button', 'Count records in qa');
+            await journey.waitForNotification(/Counted/, notificationCountBefore);
+            const queryCountAfterCount = queriesSent(journey).length;
+
+            await journey.step('Opportunity and Claim__c travel together under the Customers, and Case is under too few Accounts to say', () => {
+                const screen = journey.screen();
+                const lineOf = (branchName: string) => screen.findAll('text', undefined, screen.get('group', `${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} ${branchName}`)).map(text => text.name);
+                expectEqual({ opportunity: lineOf('Opportunity'), claim: lineOf('Claim__c'), case: lineOf('Case') }, {
+                    opportunity: ['Data under 12 of 20 Account records.', 'Travels with Claim__c (91% shared).', '100% of them have Type = Customer.'],
+                    claim: ['Data under 11 of 20 Account records.', 'Travels with Opportunity (91% shared).', '100% of them have Type = Customer.'],
+                    case: ['Data under 8 of 20 Account records.', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE]
+                }, 'The branch lines');
+            });
+
+            await journey.click('button', `${RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL}: Type = Customer`,
+                { role: 'group', name: `${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} Opportunity` });
+
+            await journey.step('the Treecipe Adapter opens on step 1 with Account as the parent and the value as its WHERE; no org was asked and no file written', () => {
+                const screen = journey.screen();
+                const adapterPanel = screen.get('tabpanel', RECIPE_COCKPIT_UPDATER_TAB_LABEL);
+                expectEqual(screen.get('combobox', /^Parent object/, adapterPanel).value, 'Account', 'The parent object');
+                expectEqual(screen.get('textbox', RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER, adapterPanel).value, "Type = 'Customer'", 'The WHERE');
+                expectEqual(queriesSent(journey).length, queryCountAfterCount, 'The queries sent since the count');
+                expectEqual(journey.org.calls.filter(orgCall => !ORG_READ_CALLS.includes(orgCall.call)).map(orgCall => orgCall.call), [], 'The org calls that are not reads');
+                expectEqual(journey.fileChanges, [], 'The file changes');
+            });
+
+            await journey.click('button', RECIPE_COCKPIT_UPDATER_NEXT_LABEL);
+
+            await journey.step('step 2 names the parent and the WHERE it will load under', () => {
+                journey.screen().get('text', "Parent: Account · WHERE Type = 'Customer'");
             });
 
         }
