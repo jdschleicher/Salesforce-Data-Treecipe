@@ -10,6 +10,7 @@ import {
 import { RECIPE_COCKPIT_INSERT_RUNNING_LABEL, RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON } from '../../../RecipeCockpitDatasetsTabConstants';
 import { RECIPE_COCKPIT_DATASET_INSERT_RUNNING_REASON } from '../../../RecipeCockpitTroubleshootingConstants';
 import { drawDatasetInserts } from '../../datasets/DatasetRow';
+import { drawBranchHeat } from '../../branches/BranchesTab';
 import { drawTreeQueryButtons } from '../../query/QueryTab';
 import { drawTreePermissionSet } from '../../troubleshooting/TroubleshootingActions';
 import { ITroubleshootingTreeState } from '../../troubleshooting/TroubleshootingTypes';
@@ -250,6 +251,7 @@ export function drawTreeInserts(): void {
     drawDatasetInserts();
     treeStates.forEach(drawTreePermissionSet);
     drawTreeQueryButtons();
+    drawBranchHeat();
 }
 
 // THE CLICKED TREE'S BUTTON IS DISABLED ON THE CLICK AND EVERY OTHER IS DISABLED; ITS insertState GIVES THEM BACK

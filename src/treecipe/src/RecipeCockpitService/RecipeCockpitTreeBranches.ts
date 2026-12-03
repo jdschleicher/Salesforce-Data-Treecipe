@@ -132,6 +132,19 @@ export class RecipeCockpitTreeBranches {
 
     }
 
+    /*
+        The object a record count starts from (#766): the first shared object in insert order, or
+        the tree's first object when none is shared. One rule, so the panel names the root the host
+        counts under. Undefined for a tree with no object.
+    */
+    static findCountRootObjectApiName(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices = NO_BRANCH_SHARED_CHOICES): string | undefined {
+
+        const treeBranches = this.findBranches(treeObjects, sharedChoices);
+
+        return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
+
+    }
+
     static listTreeObjectApiNames(treeObjects: readonly IBranchTreeObject[]): string[] {
         return this.buildLookupGraph(treeObjects).objectApiNames;
     }

@@ -1258,6 +1258,47 @@ describe('SalesforceOrgService', () => {
 
     });
 
+    describe('queryRecordCount (#766)', () => {
+
+        it('answers the totalSize of one SELECT COUNT() query', async () => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 42, done: true, records: [] }) };
+
+            expect(await SalesforceOrgService.queryRecordCount(querySource, "SELECT COUNT() FROM Case WHERE AccountId IN ('001000000000001AAA')")).toBe(42);
+            expect(querySource.query).toHaveBeenCalledWith("SELECT COUNT() FROM Case WHERE AccountId IN ('001000000000001AAA')");
+
+        });
+
+        it.each([
+            ['SELECT Id FROM Case'],
+            ['DELETE FROM Case'],
+            ['SELECT COUNT() FROM Case; DROP'],
+            ['select count() from Case']
+        ])('refuses anything but a count of one object before it is sent: %s', async countQuery => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn() };
+
+            await expect(SalesforceOrgService.queryRecordCount(querySource, countQuery)).rejects.toThrow('Only a SELECT COUNT() query is counted.');
+            expect(querySource.query).not.toHaveBeenCalled();
+
+        });
+
+        it.each([
+            [{ records: [] }],
+            [{ totalSize: '42' }],
+            [{ totalSize: -1 }],
+            [{ totalSize: 1.5 }],
+            [null]
+        ])('throws, rather than answering "none", for an answer without a whole number: %j', async queryAnswer => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue(queryAnswer) };
+
+            await expect(SalesforceOrgService.queryRecordCount(querySource, 'SELECT COUNT() FROM Case')).rejects.toThrow('without a number of records');
+
+        });
+
+    });
+
     describe('queryExistingRecordIds and isSameRecordId (#421)', () => {
 
         it('asks for the named Ids of one object in one query and keeps only the Id-shaped answers', async () => {

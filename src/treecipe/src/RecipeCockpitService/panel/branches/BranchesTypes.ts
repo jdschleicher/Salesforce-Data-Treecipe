@@ -1,9 +1,10 @@
-import type { IBranchSharedChoices, IBranchTreeObject } from '../../RecipeCockpitTreeBranches';
+import type { IBranchSharedChoices, IBranchTreeObject, ITreeBranches } from '../../RecipeCockpitTreeBranches';
 
 // WHAT THIS TAB POSTS; THE HOST'S ROUTER CHECKS EACH FIELD AGAIN (RecipeCockpitBranchesHost.routePanelMessage)
 export type BranchesPanelMessage =
     | { command: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
-    | { command: 'setBranchObjectShared'; treeKey: string; objectApiName: string; shared: boolean };
+    | { command: 'setBranchObjectShared'; treeKey: string; objectApiName: string; shared: boolean }
+    | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string };
 
 // WHAT THE HOST POSTS (IRecipeCockpitTreeBranchChoicesMessage), READ AS UNTRUSTED
 export interface ITreeBranchChoicesMessage {
@@ -11,6 +12,41 @@ export interface ITreeBranchChoicesMessage {
     treeKey: unknown;
     markedSharedObjectApiNames?: unknown;
     markedNotSharedObjectApiNames?: unknown;
+}
+
+// WHAT THE HOST POSTS AFTER A COUNT (IRecipeCockpitTreeBranchHeatMessage), READ AS UNTRUSTED BY readBranchHeat
+export interface ITreeBranchHeatMessage {
+    renderSequence: unknown;
+    treeKey: unknown;
+    orgLabel?: unknown;
+    rootObjectApiName?: unknown;
+    whereClause?: unknown;
+    isRootSampled?: unknown;
+    objectCounts?: unknown;
+}
+
+// ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT
+export type BranchHeatObjectCount =
+    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean }
+    | { status: 'failed'; failureReason: string }
+    | { status: 'notUnderRoot' };
+
+// A TREE'S COUNTS ON SCREEN (#766)
+export interface IBranchHeat {
+    orgLabel: string;
+    rootObjectApiName: string;
+    whereClause: string;
+    isRootSampled: boolean;
+    countsByObjectApiName: Map<string, BranchHeatObjectCount>;
+    // THE TARGET ORG MANAGER LABEL THEY ARRIVED UNDER: UNDER ANOTHER, THEY ARE ANOTHER ORG'S AND ARE LET GO
+    countedOrgPickerLabel: string;
+}
+
+export interface IBranchHeatControls {
+    controlsElement: HTMLElement;
+    whereInputElement: HTMLInputElement;
+    countButton: HTMLButtonElement;
+    sampleElement: HTMLElement;
 }
 
 // A CLICK ON "Mark shared" OR "Mark not shared": THE SECTIONS DRAW THE BUTTON, THE TAB POSTS IT
@@ -25,8 +61,12 @@ export interface IBranchMarkButton {
 export interface IBranchesTabState {
     sharedObjectsElement: HTMLElement;
     branchListElement: HTMLElement;
+    heatControls: IBranchHeatControls;
     // SET BY A HOST ANSWER; UNTIL THEN THE TAB SAYS IT IS READING
     sharedChoices: IBranchSharedChoices | null;
+    // THE BRANCHES OF THE LAST ANSWER, KEPT SO A COUNT REDRAWS THEM WITHOUT WORKING THEM OUT AGAIN
+    treeBranches: ITreeBranches | null;
+    heat: IBranchHeat | null;
     // THE OBJECT WHOSE BUTTON WAS CLICKED: ITS ROW MOVES, AND FOCUS FOLLOWS IT
     markedObjectApiName: string | null;
 }

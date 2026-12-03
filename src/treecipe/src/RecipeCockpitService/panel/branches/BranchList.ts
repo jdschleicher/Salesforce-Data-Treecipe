@@ -9,7 +9,8 @@ import {
 import type { ITreeBranch, ITreeBranches } from '../../RecipeCockpitTreeBranches';
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
 import { pluralize } from '../RecipeCockpitPanelShared';
-import type { IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
 
 /*
     The Branches tab's list of branches (#765): each branch under its name and object count, its
@@ -24,7 +25,7 @@ export function buildBranchList(): HTMLElement {
 
 }
 
-export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
+export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -36,12 +37,12 @@ export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBran
         return markButtons;
     }
 
-    treeBranches.branches.forEach(function (branch) { listElement.appendChild(buildBranch(branch, markObjectShared, markButtons)); });
+    treeBranches.branches.forEach(function (branch) { listElement.appendChild(buildBranch(branch, heat, markObjectShared, markButtons)); });
     return markButtons;
 
 }
 
-function buildBranch(branch: ITreeBranch, markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
+function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
 
     const branchElement = createElement('div', 'treeBranch');
     const headerElement = createElement('div', 'treeBranchHeader');
@@ -51,6 +52,8 @@ function buildBranch(branch: ITreeBranch, markObjectShared: MarkBranchObjectShar
     branchElement.setAttribute('aria-label', RECIPE_COCKPIT_BRANCHES_BRANCH_GROUP_LABEL + ' ' + branch.branchName);
     headerElement.appendChild(createElement('span', 'treeBranchName', branch.branchName));
     headerElement.appendChild(createElement('span', 'treeBranchCount muted', pluralize(branch.objectApiNames.length, 'object', 'objects')));
+
+    headerElement.appendChild(createElement('span', 'treeBranchRecords muted', describeBranchHeat(heat, branch.objectApiNames)));
 
     branch.objectApiNames.forEach(function (objectApiName) {
 
@@ -64,6 +67,7 @@ function buildBranch(branch: ITreeBranch, markObjectShared: MarkBranchObjectShar
         actionCellElement.appendChild(markButton);
 
         rowElement.appendChild(createElement('td', 'treeBranchesObject', objectApiName));
+        rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
         rowElement.appendChild(actionCellElement);
         branchTable.bodyElement.appendChild(rowElement);
 

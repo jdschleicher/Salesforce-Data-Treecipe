@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.233.0] - Recipe Cockpit: the Branches tab counts a tree's records in an org and tints each object by how many it holds (#766)
+
+Slice B of epic #764. The Branches tab showed how a tree divides, but not which branches hold data in an org.
+
+### Recipe Cockpit
+
+- **Count records in <org>** on the Branches tab reads the org chosen in Target Org Manager and writes nothing. It works on any org the picker lists.
+- **The count starts from one object**: the first shared object, or the tree's first object when none is shared. It reads that object's 200 newest records, or the ones a WHERE you type matches, and then every object under them.
+- **A Records column** on the shared objects and on every branch shows each object's count, tinted in four steps: 1 to 9, 10 to 99, 100 to 999, and 1,000 or more. An empty object stays plain.
+- **Each branch shows its total** and how many of its objects are empty.
+- **A count followed by `+` is at least that many**: an object above it held more than 2,000 records, so only the first 2,000 were followed down.
+- **The tab says when the root records are a sample**, and so does the notification.
+- **An object that fails to count says why on its own row**; the others are still counted. An object no lookup ties to the root says so and is not queried.
+- **Cancel** on the progress notification stops the count and keeps nothing.
+- **Counts are not saved.** They stay while the cockpit is open, survive a redraw and a reopened panel, and are cleared when you choose another org or the root object changes.
+- Nothing is asked of an org until the button is pressed. Opening the tab and marking objects still read no org.
+
+### Not changed
+
+- Recipes, data sets and every other tab. No file is written.
+
 ## [3.232.0] - Recipe Cockpit: a Branches tab names the objects a tree's hierarchies share and lists the branches that hang off them (#765)
 
 Slice A of epic #764. A tree that several product teams share through Account was drawn as one list of objects. The new tab shows where one hierarchy ends and the next begins, with no org.

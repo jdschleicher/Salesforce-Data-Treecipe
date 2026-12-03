@@ -7,7 +7,7 @@ import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
 import { renderDatasetJourney } from './datasets/DatasetJourney';
 import { renderDatasetRecordCounts } from './datasets/DatasetRow';
 import { renderDatasetAdded, renderDatasetLastInsert, renderDatasetPreferences } from './datasets/DatasetsTab';
-import { renderTreeBranchChoices } from './branches/BranchesTab';
+import { drawBranchHeat, renderTreeBranchChoices, renderTreeBranchHeat } from './branches/BranchesTab';
 import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from './query/QueryTab';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
@@ -261,6 +261,17 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'treeBranchChoices') {
         renderTreeBranchChoices(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'treeBranchHeatState') {
+        runLocks.isBranchHeatRunning = !!hostMessage.isRunning;
+        drawBranchHeat();
+        return;
+    }
+
+    if (hostMessage.command === 'treeBranchHeat') {
+        renderTreeBranchHeat(hostMessage);
         return;
     }
 

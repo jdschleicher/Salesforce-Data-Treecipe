@@ -291,6 +291,8 @@ describe('RecipeCockpitService', () => {
                 [textToken, backgroundToken] as [RecipeCockpitPaletteToken, RecipeCockpitPaletteToken])),
             ['chipText', 'chipBg'],
             ['disabledText', 'disabledBg'],
+            // THE BRANCHES TAB'S RECORD COUNT CELLS (#766)
+            ['text', 'heatFew'], ['text', 'heatTens'], ['text', 'heatHundreds'], ['text', 'heatThousands'],
             ['onHeader', 'header'],
             ['onHeaderMuted', 'header'],
             // THE FIELD MARKERS' LETTERS ON THEIR CIRCLES (#747): THE SOLID R AND VR; THE OUTLINED R AND F ARE accent ON surface AND chipText ON chipBg, ALREADY HERE
@@ -347,6 +349,7 @@ describe('RecipeCockpitService', () => {
                 added: '#15803D', removed: '#B91C1C', changed: '#B45309',
                 disabledBg: '#E4E9E8', disabledText: '#4F5654',
                 orgSection: '#EEF3FB',
+                heatFew: '#E3F7EF', heatTens: '#BDEBD9', heatHundreds: '#8FDDC0', heatThousands: '#5FCFA6',
                 excludedOverlay: 'rgba(148, 163, 184, 0.40)',
                 dialogBackdrop: 'rgba(51, 51, 51, 0.55)'
             });
@@ -623,7 +626,7 @@ describe('RecipeCockpitService', () => {
 
         it(`holds every text/background pair the stylesheet draws to at least ${MINIMUM_TEXT_CONTRAST_RATIO}:1`, () => {
 
-            expect(TEXT_ON_BACKGROUND_PAIRS).toHaveLength(34);
+            expect(TEXT_ON_BACKGROUND_PAIRS).toHaveLength(38);
             expect(findContrastFailures(RECIPE_COCKPIT_PALETTE)).toEqual([]);
 
         });

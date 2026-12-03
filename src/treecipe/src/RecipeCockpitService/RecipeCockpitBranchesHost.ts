@@ -3,6 +3,11 @@ import * as vscode from 'vscode';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
+import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from './RecipeCockpitAdapterConstants';
+import {
+    IRecipeCockpitHubForBranchHeat,
+    RecipeCockpitBranchHeatRun
+} from './RecipeCockpitBranchHeatRun';
 // TYPES ONLY: THE HUB IMPORTS THIS HOST, AND A HOST NEVER LOADS THE HUB'S CODE; IT CALLS IT THROUGH IRecipeCockpitHubForBranchesTab
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import {
@@ -15,14 +20,16 @@ import type {
     IRecipeCockpitPanelMessage,
     IRecipeCockpitPanelState,
     IRecipeCockpitTreeViewModel,
-    IRecipeCockpitWorkspaceState
+    IRecipeCockpitWorkspaceState,
+    RecipeCockpitHostMessage
 } from './RecipeCockpitViewModel';
 
 /*
-    The Branches tab's host half (#765): the two messages it answers, and the reader's shared
-    object marks it keeps. The branches themselves are drawn by the panel from the model it
-    already holds, with RecipeCockpitTreeBranches; this host stores what the reader changed and
-    posts it back. It reads no org and no file.
+    The Branches tab's host half (#765): the messages it answers, and the reader's shared object
+    marks it keeps. The branches themselves are drawn by the panel from the model it already
+    holds, with RecipeCockpitTreeBranches; this host stores what the reader changed and posts it
+    back. It reads no file, and no org but through the count it hands to
+    RecipeCockpitBranchHeatRun (#766).
 */
 
 /*
@@ -49,16 +56,17 @@ export type IRecipeCockpitHubForBranchesTab = Readonly<Pick<typeof RecipeCockpit
     'postToPanel' |
     'recipeCockpitPanel' |
     'recipeCockpitPanelState' |
-    'recipeCockpitWorkspaceState'>>;
+    'recipeCockpitWorkspaceState'>> & IRecipeCockpitHubForBranchHeat;
 
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE HAS A case FOR IT
-export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared'] as const;
+export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords'] as const;
 
-export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared'] as const;
+export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords'] as const;
 
 export type RecipeCockpitBranchesPanelAction =
     | { kind: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
-    | { kind: 'setBranchObjectShared'; treeKey: string; objectApiName: string; isShared: boolean };
+    | { kind: 'setBranchObjectShared'; treeKey: string; objectApiName: string; isShared: boolean }
+    | { kind: 'countBranchRecords'; treeKey: string; rootWhereClause: string };
 
 export class RecipeCockpitBranchesHost {
 
@@ -110,6 +118,17 @@ export class RecipeCockpitBranchesHost {
 
             }
 
+            // THE WHERE IS THE READER'S OWN TEXT, BOUNDED HERE; THE RUN HOLDS IT TO THE ADAPTER'S CHECKS BEFORE AN ORG IS ASKED
+            case 'countBranchRecords': {
+
+                const { rootWhereClause } = panelMessage;
+
+                return typeof rootWhereClause === 'string' && rootWhereClause.length <= RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH
+                    ? { kind: 'countBranchRecords', treeKey: treeKey, rootWhereClause: rootWhereClause }
+                    : undefined;
+
+            }
+
         }
 
         return undefined;
@@ -127,6 +146,14 @@ export class RecipeCockpitBranchesHost {
 
         const choicesByFolderName = this.readBranchChoices(hub.recipeCockpitWorkspaceState);
         let sharedChoices = choicesByFolderName.get(drawnTree.folderName) ?? NO_BRANCH_SHARED_CHOICES;
+
+        if ( panelAction.kind === 'countBranchRecords' ) {
+            const rootObjectApiName = RecipeCockpitTreeBranches.findCountRootObjectApiName(drawnTree.objects, sharedChoices);
+            if ( rootObjectApiName !== undefined ) {
+                await RecipeCockpitBranchHeatRun.countFromPanel(hub, cockpitPanel, drawnTree, rootObjectApiName, panelAction.rootWhereClause);
+            }
+            return;
+        }
 
         if ( panelAction.kind === 'setBranchObjectShared' ) {
 
@@ -148,8 +175,19 @@ export class RecipeCockpitBranchesHost {
                 markedSharedObjectApiNames: [...sharedChoices.markedSharedObjectApiNames],
                 markedNotSharedObjectApiNames: [...sharedChoices.markedNotSharedObjectApiNames]
             });
+            // THE COUNTS HELD FOR THE TREE FOLLOW ITS MARKS, SO A TAB REOPENED OR REDRAWN SHOWS THEM AGAIN (#766)
+            RecipeCockpitBranchHeatRun.postHeldCounts(hub, cockpitPanel, drawnTree, renderSequence);
         }
 
+    }
+
+    // THE COUNT'S RUN STATE (#766), ADOPTED BY A NEW PANEL STATE AND REPLAYED TO A RELOADED DOCUMENT; THE HUB KNOWS ONLY THIS HOST
+    static adoptRunState(panelState: IRecipeCockpitPanelState) {
+        RecipeCockpitBranchHeatRun.adoptRunState(panelState);
+    }
+
+    static buildReplayMessages(panelState: IRecipeCockpitPanelState): RecipeCockpitHostMessage[] {
+        return RecipeCockpitBranchHeatRun.buildReplayMessages(panelState);
     }
 
     // A CARD WITH A FOLDER THE PANEL CONFIRMED DRAWING: THE ONLY CARD THAT HAS A BRANCHES TAB

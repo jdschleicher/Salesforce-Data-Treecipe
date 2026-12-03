@@ -11,6 +11,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import {
+    RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE,
     RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE,
     RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL,
     RECIPE_COCKPIT_BRANCHES_MARK_SHARED_LABEL,
@@ -234,6 +235,208 @@ describe('The Branches tab, panel half (#765)', () => {
         const visit = (element: any): any[] => [element, ...element.children.flatMap(visit)];
         expect(visit(tabPanel()).filter(element => element.innerHTML !== undefined && element.innerHTML !== '')).toEqual([]);
         expect(panel.findAll(tabPanel(), 'treeBranchesMark').every((buttonElement: any) => buttonElement.classList.contains('sdtButton-secondary'))).toBe(true);
+
+    });
+
+    describe('record counts (#766)', () => {
+
+        const COUNTED = (objectApiName: string, recordCount: number, isUnderPartialSet = false) => ({ objectApiName, status: 'counted', recordCount, isUnderPartialSet });
+        const HEAT_COUNTS = [COUNTED('Account', 200), COUNTED('Opportunity', 1234), COUNTED('OpportunityLineItem', 42, true), COUNTED('Claim__c', 0), COUNTED('Case', 7)];
+
+        const openCountedTab = () => {
+            const tab = openBranchesTab();
+            const { panel, tabPanel } = tab;
+            const postHeat = (objectCounts: unknown = HEAT_COUNTS, overrides: Record<string, unknown> = {}) => panel.postToPanel({
+                command: 'treeBranchHeat', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, orgLabel: 'qa · qa@acme.example',
+                rootObjectApiName: 'Account', whereClause: '', isRootSampled: true, objectCounts: objectCounts, ...overrides
+            });
+            const selectOrg = (orgIndex: number) => {
+                panel.postToPanel({ command: 'dataOrgList', orgLabels: ['qa', 'prod (default)'], orgPickerLabels: ['qa', 'prod (default)'], selectedOrgIndex: orgIndex, noOrgsMessage: '', renderSequence: RENDER_SEQUENCE });
+                panel.postToPanel({ command: 'dataOrgSelection', orgIndex: orgIndex, orgLabel: ['qa', 'prod (default)'][orgIndex], orgTypeLabel: '', isSandbox: null, failureMessage: '', requestSequence: orgIndex + 1, renderSequence: RENDER_SEQUENCE });
+            };
+            const countButton = () => panel.findAll(tabPanel(), 'treeBranchHeatCount')[0];
+            const whereInput = () => panel.findAll(tabPanel(), 'treeBranchHeatWhere')[0];
+            const heatCells = () => panel.findAll(tabPanel(), 'treeBranchHeat').map((cellElement: any) => ({ text: cellElement.textContent, className: cellElement.className }));
+            return { ...tab, postHeat, selectOrg, countButton, whereInput, heatCells };
+        };
+
+        test('the button waits for the tree\'s marks, then names the root in the WHERE box and asks for an org when none is chosen', () => {
+
+            const { postChoices, countButton, whereInput, textsOf } = openCountedTab();
+
+            expect(countButton().disabled).toBeTrue();
+
+            postChoices();
+
+            expect(countButton().disabled).toBeFalse();
+            expect(countButton().textContent).toBe('Count records…');
+            expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+            expect(textsOf('treeBranchHeatSample')).toEqual([RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE]);
+
+        });
+
+        test('the button names the org chosen in Target Org Manager', () => {
+
+            const { postChoices, selectOrg, countButton } = openCountedTab();
+
+            postChoices();
+            selectOrg(0);
+
+            expect(countButton().textContent).toBe('Count records in qa');
+
+        });
+
+        test('a click posts the tree key and the WHERE, and nothing else; opening the tab posted no count', () => {
+
+            const { postChoices, countButton, whereInput, posted } = openCountedTab();
+
+            postChoices();
+            expect(posted('countBranchRecords')).toEqual([]);
+
+            whereInput().value = "Industry = 'Energy'";
+            countButton().dispatch('click');
+
+            expect(posted('countBranchRecords')).toEqual([{ command: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: "Industry = 'Energy'" }]);
+
+        });
+
+        test('while a count runs every count button says so and is disabled', () => {
+
+            const { panel, postChoices, countButton } = openCountedTab();
+
+            postChoices();
+            panel.postToPanel({ command: 'treeBranchHeatState', isRunning: true, treeKey: SHARED_TREE_KEY });
+
+            expect(countButton().disabled).toBeTrue();
+            expect(countButton().textContent).toBe('Counting…');
+
+            panel.postToPanel({ command: 'treeBranchHeatState', isRunning: false, treeKey: SHARED_TREE_KEY });
+
+            expect(countButton().disabled).toBeFalse();
+
+        });
+
+        test('each object row shows its count on its bucket, a floor says so, and each branch its total and its empty objects', () => {
+
+            const { postChoices, postHeat, heatCells, textsOf } = openCountedTab();
+
+            postChoices();
+            postHeat();
+
+            expect(heatCells()).toEqual([
+                { text: '200', className: 'treeBranchHeat treeBranchHeat-hundreds' },
+                { text: '1,234', className: 'treeBranchHeat treeBranchHeat-thousands' },
+                { text: '42+', className: 'treeBranchHeat treeBranchHeat-tens' },
+                { text: '0', className: 'treeBranchHeat treeBranchHeat-empty' },
+                { text: '7', className: 'treeBranchHeat treeBranchHeat-few' }
+            ]);
+            expect(textsOf('treeBranchRecords')).toEqual(['1,276+ records · 0 of 2 objects empty', '0 records · 1 of 1 object empty', '7 records · 0 of 1 object empty']);
+            expect(textsOf('treeBranchHeatSample')).toEqual(['Counted in qa · qa@acme.example, under a sample: the 200 newest Account records. The org holds more.']);
+
+        });
+
+        test('a root that was read whole says how many records, and the WHERE it matched', () => {
+
+            const { postChoices, postHeat, textsOf } = openCountedTab();
+
+            postChoices();
+            postHeat([COUNTED('Account', 3)], { isRootSampled: false, whereClause: "Industry = 'Energy'" });
+
+            expect(textsOf('treeBranchHeatSample')).toEqual(["Counted in qa · qa@acme.example, under every Account record matching WHERE Industry = 'Energy': 3."]);
+
+        });
+
+        test('an object that failed shows its reason, one not under the root says so, and the rest still fill', () => {
+
+            const { postChoices, postHeat, heatCells } = openCountedTab();
+
+            postChoices();
+            postHeat([
+                COUNTED('Account', 2),
+                { objectApiName: 'Opportunity', status: 'failed', failureReason: "sObject type 'Opportunity' is not supported." },
+                { objectApiName: 'OpportunityLineItem', status: 'failed', failureReason: 'Opportunity, above it, was not counted.' },
+                { objectApiName: 'Claim__c', status: 'notUnderRoot' },
+                COUNTED('Case', 5)
+            ]);
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual([
+                '2',
+                "Not counted: sObject type 'Opportunity' is not supported.",
+                'Not counted: Opportunity, above it, was not counted.',
+                'Not under Account',
+                '5'
+            ]);
+
+        });
+
+        test('reads the host\'s counts as untrusted: anything but a whole count of a named object is no count', () => {
+
+            const { postChoices, postHeat, heatCells } = openCountedTab();
+
+            postChoices();
+            postHeat([
+                { objectApiName: 'Account', status: 'counted', recordCount: '12' },
+                { objectApiName: 'Opportunity', status: 'counted', recordCount: -1 },
+                { objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 1.5 },
+                { objectApiName: 7, status: 'counted', recordCount: 3 },
+                null,
+                { objectApiName: 'Case', status: 'other' }
+            ]);
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual(['', '', '', '', '']);
+
+            postHeat('not a list');
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual(['', '', '', '', '']);
+
+        });
+
+        test('counts for another model or another tree draw nothing, and a mark keeps the counts on the redrawn rows', () => {
+
+            const { postChoices, postHeat, heatCells } = openCountedTab();
+
+            postChoices();
+            postHeat(HEAT_COUNTS, { renderSequence: RENDER_SEQUENCE + 1 });
+            postHeat(HEAT_COUNTS, { treeKey: 'Quote-ONLY' });
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual(['', '', '', '', '']);
+
+            postHeat();
+            postChoices(['Opportunity']);
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual(['200', '1,234', '42+', '0', '7']);
+
+        });
+
+        test('selecting another org in Target Org Manager lets the counts go', () => {
+
+            const { postChoices, postHeat, selectOrg, heatCells, textsOf } = openCountedTab();
+
+            postChoices();
+            selectOrg(0);
+            postHeat();
+            selectOrg(0);
+
+            expect(heatCells()[0].text).toBe('200');
+
+            selectOrg(1);
+
+            expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual(['', '', '', '', '']);
+            expect(textsOf('treeBranchHeatSample')).toEqual([RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE]);
+
+        });
+
+        test('every count and reason is drawn as text', () => {
+
+            const { postChoices, postHeat, tabPanel, panel } = openCountedTab();
+
+            postChoices();
+            postHeat([{ objectApiName: 'Account', status: 'failed', failureReason: '<img src=x onerror=alert(1)>' }], { orgLabel: '<b>org</b>' });
+
+            expect(panel.findAll(tabPanel(), 'treeBranchHeatFailed')[0].textContent).toBe('Not counted: <img src=x onerror=alert(1)>');
+            expect(panel.findAll(tabPanel(), 'treeBranchHeatFailed')[0].children).toEqual([]);
+
+        });
 
     });
 

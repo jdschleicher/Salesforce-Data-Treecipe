@@ -224,6 +224,28 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
 
     });
 
+    describe('findCountRootObjectApiName (#766)', () => {
+
+        test('is the first shared object in insert order', () => {
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE)).toBe('Account');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE,
+                { markedSharedObjectApiNames: ['Opportunity'], markedNotSharedObjectApiNames: [] })).toBe('Account');
+        });
+
+        test('follows the marks: with Account marked not shared and Opportunity marked shared, Opportunity is the root', () => {
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE,
+                { markedSharedObjectApiNames: ['Opportunity'], markedNotSharedObjectApiNames: ['Account'] })).toBe('Opportunity');
+        });
+
+        test('is the tree\'s first object when none is shared, and undefined for a tree with no object', () => {
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName([treeObject('Lead')])).toBe('Lead');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE,
+                { markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: ['Account'] })).toBe('Account');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName([])).toBeUndefined();
+        });
+
+    });
+
     describe('applySharedChoice', () => {
 
         test('marking an object the rule does not suggest stores it as marked shared', () => {
