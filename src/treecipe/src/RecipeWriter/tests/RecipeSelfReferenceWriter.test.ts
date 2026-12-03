@@ -247,6 +247,21 @@ describe('RecipeSelfReferenceWriter, faker-js (nested) layout (#733)', () => {
 
     });
 
+    test('a recipe scanned once reads every target as its text does, with no second scan', () => {
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, SAME_STRUCTURE_REQUEST)).recipeText;
+        const scannedRecipe = RecipeSelfReferenceWriter.scanRecipe(setUpText);
+        const scanRecipeObjectsSpy = jest.spyOn(RecipeCockpitRecipeWriter, 'scanRecipeObjects');
+
+        const firstReading = RecipeSelfReferenceWriter.readSelfReference(scannedRecipe, NESTED_TARGET);
+        const secondReading = RecipeSelfReferenceWriter.readSelfReference(scannedRecipe, NESTED_TARGET);
+
+        expect(scanRecipeObjectsSpy).not.toHaveBeenCalled();
+        expect(firstReading).toEqual(RecipeSelfReferenceWriter.readSelfReference(setUpText, NESTED_TARGET));
+        expect(secondReading).toEqual(firstReading);
+
+    });
+
     test('read tells the copy and the friends it carries, each by the occurrence it was copied from', () => {
 
         const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, { ...NESTED_TARGET, friends: [OPPORTUNITY_CHOICE] })).recipeText;

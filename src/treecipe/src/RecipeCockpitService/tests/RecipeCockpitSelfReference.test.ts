@@ -26,6 +26,7 @@ import {
     RECIPE_COCKPIT_SELF_REFERENCE_CONFIRM_SAVE_LABEL
 } from '../RecipeCockpitSelfReferenceConstants';
 import { VSCodeWorkspaceService } from '../../VSCodeWorkspace/VSCodeWorkspaceService';
+import { RecipeYamlScalar } from '../../RecipeYamlScalar/RecipeYamlScalar';
 import { RelationshipService } from '../../RelationshipService/RelationshipService';
 import {
     ISelfReferenceRequest,
@@ -730,6 +731,51 @@ describe.each(BACKENDS)('RecipeCockpitService, a self-reference in a %s recipe (
             expect(showInformationMessageSpy).toHaveBeenCalledWith(expect.stringContaining('already carries exactly those friends, so nothing was written'));
 
         });
+
+        it('an edit names, and asks before removing, a friend of the copy the modal no longer offers because its source lost its lookup', async () => {
+
+            // Opportunity's OWN BLOCK LOSES ITS AccountId LINE; ITS COPY UNDER THE SELF-REFERENCE IS STILL IN THE RECIPE
+            const withBothLines = setUpText([CONTACT, OPPORTUNITY]).split('\n');
+            const opportunityNicknameIndex = withBothLines.findIndex(line => line.trim() === 'nickname: Opportunity_NickName');
+            const opportunityLookupIndex = withBothLines.findIndex((line, lineIndex) => lineIndex > opportunityNicknameIndex && line.trim().startsWith('AccountId:'));
+            withBothLines.splice(opportunityLookupIndex, 1);
+            fs.writeFileSync(recipeFilePath, withBothLines.join('\n'));
+            confirmationMock().mockResolvedValue(RECIPE_COCKPIT_SELF_REFERENCE_CONFIRM_SAVE_LABEL);
+            await openRenderedCockpit();
+            expect(findObject(loadModel(), 'Account').selfReference.friendChoices).toEqual([{ ...CONTACT, isOnCopy: true }]);
+
+            await receivedMessageHandler({ ...SAVE_BOTH_MESSAGE, friends: [CONTACT] });
+
+            expect(showInformationMessageSpy).not.toHaveBeenCalledWith(expect.stringContaining('already carries exactly those friends'));
+            const [, editOptions] = confirmationMock().mock.calls[0];
+            expect(editOptions.detail).toContain('Friends removed');
+            expect(editOptions.detail).toContain('Opportunity (Opportunity_NickName)');
+            expect(readRecipe()).not.toContain('Opportunity_child_NickName');
+            expect(readRecipe()).toContain('nickname: Contact_child_NickName');
+            expect(showInformationMessageSpy).toHaveBeenCalledWith(expect.stringContaining('removed Opportunity_child_NickName'));
+
+        });
+
+        // A snowfakery COPY IS TOLD BY ITS NAME, SO ONLY A NESTED COPY CAN CARRY A NICKNAME THAT IS NOT AN API NAME
+        if ( layout === 'nested' ) {
+
+            it('escapes a copy\'s nickname in the notification, so a link written into the recipe is never one a click runs', async () => {
+
+                const commandLinkNickname = '[x](command:workbench.action.terminal.new)';
+                fs.writeFileSync(recipeFilePath, setUpText([CONTACT]).replace(`nickname: ${COPY_NICKNAME}`, `nickname: ${commandLinkNickname}`));
+                confirmationMock().mockResolvedValue(RECIPE_COCKPIT_SELF_REFERENCE_CONFIRM_REMOVE_LABEL);
+                await openRenderedCockpit();
+
+                await receivedMessageHandler(REMOVE_MESSAGE);
+
+                expect(readRecipe()).not.toContain(commandLinkNickname);
+                const [removedNotification] = showInformationMessageSpy.mock.calls[0];
+                expect(removedNotification).toContain(`Removed the self-reference ${RecipeYamlScalar.escapeForNotification(commandLinkNickname)}`);
+                expect(removedNotification).not.toContain('](command:');
+
+            });
+
+        }
 
         it.each([
             ['the copy was written by hand since the card was drawn', () => fs.writeFileSync(recipeFilePath, setUpText([])), `the recipe already holds the self-reference ${COPY_NICKNAME}`],

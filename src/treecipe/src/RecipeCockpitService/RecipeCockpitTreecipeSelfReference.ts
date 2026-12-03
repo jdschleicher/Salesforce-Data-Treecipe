@@ -83,7 +83,7 @@ export class RecipeCockpitTreecipeSelfReference {
         }
 
         if ( !isSetUp && plan.addedFriendLabels.length === 0 && plan.removedFriendLabels.length === 0 ) {
-            VSCodeWorkspaceService.showInformationMessage(`The self-reference ${plan.selfReference.copyNickname} in "${recipeFileLabel}" already carries exactly those friends, so nothing was written.`);
+            VSCodeWorkspaceService.showInformationMessage(`The self-reference ${RecipeYamlScalar.escapeForNotification(plan.selfReference.copyNickname ?? '')} in "${recipeFileLabel}" already carries exactly those friends, so nothing was written.`);
             return false;
         }
 
@@ -122,9 +122,11 @@ export class RecipeCockpitTreecipeSelfReference {
             return false;
         }
 
+        // A NICKNAME IS WHATEVER THE RECIPE HOLDS AFTER "nickname:", SO EACH IS ESCAPED LIKE THE FILE NAME
+        const copyNicknameLabel = RecipeYamlScalar.escapeForNotification(writeResult.copyNickname);
         VSCodeWorkspaceService.showInformationMessage(isSetUp
-            ? `Set up the self-reference ${writeResult.copyNickname} under ${occurrenceLabel} in "${recipeFileLabel}"${this.describeFriends(' with ', writeResult.addedFriendNicknames)}.`
-            : `Changed the self-reference ${writeResult.copyNickname} in "${recipeFileLabel}"${this.describeFriends(': added ', writeResult.addedFriendNicknames)}${this.describeFriends('; removed ', writeResult.removedFriendNicknames)}.`);
+            ? `Set up the self-reference ${copyNicknameLabel} under ${occurrenceLabel} in "${recipeFileLabel}"${this.describeFriends(' with ', writeResult.addedFriendNicknames)}.`
+            : `Changed the self-reference ${copyNicknameLabel} in "${recipeFileLabel}"${this.describeFriends(': added ', writeResult.addedFriendNicknames)}${this.describeFriends('; removed ', writeResult.removedFriendNicknames)}.`);
 
         return true;
 
@@ -169,7 +171,7 @@ export class RecipeCockpitTreecipeSelfReference {
             return false;
         }
 
-        VSCodeWorkspaceService.showInformationMessage(`Removed the self-reference ${writeResult.copyNickname} from "${recipeFileLabel}"${this.describeFriends(', with ', writeResult.removedFriendNicknames)}.`);
+        VSCodeWorkspaceService.showInformationMessage(`Removed the self-reference ${RecipeYamlScalar.escapeForNotification(writeResult.copyNickname)} from "${recipeFileLabel}"${this.describeFriends(', with ', writeResult.removedFriendNicknames)}.`);
 
         return true;
 
@@ -212,7 +214,10 @@ export class RecipeCockpitTreecipeSelfReference {
                 friends: friends.map(friend => ({ objectApiName: friend.objectApiName, nickname: friend.nickname, lookupFieldApiNames: friend.lookupFieldApiNames }))
             },
             addedFriendLabels: friends.filter(friend => !friend.isOnCopy).map(describeFriend),
-            removedFriendLabels: selfReference.friends.filter(friend => friend.isOnCopy && !friends.includes(friend)).map(describeFriend)
+            // WHAT THE WRITER REMOVES: EVERY FRIEND OF THE COPY WHOSE SOURCE IS NOT CHOSEN, ONE THE MODAL NO LONGER OFFERS INCLUDED
+            removedFriendLabels: selfReference.copyFriends
+                .filter(copyFriend => !friends.some(friend => friend.nickname === copyFriend.sourceNickname))
+                .map(copyFriend => describeFriend({ objectApiName: copyFriend.objectApiName, nickname: copyFriend.sourceNickname ?? copyFriend.nickname }))
         };
 
     }
@@ -282,7 +287,7 @@ export class RecipeCockpitTreecipeSelfReference {
     }
 
     private static describeFriends(prefix: string, friendNicknames: string[]): string {
-        return friendNicknames.length > 0 ? `${prefix}${friendNicknames.join(', ')}` : '';
+        return friendNicknames.length > 0 ? `${prefix}${friendNicknames.map(friendNickname => RecipeYamlScalar.escapeForNotification(friendNickname)).join(', ')}` : '';
     }
 
 }

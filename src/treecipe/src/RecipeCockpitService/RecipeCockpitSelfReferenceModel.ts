@@ -1,6 +1,8 @@
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
+    IScannedSelfReferenceRecipe,
+    ISelfReferenceCopyFriend,
     ISelfReferenceFriendChoice,
     ISelfReferenceTarget,
     RecipeSelfReferenceLayout,
@@ -28,8 +30,8 @@ export interface IRecipeCockpitSelfReferenceRead {
     target: ISelfReferenceTarget;
     copyNickname?: string;
     friends: IRecipeCockpitSelfReferenceFriend[];
-    // THE COPY'S FRIENDS AS THE RECIPE HOLDS THEM, BY OBJECT AND NICKNAME
-    copyFriends: { objectApiName: string; nickname: string }[];
+    // THE COPY'S FRIENDS AS THE RECIPE HOLDS THEM, OFFERED IN friends OR NOT: A SAVE REMOVES EACH ONE WHOSE SOURCE IS NOT CHOSEN
+    copyFriends: ISelfReferenceCopyFriend[];
 }
 
 export class RecipeCockpitSelfReferenceModel {
@@ -48,7 +50,8 @@ export class RecipeCockpitSelfReferenceModel {
         return this.listLookupFieldApiNames(parentLookups, objectApiName);
     }
 
-    static read(recipeText: string,
+    // recipe: THE RECIPE'S TEXT, OR ITS ONE SCAN WHEN EVERY OBJECT OF A CARD IS READ
+    static read(recipe: string | IScannedSelfReferenceRecipe,
                 layout: RecipeSelfReferenceLayout,
                 objectApiName: string,
                 objectNickname: string,
@@ -65,7 +68,7 @@ export class RecipeCockpitSelfReferenceModel {
             return { refusal: `${objectApiName} has no lookup to itself in this run's metadata, so it has no self-reference. Run "Generate Treecipe" again if the field was added back.` };
         }
 
-        const readResult = RecipeSelfReferenceWriter.readSelfReference(recipeText, target);
+        const readResult = RecipeSelfReferenceWriter.readSelfReference(recipe, target);
         if ( 'refusal' in readResult ) {
             return { refusal: readResult.refusal.message };
         }
@@ -93,7 +96,7 @@ export class RecipeCockpitSelfReferenceModel {
             target: target,
             ...( copyNickname !== undefined ? { copyNickname: copyNickname } : {} ),
             friends: friends,
-            copyFriends: copyFriends.map(copyFriend => ({ objectApiName: copyFriend.objectApiName, nickname: copyFriend.nickname }))
+            copyFriends: copyFriends
         };
 
     }
@@ -113,6 +116,7 @@ export class RecipeCockpitSelfReferenceModel {
         const topTreeObjects = tree.objects.filter(treeObject => treeObject.iterationNickname === undefined);
         const parentLookupsByObjectApiName = new Map(topTreeObjects.map(treeObject => [treeObject.objectApiName, treeObject.parentLookups]));
         const memberKeys = new Set<string>();
+        const scannedRecipe = RecipeSelfReferenceWriter.scanRecipe(recipeText);
 
         topTreeObjects.forEach(treeObject => {
 
@@ -127,7 +131,7 @@ export class RecipeCockpitSelfReferenceModel {
                 return;
             }
 
-            const selfReference = this.read(recipeText, layout, treeObject.objectApiName, objectNickname, parentLookupsByObjectApiName);
+            const selfReference = this.read(scannedRecipe, layout, treeObject.objectApiName, objectNickname, parentLookupsByObjectApiName);
             if ( 'refusal' in selfReference ) {
                 return;
             }
