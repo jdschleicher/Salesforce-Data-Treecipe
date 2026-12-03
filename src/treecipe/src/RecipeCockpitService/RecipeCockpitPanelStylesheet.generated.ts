@@ -943,14 +943,18 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     /* Update AND Id STAY AT THE LEFT WHILE THE TABLE SCROLLS SIDEWAYS (#752); ITS CELL BORDERS ARE .sdtRowTable-pinnedColumns' */
     .updaterRecords .treeQueryTable .updaterPinnedCell { position: sticky; z-index: 1; background-color: var(--sdt-surface); }
     .updaterRecords .treeQueryTable .updaterMarkedRow .updaterPinnedCell { background-color: var(--sdt-row-hover); }
-    .updaterRecords .treeQueryTable th.updaterPinnedMark, .updaterRecords .treeQueryTable td.updaterPinnedMark { box-sizing: border-box; width: 4rem; min-width: 4rem; max-width: 4rem; }
+    /* THE Update COLUMN'S WIDTH IS Id's left, SO IT IS WRITTEN ONCE. A BUTTON FOCUSED UNDER THE PINNED PAIR IS SCROLLED CLEAR OF IT: THE PAIR PLUS A BUTTON, SINCE ONE PARTLY IN VIEW IS NOT SCROLLED */
+    .updaterRecords .updaterRecordEdit { --updater-pinned-mark-width: 4rem; }
+    .updaterRecords .updaterRecordEdit .treeQueryTableWrap { scroll-padding-left: 18rem; }
+    .updaterRecords .treeQueryTable th.updaterPinnedMark, .updaterRecords .treeQueryTable td.updaterPinnedMark { box-sizing: border-box; width: var(--updater-pinned-mark-width); min-width: var(--updater-pinned-mark-width); max-width: var(--updater-pinned-mark-width); }
     .updaterRecords .treeQueryTable .updaterPinnedMark { left: 0; }
-    .updaterRecords .treeQueryTable .updaterPinnedId { left: 4rem; }
+    .updaterRecords .treeQueryTable .updaterPinnedId { left: var(--updater-pinned-mark-width); }
     /* THE EDGE THE OTHER COLUMNS PASS UNDER */
     .updaterRecords .treeQueryTable .updaterPinnedLast { box-shadow: 2px 0 0 var(--sdt-border); }
     /* IN A NARROW PANEL THE PAIR WOULD COVER THE COLUMNS IT IS THERE TO READ: Id SCROLLS AGAIN, THE PENCIL STAYS */
     @media (max-width: 32rem) {
         .updaterRecords .treeQueryTable .updaterPinnedId { position: static; box-shadow: none; }
+        .updaterRecords .updaterRecordEdit .treeQueryTableWrap { scroll-padding-left: 7rem; }
         .updaterRecords .treeQueryTable .updaterPinnedMark { box-shadow: 2px 0 0 var(--sdt-border); }
     }
     .updaterFilterRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

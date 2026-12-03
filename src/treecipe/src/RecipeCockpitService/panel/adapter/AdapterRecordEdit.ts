@@ -256,8 +256,8 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     const isIdPinned = idColumnIndex === 0 && columns[0] === 'Id';
     const pinnedMarkClassName = 'updaterPinnedCell updaterPinnedMark' + (isIdPinned ? '' : ' updaterPinnedLast');
     const pinnedIdClassName = 'updaterPinnedCell updaterPinnedId updaterPinnedLast';
-    rowTable.headerElements[0].className = pinnedMarkClassName;
-    if (isIdPinned) { rowTable.headerElements[1].className = pinnedIdClassName; }
+    rowTable.headerElements[0].className = (rowTable.headerElements[0].className + ' ' + pinnedMarkClassName).trim();
+    if (isIdPinned) { rowTable.headerElements[1].className = (rowTable.headerElements[1].className + ' ' + pinnedIdClassName).trim(); }
 
     // A COLUMN THAT CAN BE CHANGED HEADS WITH ITS 🎲 AND ↺; A LOCKED ONE SAYS WHY
     columns.forEach(function (column, columnIndex) {
@@ -298,7 +298,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             const columnEdit = columnEdits[columnIndex];
             const isChanged = changedCellKeys.has(rowIndex + ':' + columnIndex);
             const isCut = cutCellKeys.has(rowIndex + ':' + columnIndex);
-            const cellElement = createElement('td', (isChanged ? 'updaterChangedCell ' : '') + (isIdPinned && columnIndex === 0 ? pinnedIdClassName : ''));
+            const cellElement = createElement('td', isIdPinned && columnIndex === 0 ? pinnedIdClassName : isChanged ? 'updaterChangedCell' : '');
             const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
 
             if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== '') {

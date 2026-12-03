@@ -8,6 +8,7 @@ Under epic #719. The loaded record table scrolls sideways through every recipe f
 
 - **The Update column and the Id column stay at the left** of **Edit existing records** while the other columns scroll under them, headers included. You can see which record a cell belongs to, open it, and mark its row from any column.
 - **A marked row keeps its tint** in the pinned columns, and an edge after the Id shows where the other columns pass under.
+- **A button you tab to is scrolled clear of the pinned columns**, so the keyboard's place is never hidden under them.
 - **In a narrow panel only the Update column stays**, so the pinned columns never cover the ones you are scrolling to read.
 - **A table the org would not read the Id for** keeps only the Update column in place. A table that fits without scrolling looks as before.
 - The Query tab's tables and the **Generate new records** preview are unchanged.

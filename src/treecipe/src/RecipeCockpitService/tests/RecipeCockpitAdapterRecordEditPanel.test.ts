@@ -409,6 +409,9 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
             expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedCell')).toMatch(/position: sticky;/);
             expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedCell')).toMatch(/background-color: var\(--sdt-surface\);/);
             expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedMark')).toMatch(/left: 0;/);
+            // Id STARTS WHERE THE Update COLUMN ENDS: ONE WIDTH, READ BY BOTH
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedId')).toMatch(/left: var\(--updater-pinned-mark-width\);/);
+            expect(declarationsOf('.updaterRecords .treeQueryTable td.updaterPinnedMark')).toMatch(/[^-]width: var\(--updater-pinned-mark-width\);/);
             expect(declarationsOf('.updaterRecords .treeQueryTable .updaterMarkedRow .updaterPinnedCell')).toMatch(/background-color: var\(--sdt-row-hover\);/);
             expect(pinRules.some(pinRule => /box-shadow: [^;]*var\(--sdt-border\)/.test(pinRule.declarations))).toBe(true);
 
@@ -421,6 +424,18 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
             expect(panel.findAll(accountObject, 'sdtRowTable').map((tableElement: any) => tableElement.className)).toEqual(['sdtRowTable treeQueryTable sdtRowTable-pinnedColumns']);
             expect(RECIPE_COCKPIT_PANEL_STYLESHEET).toMatch(/\.sdtRowTable-pinnedColumns \{ border-collapse: separate; border-spacing: 0; \}/);
             expect(rulesNaming('updaterPinned').filter(pinRule => /border(-\w+)*:/.test(pinRule.declarations))).toEqual([]);
+
+        });
+
+        it('scrolls a button focused under the pinned columns clear of them, so the keyboard\'s place is never hidden', () => {
+
+            const [, widePadding] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\n    \.updaterRecords \.updaterRecordEdit \.treeQueryTableWrap \{ scroll-padding-left: ([\d.]+)rem; \}/) ?? [];
+            const [, narrowPadding] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\n        \.updaterRecords \.updaterRecordEdit \.treeQueryTableWrap \{ scroll-padding-left: ([\d.]+)rem; \}/) ?? [];
+
+            // THE PINNED WIDTH PLUS A BUTTON: Update (4rem) AND AN Id CELL, OR Update ALONE IN A NARROW PANEL
+            expect(Number(widePadding)).toBeGreaterThanOrEqual(18);
+            expect(Number(narrowPadding)).toBeGreaterThanOrEqual(7);
+            expect(Number(narrowPadding)).toBeLessThan(Number(widePadding));
 
         });
 
