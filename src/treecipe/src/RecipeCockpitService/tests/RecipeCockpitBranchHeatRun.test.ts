@@ -340,6 +340,52 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
     });
 
+    test('marks that move the count root let the counts go, and a mark is answered with the marks alone', async () => {
+
+        const panelState = buildDrawnPanelState();
+        const { hub: hubWithoutStore, cockpitPanel, postedMessages } = buildHub(panelState);
+        const storedValues = new Map<string, unknown>();
+        const hub: IRecipeCockpitHubForBranchesTab = {
+            ...hubWithoutStore,
+            recipeCockpitWorkspaceState: { get: (stateKey: string) => storedValues.get(stateKey), update: async (stateKey: string, value: unknown) => { storedValues.set(stateKey, value); } } as never
+        };
+        connectOrg(FILLED_ORG);
+        const mark = (objectApiName: string, isShared: boolean) => RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel,
+            { kind: 'setBranchObjectShared', treeKey: SHARED_TREE_KEY, objectApiName: objectApiName, isShared: isShared });
+
+        await countRecords(hub, cockpitPanel);
+        postedMessages.length = 0;
+
+        // A MARK'S ANSWER CARRIES NO COUNTS: A SECOND REDRAW WOULD TAKE FOCUS OFF THE MARKED ROW
+        await mark('Opportunity', true);
+        expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices']);
+
+        // Account NO LONGER SHARED: Opportunity IS THE ROOT NOW, AND THE COUNTS UNDER Account ARE NOT ITS COUNTS
+        await mark('Account', false);
+        postedMessages.length = 0;
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+        await mark('Account', true);
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+
+        expect(postedMessages.some(postedMessage => postedMessage.command === 'treeBranchHeat')).toBeFalse();
+
+    });
+
+    test('another org chosen while one is counted keeps and posts no count, and says so', async () => {
+
+        const panelState = buildDrawnPanelState();
+        const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+        connectOrg({ ...FILLED_ORG, Case: () => { selectOrg(panelState, { username: 'dev@acme.example', alias: 'dev' }); return 4; } });
+
+        await countRecords(hub, cockpitPanel);
+        selectOrg(panelState);
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+
+        expect(postedMessages.some(postedMessage => postedMessage.command === 'treeBranchHeat')).toBeFalse();
+        expect(warnings()).toEqual(['The records were counted in prod · admin@acme.example, but another org is selected now, so no count was kept. Count again for the org selected.']);
+
+    });
+
     test('one count per window: a second click while one runs starts nothing and is told the run\'s state', async () => {
 
         const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());

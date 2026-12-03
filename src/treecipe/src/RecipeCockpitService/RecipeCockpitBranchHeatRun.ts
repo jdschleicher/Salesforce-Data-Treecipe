@@ -96,10 +96,10 @@ export class RecipeCockpitBranchHeatRun {
 
     /*
         The counts held for a tree, posted when its Branches tab is opened: only while the org they
-        were read from is still the Target Org Manager selection, and the root is still an object
-        of the tree. Counts of another org are let go.
+        were read from is still the Target Org Manager selection, and the object they were counted
+        under is still the tree's count root. Counts of another org or another root are let go.
     */
-    static postHeldCounts(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, renderSequence: number) {
+    static postHeldCounts(hub: IRecipeCockpitHubForBranchHeat, cockpitPanel: vscode.WebviewPanel, drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string | undefined, renderSequence: number) {
 
         const treeFolderKey = this.buildTreeFolderKey(hub.recipeCockpitPanelState, drawnTree);
         const heldCounts = this.heldCountsByTreeFolder.get(treeFolderKey);
@@ -109,7 +109,7 @@ export class RecipeCockpitBranchHeatRun {
         }
 
         if ( hub.recipeCockpitPanelState.dataOrgSelection?.orgDetail.username !== heldCounts.orgUsername
-                || !drawnTree.objects.some(treeObject => treeObject.objectApiName === heldCounts.heatCounts.rootObjectApiName) ) {
+                || heldCounts.heatCounts.rootObjectApiName !== rootObjectApiName ) {
             this.heldCountsByTreeFolder.delete(treeFolderKey);
             return;
         }
@@ -207,6 +207,13 @@ export class RecipeCockpitBranchHeatRun {
 
         if ( heatCounts.isCancelled ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`Counting records in ${orgLabel} was cancelled, so no count was kept.`));
+            return;
+        }
+
+        // ANOTHER ORG CHOSEN WHILE THIS ONE WAS COUNTED: ITS COUNTS WOULD BE DRAWN UNDER THE NEW SELECTION, SO NONE IS KEPT
+        if ( hub.recipeCockpitPanelState.dataOrgSelection?.orgDetail.username !== orgUsername ) {
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(
+                `The records were counted in ${orgLabel}, but another org is selected now, so no count was kept. Count again for the org selected.`));
             return;
         }
 

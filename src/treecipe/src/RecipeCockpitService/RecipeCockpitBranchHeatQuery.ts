@@ -178,6 +178,9 @@ export class RecipeCockpitBranchHeatQuery {
 
         }
 
+        // A CANCEL INSIDE AN OBJECT'S QUERIES STOPS THEM SHORT: ASKED AGAIN HERE, SO A SHORT COUNT OF THE LAST OBJECT IS NEVER KEPT AS A WHOLE ONE
+        isCancelled = isCancelled || isCancellationRequested();
+
         const plannedObjectApiNames = new Set(countPlan.map(countStep => countStep.objectApiName));
 
         return {

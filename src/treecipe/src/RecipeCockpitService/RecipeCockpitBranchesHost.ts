@@ -175,8 +175,11 @@ export class RecipeCockpitBranchesHost {
                 markedSharedObjectApiNames: [...sharedChoices.markedSharedObjectApiNames],
                 markedNotSharedObjectApiNames: [...sharedChoices.markedNotSharedObjectApiNames]
             });
-            // THE COUNTS HELD FOR THE TREE FOLLOW ITS MARKS, SO A TAB REOPENED OR REDRAWN SHOWS THEM AGAIN (#766)
-            RecipeCockpitBranchHeatRun.postHeldCounts(hub, cockpitPanel, drawnTree, renderSequence);
+            // A TAB OPENED AGAIN IS SENT THE COUNTS HELD FOR ITS TREE (#766). NOT AFTER A MARK: THE PANEL KEEPS ITS COUNTS, AND A SECOND REDRAW WOULD TAKE FOCUS OFF THE MARKED ROW
+            if ( panelAction.kind === 'loadTreeBranchChoices' ) {
+                RecipeCockpitBranchHeatRun.postHeldCounts(hub, cockpitPanel, drawnTree,
+                    RecipeCockpitTreeBranches.findCountRootObjectApiName(drawnTree.objects, sharedChoices), renderSequence);
+            }
         }
 
     }

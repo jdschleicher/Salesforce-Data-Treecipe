@@ -1273,6 +1273,7 @@ describe('SalesforceOrgService', () => {
             ['SELECT Id FROM Case'],
             ['DELETE FROM Case'],
             ['SELECT COUNT() FROM Case; DROP'],
+            ["SELECT COUNT() FROM Case WHERE AccountId IN ('001000000000001AAA'); DELETE"],
             ['select count() from Case']
         ])('refuses anything but a count of one object before it is sent: %s', async countQuery => {
 

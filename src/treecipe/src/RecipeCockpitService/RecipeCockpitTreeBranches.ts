@@ -139,10 +139,12 @@ export class RecipeCockpitTreeBranches {
     */
     static findCountRootObjectApiName(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices = NO_BRANCH_SHARED_CHOICES): string | undefined {
 
-        const treeBranches = this.findBranches(treeObjects, sharedChoices);
+        return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices));
+    }
 
+    // THE SAME ROOT, FOR A CALLER THAT ALREADY HOLDS THE BRANCHES
+    static findCountRootOfBranches(treeBranches: ITreeBranches): string | undefined {
         return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
-
     }
 
     static listTreeObjectApiNames(treeObjects: readonly IBranchTreeObject[]): string[] {

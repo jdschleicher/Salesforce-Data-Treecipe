@@ -97,6 +97,7 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
         test.each([
             ['Name != null FOR UPDATE', 'FOR UPDATE'],
+            ["Name = 'a' UPDATE VIEWSTAT", 'UPDATE VIEWSTAT'],
             ["Name = 'a'; DELETE FROM Account", 'one statement']
         ])('holds the WHERE to the Adapter\'s checks: %s', (whereClause, refusalText) => {
             expect(RecipeCockpitBranchHeatQuery.buildRootQuery(SHARED_ACCOUNT_TREE, 'Account', whereClause))
@@ -273,6 +274,21 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
             expect(heatCounts.isCancelled).toBeTrue();
             expect(sentQueries).toHaveLength(2);
+
+        });
+
+        test('cancelled inside the last object\'s queries, the short count is not kept as a whole one', async () => {
+
+            let isCancelled = false;
+            const { orgSource } = buildOrg({
+                Account: () => idPage('001', 200),
+                Case: () => { isCancelled = true; return 1000; }
+            });
+            const accountThenCase = SHARED_ACCOUNT_TREE.filter(treeObject => ['Account', 'Case'].includes(treeObject.objectApiName));
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, accountThenCase, 'Account', '', () => isCancelled));
+
+            expect(heatCounts.isCancelled).toBeTrue();
 
         });
 

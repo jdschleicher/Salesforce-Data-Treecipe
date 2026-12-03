@@ -408,6 +408,23 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        test('marks that move the count root let the counts go, and counts under another root draw nothing', () => {
+
+            const { postChoices, postHeat, heatCells, whereInput } = openCountedTab();
+
+            postChoices();
+            postHeat();
+            postChoices(['Opportunity'], ['Account']);
+
+            expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Opportunity');
+            expect(heatCells().every((heatCell: { text: string }) => heatCell.text === '')).toBeTrue();
+
+            postHeat();
+
+            expect(heatCells().every((heatCell: { text: string }) => heatCell.text === '')).toBeTrue();
+
+        });
+
         test('selecting another org in Target Org Manager lets the counts go', () => {
 
             const { postChoices, postHeat, selectOrg, heatCells, textsOf } = openCountedTab();

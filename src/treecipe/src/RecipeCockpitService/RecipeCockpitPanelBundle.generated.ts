@@ -1274,7 +1274,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         counts under. Undefined for a tree with no object.
     */
     static findCountRootObjectApiName(treeObjects, sharedChoices = NO_BRANCH_SHARED_CHOICES) {
-      const treeBranches = this.findBranches(treeObjects, sharedChoices);
+      return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices));
+    }
+    // THE SAME ROOT, FOR A CALLER THAT ALREADY HOLDS THE BRANCHES
+    static findCountRootOfBranches(treeBranches) {
       return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
     static listTreeObjectApiNames(treeObjects) {
@@ -1789,6 +1792,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     branchesTab.sharedChoices = sharedChoices;
     branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
     branchesTab.markedObjectApiName = null;
+    if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+      branchesTab.heat = null;
+    }
     drawBranchesTab(treeState, branchesTab).filter(function(markButton) {
       return markButton.objectApiName === markedObjectApiName;
     }).forEach(function(markButton) {
@@ -1801,7 +1807,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!treeState || !branchesTab) {
       return;
     }
-    branchesTab.heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+    const heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+    if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+      return;
+    }
+    branchesTab.heat = heat;
     drawBranchesTab(treeState, branchesTab);
   }
   function drawBranchHeat() {
@@ -1816,7 +1826,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         drawBranchesTab(treeState, branchesTab);
         return;
       }
-      drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(treeState, branchesTab), orgPickerLabel, branchesTab.heat);
+      drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
     });
   }
   function drawBranchesTab(treeState, branchesTab) {
@@ -1825,14 +1835,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       branchesTab.markedObjectApiName = objectApiName;
       vscodeApi2.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
     };
-    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(treeState, branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
+    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
     if (!branchesTab.treeBranches) {
       return [];
     }
     return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared));
   }
-  function findCountRootObjectApiName(treeState, branchesTab) {
-    return branchesTab.sharedChoices ? RecipeCockpitTreeBranches.findCountRootObjectApiName(treeState.tree.objects, branchesTab.sharedChoices) : void 0;
+  function findCountRootObjectApiName(branchesTab) {
+    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : void 0;
   }
   function findDrawnTreeState(hostMessage) {
     if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {

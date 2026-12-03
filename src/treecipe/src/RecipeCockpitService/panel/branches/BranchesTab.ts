@@ -85,6 +85,11 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
     branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
     branchesTab.markedObjectApiName = null;
 
+    // COUNTS UNDER A ROOT THE MARKS MOVED ARE NOT COUNTS OF THIS VIEW (#766)
+    if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+        branchesTab.heat = null;
+    }
+
     // A MARKED OBJECT'S ROW MOVES TO THE OTHER SECTION: A KEYBOARD READER STAYS ON IT RATHER THAN AT THE TOP OF THE PAGE
     drawBranchesTab(treeState, branchesTab)
         .filter(function (markButton) { return markButton.objectApiName === markedObjectApiName; })
@@ -99,7 +104,12 @@ export function renderTreeBranchHeat(heatMessage: ITreeBranchHeatMessage): void 
     const branchesTab = treeState ? treeState.branchesTab : undefined;
     if (!treeState || !branchesTab) { return; }
 
-    branchesTab.heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+    const heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+
+    // COUNTED UNDER A ROOT THE READER'S MARKS HAVE SINCE MOVED: NOT COUNTS OF THE BRANCHES ON SCREEN
+    if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) { return; }
+
+    branchesTab.heat = heat;
     drawBranchesTab(treeState, branchesTab);
 
 }
@@ -124,7 +134,7 @@ export function drawBranchHeat(): void {
             return;
         }
 
-        drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(treeState, branchesTab), orgPickerLabel, branchesTab.heat);
+        drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
 
     });
 
@@ -138,7 +148,7 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         vscodeApi.postMessage({ command: 'setBranchObjectShared', treeKey: treeKey, objectApiName: objectApiName, shared: isShared });
     };
 
-    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(treeState, branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
+    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
 
     if (!branchesTab.treeBranches) { return []; }
 
@@ -147,9 +157,9 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
 
 }
 
-// THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE; UNKNOWN UNTIL THE TREE'S MARKS ARE READ
-function findCountRootObjectApiName(treeState: IBranchesTreeState, branchesTab: IBranchesTabState): string | undefined {
-    return branchesTab.sharedChoices ? RecipeCockpitTreeBranches.findCountRootObjectApiName(treeState.tree.objects, branchesTab.sharedChoices) : undefined;
+// THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE, READ FROM THE BRANCHES ALREADY WORKED OUT; UNKNOWN UNTIL THE TREE'S MARKS ARE READ
+function findCountRootObjectApiName(branchesTab: IBranchesTabState): string | undefined {
+    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : undefined;
 }
 
 // THE CARD AN ANSWER NAMES, ONLY ON THE MODEL IT WAS POSTED FOR
