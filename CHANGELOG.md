@@ -12,6 +12,9 @@ Slice C of epic #764. A count showed how much data each branch holds, but not wh
 - **Use as the Adapter's parent query** opens the Treecipe Adapter on step 1 with the root object as the parent and that value as its WHERE. Nothing is loaded until you press Load records there.
 - **If the Adapter already holds loaded records for the tree**, the button says to choose Change parent object there first, and changes nothing.
 - **A branch under fewer than 10 root records** says "Too few records to say."
+- **A branch not read whole** (an object past the 2,000 record limit) says "at least" on its count and names nothing: a share of the part read could name a value the whole would not.
+- **A count made with a WHERE** keeps it in the WHERE handed to the Adapter: `(<your WHERE>) AND Type = 'Customer'`.
+- **While the Adapter is loading records**, the button says to try again when the load ends.
 - **Marking an object shared or not shared** redraws these lines from the count already made. No new count is needed.
 - The record type is read when the tree lists two or more for the root object. Single-select picklists in the tree are read, up to 20. Multi-select picklists are not.
 
@@ -19,6 +22,8 @@ Slice C of epic #764. A count showed how much data each branch holds, but not wh
 
 - A count sends the same number of requests as before. An object with nothing below it is now counted per parent record (`COUNT(Id) … GROUP BY` its lookup) instead of with one `COUNT()`, and the root object's query also reads its record type and picklists.
 - An org that refuses the grouped count for an object shows the reason on that object's row; the others are still counted.
+- An org that cannot read the root object's record type or one of its picklists is still counted: the root is read again without them, and the notification says no branch names a value, with the org's reason.
+- Counts are kept while no org is selected, so choosing the same org again shows them.
 
 ### Not changed
 

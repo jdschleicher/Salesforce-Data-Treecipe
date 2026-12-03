@@ -111,8 +111,8 @@ export const RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL = 'Record type';
 
 export const RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE = 'No record type or picklist value explains this branch.';
 
-// NOT EVERY RECORD OF THE BRANCH WAS PLACED UNDER A ROOT RECORD (THE 2,000 Id CAP): THE SHARES ARE OF THE ONES THAT WERE
-export const RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE = 'Not every record of this branch was read, so the shares are of the ones that were.';
+// NOT EVERY RECORD OF THE BRANCH WAS PLACED UNDER A ROOT RECORD (THE 2,000 Id CAP): A SHARE OF THE PART READ COULD NAME WHAT THE WHOLE WOULD NOT
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE = 'Not every record of this branch was read, so nothing is said about what travels with it or explains it. A WHERE that matches fewer records counts it whole.';
 
 export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL = 'Use as the Adapter’s parent query';
 

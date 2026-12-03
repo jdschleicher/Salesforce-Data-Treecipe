@@ -332,6 +332,41 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
         });
 
+        test('a root the org refuses with its record type and picklists is read again as Ids alone, and says why no value was read', async () => {
+
+            const { orgSource, sentQueries } = buildOrg({
+                Account: soql => {
+                    if ( soql.includes('Industry') ) { throw new Error("INVALID_FIELD: No such column 'Industry' on entity 'Account'"); }
+                    return idPage('001', 3);
+                },
+                Opportunity: () => idPage('006', 2), OpportunityLineItem: () => 1, Claim__c: () => 0, Case: () => 2
+            });
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', '', () => false,
+                { hasRecordType: true, picklistFieldApiNames: ['Industry'] }));
+
+            expect(sentQueries.slice(0, 2)).toEqual([
+                'SELECT Id, RecordType.DeveloperName, Industry FROM Account ORDER BY CreatedDate DESC LIMIT 201',
+                'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201'
+            ]);
+            expect(heatCounts.rootValueFields).toEqual([]);
+            expect(heatCounts.rootValuesFailureReason).toBe("INVALID_FIELD: No such column 'Industry' on entity 'Account'");
+            expect(heatCounts.objectCounts.slice(0, 5).map(objectCount => objectCount.status)).toEqual(['counted', 'counted', 'counted', 'counted', 'counted']);
+
+        });
+
+        test('a root read without values is sent once: its refusal is the root\'s', async () => {
+
+            const { orgSource, sentQueries } = buildOrg({ Account: () => { throw new Error('INSUFFICIENT_ACCESS'); } });
+
+            const heatCounts = countsOf(await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, SHARED_ACCOUNT_TREE, 'Account', ''));
+
+            expect(sentQueries).toHaveLength(1);
+            expect(heatCounts.rootValuesFailureReason).toBeUndefined();
+            expect(heatCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS' });
+
+        });
+
         test('past the Id cap an object and the objects below it say their root records may be a part', async () => {
 
             const { orgSource } = buildOrg({

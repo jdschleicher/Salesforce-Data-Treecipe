@@ -55,7 +55,11 @@ export interface IBranchAffinity {
     rootRecordCount: number;
     // UNDER THE MINIMUM: NOTHING BELOW IS CLAIMED
     isTooFew: boolean;
-    // ONE OF ITS OBJECTS WAS READ UNDER A PART OF THE RECORDS ABOVE IT: ITS SHARES ARE "AT LEAST"
+    /*
+        One of its objects was read under a part of the records above it (the count's Id cap), so
+        its root records are "at least", and a part chosen by the order the org answered in. Shares
+        of such a part can name a value the whole would not, so nothing below is claimed either.
+    */
     isPartial: boolean;
     travelsWith: { branchName: string; sharedPercent: number }[];
     explainingValue?: IBranchExplainingValue;
@@ -66,7 +70,8 @@ export class RecipeCockpitBranchAffinity {
     /*
         One answer per branch, in the branches' order. A branch travels with each other branch
         whose root records overlap its own enough; the value that explains it is the one with the
-        largest share, the first field and value winning a tie.
+        largest share, the first field and value winning a tie. A branch under too few root
+        records, or not read whole, claims nothing and is not travelled with.
     */
     static describeBranches(branches: readonly { branchName: string; objectApiNames: readonly string[] }[], affinityCount: IBranchAffinityCount): IBranchAffinity[] {
 
@@ -84,14 +89,15 @@ export class RecipeCockpitBranchAffinity {
                 travelsWith: []
             };
 
-            if ( isTooFew ) {
+            if ( isTooFew || rootSet.isPartial ) {
                 return branchAffinity;
             }
 
             branches.forEach((otherBranch, otherBranchIndex) => {
 
                 const otherRootPositions = branchRootSets[otherBranchIndex].rootPositions;
-                if ( otherBranchIndex === branchIndex || otherRootPositions.size < RECIPE_COCKPIT_BRANCH_AFFINITY_MIN_ROOT_RECORDS ) {
+                if ( otherBranchIndex === branchIndex || branchRootSets[otherBranchIndex].isPartial
+                        || otherRootPositions.size < RECIPE_COCKPIT_BRANCH_AFFINITY_MIN_ROOT_RECORDS ) {
                     return;
                 }
 

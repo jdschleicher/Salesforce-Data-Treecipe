@@ -79,11 +79,11 @@ const idPage = (prefix: string, count: number) => ({
     A connection that answers by the object a query reads FROM, and holds every method a write
     would call, so a test can say none was.
 */
-const connectOrg = (answersByObjectApiName: Record<string, () => unknown>) => {
+const connectOrg = (answersByObjectApiName: Record<string, (soql: string) => unknown>) => {
     const connection = {
         query: jest.fn().mockImplementation(async (soql: string) => {
             const objectApiName = /\bFROM (\w+)/.exec(soql)?.[1] ?? '';
-            const answer = answersByObjectApiName[objectApiName]() as number | { records?: Record<string, unknown>[] };
+            const answer = answersByObjectApiName[objectApiName](soql) as number | { records?: Record<string, unknown>[] };
             // EVERY RECORD BELOW THE ROOT IS PUT UNDER THE FIRST PARENT THE QUERY NAMES
             const narrowing = /WHERE (\w+) IN \('([^']+)'/.exec(soql);
             if ( typeof answer === 'number' ) {
@@ -251,7 +251,8 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         await countRecords(hub, cockpitPanel);
 
         const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-        expect(sentQueries()).toHaveLength(1);
+        // ONCE WITH THE ROOT'S PICKLIST, ONCE WITHOUT
+        expect(sentQueries()).toEqual(['SELECT Id, Type FROM Account ORDER BY CreatedDate DESC LIMIT 201', 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201']);
         expect(heatMessage.objectCounts.slice(0, 2)).toEqual([
             { objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS: Account' },
             { objectApiName: 'Opportunity', status: 'failed', failureReason: 'Account, above it, was not counted.' }
@@ -333,6 +334,43 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
         expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices', 'treeBranchHeat']);
         expect(connection.query).toHaveBeenCalledTimes(queryCountAfterRun);
+
+    });
+
+    test('a picklist the org lacks does not cost the count: the outcome says no branch names a value, and why', async () => {
+
+        const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+        connectOrg({ ...FILLED_ORG, Account: soql => {
+            if ( soql.includes('Type') ) { throw new Error("INVALID_FIELD: No such column 'Type' on entity 'Account'"); }
+            return idPage('001', 2);
+        } });
+
+        await countRecords(hub, cockpitPanel);
+
+        const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+        expect(heatMessage.objectCounts.map((objectCount: { status: string }) => objectCount.status)).toEqual(['counted', 'counted', 'counted', 'counted', 'counted']);
+        expect(heatMessage.rootValueFields).toEqual([]);
+        expect(warnings()).toEqual([expect.stringMatching(
+            /No branch names a record type or picklist value: Account could not be read with them in prod · admin@acme\.example: INVALID_FIELD: No such column 'Type' on entity 'Account'$/)]);
+
+    });
+
+    test('with no org selected the counts are not used, and are still there when the same org is selected again', async () => {
+
+        const panelState = buildDrawnPanelState();
+        const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+        connectOrg(FILLED_ORG);
+
+        await countRecords(hub, cockpitPanel);
+        const countedSelection = panelState.dataOrgSelection;
+        postedMessages.length = 0;
+        panelState.dataOrgSelection = undefined;
+
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+        panelState.dataOrgSelection = countedSelection;
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+
+        expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices', 'treeBranchChoices', 'treeBranchHeat']);
 
     });
 

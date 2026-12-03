@@ -108,10 +108,12 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         (vscode.window.withProgress as jest.Mock).mockImplementation(async (_options: unknown, progressTask: any) => await progressTask({ report: jest.fn() }, { isCancellationRequested: false }));
         RecipeCockpitBranchHeatRun.clearHeldCounts();
         RecipeCockpitAdapterState.heldUpdaterRecords = undefined;
+        RecipeCockpitAdapterState.isUpdaterLoadInFlight = false;
     });
 
     afterEach(() => {
         RecipeCockpitAdapterState.heldUpdaterRecords = undefined;
+        RecipeCockpitAdapterState.isUpdaterLoadInFlight = false;
     });
 
     test('hands the value that explains a branch to the Adapter as the count root and a WHERE, and asks the org nothing', async () => {
@@ -255,6 +257,44 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         await useParentQuery(hub, cockpitPanel);
 
         expect(parentQueryMessages(postedMessages).length).toBe(1);
+
+    });
+
+    test('while the Adapter is loading records the hand-off is refused: they belong to the parent they are loaded under', async () => {
+
+        const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await countRecords(hub, cockpitPanel);
+        RecipeCockpitAdapterState.isUpdaterLoadInFlight = true;
+
+        await useParentQuery(hub, cockpitPanel);
+
+        expect(parentQueryMessages(postedMessages)).toEqual([]);
+        expect(warnings()).toEqual([
+            'The parent query was not handed to the Treecipe Adapter: the Treecipe Adapter is loading records, which belong to the parent they are loaded under. Try again when the load ends.'
+        ]);
+
+    });
+
+    test('a count made under a WHERE keeps it: the value was found among those records', async () => {
+
+        const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: "where Name LIKE 'A%' OR Name LIKE 'B%'" });
+
+        await useParentQuery(hub, cockpitPanel);
+
+        expect(parentQueryMessages(postedMessages).map(parentQueryMessage => parentQueryMessage.whereClause)).toEqual(["(Name LIKE 'A%' OR Name LIKE 'B%') AND Type = 'Customer'"]);
+
+    });
+
+    test('a count\'s WHERE and the value that together pass the Adapter\'s WHERE length are refused', () => {
+
+        const drawnTree = { treeKey: SHARED_TREE_KEY, folderName: SHARED_TREE_KEY, objects: [{ objectApiName: 'Account', parentLookups: [] }] };
+        const longCountWhere = `Name IN ('${'a'.repeat(3990)}')`;
+
+        expect(RecipeCockpitBranchParentQuery.buildWhereClause(drawnTree, 'Account', { kind: 'picklist', fieldApiName: 'Type', values: [] }, 'Customer', longCountWhere))
+            .toEqual({ refusal: 'the count\'s WHERE and the value together are longer than the 4000 characters the Adapter\'s WHERE takes.' });
 
     });
 

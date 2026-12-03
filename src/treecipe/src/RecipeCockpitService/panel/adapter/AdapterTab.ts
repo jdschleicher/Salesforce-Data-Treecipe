@@ -51,6 +51,7 @@ import type {
     IUpdaterObjectState
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
+import { runLocks } from '../RecipeCockpitRunLocks';
 import { indexTreeLookupFields } from '../treecipe/fieldRows/FieldRowFixedValue';
 import { formatParentLookups } from '../treecipe/fieldRows/FieldRow';
 import { ReadOnlyFields } from '../../../ObjectInfoWrapper/ReadOnlyFields';
@@ -366,20 +367,27 @@ export function showUpdaterParentStep(treeState: IAdapterTreeState): void {
 /*
     Step 1 filled in from another tab (#767): the parent, when the card lists it, and its WHERE.
     A tab not built yet reads both when it is built. Records on screen belong to the parent they
-    were loaded under, so with a load nothing is changed; the host refuses that hand-off first.
+    were loaded under, so with a load on screen or running nothing is changed; the host refuses
+    that hand-off first.
 */
 export function fillUpdaterParentStep(treeState: IAdapterTreeState, parentObjectApiName: string, whereText: string): void {
 
-    if (treeState.updaterRecordsMessage) { return; }
+    if (treeState.updaterRecordsMessage || runLocks.updaterLoadRunningTreeKey !== null) { return; }
 
-    treeState.updaterParentObjectApiName = parentObjectApiName;
     treeState.updaterParentWhereText = whereText.slice(0, RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH);
     treeState.updaterStep = 'parent';
 
-    if (!treeState.updaterParentStepElement) { return; }
+    // NOT BUILT YET: buildUpdaterTab CHECKS THE PARENT AGAINST THE CARD WHEN IT IS
+    if (!treeState.updaterParentStepElement) {
+        treeState.updaterParentObjectApiName = parentObjectApiName;
+        return;
+    }
 
     const optionIndex = treeState.updaterCardObjectApiNames.indexOf(parentObjectApiName);
-    if (optionIndex !== -1) { treeState.updaterParentSelectElement.value = String(optionIndex); }
+    if (optionIndex !== -1) {
+        treeState.updaterParentObjectApiName = parentObjectApiName;
+        treeState.updaterParentSelectElement.value = String(optionIndex);
+    }
     treeState.updaterParentWhereInputElement.value = treeState.updaterParentWhereText;
     drawUpdaterStep(treeState);
 

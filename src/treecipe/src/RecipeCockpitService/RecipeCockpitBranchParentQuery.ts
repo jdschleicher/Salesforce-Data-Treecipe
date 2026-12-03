@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
+import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import {
     IBranchAffinityCount,
@@ -43,7 +44,6 @@ interface IBranchParentQueryRequest {
     drawnTree: IBranchHeatDrawnTree;
     treeBranches: ITreeBranches;
     heatCounts: IBranchHeatCounts | undefined;
-    rootValueField: IBranchRootValueField | undefined;
     value: string | undefined;
     valueFieldIndex: number;
     valueIndex: number;
@@ -73,6 +73,12 @@ const BRANCH_PARENT_QUERY_RULES: readonly { name: string; findRefusal: (request:
             : 'the value no longer explains a branch. Count records again on the Branches tab.'
     },
     {
+        name: 'the Adapter is not loading records',
+        findRefusal: () => RecipeCockpitAdapterState.isUpdaterLoadInFlight
+            ? 'the Treecipe Adapter is loading records, which belong to the parent they are loaded under. Try again when the load ends.'
+            : undefined
+    },
+    {
         name: 'the Adapter holds no loaded records of the tree',
         findRefusal: request => RecipeCockpitBranchParentQuery.isAdapterHoldingLoad(request)
             ? `the Treecipe Adapter holds loaded records for ${request.drawnTree.folderName}. Choose "Change parent object" in the Treecipe Adapter first.`
@@ -99,18 +105,16 @@ export class RecipeCockpitBranchParentQuery {
             drawnTree: drawnTree,
             treeBranches: treeBranches,
             heatCounts: heatCounts,
-            rootValueField: rootValueField,
             value: rootValueField?.values[valueIndex]?.value,
             valueFieldIndex: valueFieldIndex,
             valueIndex: valueIndex
         };
 
-        let refusal: string | undefined;
-        BRANCH_PARENT_QUERY_RULES.some(rule => ( refusal = rule.findRefusal(request) ) !== undefined);
-
-        const whereBuild = refusal === undefined && heatCounts && rootValueField && request.value !== undefined
-            ? this.buildWhereClause(drawnTree, heatCounts.rootObjectApiName, rootValueField, request.value)
-            : { refusal: refusal ?? 'the count holds no such value.' };
+        const firstBrokenRule = BRANCH_PARENT_QUERY_RULES.find(rule => rule.findRefusal(request) !== undefined);
+        // THE FIRST TWO RULES HOLD WHENEVER NONE IS BROKEN, SO THE COUNTS, FIELD AND VALUE ARE THERE
+        const whereBuild = firstBrokenRule || !heatCounts || !rootValueField || request.value === undefined
+            ? { refusal: firstBrokenRule?.findRefusal(request) ?? 'the count holds no such value.' }
+            : this.buildWhereClause(drawnTree, heatCounts.rootObjectApiName, rootValueField, request.value, heatCounts.whereClause);
 
         if ( 'refusal' in whereBuild ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${BRANCH_PARENT_QUERY_REFUSAL_PREFIX}: ${whereBuild.refusal}`));
@@ -166,11 +170,13 @@ export class RecipeCockpitBranchParentQuery {
 
     /*
         RecordType.DeveloperName = '<value>' or <Picklist> = '<value>', the value's backslashes and
-        quotes escaped so it stays inside its literal. The text is then held to the checks the
-        Adapter's own load puts a typed WHERE through, so what lands in step 1 is a WHERE it sends.
+        quotes escaped so it stays inside its literal. A count made under the reader's own WHERE
+        found the value among THOSE records, so that WHERE is kept, in brackets, before it. The
+        text is then held to the checks the Adapter's own load puts a typed WHERE through, so what
+        lands in step 1 is a WHERE it sends.
     */
     static buildWhereClause(drawnTree: IBranchHeatDrawnTree, rootObjectApiName: string, rootValueField: IBranchRootValueField,
-                            value: string): { parentObjectApiName: string; whereClause: string } | { refusal: string } {
+                            value: string, countWhereClause = ''): { parentObjectApiName: string; whereClause: string } | { refusal: string } {
 
         const rootObject = RecipeCockpitBranchHeatQuery.listTreeObjects(drawnTree.objects).find(treeObject => treeObject.objectApiName === rootObjectApiName);
 
@@ -179,7 +185,14 @@ export class RecipeCockpitBranchParentQuery {
         }
 
         const valueFieldPath = rootValueField.kind === 'recordType' ? 'RecordType.DeveloperName' : rootValueField.fieldApiName;
-        const whereClause = `${valueFieldPath} = '${value.replace(/[\\']/g, escapedCharacter => `\\${escapedCharacter}`)}'`;
+        const valueCondition = `${valueFieldPath} = '${value.replace(/[\\']/g, escapedCharacter => `\\${escapedCharacter}`)}'`;
+        const countCondition = countWhereClause.trim().replace(/^where\s+/i, '').trim();
+        const whereClause = countCondition ? `(${countCondition}) AND ${valueCondition}` : valueCondition;
+
+        if ( whereClause.length > RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH ) {
+            return { refusal: `the count's WHERE and the value together are longer than the ${RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH} characters the Adapter's WHERE takes.` };
+        }
+
         // THE FIELD IS CHECKED AS A SELECTED FIELD TOO: A PICKLIST NAME THAT IS NOT AN API NAME REFUSES HERE
         const queryBuild = RecipeCockpitTreeUpdaterQuery.buildObjectQuery(rootObject, {
             objectApiName: rootObjectApiName,

@@ -1262,13 +1262,11 @@ describe('SalesforceOrgService', () => {
 
         const GROUPED_COUNT = "SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('001000000000001AAA', '001000000000002AAA') GROUP BY AccountId";
 
-        it('answers one count per value of the field, and leaves out a row whose value is no text', async () => {
+        it('answers one count per value of the field', async () => {
 
-            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 3, done: true, records: [
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 2, done: true, records: [
                 { attributes: { type: 'AggregateResult' }, AccountId: '001000000000001AAA', recordCount: 40 },
-                { attributes: { type: 'AggregateResult' }, AccountId: '001000000000002AAA', recordCount: 2 },
-                { attributes: { type: 'AggregateResult' }, AccountId: null, recordCount: 9 },
-                null
+                { attributes: { type: 'AggregateResult' }, AccountId: '001000000000002AAA', recordCount: 2 }
             ] }) };
 
             expect(await SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT)).toEqual([
@@ -1276,6 +1274,19 @@ describe('SalesforceOrgService', () => {
                 { fieldValue: '001000000000002AAA', recordCount: 2 }
             ]);
             expect(querySource.query).toHaveBeenCalledWith(GROUPED_COUNT);
+
+        });
+
+        it.each([
+            [{ attributes: { type: 'AggregateResult' }, AccountId: null, recordCount: 9 }],
+            [{ attributes: { type: 'AggregateResult' }, recordCount: 9 }],
+            [null]
+        ])('throws on a row without the field it is grouped by, so its records are not read as none: %j', async groupRow => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 1, done: true, records: [groupRow] }) };
+
+            await expect(SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT))
+                .rejects.toThrow('The org answered the count without the AccountId each count is for.');
 
         });
 

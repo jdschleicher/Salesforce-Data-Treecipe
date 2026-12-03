@@ -72,6 +72,8 @@ export interface IBranchHeatCounts {
     // HOW MANY ROOT RECORDS THE COUNT IS UNDER: THE POSITIONS ARE 0 … sampledRootCount - 1
     sampledRootCount: number;
     rootValueFields: IBranchRootValueField[];
+    // SET ONLY WHEN THE ORG REFUSED THE ROOT'S RECORD TYPE OR PICKLISTS (A FIELD IT LACKS OR HIDES): THE ROOT WAS THEN READ WITHOUT THEM, AND NO VALUE IS NAMED
+    rootValuesFailureReason?: string;
     // ONE PER OBJECT OF THE TREE, IN INSERT ORDER
     objectCounts: BranchHeatObjectCount[];
     isCancelled: boolean;
@@ -189,6 +191,8 @@ export class RecipeCockpitBranchHeatQuery {
         let isCancelled = false;
         let sampledRootCount = 0;
         let rootValueFields: IBranchRootValueField[] = [];
+        let rootValuesFailureReason: string | undefined;
+        const bareRootQueryBuild = this.buildRootQuery(treeObjects, rootObjectApiName, whereClause);
 
         for ( const countStep of countPlan ) {
 
@@ -202,12 +206,28 @@ export class RecipeCockpitBranchHeatQuery {
             try {
 
                 if ( !countStep.narrowingLookup ) {
-                    const rootRead = await RecipeCockpitQuery.fetchQueryRecords(orgSource, rootQueryBuild.query, RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE + 1, isCancellationRequested);
+                    /*
+                        The record type and picklists are the recipe's, and an org can lack one or
+                        hide it. A count is worth more than the values, so a root query the org
+                        refuses is sent again as Ids alone: one more request, only then.
+                    */
+                    let rootRead: Awaited<ReturnType<typeof RecipeCockpitQuery.fetchQueryRecords>>;
+                    let readRootValueRequest = rootValueRequest;
+                    try {
+                        rootRead = await RecipeCockpitQuery.fetchQueryRecords(orgSource, rootQueryBuild.query, RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE + 1, isCancellationRequested);
+                    } catch (rootValuesError) {
+                        if ( 'refusal' in bareRootQueryBuild || bareRootQueryBuild.query === rootQueryBuild.query ) {
+                            throw rootValuesError;
+                        }
+                        rootRead = await RecipeCockpitQuery.fetchQueryRecords(orgSource, bareRootQueryBuild.query, RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE + 1, isCancellationRequested);
+                        rootValuesFailureReason = RecipeCockpitUntrustedValue.describeThrown(rootValuesError).slice(0, BRANCH_HEAT_FAILURE_REASON_MAX_LENGTH);
+                        readRootValueRequest = NO_BRANCH_HEAT_ROOT_VALUES;
+                    }
                     const rootRecords = rootRead.records.filter(rootRecord => typeof rootRecord.Id === 'string');
                     isRootSampled = rootRecords.length > RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE;
                     const sampledRootRecords = rootRecords.slice(0, RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE);
                     sampledRootCount = sampledRootRecords.length;
-                    rootValueFields = this.readRootValueFields(sampledRootRecords, rootValueRequest);
+                    rootValueFields = this.readRootValueFields(sampledRootRecords, readRootValueRequest);
                     countedByObjectApiName.set(objectApiName, {
                         rootPositionByRecordId: new Map(sampledRootRecords.map((rootRecord, rootPosition) => [rootRecord.Id as string, rootPosition])),
                         isPartialSet: false
@@ -263,6 +283,7 @@ export class RecipeCockpitBranchHeatQuery {
             isRootSampled: isRootSampled,
             sampledRootCount: sampledRootCount,
             rootValueFields: rootValueFields,
+            ...( rootValuesFailureReason !== undefined ? { rootValuesFailureReason: rootValuesFailureReason } : {} ),
             objectCounts: heatTreeObjects
                 .map((treeObject): BranchHeatObjectCount | undefined => plannedObjectApiNames.has(treeObject.objectApiName)
                     ? countByObjectApiName.get(treeObject.objectApiName)

@@ -542,16 +542,16 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
-        test('a branch not read whole says "at least", and that its shares are of the records read', () => {
+        test('a branch not read whole says "at least" and why nothing more is said, and no other branch travels with it', () => {
 
             const { postChoices, postHeat, lines } = openAffinityTab();
 
             postChoices();
             postHeat({ objectCounts: [...AFFINITY_COUNTS.slice(0, 2), UNDER('OpportunityLineItem', positions(0, 5), true), ...AFFINITY_COUNTS.slice(3)] });
 
-            expect(lines()[0][0]).toBe('Data under at least 12 of 20 Account records.');
-            expect(lines()[0].at(-1)).toBe(RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE);
+            expect(lines()[0]).toEqual(['Data under at least 12 of 20 Account records.', RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE]);
             expect(lines()[1]).not.toContain(RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE);
+            expect(lines()[1].some((text: string) => text.startsWith('Travels with'))).toBeFalse();
 
         });
 
@@ -638,6 +638,29 @@ describe('The Branches tab, panel half (#765)', () => {
                 postParentQuery(panel, { parentObjectApiName: 'Opportunity', whereClause: "StageName = 'Closed Won'" });
 
                 expect(parentStep(panel, sharedCard)).toEqual({ where: "StageName = 'Closed Won'", parent: 'Opportunity', isShown: true });
+
+            });
+
+            test('while the Adapter is loading records its step 1 is left as it is', () => {
+
+                const { panel, sharedCard } = openAffinityTab();
+
+                panel.postToPanel({ command: 'updaterLoadState', isRunning: true, treeKey: SHARED_TREE_KEY, runKind: 'load' });
+                postParentQuery(panel);
+                panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: SHARED_TREE_KEY });
+
+                expect(parentStep(panel, sharedCard).where).toBe('');
+
+            });
+
+            test('a parent the card does not list leaves the parent chosen, and fills the WHERE', () => {
+
+                const { panel, sharedCard } = openAffinityTab();
+
+                panel.openAdapterStructure(sharedCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
+                postParentQuery(panel, { parentObjectApiName: 'Contact' });
+
+                expect(parentStep(panel, sharedCard)).toEqual({ where: "Type = 'Customer'", parent: 'Account', isShown: true });
 
             });
 

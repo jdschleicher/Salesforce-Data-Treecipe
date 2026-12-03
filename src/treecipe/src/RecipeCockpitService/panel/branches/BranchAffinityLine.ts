@@ -91,6 +91,11 @@ export function buildBranchAffinityLine(heat: IBranchHeat | null, branchAffinity
         return lineElement;
     }
 
+    if (branchAffinity.isPartial) {
+        lineElement.appendChild(createElement('span', 'treeBranchAffinityPartial', RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE));
+        return lineElement;
+    }
+
     if (branchAffinity.travelsWith.length > 0) {
         lineElement.appendChild(createElement('span', 'treeBranchAffinityTravels', RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX
             + branchAffinity.travelsWith.map(function (otherBranch) {
@@ -112,10 +117,6 @@ export function buildBranchAffinityLine(heat: IBranchHeat | null, branchAffinity
         useButton.setAttribute('title', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE);
         useButton.addEventListener('click', function () { useParentQuery(explainingValue.valueFieldIndex, explainingValue.valueIndex); });
         lineElement.appendChild(useButton);
-    }
-
-    if (branchAffinity.isPartial) {
-        lineElement.appendChild(createElement('span', 'treeBranchAffinityPartial', RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE));
     }
 
     return lineElement;

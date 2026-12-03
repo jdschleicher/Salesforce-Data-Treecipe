@@ -450,8 +450,8 @@ export class SalesforceOrgService {
     /*
         How many records of one object each value of one field has (#766, #767): the answer of one
         "SELECT <field>, COUNT(Id) recordCount FROM <object> … GROUP BY <field>". Any other query
-        is refused before it is sent. A row whose value is no text is left out; an answer with no
-        records list, a count that is not a whole number, or more groups than one answer holds
+        is refused before it is sent. An answer with no records list, a row without the field it
+        is grouped by, a count that is not a whole number, or more groups than one answer holds
         THROWS: a caller never reads it as "none".
     */
     static async queryRecordCountsByField(querySource: IOrgQuerySource, groupedCountQuery: string): Promise<{ fieldValue: string; recordCount: number }[]> {
@@ -470,8 +470,11 @@ export class SalesforceOrgService {
 
         return queryAnswer.records
             .map(groupRecord => this.asRecord(groupRecord))
-            .filter((groupRecord): groupRecord is Record<string, unknown> => groupRecord !== undefined && typeof groupRecord[fieldApiName] === 'string')
             .map(groupRecord => {
+                // A ROW WITHOUT THE FIELD IT WAS GROUPED BY IS RECORDS THAT WOULD BE COUNTED UNDER NOTHING: NOT READ AS "NONE"
+                if ( !groupRecord || typeof groupRecord[fieldApiName] !== 'string' ) {
+                    throw new Error(`The org answered the count without the ${fieldApiName} each count is for.`);
+                }
                 const recordCount = groupRecord.recordCount;
                 if ( typeof recordCount !== 'number' || !Number.isInteger(recordCount) || recordCount < 0 ) {
                     throw new Error('The org answered the count without a number of records.');

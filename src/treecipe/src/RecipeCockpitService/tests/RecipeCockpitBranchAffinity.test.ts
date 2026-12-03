@@ -166,12 +166,15 @@ describe('RecipeCockpitBranchAffinity (#767)', () => {
 
         });
 
-        test('a branch with an object read under a part of the records above it says its shares are a part', () => {
+        test('a branch with an object read under a part of the records above it claims nothing, and no branch travels with it', () => {
 
+            // WHOLE, BOTH BRANCHES WOULD TRAVEL TOGETHER AND BOTH BE EXPLAINED BY Retail
             const affinities = RecipeCockpitBranchAffinity.describeBranches([branch('Opportunity', 'Opportunity', 'OpportunityLineItem'), branch('Case')],
-                affinityCountOf(40, { Opportunity: positions(0, 20), OpportunityLineItem: positions(0, 12), Case: positions(0, 20) }, [], ['OpportunityLineItem']));
+                affinityCountOf(40, { Opportunity: positions(0, 20), OpportunityLineItem: positions(0, 12), Case: positions(0, 20) },
+                    [recordTypeField(['Retail', positions(0, 20)])], ['OpportunityLineItem']));
 
-            expect(affinities.map(affinity => affinity.isPartial)).toEqual([true, false]);
+            expect(affinities[0]).toEqual({ branchName: 'Opportunity', rootRecordCount: 20, isTooFew: false, isPartial: true, travelsWith: [] });
+            expect(affinities[1]).toMatchObject({ isPartial: false, travelsWith: [], explainingValue: { value: 'Retail' } });
 
         });
 

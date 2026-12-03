@@ -124,8 +124,14 @@ export class RecipeCockpitBranchHeatRun {
             return undefined;
         }
 
-        if ( panelState.dataOrgSelection?.orgDetail.username !== heldCounts.orgUsername
-                || heldCounts.heatCounts.rootObjectApiName !== rootObjectApiName ) {
+        const selectedOrgUsername = panelState.dataOrgSelection?.orgDetail.username;
+
+        // WITH NO ORG SELECTED (THE PICKER IS STILL LISTING, OR A NEW MODEL WAS JUST DRAWN) THE COUNTS ARE NOT USED, AND NOT LET GO: THE SAME ORG MAY BE CHOSEN AGAIN
+        if ( selectedOrgUsername === undefined ) {
+            return undefined;
+        }
+
+        if ( selectedOrgUsername !== heldCounts.orgUsername || heldCounts.heatCounts.rootObjectApiName !== rootObjectApiName ) {
             this.heldCountsByTreeFolder.delete(treeFolderKey);
             return undefined;
         }
@@ -267,9 +273,13 @@ export class RecipeCockpitBranchHeatRun {
             : `${rootRecordCount} ${heatCounts.rootObjectApiName} ${rootRecordCount === 1 ? 'record' : 'records'}`;
         const outcomeText = `Counted ${countedCount} ${countedCount === 1 ? 'object' : 'objects'} under ${sampleText} in ${orgLabel}.`;
 
-        if ( failedCount > 0 ) {
-            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(
-                `${outcomeText} ${failedCount} could not be counted: the Branches tab shows the reason on each row.`));
+        const failedText = failedCount > 0 ? ` ${failedCount} could not be counted: the Branches tab shows the reason on each row.` : '';
+        const rootValuesText = heatCounts.rootValuesFailureReason !== undefined
+            ? ` No branch names a record type or picklist value: ${heatCounts.rootObjectApiName} could not be read with them in ${orgLabel}: ${heatCounts.rootValuesFailureReason}`
+            : '';
+
+        if ( failedText || rootValuesText ) {
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${failedText}${rootValuesText}`));
             return;
         }
 
