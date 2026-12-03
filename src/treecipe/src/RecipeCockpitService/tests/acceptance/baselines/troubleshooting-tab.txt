@@ -34,6 +34,7 @@ tablist ""
   tab "Troubleshooting" [selected]
   tab "Query"
   tab "Treecipe Adapter"
+  tab "Branches"
 tabpanel "Troubleshooting"
   tablist "Troubleshooting"
     tab "TODO's (5)" [selected]

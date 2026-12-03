@@ -1,4 +1,5 @@
 import type { IAdapterTreeObjectState, IAdapterTreeState } from '../../adapter/AdapterTypes';
+import type { IBranchesTreeState } from '../../branches/BranchesTypes';
 import type { IDatasetsTreeState } from '../../datasets/DatasetTypes';
 import type { IQueryTreeState } from '../../query/QueryTab';
 import type { ITodoTreeObjectState } from '../../troubleshooting/TroubleshootingTypes';
@@ -178,7 +179,7 @@ export interface ICardShellTreeState {
     nameEditor: INameEditorState | null;
 }
 
-export type CardTreeState = ICardShellTreeState & ScriptTreeState & IDatasetsTreeState & IAdapterTreeState & IQueryTreeState;
+export type CardTreeState = ICardShellTreeState & ScriptTreeState & IDatasetsTreeState & IAdapterTreeState & IQueryTreeState & IBranchesTreeState;
 
 /*
     A tab's module hands the card its own view of a card's state; the card widens it here, in one

@@ -136,6 +136,8 @@ An update that lands leaves a copy you can reopen and reproduce. The data set `t
 
 **Previous updates** lists the snapshots this tree's updates saved, newest first, by file name. **Restore previous values…** writes one back: every record it names is set back by Id to the value it held when the snapshot was saved. It restores only in the sandbox or scratch org the snapshot was taken in, selected in Target Org Manager. The snapshot is a file in your workspace, so it is checked before anything is sent: a file that is not JSON, names another tree or org, or holds an object, field, Id or value the cockpit did not write (a lookup, a record type, a field of another object, a malformed Id) is refused whole. The guards are the update's: the org is checked as a sandbox before and after the confirmation, every field must be updateable there, and you choose all-or-none. The values the records hold now are read and saved first as a new snapshot, which is listed too, so a restore can itself be restored; a record the org no longer returns is left out and counted. The results go beside that snapshot.
 
+The **Branches** tab, last on a card, writes no recipe and asks no org. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. **Mark shared** and **Mark not shared** change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.
+
 ![A card's Treecipe tab with Wire TODO lookups at the top and Wire to… on Contact's AccountId lookup](images/recipe-cockpit/what-edits-the-yaml.png)
 
 ## Where your changes are stored
@@ -161,6 +163,7 @@ Files written before this, under `treecipe/OrgOperations`, `treecipe/UpdateAttem
 A scratch org is not made for one tree, so its output stays in `treecipe/OrgOperations`.
 **Reset Selections**, right of a card's **Generate fake data and insert** button, clears its settings. An edit is in the recipe file, so Reset leaves it: clear it with the field's pencil.
 Edits on the **Query** tab are kept the same way, per tree; **Reset** beside a query puts back the generated text.
+Shared object marks on the **Branches** tab are kept the same way, per tree.
 
 ![The help section open, listing which cards differ from their recipe files](images/recipe-cockpit/where-changes-are-stored.png)
 

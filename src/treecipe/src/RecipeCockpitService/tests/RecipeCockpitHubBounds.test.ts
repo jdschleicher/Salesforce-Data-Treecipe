@@ -19,8 +19,8 @@ const HUB_BOUNDS = [
     },
     {
         name: 'import statements',
-        // MEASURED WHEN #671 LANDED: THE ROUTER AND EXECUTOR LOAD 8 TAB HOSTS AND 3 OF THEIR FILES, AND THE LIFECYCLE ITS OWN NEEDS
-        limit: 45,
+        // MEASURED WHEN #671 LANDED: THE ROUTER AND EXECUTOR LOAD 8 TAB HOSTS AND 3 OF THEIR FILES, AND THE LIFECYCLE ITS OWN NEEDS; #765 ADDED THE BRANCHES TAB'S HOST
+        limit: 46,
         reason: '#671: a new import means shared work grew back into the hub; give it a module of its own, or raise this limit in the same change and say why',
         measure: (sourceText: string) => ts.createSourceFile(HUB_FILE_NAME, sourceText, ts.ScriptTarget.Latest, true)
             .statements.filter(statement => ts.isImportDeclaration(statement)).length

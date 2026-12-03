@@ -116,9 +116,9 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
     describe('the tab', () => {
 
-        it('is the last tab a saved place can name, keeping its search only when there is one', () => {
+        it('is a tab a saved place can name, keeping its search only when there is one', () => {
 
-            expect(RECIPE_COCKPIT_TREE_TABS).toEqual(['treecipe', 'datasets', 'troubleshooting', 'query', 'updater']);
+            expect(RECIPE_COCKPIT_TREE_TABS).toEqual(['treecipe', 'datasets', 'troubleshooting', 'query', 'updater', 'branches']);
             expect(RECIPE_COCKPIT_OPTIONAL_SEARCH_TABS).toContain('updater');
 
         });
@@ -129,7 +129,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             const accountCard = accountCardOf(panel);
 
             expect(panel.findAll(accountCard, 'treeTab').map((tabElement: any) => tabElement.textContent))
-                .toEqual(['Treecipe', 'Previously Used Data Sets', 'Troubleshooting', 'Query', RECIPE_COCKPIT_UPDATER_TAB_LABEL]);
+                .toEqual(['Treecipe', 'Previously Used Data Sets', 'Troubleshooting', 'Query', RECIPE_COCKPIT_UPDATER_TAB_LABEL, 'Branches']);
             expect(updaterPanelOf(panel, accountCard).children).toEqual([]);
 
             panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);

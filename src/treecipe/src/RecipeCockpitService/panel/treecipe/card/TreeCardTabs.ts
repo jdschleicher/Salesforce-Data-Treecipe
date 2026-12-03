@@ -1,8 +1,10 @@
 import { createButton, createElement, setShownWithMotion } from '../../../../CockpitKit/panel/CockpitPanelElements';
+import { RECIPE_COCKPIT_BRANCHES_TAB_LABEL } from '../../../RecipeCockpitBranchesConstants';
 import { RECIPE_COCKPIT_QUERY_TAB_LABEL, RECIPE_COCKPIT_TREECIPE_FILTER_TILE_LABEL, RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../../../RecipeCockpitShellConstants';
 import { RECIPE_COCKPIT_TROUBLESHOOTING_TAB_LABEL } from '../../../RecipeCockpitTroubleshootingConstants';
 import { buildUpdaterTab } from '../../adapter/AdapterTab';
 import { requestUpdaterSnapshots } from '../../adapter/AdapterLoadAndUpdate';
+import { buildBranchesTab, requestTreeBranchChoices } from '../../branches/BranchesTab';
 import { buildDatasetsTab } from '../../datasets/DatasetsTab';
 import { buildQueryTab, requestTreeQueries } from '../../query/QueryTab';
 import { buildTabSearch } from '../../RecipeCockpitPanelBuilders';
@@ -26,7 +28,7 @@ import type { ITreeStateView } from '../navigation/NavigationTypes';
     The tab strip and the Treecipe tab -- its header and its objects -- made on the card's first
     expand. Opening the Treecipe tab is when its org picker asks for its orgs. Previously Used
     Data Sets builds its rows on its own first open, and is drawn only for a card whose model
-    carries a history.
+    carries a history. Branches (#765) is last, on every card with a folder.
 */
 export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
 
@@ -81,6 +83,7 @@ export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
         addTreeTab(treeState, tabsElement, 'troubleshooting', RECIPE_COCKPIT_TROUBLESHOOTING_TAB_LABEL, createElement('div', 'treeTroubleshooting hidden'));
         addTreeTab(treeState, tabsElement, 'query', RECIPE_COCKPIT_QUERY_TAB_LABEL, createElement('div', 'treeQueries hidden'));
         addTreeTab(treeState, tabsElement, 'updater', RECIPE_COCKPIT_UPDATER_TAB_LABEL, createElement('div', 'treeUpdater hidden'));
+        addTreeTab(treeState, tabsElement, 'branches', RECIPE_COCKPIT_BRANCHES_TAB_LABEL, createElement('div', 'treeBranches hidden'));
     }
 
     treeState.tabsElement = tabsElement;
@@ -143,11 +146,13 @@ export function selectTreeTab(treeStateView: ITreeStateView, tabName: string, is
             if (tabState.tabName === 'troubleshooting') { buildTroubleshootingTab(treeState, tabState.panelElement); }
             if (tabState.tabName === 'query') { buildQueryTab(treeState, tabState.panelElement); }
             if (tabState.tabName === 'updater') { buildUpdaterTab(treeState, tabState.panelElement); }
+            if (tabState.tabName === 'branches') { buildBranchesTab(treeState, tabState.panelElement); }
         }
 
         if (isSelected && tabState.tabName === 'troubleshooting') { requestTroubleshootingSummary(treeState); }
         if (isSelected && tabState.tabName === 'query') { requestTreeQueries(treeState); }
         if (isSelected && tabState.tabName === 'updater') { requestUpdaterSnapshots(treeState); }
+        if (isSelected && tabState.tabName === 'branches') { requestTreeBranchChoices(treeState); }
 
     });
 

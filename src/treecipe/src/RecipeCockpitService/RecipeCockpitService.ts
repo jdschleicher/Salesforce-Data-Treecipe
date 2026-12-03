@@ -69,6 +69,7 @@ import {
 import { RecipeCockpitAdapterHost } from './RecipeCockpitAdapterHost';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import { RecipeCockpitRecordLinksHost } from './RecipeCockpitRecordLinksHost';
+import { RecipeCockpitBranchesHost } from './RecipeCockpitBranchesHost';
 import { RecipeCockpitCustomTreecipeHost } from './RecipeCockpitCustomTreecipeHost';
 import {
     IRecipeCockpitRunArtifactsLocation,
@@ -1434,6 +1435,11 @@ export class RecipeCockpitService {
             return;
         }
 
+        if ( RecipeCockpitBranchesHost.isBranchesPanelAction(panelAction) ) {
+            await RecipeCockpitBranchesHost.executePanelAction(this, cockpitPanel, panelAction);
+            return;
+        }
+
         if ( RecipeCockpitCustomTreecipeHost.isCustomTreecipePanelAction(panelAction) ) {
             await RecipeCockpitCustomTreecipeHost.executePanelAction(this, cockpitPanel, panelAction);
             return;
@@ -2214,6 +2220,10 @@ export class RecipeCockpitService {
 
         if ( panelMessage && RecipeCockpitRecordLinksHost.isRecordLinksCommand(panelMessage.command) ) {
             return RecipeCockpitRecordLinksHost.routePanelMessage(panelMessage, panelState, this);
+        }
+
+        if ( panelMessage && RecipeCockpitBranchesHost.isBranchesCommand(panelMessage.command) ) {
+            return RecipeCockpitBranchesHost.routePanelMessage(panelMessage, panelState);
         }
 
         if ( panelMessage && RecipeCockpitCustomTreecipeHost.isCustomTreecipeCommand(panelMessage.command) ) {

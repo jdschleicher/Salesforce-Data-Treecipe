@@ -40,9 +40,9 @@ export const RECIPE_COCKPIT_MAX_DRAWN_NESTING_DEPTH = 8;
     Every tab a card can draw. Treecipe is selected by default; the data sets tab is drawn only for
     a card with a history. Record types (#195) is a collapsible section of the Treecipe tab (#321),
     drawn only on a card listing an object with two or more record types. Troubleshooting (#346) is
-    drawn on every card with a folder, and so are Query (#367) and Treecipe Adapter (#415).
+    drawn on every card with a folder, and so are Query (#367), Treecipe Adapter (#415) and Branches (#765).
 */
-export const RECIPE_COCKPIT_TREE_TABS = ['treecipe', 'datasets', 'troubleshooting', 'query', 'updater'] as const;
+export const RECIPE_COCKPIT_TREE_TABS = ['treecipe', 'datasets', 'troubleshooting', 'query', 'updater', 'branches'] as const;
 
 export const RECIPE_COCKPIT_TREECIPE_FILTER_TILE_LABEL = 'Treecipe filters and record types';
 
@@ -58,8 +58,8 @@ export type RecipeCockpitTreeTab = typeof RECIPE_COCKPIT_TREE_TABS[number];
 // A TAB ADDED SINCE THE PLACE VERSION THAT KEEPS ITS SEARCH ONLY WHEN THERE IS ONE (#367), SO AN OLDER PLACE READS AS IT WAS
 export const RECIPE_COCKPIT_OPTIONAL_SEARCH_TABS: readonly RecipeCockpitTreeTab[] = Object.freeze(['query', 'updater'] as RecipeCockpitTreeTab[]);
 
-// TABS WHOSE SEARCH IS NOT THE TAB'S OWN: TROUBLESHOOTING SEARCHES PER SUB-TAB (#365), SO A PLACE'S TAB-WIDE ONE IS DROPPED
-export const RECIPE_COCKPIT_TABS_WITHOUT_SEARCH: readonly RecipeCockpitTreeTab[] = Object.freeze(['troubleshooting'] as RecipeCockpitTreeTab[]);
+// TABS WITH NO TAB-WIDE SEARCH: TROUBLESHOOTING SEARCHES PER SUB-TAB (#365), AND BRANCHES (#765) HAS NONE, SO A PLACE KEEPS NO SEARCH FOR EITHER
+export const RECIPE_COCKPIT_TABS_WITHOUT_SEARCH: readonly RecipeCockpitTreeTab[] = Object.freeze(['troubleshooting', 'branches'] as RecipeCockpitTreeTab[]);
 
 export const RECIPE_COCKPIT_CHANGELOG_LINK_LABEL = 'Open CHANGELOG on GitHub';
 

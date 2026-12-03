@@ -30,6 +30,12 @@ import * as RecipeCockpitAdapterNewRecordsInsertModule from '../RecipeCockpitAda
 import * as RecipeCockpitAdapterStateModule from '../RecipeCockpitAdapterState';
 import * as RecipeCockpitRecordLinksHostModule from '../RecipeCockpitRecordLinksHost';
 import * as RecipeCockpitRecordLinksModule from '../RecipeCockpitRecordLinks';
+import * as RecipeCockpitBranchesHostModule from '../RecipeCockpitBranchesHost';
+import {
+    RECIPE_COCKPIT_BRANCHES_ACTION_KINDS,
+    RECIPE_COCKPIT_BRANCHES_COMMANDS,
+    RecipeCockpitBranchesHost
+} from '../RecipeCockpitBranchesHost';
 import * as RecipeCockpitCustomTreecipeHostModule from '../RecipeCockpitCustomTreecipeHost';
 import * as RecipeCockpitTreecipeOrgHostModule from '../RecipeCockpitTreecipeOrgHost';
 import * as RecipeCockpitTreecipeInsertModule from '../RecipeCockpitTreecipeInsert';
@@ -375,6 +381,17 @@ const TAB_HOSTS: ITabHost[] = [
             { fileName: 'RecipeCockpitRecordLinksHost.ts', otherHostFileName: 'RecipeCockpitAdapterState.ts', reason: 'a loaded preview\'s row is opened from the records the Adapter holds' },
             { fileName: 'RecipeCockpitRecordLinksHost.ts', otherHostFileName: 'RecipeCockpitTreecipeDataOrgs.ts', reason: 'a record opens through the same one-time address and one open per window as Open org (#669)' }
         ]
+    },
+    {
+        tabName: 'Branches',
+        hostClassName: 'RecipeCockpitBranchesHost',
+        hostFileNames: ['RecipeCockpitBranchesHost.ts'],
+        hostModules: [RecipeCockpitBranchesHostModule],
+        commands: RECIPE_COCKPIT_BRANCHES_COMMANDS,
+        actionKinds: RECIPE_COCKPIT_BRANCHES_ACTION_KINDS,
+        routePanelMessage: (panelMessage, panelState) => RecipeCockpitBranchesHost.routePanelMessage(panelMessage, panelState),
+        pureModuleFileNames: ['RecipeCockpitTreeBranches.ts'],
+        hubUsesStillOwed: []
     },
     {
         tabName: 'custom treecipe',

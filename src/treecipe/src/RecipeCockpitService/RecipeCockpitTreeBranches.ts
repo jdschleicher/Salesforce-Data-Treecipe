@@ -1,0 +1,212 @@
+/*
+    The branches of one relationship tree (#765): its shared objects, and the groups of objects
+    that hang off them.
+
+    This file imports NOTHING, like RecipeCockpitObjectSelection: the panel bundles it to draw the
+    Branches tab, and the host calls the same copy to decide what a "Mark shared" click stores.
+
+    Two objects are tied when one looks up to the other, in either direction; a self-lookup ties
+    nothing. Take the shared objects out and the tree falls apart: each part still tied together is
+    one branch, listed in the tree's insert order and named after its first object. An object that
+    looks up to two parts ties them into one branch, until the reader marks it shared.
+
+    An object is SUGGESTED as shared only when it has no parent in the tree and taking it out leaves
+    two or more parts. An object with a parent is never suggested, although removing it would also
+    split the tree (Opportunity splits Account from OpportunityLineItem): that is every parent in a
+    hierarchy, not what several hierarchies share. The reader marks those. As in
+    RecipeCockpitObjectSelection, only a lookup to an object EARLIER in insert order is a parent, so
+    Account ⇄ Contact leaves Account with none.
+*/
+
+export interface IBranchTreeObject {
+    objectApiName: string;
+    parentLookups: readonly { parentObjectApiName: string }[];
+}
+
+/*
+    What the reader changed, and nothing the rule suggests by itself: a suggestion they never
+    touched follows the tree when it is regenerated.
+*/
+export interface IBranchSharedChoices {
+    markedSharedObjectApiNames: readonly string[];
+    markedNotSharedObjectApiNames: readonly string[];
+}
+
+export type BranchSharedReason = 'suggested' | 'marked';
+
+export interface ITreeBranchSharedObject {
+    objectApiName: string;
+    reason: BranchSharedReason;
+    // HOW MANY BRANCHES HOLD AN OBJECT TIED TO THIS ONE
+    branchCount: number;
+}
+
+export interface ITreeBranch {
+    // ITS FIRST OBJECT IN INSERT ORDER
+    branchName: string;
+    objectApiNames: string[];
+}
+
+export interface ITreeBranches {
+    sharedObjects: ITreeBranchSharedObject[];
+    branches: ITreeBranch[];
+    objectCount: number;
+}
+
+export const NO_BRANCH_SHARED_CHOICES: IBranchSharedChoices = Object.freeze({
+    markedSharedObjectApiNames: Object.freeze([] as string[]),
+    markedNotSharedObjectApiNames: Object.freeze([] as string[])
+});
+
+interface IBranchLookupGraph {
+    // EVERY OBJECT ONCE, IN INSERT ORDER: AN ITERATION OR A SELF-REFERENCE COPY IS THE OBJECT IT REPEATS
+    objectApiNames: string[];
+    tiedObjectApiNames: Map<string, Set<string>>;
+    hasInsertOrderParent: Set<string>;
+}
+
+export class RecipeCockpitTreeBranches {
+
+    static findBranches(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices = NO_BRANCH_SHARED_CHOICES): ITreeBranches {
+
+        const lookupGraph = this.buildLookupGraph(treeObjects);
+        const suggested = new Set(this.listSuggestedSharedObjectApiNames(lookupGraph));
+        const markedNotShared = new Set(sharedChoices.markedNotSharedObjectApiNames);
+        const markedShared = new Set(sharedChoices.markedSharedObjectApiNames);
+        const shared = new Set(lookupGraph.objectApiNames.filter(objectApiName => (
+            ( suggested.has(objectApiName) || markedShared.has(objectApiName) ) && !markedNotShared.has(objectApiName)
+        )));
+
+        const branches = this.listParts(lookupGraph, shared).map(objectApiNames => ({ branchName: objectApiNames[0], objectApiNames: objectApiNames }));
+        const branchIndexByObjectApiName = new Map<string, number>();
+        branches.forEach((branch, branchIndex) => branch.objectApiNames.forEach(objectApiName => branchIndexByObjectApiName.set(objectApiName, branchIndex)));
+
+        const sharedObjects: ITreeBranchSharedObject[] = lookupGraph.objectApiNames
+            .filter(objectApiName => shared.has(objectApiName))
+            .map(objectApiName => ({
+                objectApiName: objectApiName,
+                reason: suggested.has(objectApiName) ? 'suggested' : 'marked',
+                branchCount: new Set([...( lookupGraph.tiedObjectApiNames.get(objectApiName) ?? [] )]
+                    .map(tiedObjectApiName => branchIndexByObjectApiName.get(tiedObjectApiName))
+                    .filter(branchIndex => branchIndex !== undefined)).size
+            }));
+
+        return { sharedObjects: sharedObjects, branches: branches, objectCount: lookupGraph.objectApiNames.length };
+
+    }
+
+    /*
+        The reader's choices after one "Mark shared" or "Mark not shared". Only a choice that differs
+        from the suggestion is kept, so undoing a mark leaves nothing stored. An object the tree does
+        not list changes nothing.
+    */
+    static applySharedChoice(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices, objectApiName: string, isShared: boolean): IBranchSharedChoices {
+
+        const lookupGraph = this.buildLookupGraph(treeObjects);
+
+        if ( !lookupGraph.tiedObjectApiNames.has(objectApiName) ) {
+            return sharedChoices;
+        }
+
+        const isSuggested = this.listSuggestedSharedObjectApiNames(lookupGraph).includes(objectApiName);
+        const withoutObject = (objectApiNames: readonly string[]) => objectApiNames.filter(candidateObjectApiName => candidateObjectApiName !== objectApiName);
+        const markedShared = withoutObject(sharedChoices.markedSharedObjectApiNames);
+        const markedNotShared = withoutObject(sharedChoices.markedNotSharedObjectApiNames);
+
+        if ( isShared && !isSuggested ) {
+            markedShared.push(objectApiName);
+        }
+        if ( !isShared && isSuggested ) {
+            markedNotShared.push(objectApiName);
+        }
+
+        return { markedSharedObjectApiNames: this.sortNames(markedShared), markedNotSharedObjectApiNames: this.sortNames(markedNotShared) };
+
+    }
+
+    static listTreeObjectApiNames(treeObjects: readonly IBranchTreeObject[]): string[] {
+        return this.buildLookupGraph(treeObjects).objectApiNames;
+    }
+
+    private static buildLookupGraph(treeObjects: readonly IBranchTreeObject[]): IBranchLookupGraph {
+
+        const tiedObjectApiNames = new Map<string, Set<string>>();
+        treeObjects.forEach(treeObject => {
+            if ( !tiedObjectApiNames.has(treeObject.objectApiName) ) {
+                tiedObjectApiNames.set(treeObject.objectApiName, new Set());
+            }
+        });
+
+        const objectApiNames = [...tiedObjectApiNames.keys()];
+        const insertPositionByObjectApiName = new Map(objectApiNames.map((objectApiName, insertPosition) => [objectApiName, insertPosition]));
+        const hasInsertOrderParent = new Set<string>();
+
+        treeObjects.forEach(treeObject => treeObject.parentLookups.forEach(lookup => {
+            const parentPosition = insertPositionByObjectApiName.get(lookup.parentObjectApiName);
+            if ( parentPosition === undefined || lookup.parentObjectApiName === treeObject.objectApiName ) {
+                return;
+            }
+            ( tiedObjectApiNames.get(treeObject.objectApiName) as Set<string> ).add(lookup.parentObjectApiName);
+            ( tiedObjectApiNames.get(lookup.parentObjectApiName) as Set<string> ).add(treeObject.objectApiName);
+            if ( parentPosition < ( insertPositionByObjectApiName.get(treeObject.objectApiName) as number ) ) {
+                hasInsertOrderParent.add(treeObject.objectApiName);
+            }
+        }));
+
+        return { objectApiNames: objectApiNames, tiedObjectApiNames: tiedObjectApiNames, hasInsertOrderParent: hasInsertOrderParent };
+
+    }
+
+    // ONE WALK OF THE TREE PER OBJECT WITH NO PARENT: A GENERATED TREE HAS A HANDFUL OF THOSE, HOWEVER WIDE IT IS
+    private static listSuggestedSharedObjectApiNames(lookupGraph: IBranchLookupGraph): string[] {
+
+        return lookupGraph.objectApiNames.filter(objectApiName => (
+            !lookupGraph.hasInsertOrderParent.has(objectApiName) && this.listParts(lookupGraph, new Set([objectApiName])).length > 1
+        ));
+
+    }
+
+    // WHAT IS LEFT TIED TOGETHER ONCE THE GIVEN OBJECTS ARE TAKEN OUT: EACH PART IN INSERT ORDER, THE PARTS BY THEIR FIRST OBJECT
+    private static listParts(lookupGraph: IBranchLookupGraph, removedObjectApiNames: ReadonlySet<string>): string[][] {
+
+        const partIndexByObjectApiName = new Map<string, number>();
+        let partCount = 0;
+
+        lookupGraph.objectApiNames.forEach(firstObjectApiName => {
+
+            if ( removedObjectApiNames.has(firstObjectApiName) || partIndexByObjectApiName.has(firstObjectApiName) ) {
+                return;
+            }
+
+            const partIndex = partCount++;
+            const pending = [firstObjectApiName];
+            partIndexByObjectApiName.set(firstObjectApiName, partIndex);
+
+            while ( pending.length > 0 ) {
+                ( lookupGraph.tiedObjectApiNames.get(pending.pop() as string) as Set<string> ).forEach(tiedObjectApiName => {
+                    if ( !removedObjectApiNames.has(tiedObjectApiName) && !partIndexByObjectApiName.has(tiedObjectApiName) ) {
+                        partIndexByObjectApiName.set(tiedObjectApiName, partIndex);
+                        pending.push(tiedObjectApiName);
+                    }
+                });
+            }
+
+        });
+
+        const parts: string[][] = Array.from({ length: partCount }, () => []);
+        lookupGraph.objectApiNames.forEach(objectApiName => {
+            const partIndex = partIndexByObjectApiName.get(objectApiName);
+            if ( partIndex !== undefined ) {
+                parts[partIndex].push(objectApiName);
+            }
+        });
+
+        return parts;
+
+    }
+
+    private static sortNames(objectApiNames: readonly string[]): string[] {
+        return [...new Set(objectApiNames)].sort((left, right) => ( left < right ? -1 : left > right ? 1 : 0 ));
+    }
+
+}
