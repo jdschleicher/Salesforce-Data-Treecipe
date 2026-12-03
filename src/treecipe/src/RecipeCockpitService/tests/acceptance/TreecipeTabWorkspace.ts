@@ -14,6 +14,7 @@ export const TREE_NAME = 'Account-thru-Visit__c';
 export const RUN_FOLDER_RELATIVE_PATH = 'treecipe/GeneratedRecipes/recipe-fakerjs-2026-10-15T09-00-00';
 export const RECIPE_FILE_NAME = 'recipe-fakerjs--Account-thru-Visit__c-2026-10-15T09-00-00.yml';
 export const RECIPE_RELATIVE_PATH = `${RUN_FOLDER_RELATIVE_PATH}/${TREE_NAME}/${RECIPE_FILE_NAME}`;
+export const OBJECTS_WRAPPER_RELATIVE_PATH = `${RUN_FOLDER_RELATIVE_PATH}/treecipeObjectsWrapper-2026-10-15T09-00-00.json`;
 export const FIXED_VALUES_RELATIVE_PATH = RECIPE_RELATIVE_PATH.replace(/\.yml$/, '.fixedValues.json');
 export const OBJECTS_IN_INSERT_ORDER = ['Account', 'Contact', 'Visit__c'];
 

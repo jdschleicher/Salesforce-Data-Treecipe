@@ -1613,7 +1613,6 @@ describe('RecipeCockpitRecipeWriter', () => {
                 parentObjectApiName: 'Account',
                 parentNickname: ITERATION_NICKNAME
             })]);
-            expect(contactEntry.iterations[0]).not.toHaveProperty('insertableFriendObjectApiNames');
 
         });
 

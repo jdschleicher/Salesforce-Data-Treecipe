@@ -1,6 +1,9 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { RecipeCockpitJourney } from './RecipeCockpitJourney';
 import {
     FIXED_VALUES_RELATIVE_PATH,
+    OBJECTS_WRAPPER_RELATIVE_PATH,
     RECIPE_RELATIVE_PATH,
     TREE_NAME,
     expectEqual,
@@ -344,6 +347,64 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
                 expectEqual(screen.findAll('text', 'No field of Account matches Required with TODOs only.').length, 0, 'The empty note');
                 screen.get('text', 'Rating__c');
                 expectEqual(fileChangesSince(journey, fileChangeCountBefore), [], 'Files written');
+            });
+
+        }
+    },
+
+    {
+        name: 'set up a self-reference (#733): the modal writes the copy and its friend into the recipe, the card draws no row for them, and Remove gives the file back byte for byte',
+        run: async journey => {
+
+            // THE FIXTURE'S Account HAS NO LOOKUP TO ITSELF: THIS READER'S METADATA GAINED Account.ParentId, AND GENERATE TREECIPE WROTE IT AS A TODO
+            const objectsWrapperPath = path.join(journey.workspaceRoot, ...OBJECTS_WRAPPER_RELATIVE_PATH.split('/'));
+            const objectsWrapper = JSON.parse(fs.readFileSync(objectsWrapperPath, 'utf8'));
+            objectsWrapper.ObjectToObjectInfoMap.Account.RelationshipDetail.parentObjectToFieldReferences = { Account: ['ParentId'] };
+            fs.writeFileSync(objectsWrapperPath, JSON.stringify(objectsWrapper));
+            const recipePath = path.join(journey.workspaceRoot, ...RECIPE_RELATIVE_PATH.split('/'));
+            const recipeWithSelfLookup = readFixtureFile(RECIPE_RELATIVE_PATH).replace(
+                '    Name: ${{faker.company.name()}}\n',
+                '    Name: ${{faker.company.name()}}\n    ParentId: ### TODO -- REFERENCE ID REQUIRED -- Account\n');
+            fs.writeFileSync(recipePath, recipeWithSelfLookup);
+            await journey.reopen();
+
+            await journey.click('button', 'Set up self-reference for Account · Account_NickName');
+
+            await journey.step('the modal opens on the same structure and lists Contact, the one friend that looks up to Account', () => {
+                const screen = journey.screen();
+                const [dialog] = screen.findAll('dialog');
+                expectEqual(screen.get('radio', 'Use the same relationship structure as this Treecipe', dialog).states.includes('checked'), true, 'The same structure is chosen');
+                screen.get('text', 'Contact · Contact_NickName', dialog);
+                expectEqual(screen.findAll('text', /Visit__c · /, dialog).length, 0, 'Visit__c, which has no lookup to Account, is not offered');
+            });
+
+            const notificationCountBeforeSetUp = journey.notifications.length;
+            await journey.answerConfirmation('Save');
+            await journey.answerConfirmation('Write to recipe');
+            await journey.waitForNotification(/^Set up the self-reference Account_child_NickName under Account/, notificationCountBeforeSetUp);
+
+            await journey.step('the recipe holds the copy wired to Account_NickName and a Contact wired to the copy', () => {
+                const recipeText = readWorkspaceFile(journey, RECIPE_RELATIVE_PATH);
+                expectEqual(recipeObjectNames(recipeText), ['Account', 'Contact', 'Visit__c', 'Account', 'Contact'], 'The objects of the recipe, in order');
+                expectEqual(recipeLinesOf(recipeText, 'ParentId'), ['ParentId: ### TODO -- REFERENCE ID REQUIRED -- Account', 'ParentId: Account_NickName'], 'The ParentId lines');
+                expectEqual(recipeLinesOf(recipeText, 'AccountId'), ['AccountId: Account_NickName', 'AccountId: Account_child_NickName'], 'The AccountId lines');
+            });
+
+            await journey.step('the card draws the three objects it drew before, and Account\'s button now edits', () => {
+                const screen = journey.screen();
+                screen.get('button', 'Edit self-reference treecipe for Account · Account_NickName');
+                expectEqual(screen.all().filter(node => /_child_NickName/.test(node.name)).map(node => node.name), [], 'Anything on the card naming the copy or its friend');
+            });
+
+            await journey.click('button', 'Edit self-reference treecipe for Account · Account_NickName');
+            const notificationCountBeforeRemove = journey.notifications.length;
+            await journey.answerConfirmation('Remove self-reference');
+            await journey.answerConfirmation('Remove from recipe');
+            await journey.waitForNotification(/^Removed the self-reference Account_child_NickName/, notificationCountBeforeRemove);
+
+            await journey.step('the recipe is the file it was before the set up, and the button sets up again', () => {
+                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), recipeWithSelfLookup, 'The recipe file');
+                journey.screen().get('button', 'Set up self-reference for Account · Account_NickName');
             });
 
         }

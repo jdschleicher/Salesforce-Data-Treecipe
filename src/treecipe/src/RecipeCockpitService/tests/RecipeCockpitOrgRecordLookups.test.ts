@@ -413,8 +413,7 @@ describe.each(BACKENDS)('RecipeCockpitService, "Use existing <Parent> from orgâ€
             ['an occurrence nickname the row does not draw', () => undefined, { objectNickname: 'Contact_NickName' }],
             ['another card', () => undefined, { treeKey: 'Lead-ONLY' }],
             ['a field that is not a string', () => undefined, { fieldApiName: ['AccountId'] }],
-            ['while the model is not on screen', (panelState: IRecipeCockpitPanelState) => { panelState.recipeDataMessage = undefined; }, {}],
-            ['while a friend is being added', (panelState: IRecipeCockpitPanelState) => { panelState.addFriendStateMessage = { command: 'addFriendState', isRunning: true }; }, {}]
+            ['while the model is not on screen', (panelState: IRecipeCockpitPanelState) => { panelState.recipeDataMessage = undefined; }, {}]
         ])('refuses %s', (_description, adjust, override) => {
 
             const panelState = buildActivePanelState();

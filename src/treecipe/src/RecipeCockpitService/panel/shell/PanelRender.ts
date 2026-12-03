@@ -21,6 +21,7 @@ import { resetFieldSearchTexts } from '../treecipe/fieldRows/FieldRow';
 import { navigationState, resetNavigationState } from '../treecipe/navigation/NavigationState';
 import { applyTreeFocus } from '../treecipe/navigation/StructureFilter';
 import { closeObjectRefreshDialog } from '../treecipe/objectRefresh/ObjectRefreshDialog';
+import { closeSelfReferenceDialog } from '../treecipe/selfReference/SelfReferenceDialog';
 import { resetRecordTypesState } from '../treecipe/recordTypes/RecordTypesState';
 import { renderHelp, resetHelpState } from './Help';
 import { closeCustomTreecipeDialog } from '../treecipe/customTreecipe/CustomTreecipeDialog';
@@ -201,6 +202,7 @@ function resetPanelState(): void {
     // THE HOST ANSWERS AN OPEN CONFIRMATION CANCEL WHEN IT POSTS A NEW MODEL, AND A FAILURE TO DRAW ENDS IT TOO
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
+    closeSelfReferenceDialog(false);
     // A NEW MODEL IS A NEW CARD (#677): THE MODAL WAS FOR THE OLD ONE, SO IT GOES, AS A RUN STARTING ON THE CARD DOES TOO
     closeCustomTreecipeDialog(false);
     resetHelpState();

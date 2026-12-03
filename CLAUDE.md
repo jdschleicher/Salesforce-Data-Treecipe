@@ -199,6 +199,7 @@ src/
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656)
     │   │   ├── treecipe/objectRefresh/       # "Get latest object detail"'s row button and host-driven dialog (#612, #657)
+    │   │   ├── treecipe/selfReference/       # "Set up self-reference" (#733): the object row's button after the count box and its modal (same structure or chosen friends, Save, Remove)
     │   │   ├── treecipe/recordTypes/         # The Treecipe tab's Record types section, "Record type fields only" and "TODOs only" (#652)
     │   │   └── troubleshooting/              # The Troubleshooting tab, its TODO's, Validation Rules and History sub-tabs (#639)
     │   ├── RecipeCockpitPanelBundle.generated.ts # esbuild.panel.js's bundle of panel/, the whole of the shell's script (#657); never edited, npm run bundle-panel rewrites it
@@ -213,6 +214,7 @@ src/
     │   ├── RecipeCockpitHelpConstants.ts     # The help section's words (#332, #657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitShellConstants.ts    # The frame's words: sections, run picker, tabs, the place's version and shape, CHANGELOG button (#657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitObjectRefreshConstants.ts # "Get latest detail"'s label, glyph and kinds (#612, #657); imports nothing, re-exported by the service
+    │   ├── RecipeCockpitSelfReferenceConstants.ts # "Set up self-reference"'s button, modal and confirmation words (#733); imports nothing
     │   ├── RecipeCockpitRecordTypesConstants.ts # The Record types section's and the Treecipe tab toggles' words (#652); imports nothing, re-exported by the service
     │   ├── RecipeCockpitTroubleshootingConstants.ts # The Troubleshooting tab's labels, notes and kinds (#639); types only from files that import nothing, re-exported by the service
     │   ├── RecipeCockpitTreecipeFieldEditorConstants.ts # The field editor, picklist tiles and lookup wiring's words (#653); imports nothing, re-exported by the service
@@ -238,6 +240,7 @@ src/
     │   ├── RecipeCockpitAdapterHost.ts       # The Treecipe Adapter tab's host half (#668): router cases and actions; RecipeCockpitAdapterMetadata.ts (retrieve, apply, add child), RecipeCockpitAdapterRecords.ts (load, update, restore), RecipeCockpitAdapterNewRecords.ts (Generate new records under the loaded parents, #722), RecipeCockpitAdapterNewRecordsInsert.ts (Insert records and its rollback, #725), RecipeCockpitAdapterEdits.ts (the marks and new values of the loaded table, #721) and RecipeCockpitAdapterState.ts are the rest of it
     │   ├── RecipeCockpitTreecipeOrgHost.ts   # Target Org Manager and the tree insert's host half (#669 part a): router cases and actions; RecipeCockpitTreecipeInsert.ts (the insert) and RecipeCockpitTreecipeDataOrgs.ts (org list, selection, scratch org, authorize, open, readiness, notification; loads no other host) are the rest of it
     │   ├── RecipeCockpitTreecipeHost.ts      # The Treecipe tab's recipe edits, host half (#688): router cases and actions, rename and favourite; RecipeCockpitTreecipeSelection.ts (objects, fields, counts, fixed values, picklist choices, rule toggles, reset), RecipeCockpitTreecipeObjectRefresh.ts (Get latest object detail) and RecipeCockpitTreecipeRecipeEdits.ts (friends, lookups, parents, TODOs, the shared recipe and sidecar writes; loads no other host) are the rest of it
+    │   ├── RecipeCockpitTreecipeSelfReference.ts # "Set up self-reference"'s host run (#733): save and remove through RecipeSelfReferenceWriter, planned from the files on disk before and after the confirmation; RecipeCockpitSelfReferenceModel.ts (no vscode) is what a row offers, which the model build reads too
     │   ├── RecipeCockpitRecordLinks.ts       # A preview row's record links (#556), shared by the Query and Adapter hosts; RecipeCockpitRecordLinksHost.ts opens a row's record
     │   ├── RecipeCockpitFakerValueGeneration.ts # A one-object recipe run in a temporary folder outside the workspace (#417, #718): the Adapter's values and a field row's "Test faker value"
     │   ├── RecipeCockpitFieldExample.ts      # One example value of a field (#718) and of a "Faker?" entry (#734), run one at a time; both the Treecipe and Adapter hosts call it

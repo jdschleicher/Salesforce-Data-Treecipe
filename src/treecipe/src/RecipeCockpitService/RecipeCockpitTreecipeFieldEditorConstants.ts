@@ -25,8 +25,6 @@ export const RECIPE_COCKPIT_PICKLIST_RESET_LABEL = 'Reset to generated';
 export const RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON = 'Tick at least one value to save.';
 export const RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE = 'This field has an edit that is not a choice of its values. Saving a choice replaces it.';
 
-// A SELF-LOOKUP ITERATION'S "+" ADDS ONE OF ITS OBJECT'S FRIENDS BENEATH IT (#197)
-export const RECIPE_COCKPIT_ADD_FRIEND_ACTION_LABEL = '+ Add friend';
 export const RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL = 'Wire to…';
 // AN EMPTY LOOKUP'S TWO DECISIONS (#421), EACH NAMING THE PARENT BETWEEN ITS PREFIX AND SUFFIX
 export const RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX = 'Create ';

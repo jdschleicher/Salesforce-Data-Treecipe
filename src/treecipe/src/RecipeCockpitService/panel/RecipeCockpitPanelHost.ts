@@ -26,7 +26,7 @@ import { renderDataOrgList, renderDataOrgListingRefused, renderDataOrgProvisiona
 import { drawDataOrgViews } from './treecipe/dataOrg/DataOrgView';
 import { drawTreeInserts, setInsertRunning } from './treecipe/dataOrg/TreeInsert';
 import { renderFieldEditResult } from './treecipe/fieldEditor/FieldEditor';
-import { setAddFriendRunning, setWireLookupRunning } from './treecipe/fieldEditor/LookupWiring';
+import { setWireLookupRunning } from './treecipe/fieldEditor/LookupWiring';
 import { renderPicklistValues } from './treecipe/fieldEditor/PicklistTiles';
 import { renderObjectSelection } from './treecipe/fieldRows/FieldRow';
 import { renderFakerValueExample } from './treecipe/fieldRows/FieldRowFakerValueTest';
@@ -192,11 +192,6 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'insertState') {
         setInsertRunning(hostMessage.isRunning ? hostMessage.treeKey : null, hostMessage.datasetFolderName);
-        return;
-    }
-
-    if (hostMessage.command === 'addFriendState') {
-        setAddFriendRunning(!!hostMessage.isRunning);
         return;
     }
 

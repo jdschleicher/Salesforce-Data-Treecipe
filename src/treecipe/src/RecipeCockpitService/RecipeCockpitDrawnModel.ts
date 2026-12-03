@@ -32,6 +32,7 @@ import type {
     IRecipeCockpitRecipeViewModel,
     IRecipeCockpitRecordTypesFocusRequest,
     IRecipeCockpitRunFakerFilteredRecipe,
+    IRecipeCockpitSelfReferenceTarget,
     IRecipeCockpitTodoViewModel,
     IRecipeCockpitTreeFocus,
     IRecipeCockpitTreeHistoryAllowLists,
@@ -643,41 +644,44 @@ export class RecipeCockpitDrawnModel {
 
     }
 
-    static buildInsertableFriendKey(treeKey: string, objectApiName: string, iterationNickname: string, friendObjectApiName: string): string {
+    static buildSelfReferenceKey(treeKey: string, objectApiName: string, objectNickname: string): string {
 
-        return `${treeKey}\n${objectApiName}\n${iterationNickname}\n${friendObjectApiName}`;
+        return `${treeKey}\n${objectApiName}\n${objectNickname}`;
 
     }
 
     /*
-        Every friend a "+" the rendered model draws can add, by card, object, iteration and friend,
-        each mapped to the recipe file the iteration is in -- host-only, so the panel never names it.
-        Only a card that LISTS the iteration offers it, so a key names a "+" that is on screen.
+        Every "Set up self-reference" the rendered model draws (#733), by card, object and nickname,
+        each with the recipe file it writes -- host-only, so the panel never names it -- and the
+        friends its modal offers, which are the only ones a save may name.
     */
-    static collectInsertableFriendTargets(recipeViewModel: IRecipeCockpitRecipeViewModel): Map<string, string> {
+    static collectSelfReferenceTargets(recipeViewModel: IRecipeCockpitRecipeViewModel): Map<string, IRecipeCockpitSelfReferenceTarget> {
 
-        const insertableFriendTargets = new Map<string, string>();
+        const selfReferenceTargets = new Map<string, IRecipeCockpitSelfReferenceTarget>();
         const objectsByApiName = new Map(recipeViewModel.objects.map(objectViewModel => [objectViewModel.objectApiName, objectViewModel]));
 
         recipeViewModel.trees.forEach(tree => tree.objects
-            .filter(treeObject => treeObject.iterationNickname !== undefined)
+            .filter(treeObject => treeObject.iterationNickname === undefined)
             .forEach(treeObject => {
 
                 const objectViewModel = objectsByApiName.get(treeObject.objectApiName);
-                const iteration = objectViewModel?.iterations?.find(candidateIteration => candidateIteration.nickname === treeObject.iterationNickname);
+                const objectNickname = objectViewModel?.nickname ?? objectViewModel?.recipeNickname;
 
-                if ( !objectViewModel?.recipeFilePath || !iteration ) {
+                if ( !objectViewModel?.selfReference || !objectViewModel.recipeFilePath || objectNickname === undefined ) {
                     return;
                 }
 
-                ( iteration.insertableFriendObjectApiNames ?? [] ).forEach(friendObjectApiName => insertableFriendTargets.set(
-                    this.buildInsertableFriendKey(tree.treeKey, objectViewModel.objectApiName, iteration.nickname, friendObjectApiName),
-                    objectViewModel.recipeFilePath
-                ));
+                selfReferenceTargets.set(this.buildSelfReferenceKey(tree.treeKey, objectViewModel.objectApiName, objectNickname), {
+                    recipeFilePath: objectViewModel.recipeFilePath,
+                    objectApiName: objectViewModel.objectApiName,
+                    objectNickname: objectNickname,
+                    hasCopy: objectViewModel.selfReference.copyNickname !== undefined,
+                    friendChoices: objectViewModel.selfReference.friendChoices
+                });
 
             }));
 
-        return insertableFriendTargets;
+        return selfReferenceTargets;
 
     }
 

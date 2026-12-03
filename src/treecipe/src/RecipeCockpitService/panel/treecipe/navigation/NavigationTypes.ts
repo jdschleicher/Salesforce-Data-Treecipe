@@ -23,7 +23,7 @@ export interface INavigationObject extends IFieldRowObject {
     parentNickname?: unknown;
     lineNumber?: number;
     fields: Array<{ fieldApiName: string; fieldLabel?: unknown }>;
-    iteration?: INavigationIteration & { insertableFriendObjectApiNames?: string[] };
+    iteration?: INavigationIteration;
 }
 
 // A LIST THAT OPENS ON A LINE OF ITS OWN UNDER THE ROW THAT OPENED IT; BUILT ON FIRST OPEN

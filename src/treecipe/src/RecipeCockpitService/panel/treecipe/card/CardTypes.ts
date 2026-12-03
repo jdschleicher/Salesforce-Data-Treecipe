@@ -38,7 +38,6 @@ export interface ICardIteration {
     parentNickname?: string;
     fields: ICardIterationField[];
     todos?: unknown;
-    insertableFriendObjectApiNames?: string[];
 }
 
 export interface ICardField {
@@ -69,10 +68,15 @@ export interface ICardObject {
     iterations?: ICardIteration[];
     recordTypes?: unknown[];
     generatedRecordTypeDeveloperNames?: string[];
+    // WHAT THE ROW'S "Set up self-reference" DRAWS FROM (#733); READ BY SelfReferenceDialog
+    recipeNickname?: string;
+    selfReference?: unknown;
 }
 
 export interface ICardTreeObject extends IFieldRowTreeObject {
     nestingDepth?: number;
+    // A SELF-REFERENCE COPY OR ONE OF ITS FRIENDS (#733): NO ROW IS DRAWN FOR IT
+    isSelfReferenceMember?: boolean;
 }
 
 export interface ICardVersion {

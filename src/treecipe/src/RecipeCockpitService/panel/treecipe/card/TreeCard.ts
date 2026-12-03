@@ -77,6 +77,8 @@ function renderTree(tree: ICardTree, objectsByApiName: Record<string, ICardObjec
     const treeState = {
         tree: tree,
         objectStates: tree.objects
+            // A SELF-REFERENCE COPY AND ITS FRIENDS ARE SHOWN ONLY IN THE OBJECT'S "Edit self-reference treecipe" (#733)
+            .filter(function (treeObject) { return !treeObject.isSelfReferenceMember; })
             .map(function (treeObject) { return { treeObject: treeObject, object: resolveTreeObject(treeObject, objectsByApiName) }; })
             .filter(function (resolved) { return resolved.object !== null; })
             .map(function (resolved) { return buildTreeObjectState(resolved.treeObject, resolved.object as ICardObject, tree); }),

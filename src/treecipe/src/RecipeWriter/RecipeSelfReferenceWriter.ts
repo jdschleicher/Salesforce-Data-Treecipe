@@ -17,9 +17,10 @@ import {
 
     faker-js ('nested') writes the copy as the LAST friend of the object's occurrence and its
     friends under its own friends: block; FakerJSRecipeProcessor resolves each nickname to the
-    record it is generated under. snowfakery ('flat') writes each block at the top level right
-    after the object's block, wired by bare nickname as wireLookups writes it, which the insert
-    resolves to the first record holding that nickname.
+    record it is generated under. snowfakery ('flat') writes each block at the top level, the copy
+    right after the object's block and each friend's copy right after the block it was copied
+    from, wired by bare nickname as wireLookups writes it, which the insert resolves to the first
+    record holding that nickname.
 
     Every write is a line patch -- every line it does not add or remove keeps its bytes and its
     ending -- and is read back through the same locate rule before it is returned. Remove takes out
@@ -58,9 +59,22 @@ export interface ISelfReferenceCopyFriend {
     sourceNickname?: string;
 }
 
+/*
+    An occurrence the copy could carry as a friend, and what decides whether setup takes it: a
+    friend is copied only when one of its one-line fields is named as a lookup to the object or
+    already holds the object's nickname.
+*/
+export interface ISelfReferenceFriendSource {
+    objectApiName: string;
+    nickname: string;
+    oneLineFieldApiNames: string[];
+    fieldApiNamesHoldingObjectNickname: string[];
+}
+
 export interface ISelfReferenceReading {
     copyNickname?: string;
     friends: ISelfReferenceCopyFriend[];
+    friendSources: ISelfReferenceFriendSource[];
 }
 
 export type RecipeSelfReferenceReadResult =
@@ -94,6 +108,13 @@ interface IOutsideReference {
     nickname: string;
 }
 
+// ONE FRIEND'S COPY, READY TO WRITE, AND THE BLOCK IT WAS COPIED FROM
+interface IFriendBlock {
+    source: IScannedObject;
+    nickname: string;
+    lines: string[];
+}
+
 interface ILineSplice {
     startIndex: number;
     endIndex: number;
@@ -122,7 +143,20 @@ export class RecipeSelfReferenceWriter {
                     objectApiName: copyFriend.scannedObject.objectApiName,
                     nickname: copyFriend.scannedObject.nicknames[0],
                     ...( copyFriend.sourceNickname !== undefined ? { sourceNickname: copyFriend.sourceNickname } : {} )
-                }))
+                })),
+                friendSources: located.friendSources
+                    .filter(friendSource => friendSource.nicknames.length === 1)
+                    .map(friendSource => {
+                        const oneLineFields = friendSource.fields.filter(scannedField => scannedField.endIndex === scannedField.startIndex + 1);
+                        return {
+                            objectApiName: friendSource.objectApiName,
+                            nickname: friendSource.nicknames[0],
+                            oneLineFieldApiNames: oneLineFields.map(scannedField => scannedField.fieldApiName),
+                            fieldApiNamesHoldingObjectNickname: oneLineFields
+                                .filter(scannedField => this.readOneLineValue(located.recipeLines.lines, friendSource, scannedField) === target.objectNickname)
+                                .map(scannedField => scannedField.fieldApiName)
+                        };
+                    })
             }
         };
 
@@ -180,13 +214,12 @@ export class RecipeSelfReferenceWriter {
                 ...( friendBlocks.length > 0 ? [`${RecipeCockpitRecipeWriter.getObjectLayout(topOccurrence.objectIndent + FRIENDS_INDENT_STEP).propertyIndent}friends:`] : [] ),
                 ...friendBlocks.flatMap(friendBlock => friendBlock.lines)
             ]
-            : [
-                ...this.buildFlatBlockLines(copyHeading, copyLines),
-                ...friendBlocks.flatMap(friendBlock => friendBlock.lines)
-            ];
+            : this.buildFlatBlockLines(copyHeading, copyLines);
 
         const insertIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, topOccurrence) + 1;
-        const patchedText = this.applySplices(recipeLines, [{ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }]);
+        const patchedText = this.applySplices(recipeLines, request.layout === 'nested'
+            ? [{ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }]
+            : this.buildFlatFriendInserts(lines, friendBlocks, insertIndex, insertedLines));
 
         return this.readBack(patchedText, request, {
             expectedObjectCount: scannedObjects.length + 1 + friendBlocks.length,
@@ -262,10 +295,12 @@ export class RecipeSelfReferenceWriter {
             removedFriends.forEach(removedFriend => splices.push({ ...this.findBlockSpan(lines, removedFriend.scannedObject, request.layout), newLines: [] }));
         }
 
-        if ( friendBlocks.length > 0 ) {
-            const groupLastIndex = Math.max(...[copy, ...copyFriends.map(copyFriend => copyFriend.scannedObject)]
-                .map(scannedObject => RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, scannedObject)));
-            const insertIndex = ( request.layout === 'nested' ? RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, copy) : groupLastIndex ) + 1;
+        const copyEndIndex = RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, copy) + 1;
+
+        if ( request.layout === 'flat' ) {
+            splices.push(...this.buildFlatFriendInserts(lines, friendBlocks, copyEndIndex));
+        } else if ( friendBlocks.length > 0 ) {
+            const insertIndex = copyEndIndex;
             splices.push({
                 startIndex: insertIndex,
                 endIndex: insertIndex,
@@ -485,9 +520,9 @@ export class RecipeSelfReferenceWriter {
                                         request: ISelfReferenceRequest,
                                         topNickname: string,
                                         copyNickname: string,
-                                        heldNicknames: Set<string>): { nickname: string; lines: string[] }[] | { isApplied: false; refusal: IRecipeWriterRefusal } {
+                                        heldNicknames: Set<string>): IFriendBlock[] | { isApplied: false; refusal: IRecipeWriterRefusal } {
 
-        const friendBlocks: { nickname: string; lines: string[] }[] = [];
+        const friendBlocks: IFriendBlock[] = [];
 
         for ( const source of sources ) {
 
@@ -516,6 +551,7 @@ export class RecipeSelfReferenceWriter {
                 : `# ${source.objectApiName} (Added by the Recipe Cockpit under ${copyNickname}, copied from ${sourceNickname})`;
 
             friendBlocks.push({
+                source: source,
                 nickname: friendNickname,
                 lines: request.layout === 'nested'
                     ? [`${' '.repeat(source.objectIndent + FRIENDS_INDENT_STEP)}${heading}`, ...friendBlock.lines]
@@ -566,6 +602,26 @@ export class RecipeSelfReferenceWriter {
 
     }
 
+    /*
+        Where a flat recipe gets each friend's copy: right after the block it was copied from, so
+        the block the person generated stays the first of its object and the copy reads as a later
+        occurrence of it. A source written above the self-reference copy would have its copy above
+        the nickname it points at, so that one goes right after the self-reference copy instead.
+    */
+    private static buildFlatFriendInserts(lines: string[], friendBlocks: readonly IFriendBlock[], copyEndIndex: number, copyBlockLines: string[] = []): ILineSplice[] {
+
+        // SET UP WRITES THE SELF-REFERENCE COPY ITSELF AT copyEndIndex, AHEAD OF ANY FRIEND THAT LANDS THERE
+        const insertedLinesByIndex = new Map<number, string[]>(copyBlockLines.length > 0 ? [[copyEndIndex, copyBlockLines]] : []);
+
+        friendBlocks.forEach(friendBlock => {
+            const insertIndex = Math.max(RecipeCockpitRecipeWriter.findLastLineIndexOfObject(lines, friendBlock.source) + 1, copyEndIndex);
+            insertedLinesByIndex.set(insertIndex, [...( insertedLinesByIndex.get(insertIndex) ?? [] ), ...friendBlock.lines]);
+        });
+
+        return [...insertedLinesByIndex].map(([insertIndex, insertedLines]) => ({ startIndex: insertIndex, endIndex: insertIndex, newLines: insertedLines }));
+
+    }
+
     // A FLAT RECIPE'S BLOCK, AS RelationshipService WRITES ONE: A BLANK LINE, ITS HEADING, A BLANK LINE, THE BLOCK
     private static buildFlatBlockLines(heading: string, blockLines: string[]): string[] {
         return ['', heading, '', ...blockLines];
@@ -609,7 +665,7 @@ export class RecipeSelfReferenceWriter {
         const lineEndings = recipeLines.lineEndings.slice();
         const defaultLineEnding = lineEndings.find(lineEnding => lineEnding) ?? '\n';
 
-        [...splices].sort((first, second) => second.startIndex - first.startIndex).forEach(splice => {
+        [...splices].sort((first, second) => second.startIndex - first.startIndex || second.endIndex - first.endIndex).forEach(splice => {
 
             const { startIndex, endIndex, newLines } = splice;
 

@@ -1,6 +1,5 @@
 import { createButton, createElement } from '../../../../CockpitKit/panel/CockpitPanelElements';
 import {
-    RECIPE_COCKPIT_ADD_FRIEND_ACTION_LABEL,
     RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX,
     RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX,
     RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS,
@@ -20,18 +19,16 @@ import { runLocks } from '../../RecipeCockpitRunLocks';
 const vscodeApi: { postMessage(message: FieldEditorPanelMessage): void } = cockpitVscodeApi;
 
 /*
-    A lookup row's "Wire to…", an empty lookup's two decisions, "Wire TODO lookups" and a self-lookup
-    iteration's "+ Add friend" (#151, #197, #294, #421, #653). The run locks are runLocks', given back
-    by the host's wireLookupState and addFriendState; the button lists belong to one model.
+    A lookup row's "Wire to…", an empty lookup's two decisions and "Wire TODO lookups" (#151, #294,
+    #421, #653). The run lock is runLocks', given back by the host's wireLookupState; the button
+    lists belong to one model.
 */
-// EVERY "+" AND FRIEND CHOICE DRAWN FOR THIS MODEL, SO ONE CLICK CAN DISABLE THEM ALL; THE SAME FOR "Wire to…" AND "Wire TODO lookups" (#151)
-let addFriendButtonElements: HTMLButtonElement[] = [];
+// EVERY "Wire to…" AND "Wire TODO lookups" DRAWN FOR THIS MODEL (#151), SO ONE CLICK CAN DISABLE THEM ALL
 export let wireLookupButtonElements: HTMLButtonElement[] = [];
 // EVERY EMPTY LOOKUP'S TWO BUTTONS (#421): THE ONE-WRITE LOCK GIVES THEM BACK, BUT NEVER PAST THE REASON EACH IS DISABLED FOR
 let lookupDecisions: ILookupDecision[] = [];
 
 export function resetLookupButtons(): void {
-    addFriendButtonElements = [];
     wireLookupButtonElements = [];
     lookupDecisions = [];
 }
@@ -40,66 +37,6 @@ export function resetLookupButtons(): void {
 const lookupWiringIndexByTree = new WeakMap<ITreecipeTree, Record<string, ILookupWiring>>();
 const addableParentIndexByTree = new WeakMap<ITreecipeTree, Record<string, IAddableParent>>();
 const emptyLookupIndexByTree = new WeakMap<ITreecipeTree, Record<string, IEmptyLookup>>();
-
-/*
-    A self-lookup iteration's "+" (#197): the button, and the list of friends it opens on a line
-    of its own at the end of the header, so an object is still its header and its rows. Each choice posts NAMES only -- the card, the
-    object, the iteration's nickname and the friend -- and the host matches the four against what
-    it rendered. One click disables every "+" until the host answers, so only one friend is ever
-    being added.
-*/
-export function appendAddFriendControls(treeKey: string, object: ITreecipeObject, objectHeaderElement: HTMLElement): void {
-
-    const friendObjectApiNames = ( object.iteration && object.iteration.insertableFriendObjectApiNames ) || [];
-    if (friendObjectApiNames.length === 0) { return; }
-
-    const addFriendElement = createButton('secondary', 'treeAddFriend', RECIPE_COCKPIT_ADD_FRIEND_ACTION_LABEL);
-    const addFriendsElement = createElement('div', 'treeAddFriends hidden');
-
-    addFriendElement.setAttribute('title', 'Add one of the friends of ' + object.objectApiName + ' under ' + object.nickname);
-    addFriendElement.setAttribute('aria-label', 'Add friend under ' + object.nickname);
-    addFriendElement.setAttribute('aria-expanded', 'false');
-    addFriendElement.addEventListener('click', function () {
-        const isOpening = addFriendsElement.classList.contains('hidden');
-        if (isOpening) { addFriendsElement.classList.remove('hidden'); } else { addFriendsElement.classList.add('hidden'); }
-        addFriendElement.setAttribute('aria-expanded', isOpening ? 'true' : 'false');
-    });
-
-    addFriendsElement.appendChild(createElement('span', 'muted', 'Add under ' + object.nickname + ':'));
-
-    friendObjectApiNames.forEach(function (friendObjectApiName) {
-        const choiceElement = createButton('secondary', 'treeAddFriendChoice', '+ ' + friendObjectApiName);
-        choiceElement.setAttribute('aria-label', 'Add ' + friendObjectApiName + ' under ' + object.nickname);
-        choiceElement.addEventListener('click', function () {
-            if (runLocks.isAddFriendRunning) { return; }
-            setAddFriendRunning(true);
-            vscodeApi.postMessage({
-                command: 'addIterationFriend',
-                treeKey: treeKey,
-                objectApiName: object.objectApiName,
-                objectNickname: object.nickname,
-                friendObjectApiName: friendObjectApiName
-            });
-        });
-        choiceElement.disabled = runLocks.isAddFriendRunning;
-        addFriendButtonElements.push(choiceElement);
-        addFriendsElement.appendChild(choiceElement);
-    });
-
-    addFriendButtonElements.push(addFriendElement);
-    objectHeaderElement.appendChild(addFriendElement);
-    objectHeaderElement.appendChild(addFriendsElement);
-    // ONLY THIS ROW'S BUTTONS -- SETTING EVERY ONE DRAWN SO FAR, PER ROW, IS QUADRATIC IN THE ROWS
-    addFriendElement.disabled = runLocks.isAddFriendRunning;
-
-}
-
-export function setAddFriendRunning(isRunning: boolean): void {
-
-    runLocks.isAddFriendRunning = isRunning;
-    addFriendButtonElements.forEach(function (buttonElement) { buttonElement.disabled = isRunning; });
-
-}
 
 function lookupWiringKeyOf(objectApiName: string, objectNickname: string | undefined, fieldApiName: string): string {
     return objectApiName + '\n' + (objectNickname || '') + '\n' + fieldApiName;
