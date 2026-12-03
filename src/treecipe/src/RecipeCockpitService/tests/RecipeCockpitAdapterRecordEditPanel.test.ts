@@ -19,6 +19,7 @@ import {
 } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
+import { RECIPE_COCKPIT_PANEL_STYLESHEET } from '../RecipeCockpitPanelStylesheet.generated';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 
 /*
@@ -327,6 +328,124 @@ describe('the Treecipe Adapter\'s record table to edit, in the panel (#721)', ()
             expect(editsPosted(panel)).toHaveLength(1);
             // THE CELL IS AS IT WAS: ITS VALUE AND BUTTONS ARE SHOWN AGAIN
             expect(panel.findAll(accountObject, 'updaterCellValue').every((valueElement: any) => !panel.isHidden(valueElement))).toBe(true);
+
+        });
+
+    });
+
+    describe('Update and Id stay at the left while the table scrolls sideways (#752)', () => {
+
+        const pinnedTextsOf = (panel: any, rowElement: any, className: string) => panel.findAll(rowElement, className).map((cellElement: any) => cellElement.tagName.toLowerCase() + ':' + (cellElement.textContent || cellElement.children.map((childElement: any) => childElement.textContent).join('')));
+        const headRowOf = (panel: any, accountObject: any) => panel.findAll(accountObject, 'treeQueryTable')[0].children[0].children[0];
+        const rulesNaming = (className: string) => [...RECIPE_COCKPIT_PANEL_STYLESHEET.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .map(ruleMatch => ({ selector: ruleMatch[1].trim(), declarations: ruleMatch[2] }))
+            .filter(rule => rule.selector.includes(className));
+
+        it('pins the Update header and every row\'s pencil cell, and the Id header and every row\'s Id cell, and no other cell', () => {
+
+            const { panel, accountObject } = openLoadedTable();
+            const headRowElement = headRowOf(panel, accountObject);
+
+            expect(headRowElement.children.map((headerElement: any) => headerElement.classList.contains('updaterPinnedCell'))).toEqual([true, true, false, false, false]);
+            expect(headRowElement.children[0].classList.contains('updaterPinnedMark')).toBe(true);
+            expect(headRowElement.children[1].classList.contains('updaterPinnedId')).toBe(true);
+            // THE EDGE THE OTHER COLUMNS PASS UNDER IS THE LAST PINNED COLUMN'S
+            expect(panel.findAll(accountObject, 'updaterPinnedLast').every((cellElement: any) => cellElement.classList.contains('updaterPinnedId'))).toBe(true);
+            tableRows(panel, accountObject).forEach((rowElement: any) => {
+                expect(rowElement.children.map((cellElement: any) => cellElement.classList.contains('updaterPinnedCell'))).toEqual([true, true, false, false, false]);
+                expect(rowElement.children[0].classList.contains('updaterPinnedMark')).toBe(true);
+                expect(rowElement.children[0].classList.contains('updaterMarkCell')).toBe(true);
+                expect(rowElement.children[1].classList.contains('updaterPinnedId')).toBe(true);
+            });
+            expect(pinnedTextsOf(panel, accountObject, 'updaterPinnedId')).toEqual(['th:Id', 'td:001A', 'td:001B']);
+
+        });
+
+        it('pins Update only when the load could not read Id, so the lookup that is then first scrolls with the rest', () => {
+
+            const { panel, accountObject } = openLoadedTable({
+                ...NO_EDITS,
+                columns: ['ParentId', 'Name'],
+                columnEdits: [{ lockReason: LOOKUP_LOCK_REASON, canGenerate: false }, { canGenerate: true }],
+                rows: [['001Z', 'Acme'], ['', 'Globex']]
+            });
+
+            expect(panel.findAll(accountObject, 'updaterPinnedId')).toEqual([]);
+            expect(panel.findAll(accountObject, 'updaterPinnedLast').every((cellElement: any) => cellElement.classList.contains('updaterPinnedMark'))).toBe(true);
+            expect(panel.findAll(accountObject, 'updaterPinnedLast')).toHaveLength(3);
+            expect(headRowOf(panel, accountObject).children.map((headerElement: any) => headerElement.classList.contains('updaterPinnedCell'))).toEqual([true, false, false]);
+            tableRows(panel, accountObject).forEach((rowElement: any) =>
+                expect(rowElement.children.map((cellElement: any) => cellElement.classList.contains('updaterPinnedCell'))).toEqual([true, false, false]));
+
+        });
+
+        it('keeps a marked row, a changed cell and the order of a row\'s buttons as they were', () => {
+
+            const { panel, accountObject } = openLoadedTable(ONE_CHANGED);
+            const [markedRowElement, otherRowElement] = tableRows(panel, accountObject);
+
+            expect(markedRowElement.classList.contains('updaterMarkedRow')).toBe(true);
+            expect(otherRowElement.classList.contains('updaterMarkedRow')).toBe(false);
+            expect(markedRowElement.children.map((cellElement: any) => cellElement.classList.contains('updaterChangedCell'))).toEqual([false, false, true, false, false]);
+            // THE PENCIL THAT MARKS THE ROW IS STILL THE ROW'S FIRST BUTTON, AND Id's CELL STILL HOLDS NO BUTTON TO CHANGE IT
+            expect(markedRowElement.children[0].children[0].classList.contains('updaterRowMark')).toBe(true);
+            expect(panel.findAll(markedRowElement.children[1], 'sdtButton-icon')).toEqual([]);
+            expect(panel.findAll(markedRowElement.children[1], 'updaterCellType')).toEqual([]);
+
+        });
+
+        it('styles the pins for this table only: sticky, opaque, in palette colours, with an edge after the last pinned column', () => {
+
+            const pinRules = rulesNaming('updaterPinned');
+
+            expect(pinRules.length).toBeGreaterThan(0);
+            pinRules.forEach(pinRule => {
+                // THE QUERY TAB'S TABLES AND THE NEW RECORDS PREVIEW SHARE .treeQueryTable; NO PIN RULE REACHES THEM
+                pinRule.selector.split(',').forEach(selector => expect(selector.trim()).toStartWith('.updaterRecords '));
+                expect(pinRule.declarations).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb/);
+            });
+
+            const declarationsOf = (selector: string) => pinRules.filter(pinRule => pinRule.selector.split(',').map(part => part.trim()).includes(selector)).map(pinRule => pinRule.declarations).join(' ');
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedCell')).toMatch(/position: sticky;/);
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedCell')).toMatch(/background-color: var\(--sdt-surface\);/);
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedMark')).toMatch(/left: 0;/);
+            // Id STARTS WHERE THE Update COLUMN ENDS: ONE WIDTH, READ BY BOTH
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterPinnedId')).toMatch(/left: var\(--updater-pinned-mark-width\);/);
+            expect(declarationsOf('.updaterRecords .treeQueryTable td.updaterPinnedMark')).toMatch(/[^-]width: var\(--updater-pinned-mark-width\);/);
+            expect(declarationsOf('.updaterRecords .treeQueryTable .updaterMarkedRow .updaterPinnedCell')).toMatch(/background-color: var\(--sdt-row-hover\);/);
+            expect(pinRules.some(pinRule => /box-shadow: [^;]*var\(--sdt-border\)/.test(pinRule.declarations))).toBe(true);
+
+        });
+
+        it('gives this table, and the row table standard\'s rules alone, a border per cell, since a sticky cell leaves a collapsed border behind', () => {
+
+            const { panel, accountObject } = openLoadedTable();
+
+            expect(panel.findAll(accountObject, 'sdtRowTable').map((tableElement: any) => tableElement.className)).toEqual(['sdtRowTable treeQueryTable sdtRowTable-pinnedColumns']);
+            expect(RECIPE_COCKPIT_PANEL_STYLESHEET).toMatch(/\.sdtRowTable-pinnedColumns \{ border-collapse: separate; border-spacing: 0; \}/);
+            expect(rulesNaming('updaterPinned').filter(pinRule => /border(-\w+)*:/.test(pinRule.declarations))).toEqual([]);
+
+        });
+
+        it('scrolls a button focused under the pinned columns clear of them, so the keyboard\'s place is never hidden', () => {
+
+            const [, widePadding] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\n    \.updaterRecords \.updaterRecordEdit \.treeQueryTableWrap \{ scroll-padding-left: ([\d.]+)rem; \}/) ?? [];
+            const [, narrowPadding] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\n        \.updaterRecords \.updaterRecordEdit \.treeQueryTableWrap \{ scroll-padding-left: ([\d.]+)rem; \}/) ?? [];
+
+            // THE PINNED WIDTH PLUS A BUTTON: Update (4rem) AND AN Id CELL, OR Update ALONE IN A NARROW PANEL
+            expect(Number(widePadding)).toBeGreaterThanOrEqual(18);
+            expect(Number(narrowPadding)).toBeGreaterThanOrEqual(7);
+            expect(Number(narrowPadding)).toBeLessThan(Number(widePadding));
+
+        });
+
+        it('lets Id scroll again in a narrow panel, where the pinned pair would cover the scroll area, and keeps Update', () => {
+
+            const [, narrowWidth, narrowRules] = RECIPE_COCKPIT_PANEL_STYLESHEET.match(/@media \(max-width: ([\d.]+)rem\) \{((?:[^{}]*\{[^{}]*\})*[^{}]*updaterPinnedId(?:[^{}]*\{[^{}]*\})+)\s*\}/) ?? [];
+
+            expect(Number(narrowWidth)).toBeGreaterThan(0);
+            expect(narrowRules).toMatch(/\.updaterRecords \.treeQueryTable \.updaterPinnedId \{[^}]*position: static;/);
+            expect(narrowRules).not.toMatch(/updaterPinnedMark \{[^}]*position: static/);
 
         });
 

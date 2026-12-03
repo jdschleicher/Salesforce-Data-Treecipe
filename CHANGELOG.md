@@ -1,5 +1,17 @@
 # Change Log
 
+## [3.231.1] - Treecipe Adapter: the Update and Id columns of the loaded record table stay at the left while it scrolls sideways (#752)
+
+Under epic #719. The loaded record table scrolls sideways through every recipe field, and the row's pencil and the record's Id scrolled out of view with it.
+
+### Treecipe Adapter
+
+- **The Update column and the Id column stay at the left** of **Edit existing records** while the other columns scroll under them, headers included. You can see which record a cell belongs to, open it, and mark its row from any column.
+- **A marked row keeps its tint** in the pinned columns, and an edge after the Id shows where the other columns pass under.
+- **A button you tab to is scrolled clear of the pinned columns**, so the keyboard's place is never hidden under them.
+- **In a narrow panel only the Update column stays**, so the pinned columns never cover the ones you are scrolling to read.
+- **A table the org would not read the Id for** keeps only the Update column in place. A table that fits without scrolling looks as before.
+- The Query tab's tables and the **Generate new records** preview are unchanged.
 ## [3.231.0] - Recipe Cockpit: "Set up self-reference" after an object's count box adds the copy and the friends you choose to the recipe, and "+ Add friend" is gone (#733, part 2)
 
 Part 2 of #733, which completes it. Since 3.219.0 Generate Treecipe leaves a lookup to the object's own type (`Account.ParentId`, `Contact.ReportsToId`) as a TODO and writes no copy. The Recipe Cockpit now sets one up when you ask.

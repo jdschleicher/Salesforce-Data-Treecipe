@@ -86,6 +86,8 @@ export interface IRowTableOptions {
     sortColumns?: readonly string[];
     sort?: { column: string; isDescending: boolean } | null;
     onSort?: (columnKey: string) => void;
+    // A TABLE THAT PINS COLUMNS (#752) NEEDS A BORDER ON EACH CELL: A STICKY CELL LEAVES A COLLAPSED BORDER BEHIND
+    hasPinnedColumns?: boolean;
 }
 
 export interface IRowTableView {
@@ -105,7 +107,7 @@ export interface IRowTableView {
 export function buildRowTable(tableOptions: IRowTableOptions): IRowTableView {
 
     const wrapElement = createElement('div', 'sdtRowTableWrap ' + tableOptions.className + 'Wrap');
-    const tableElement = createElement('table', 'sdtRowTable ' + tableOptions.className);
+    const tableElement = createElement('table', 'sdtRowTable ' + tableOptions.className + (tableOptions.hasPinnedColumns ? ' sdtRowTable-pinnedColumns' : ''));
     const headElement = createElement('thead', '');
     const headRowElement = createElement('tr', '');
     const bodyElement = createElement('tbody', '');
