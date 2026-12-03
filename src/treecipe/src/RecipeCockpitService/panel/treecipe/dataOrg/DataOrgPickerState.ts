@@ -47,6 +47,12 @@ export const dataOrgPicker = {
     dataOrgUnansweredListingCount: 0
 };
 
+// THE LABEL OF THE ORG CHOSEN IN TARGET ORG MANAGER, OR '' WITH NONE: WHAT A READ-ONLY RUN'S BUTTON NAMES (#766)
+export function findSelectedDataOrgLabel(): string {
+    const selectedIndex = dataOrgPicker.dataOrgSelectedIndex;
+    return ( dataOrgPicker.dataOrgLabels && selectedIndex !== null && dataOrgPicker.dataOrgLabels[selectedIndex] ) || '';
+}
+
 export function resetDataOrgPickerState(): void {
 
     dataOrgPicker.dataOrgViews = [];

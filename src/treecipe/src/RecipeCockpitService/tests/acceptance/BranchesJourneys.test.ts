@@ -7,7 +7,7 @@ import { BRANCHES_JOURNEYS, openBranchesJourney } from './BranchesJourneys';
 /*
     #765's Branches tab journeys, each on a cockpit of its own, opened on the shared tree's Branches tab.
 */
-describe('Recipe Cockpit journeys: the Branches tab (#765)', () => {
+describe('Recipe Cockpit journeys: the Branches tab (#765, #766)', () => {
 
     let journey: RecipeCockpitJourney | undefined;
 

@@ -146,6 +146,9 @@ export interface IOrgDescribeRequestOptions {
     isCancellationRequested?: () => boolean;
 }
 
+// WHAT queryRecordCount SENDS: A QUERY THAT STARTS AS ONE COUNT OF ONE OBJECT AND HOLDS NO SECOND STATEMENT, NEVER ONE THAT READS RECORDS
+const RECORD_COUNT_QUERY_PATTERN = /^SELECT COUNT\(\) FROM \w+( [^;]*)?$/;
+
 // THE ONE METHOD OF A CONNECTION THE ORGANIZATION AND PARENT ID QUERIES CALL
 export interface IOrgQuerySource {
     query(soql: string): Promise<unknown>;
@@ -441,6 +444,27 @@ export class SalesforceOrgService {
                 .map(queryRecord => this.asRecord(queryRecord)?.Id)
                 .filter((recordId): recordId is string => typeof recordId === 'string' && SALESFORCE_RECORD_ID_PATTERN.test(recordId))
             : [];
+
+    }
+
+    /*
+        How many records one SELECT COUNT() query matches (#766): the answer's totalSize, held to a
+        whole number that is not negative. Any other query is refused before it is sent, and an
+        answer without that number THROWS: a caller never reads it as "none".
+    */
+    static async queryRecordCount(querySource: IOrgQuerySource, countQuery: string): Promise<number> {
+
+        if ( !RECORD_COUNT_QUERY_PATTERN.test(countQuery) ) {
+            throw new Error('Only a SELECT COUNT() query is counted.');
+        }
+
+        const totalSize = this.asRecord(await querySource.query(countQuery))?.totalSize;
+
+        if ( typeof totalSize !== 'number' || !Number.isInteger(totalSize) || totalSize < 0 ) {
+            throw new Error('The org answered the count without a number of records.');
+        }
+
+        return totalSize;
 
     }
 

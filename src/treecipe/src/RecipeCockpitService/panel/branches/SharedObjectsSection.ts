@@ -10,7 +10,8 @@ import {
 } from '../../RecipeCockpitBranchesConstants';
 import type { ITreeBranches } from '../../RecipeCockpitTreeBranches';
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
-import type { IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import { buildBranchHeatCell } from './BranchHeatCell';
 
 /*
     The Branches tab's Shared objects section (#765): each object the tree's branches hang off, why
@@ -25,7 +26,7 @@ export function buildSharedObjectsSection(): HTMLElement {
 
 }
 
-export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
+export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -56,6 +57,7 @@ export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITr
         rowElement.appendChild(createElement('td', 'treeBranchesObject', sharedObject.objectApiName));
         rowElement.appendChild(createElement('td', '', RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
         rowElement.appendChild(createElement('td', '', String(sharedObject.branchCount)));
+        rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName));
         rowElement.appendChild(actionCellElement);
         sharedTable.bodyElement.appendChild(rowElement);
 

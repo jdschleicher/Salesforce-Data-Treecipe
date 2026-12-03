@@ -13,6 +13,7 @@ jest.mock('vscode', () => ({
 
 import * as vscode from 'vscode';
 
+import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../RecipeCockpitAdapterConstants';
 import {
     IRecipeCockpitHubForBranchesTab,
     RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY,
@@ -55,6 +56,7 @@ const buildHub = (panelState: IRecipeCockpitPanelState, storedValues = new Map<s
         postToPanel: (_cockpitPanel, hostMessage) => { postedMessages.push(hostMessage); },
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
+        resolveSelectedReadOrg: jest.fn(),
         recipeCockpitWorkspaceState: {
             get: <T>(stateKey: string) => storedValues.get(stateKey) as T | undefined,
             update: async (stateKey: string, stateValue: unknown) => { storedValues.set(stateKey, JSON.parse(JSON.stringify(stateValue))); }
@@ -121,6 +123,24 @@ describe('RecipeCockpitBranchesHost (#765)', () => {
         ])('routes nothing for %s', (_case, messageFields) => {
 
             expect(RecipeCockpitService.routePanelMessage({ command: 'setBranchObjectShared', ...messageFields }, buildDrawnPanelState())).toBeUndefined();
+
+        });
+
+        test('counts a drawn tree\'s records with the reader\'s WHERE, and nothing the panel names but the tree (#766)', () => {
+
+            expect(RecipeCockpitService.routePanelMessage({ command: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: "Industry = 'Energy'" }, buildDrawnPanelState()))
+                .toEqual({ kind: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: "Industry = 'Energy'" });
+
+        });
+
+        test.each([
+            ['a WHERE that is no text', { treeKey: SHARED_TREE_KEY, rootWhereClause: 7 }],
+            ['no WHERE at all', { treeKey: SHARED_TREE_KEY }],
+            ['a WHERE longer than the Adapter takes', { treeKey: SHARED_TREE_KEY, rootWhereClause: 'x'.repeat(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH + 1) }],
+            ['a tree that is not on screen', { treeKey: 'Quote-ONLY', rootWhereClause: '' }]
+        ])('routes no count for %s', (_case, messageFields) => {
+
+            expect(RecipeCockpitService.routePanelMessage({ command: 'countBranchRecords', ...messageFields }, buildDrawnPanelState())).toBeUndefined();
 
         });
 

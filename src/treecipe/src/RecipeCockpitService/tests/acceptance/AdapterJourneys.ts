@@ -583,7 +583,7 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
             await journey.step('the reason is given, and no load query reaches the org', () => {
                 expectEqual(journey.notifications.map(notification => ({ kind: notification.kind, text: notification.text })), [{
                     kind: 'warning',
-                    text: 'Records were not loaded: The WHERE for Account holds FOR VIEW, FOR REFERENCE or FOR UPDATE, which change or lock records, and a load only reads.'
+                    text: 'Records were not loaded: The WHERE for Account holds FOR VIEW, FOR REFERENCE, FOR UPDATE, UPDATE TRACKING or UPDATE VIEWSTAT, which change or lock records, and a load only reads.'
                 }], 'The notifications');
                 expectEqual(loadQueriesSent(journey), [], 'Load queries sent');
             });

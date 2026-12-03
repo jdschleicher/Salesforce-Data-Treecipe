@@ -194,7 +194,9 @@ describe('RecipeCockpitTreeUpdaterQuery (#416)', () => {
             ['a control character', 'Name = \'A\'\u0000'],
             ['FOR VIEW', 'Name = \'A\' FOR VIEW'],
             ['FOR REFERENCE', 'Name = \'A\' for  reference'],
-            ['FOR UPDATE', 'Name = \'A\' FOR UPDATE']
+            ['FOR UPDATE', 'Name = \'A\' FOR UPDATE'],
+            ['UPDATE TRACKING', 'Name = \'A\' UPDATE TRACKING'],
+            ['UPDATE VIEWSTAT', 'Name = \'A\' update  viewstat']
         ])('refuses a WHERE with %s', (_description, whereClause) => {
 
             expect(RecipeCockpitTreeUpdaterQuery.buildObjectQuery(ACCOUNT, { objectApiName: 'Account', fieldApiNames: [], whereClause: whereClause })).toHaveProperty('refusal');

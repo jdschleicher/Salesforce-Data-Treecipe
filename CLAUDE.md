@@ -191,7 +191,7 @@ src/
     │   │   ├── shell/                        # The model on screen and its failure path, the reader's place, help and the CHANGELOG button (#657); PinnedBars.ts holds the org section, Treecipe dropdown, card header and tab strip at the top while a tab scrolls (#753)
     │   │   ├── adapter/                      # The Treecipe Adapter tab: steps, field editor, load and update, the record table to edit (#721), the Generate new records tab (#722), retrieve, add child (#641)
     │   │   ├── datasets/                     # Previously Used Data Sets: the tab, a row and its insert journey (#642)
-    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list
+    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list; the count's controls and a row's Records cell (#766)
     │   │   ├── query/                        # The Query tab (#640)
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
     │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors
@@ -211,7 +211,7 @@ src/
     │   ├── RecipeCockpitDataOrgConstants.ts  # Target Org Manager's and the tree insert's words (#654); types only from host-free files, re-exported by the service
     │   ├── RecipeCockpitFieldRowsConstants.ts # The field rows' lock reasons, badges and field scope words (#655); imports nothing, re-exported by the service
     │   ├── RecipeCockpitNavigationConstants.ts # The tree picker's, Treecipes search's and menus' words and the filter's expand budget (#656); imports nothing, re-exported by the service
-    │   ├── RecipeCockpitBranchesConstants.ts # The Branches tab's words (#765); imports nothing
+    │   ├── RecipeCockpitBranchesConstants.ts # The Branches tab's words (#765) and the count's buckets (#766); imports nothing
     │   ├── RecipeCockpitQueryTabConstants.ts # The Query tab's intro and query length limit (#640, #657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitHelpConstants.ts     # The help section's words (#332, #657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitShellConstants.ts    # The frame's words: sections, run picker, tabs, the place's version and shape, CHANGELOG button (#657); imports nothing, re-exported by the service
@@ -237,7 +237,8 @@ src/
     │   ├── RecipeCockpitAdapterPrerequisiteInsert.ts # Insert records for a set generated with its prerequisites (#751): every object of the chain parents first, all-or-none, the whole run rolled back children first; handed #725's insert steps
     │   ├── RecipeCockpitQuery.ts             # Query tab (#367): queries, query check, paging, preview, exports; no vscode
     │   ├── RecipeCockpitQueryHost.ts         # The Query tab's host half (#665): its router cases, actions and state, handed its commands by the hub; tests/RecipeCockpitTabHosts.test.ts holds each tab host to the pattern
-    │   ├── RecipeCockpitBranchesHost.ts      # The Branches tab's host half (#765): router cases, and the reader's shared object marks kept per tree folder in workspaceState; reads no org and no file
+    │   ├── RecipeCockpitBranchesHost.ts      # The Branches tab's host half (#765): router cases, and the reader's shared object marks kept per tree folder in workspaceState; reads no org and no file itself
+    │   ├── RecipeCockpitBranchHeatRun.ts     # "Count records" on the Branches tab (#766): the run's host file, its counts held in memory per tree folder and org; RecipeCockpitBranchHeatQuery.ts (no vscode) is what it asks the org: Ids level by level, COUNT() for a leaf, caps and floors
     │   ├── RecipeCockpitTreeBranches.ts      # A tree's shared objects and the branches that hang off them (#765): one rule the panel and the host share; imports nothing
     │   ├── RecipeCockpitTroubleshootingHost.ts # The Troubleshooting tab's host half (#666): router cases and actions; RecipeCockpitTroubleshootingRuns.ts (deploys, retrieves, permission sets) and RecipeCockpitTroubleshootingViews.ts (summary, Validation Rules, History) are the rest of it
     │   ├── RecipeCockpitDatasetsHost.ts      # The Previously Used Data Sets tab's host half (#667): router cases, actions, a row's insert, counts, journey, names and favourites
