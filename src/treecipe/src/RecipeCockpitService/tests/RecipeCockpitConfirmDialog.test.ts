@@ -54,6 +54,7 @@ const TREECIPE_DATA_ORGS_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpit
 const TREECIPE_HOST_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpitTreecipeHost.ts');
 const TREECIPE_SELECTION_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpitTreecipeSelection.ts');
 const TREECIPE_OBJECT_REFRESH_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpitTreecipeObjectRefresh.ts');
+const TREECIPE_SELF_REFERENCE_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpitTreecipeSelfReference.ts');
 const TREECIPE_RECIPE_EDITS_SOURCE_PATH = path.join(__dirname, '..', 'RecipeCockpitTreecipeRecipeEdits.ts');
 const EXTENSION_COMMAND_SERVICE_SOURCE_PATH = path.join(__dirname, '..', '..', 'ExtensionCommandService', 'ExtensionCommandService.ts');
 
@@ -757,10 +758,10 @@ describe('RecipeCockpitService, confirmations inside the panel (#349)', () => {
         it('asks no cockpit confirmation in VS Code\'s modal', () => {
 
             // THE HUB AND THE TAB HOSTS IT HANDS RUNS TO (#666, #667, #668, #669, #688), WHICH ASK THROUGH THE HUB'S confirmInPanel
-            const serviceSource = [SERVICE_SOURCE_PATH, TROUBLESHOOTING_RUNS_SOURCE_PATH, DATASETS_HOST_SOURCE_PATH, ADAPTER_METADATA_SOURCE_PATH, ADAPTER_RECORDS_SOURCE_PATH, TREECIPE_INSERT_SOURCE_PATH, TREECIPE_DATA_ORGS_SOURCE_PATH, TREECIPE_HOST_SOURCE_PATH, TREECIPE_SELECTION_SOURCE_PATH, TREECIPE_OBJECT_REFRESH_SOURCE_PATH, TREECIPE_RECIPE_EDITS_SOURCE_PATH].map(sourcePath => fs.readFileSync(sourcePath, 'utf8')).join('\n');
+            const serviceSource = [SERVICE_SOURCE_PATH, TROUBLESHOOTING_RUNS_SOURCE_PATH, DATASETS_HOST_SOURCE_PATH, ADAPTER_METADATA_SOURCE_PATH, ADAPTER_RECORDS_SOURCE_PATH, TREECIPE_INSERT_SOURCE_PATH, TREECIPE_DATA_ORGS_SOURCE_PATH, TREECIPE_HOST_SOURCE_PATH, TREECIPE_SELECTION_SOURCE_PATH, TREECIPE_OBJECT_REFRESH_SOURCE_PATH, TREECIPE_SELF_REFERENCE_SOURCE_PATH, TREECIPE_RECIPE_EDITS_SOURCE_PATH].map(sourcePath => fs.readFileSync(sourcePath, 'utf8')).join('\n');
 
             expect(serviceSource).not.toMatch(/modal:\s*true/);
-            expect(serviceSource.match(/(this|hub)\.confirmInPanel\(/g) ?? []).toHaveLength(22);
+            expect(serviceSource.match(/(this|hub)\.confirmInPanel\(/g) ?? []).toHaveLength(23);
             expect(serviceSource.match(/(this|hub)\.confirmInPanelWithCheckbox\(/g) ?? []).toHaveLength(2);
 
         });

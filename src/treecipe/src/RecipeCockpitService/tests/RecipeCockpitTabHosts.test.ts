@@ -37,6 +37,7 @@ import * as RecipeCockpitTreecipeDataOrgsModule from '../RecipeCockpitTreecipeDa
 import * as RecipeCockpitTreecipeHostModule from '../RecipeCockpitTreecipeHost';
 import * as RecipeCockpitTreecipeSelectionModule from '../RecipeCockpitTreecipeSelection';
 import * as RecipeCockpitTreecipeObjectRefreshModule from '../RecipeCockpitTreecipeObjectRefresh';
+import * as RecipeCockpitTreecipeSelfReferenceModule from '../RecipeCockpitTreecipeSelfReference';
 import * as RecipeCockpitTreecipeRecipeEditsModule from '../RecipeCockpitTreecipeRecipeEdits';
 import {
     RECIPE_COCKPIT_TREECIPE_ACTION_KINDS,
@@ -439,8 +440,8 @@ const TAB_HOSTS: ITabHost[] = [
     {
         tabName: 'Treecipe',
         hostClassName: 'RecipeCockpitTreecipeHost',
-        hostFileNames: ['RecipeCockpitTreecipeHost.ts', 'RecipeCockpitTreecipeSelection.ts', 'RecipeCockpitTreecipeObjectRefresh.ts', 'RecipeCockpitTreecipeRecipeEdits.ts'],
-        hostModules: [RecipeCockpitTreecipeHostModule, RecipeCockpitTreecipeSelectionModule, RecipeCockpitTreecipeObjectRefreshModule, RecipeCockpitTreecipeRecipeEditsModule],
+        hostFileNames: ['RecipeCockpitTreecipeHost.ts', 'RecipeCockpitTreecipeSelection.ts', 'RecipeCockpitTreecipeObjectRefresh.ts', 'RecipeCockpitTreecipeSelfReference.ts', 'RecipeCockpitTreecipeRecipeEdits.ts'],
+        hostModules: [RecipeCockpitTreecipeHostModule, RecipeCockpitTreecipeSelectionModule, RecipeCockpitTreecipeObjectRefreshModule, RecipeCockpitTreecipeSelfReferenceModule, RecipeCockpitTreecipeRecipeEditsModule],
         commands: RECIPE_COCKPIT_TREECIPE_COMMANDS,
         actionKinds: RECIPE_COCKPIT_TREECIPE_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitTreecipeHost.routePanelMessage(panelMessage, panelState, RecipeCockpitService),

@@ -1,5 +1,35 @@
 # Change Log
 
+## [3.231.0] - Recipe Cockpit: "Set up self-reference" after an object's count box adds the copy and the friends you choose to the recipe, and "+ Add friend" is gone (#733, part 2)
+
+Part 2 of #733, which completes it. Since 3.219.0 Generate Treecipe leaves a lookup to the object's own type (`Account.ParentId`, `Contact.ReportsToId`) as a TODO and writes no copy. The Recipe Cockpit now sets one up when you ask.
+
+### Recipe Cockpit
+
+- **Set up self-reference** is drawn right after the count box of an object that looks up to itself, in faker-js and snowfakery recipes.
+- **It opens a window with two choices.** **Use the same relationship structure as this Treecipe** gives the copy a copy of every friend that looks up to the object. **Choose friends** lets you tick which; unticking a friend also unticks the friends nested under it.
+- **Save asks once, then writes the recipe:** a copy of the object with a count of 1 and its self-lookup pointed at the object, and each chosen friend with its lookup pointed at that copy. Every other line keeps its bytes.
+- **Once the recipe holds the copy the button reads Edit self-reference treecipe.** The window opens on the friends the copy carries now. **Save** adds and removes friends; **Remove self-reference** takes the copy and its friends out, and a set up followed by a remove gives the file back byte for byte.
+- **Nothing is written when the files changed underneath:** the self-lookup is gone from the run's metadata, the copy was added or removed by hand, a ticked friend is no longer in the recipe, or a file is missing. The warning names the object, the recipe file and the reason. The same is checked again after the confirmation.
+- **A save names every friend it removes.** A friend of the copy whose own block lost its lookup since is no longer offered in the window, and is still listed under **Friends removed** before anything is written.
+- **The card draws no row for the copy or its friends**, also for a copy Generate Treecipe wrote before 3.219.0, which reads as **Edit self-reference treecipe**. Settings stored for such a copy (unticked fields, counts, fixed values) still apply when you generate; to change the copy's own lines, open the recipe file.
+- **+ Add friend is gone.** The window's friend list replaces it.
+- The **?** help, the full guide and the README describe the button.
+
+### What you get differently in a snowfakery recipe
+
+- A friend's copy is written right after the block it was copied from, not right after the self-reference copy, so the block Generate Treecipe wrote stays the first of its object. Nothing wrote the earlier placement into a workspace: the writer had no button before this change.
+
+### For contributors
+
+- `RecipeCockpitSelfReferenceModel.ts` (no vscode): `read` and `attachTreeSelfReferences`, the one rule for what a row offers; the model build and the host run both call it. `RecipeCockpitTreecipeSelfReference.ts`: `saveFromPanel`, `removeFromPanel`, under the wiring's one recipe write. `RecipeCockpitSelfReferenceConstants.ts`: the words. `panel/treecipe/selfReference/SelfReferenceDialog.ts` and `.css`: the button and the modal.
+- `RecipeSelfReferenceWriter.readSelfReference` also returns `friendSources`; `buildFlatFriendInserts` places a flat friend.
+- `RecipeSelfReferenceWriter.scanRecipe`: a card's recipe is split and scanned once for every object with a self-lookup (6 ms an object at 11,000 objects, where a scan each was 162 ms). A copy's and its friends' nicknames are escaped in notifications.
+- New allow-list `selfReferenceTargets` (`RecipeCockpitDrawnModel.collectSelfReferenceTargets`); panel commands `saveSelfReference` and `removeSelfReference`; `isSelfReferenceMember` on a tree's object entry.
+- Removed: `addIterationFriend`, `addFriendState`, `insertableFriendTargets`, `insertableFriendObjectApiNames`, `RecipeCockpitTreecipeRecipeEdits.addFriendToIteration` and `tests/RecipeCockpitAddFriend.test.ts`. `RecipeCockpitRecipeWriter.insertFriend` and `listInsertableFriendObjectApiNames` stay: the suites build pre-3.219.0 recipes with them.
+- New suite `tests/RecipeCockpitSelfReference.test.ts` (model, panel, router and writes, both backends) and one Treecipe tab journey. One rendered baseline changes, `help-section`.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
 ## [3.230.0] - Treecipe Adapter: Insert records inserts an object and the parents it needs first in one run, and rolls the whole run back (#751, slice 3)
 
 Slice 3 of #751, which completes it. A preview made with **Generate prerequisites and records** can now be inserted: one confirmation, one run, parents first.

@@ -23,7 +23,6 @@ export interface ITreecipeField {
 export interface ITreecipeObject {
     objectApiName: string;
     nickname?: string;
-    iteration?: { insertableFriendObjectApiNames?: string[] };
 }
 
 export interface ILookupWiring {
@@ -149,14 +148,6 @@ export interface IResetPicklistValueChoiceMessage {
     nickname?: string;
 }
 
-export interface IAddIterationFriendMessage {
-    command: 'addIterationFriend';
-    treeKey: string;
-    objectApiName: string;
-    objectNickname: string | undefined;
-    friendObjectApiName: string;
-}
-
 // "Wire to…", "Create <Parent> in recipe" AND "Use existing <Parent> from org…" POST THE SAME NAMES
 export interface ILookupDecisionMessage {
     command: 'wireLookup' | 'addParentObject' | 'useOrgRecordForLookup';
@@ -176,7 +167,6 @@ export type FieldEditorPanelMessage =
     | ILoadPicklistValuesMessage
     | ISetPicklistValueChoiceMessage
     | IResetPicklistValueChoiceMessage
-    | IAddIterationFriendMessage
     | ILookupDecisionMessage
     | IWireAllLookupsMessage;
 

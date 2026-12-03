@@ -284,6 +284,8 @@ export interface IRecipeCockpitObjectViewModel {
     hasIndistinctOccurrences?: true;
     // HOST-ONLY, NEVER POSTED: AN ITERATION BUILT AS ITS OWN OBJECT BY buildIterationObjectViewModel (#467)
     isIterationOccurrence?: true;
+    // SET ONLY WHERE THE ROW OFFERS "Set up self-reference" (#733): THE OBJECT'S TOP OCCURRENCE ON A CARD WITH A FOLDER
+    selfReference?: IRecipeCockpitSelfReferenceViewModel;
     // A FIELD OTHER THAN RecordTypeId CARRIES A RECORD-TYPE SECTION, SO RecordTypeId STAYS TICKED (#220)
     hasRecordTypeSections?: true;
     /*
@@ -322,6 +324,33 @@ export interface IRecipeCockpitRecordTypeViewModel {
 }
 
 // ONE FIELD OF A LATER OCCURRENCE: ONLY ITS LINE AND VALUE -- ITS TYPE AND LABEL ARE THE OBJECT'S OWN FIELD'S
+/*
+    "Set up self-reference" (#733): the copy the recipe holds, if any, and every friend the copy
+    could carry -- an occurrence RecipeSelfReferenceWriter would copy, named by object and nickname.
+    nestedUnderNickname names another choice the card nests this one under, so unticking that one
+    unticks this one; isOnCopy is set on a friend the copy already carries.
+*/
+export interface IRecipeCockpitSelfReferenceFriendChoiceViewModel {
+    objectApiName: string;
+    nickname: string;
+    nestedUnderNickname?: string;
+    isOnCopy?: true;
+}
+
+export interface IRecipeCockpitSelfReferenceViewModel {
+    copyNickname?: string;
+    friendChoices: IRecipeCockpitSelfReferenceFriendChoiceViewModel[];
+}
+
+// HOST-ONLY: WHAT A DRAWN "Set up self-reference" MAY NAME (#733), AND THE RECIPE FILE IT WRITES
+export interface IRecipeCockpitSelfReferenceTarget {
+    recipeFilePath: string;
+    objectApiName: string;
+    objectNickname: string;
+    hasCopy: boolean;
+    friendChoices: IRecipeCockpitSelfReferenceFriendChoiceViewModel[];
+}
+
 export interface IRecipeCockpitObjectIterationFieldViewModel {
     fieldApiName: string;
     lineNumber: number;
@@ -335,13 +364,6 @@ export interface IRecipeCockpitObjectIterationFieldViewModel {
     every field link open the occurrence the reader chose. parentObjectApiName and parentNickname
     name the object whose friends: block holds it.
 */
-/*
-    insertableFriendObjectApiNames is set only on a SELF-LOOKUP iteration -- nested under another
-    occurrence of its own object -- with at least one friend to offer: the friends the occurrence
-    above it carries that it does not, which is what its "+" lists (#197). It is the writer's own
-    answer (RecipeCockpitRecipeWriter.listInsertableFriendObjectApiNames), so the panel never offers
-    a friend the writer would refuse for a reason the file already shows.
-*/
 export interface IRecipeCockpitObjectIterationViewModel {
     nickname: string;
     lineNumber: number;
@@ -350,7 +372,6 @@ export interface IRecipeCockpitObjectIterationViewModel {
     parentObjectApiName?: string;
     parentNickname?: string;
     fields: IRecipeCockpitObjectIterationFieldViewModel[];
-    insertableFriendObjectApiNames?: string[];
     todos?: IRecipeCockpitTodoViewModel[];
 }
 
@@ -453,6 +474,8 @@ export interface IRecipeCockpitTreeObjectViewModel {
     iterationNickname?: string;
     // HOW MANY friends: LEVELS UNDER THE OCCURRENCE IT IS LISTED BENEATH (#467); SET ONLY ON AN ITERATION DRAWN INDENTED
     nestingDepth?: number;
+    // A SELF-REFERENCE COPY OR ONE OF ITS FRIENDS (#733): STILL GENERATED WITH ITS OWN SETTINGS (#467), NOT DRAWN AS A ROW
+    isSelfReferenceMember?: true;
 }
 
 /*
@@ -714,7 +737,6 @@ export interface IRecipeSourceObjectIterationEntry {
     parentObjectApiName?: string;
     parentNickname?: string;
     fieldEntries: Map<string, IRecipeSourceFieldEntry>;
-    insertableFriendObjectApiNames?: string[];
     todos?: IRecipeCockpitTodoViewModel[];
 }
 
@@ -798,7 +820,8 @@ export interface IRecipeCockpitPanelMessage {
     tab?: unknown;
     chooseOrg?: unknown;
     objectNickname?: unknown;
-    friendObjectApiName?: unknown;
+    // "Set up self-reference" (#733): THE FRIENDS THE COPY SHOULD CARRY, EACH AN OBJECT AND A NICKNAME THE DRAWN MODEL OFFERED
+    friends?: unknown;
     message?: unknown;
     stack?: unknown;
     place?: unknown;
@@ -1049,17 +1072,7 @@ export interface IRecipeCockpitInsertStateMessage {
     datasetFolderName?: string;
 }
 
-/*
-    Whether a friend is being added to a self-lookup iteration from this panel. Every "+" is
-    disabled while one is, since the host writes one at a time, and the message is replayed on a
-    reveal so a reloaded document does not offer a second.
-*/
-export interface IRecipeCockpitAddFriendStateMessage {
-    command: 'addFriendState';
-    isRunning: boolean;
-}
-
-// THE SAME FOR "Wire to…" AND "Wire TODO lookups" (#151): ONE WRITE AT A TIME, REPLAYED ON A REVEAL
+// "Wire to…", "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE: ONE AT A TIME, REPLAYED ON A REVEAL SO A RELOADED DOCUMENT DOES NOT OFFER A SECOND
 export interface IRecipeCockpitWireLookupStateMessage {
     command: 'wireLookupState';
     isRunning: boolean;
@@ -1185,7 +1198,6 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitDataOrgSelectionMessage
                                         | IRecipeCockpitDataOrgReadinessMessage
                                         | IRecipeCockpitInsertStateMessage
-                                        | IRecipeCockpitAddFriendStateMessage
                                         | IRecipeCockpitWireLookupStateMessage
                                         | IRecipeCockpitTreePreferencesMessage
                                         | IRecipeCockpitDatasetPreferencesMessage
@@ -1421,10 +1433,10 @@ export interface IRecipeCockpitPanelState {
     pendingInsertableTreeKeys: Set<string>;
     insertableTreeKeys: Set<string>;
     insertStateMessage?: IRecipeCockpitInsertStateMessage;
-    pendingInsertableFriendTargets: Map<string, string>;
-    insertableFriendTargets: Map<string, string>;
-    addFriendStateMessage?: IRecipeCockpitAddFriendStateMessage;
-    // EVERY "Wire to…" THE MODEL DRAWS, BY CARD, OBJECT, OCCURRENCE AND FIELD (#151), A PENDING/ACTIVE PAIR LIKE THE "+"'s
+    // EVERY "Set up self-reference" THE MODEL DRAWS, BY CARD, OBJECT AND NICKNAME (#733)
+    pendingSelfReferenceTargets: Map<string, IRecipeCockpitSelfReferenceTarget>;
+    selfReferenceTargets: Map<string, IRecipeCockpitSelfReferenceTarget>;
+    // EVERY "Wire to…" THE MODEL DRAWS, BY CARD, OBJECT, OCCURRENCE AND FIELD (#151), A PENDING/ACTIVE PAIR
     pendingWireableLookupTargets: Map<string, IRecipeCockpitLookupWiringTarget>;
     wireableLookupTargets: Map<string, IRecipeCockpitLookupWiringTarget>;
     pendingAddableParentTargets: Map<string, IRecipeCockpitAddableParentTarget>;

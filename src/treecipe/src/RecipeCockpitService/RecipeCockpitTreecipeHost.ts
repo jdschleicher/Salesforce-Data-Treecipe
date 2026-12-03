@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 // TYPES ONLY: THE HUB IMPORTS THIS HOST, AND A HOST NEVER LOADS THE HUB'S CODE; IT CALLS IT THROUGH IRecipeCockpitHubForTreecipeTab
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type {
-    IRecipeCockpitAddFriendStateMessage,
     IRecipeCockpitAddableParentViewModel,
     IRecipeCockpitEmptyLookupViewModel,
     IRecipeCockpitFakerCatalogExampleMessage,
@@ -41,6 +40,8 @@ import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceServic
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { RECIPE_COCKPIT_NAME_NOT_SAVED_REFUSAL } from './RecipeCockpitNavigationConstants';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
+import { RecipeCockpitTreecipeSelfReference } from './RecipeCockpitTreecipeSelfReference';
+import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
 import { RecipeCockpitFakerValueExample } from './RecipeCockpitFakerValueExample';
 import {
@@ -56,9 +57,10 @@ import { RecipeFakerCatalog } from '../RecipeFakerCatalog/RecipeFakerCatalog';
     router, the executor and the card's name and favourite. What the actions run is
     RecipeCockpitTreecipeSelection (objects, fields, counts, fixed values, picklist choices, rule
     toggles, reset), RecipeCockpitTreecipeObjectRefresh ("Get latest object detail") and
-    RecipeCockpitTreecipeRecipeEdits (friends, lookups, parents, TODOs, and the recipe and sidecar
-    writes the others share). They load one way: this file loads the other three, and Selection and
-    ObjectRefresh each load RecipeEdits, which loads no other host.
+    RecipeCockpitTreecipeSelfReference ("Set up self-reference", #733) and
+    RecipeCockpitTreecipeRecipeEdits (lookups, parents, TODOs, and the recipe and sidecar writes the
+    others share). They load one way: this file loads the other four, and Selection, ObjectRefresh
+    and SelfReference each load RecipeEdits, which loads no other host.
     The hub owns the panel, its state, the model and every allow-list, and promotes the lists on the
     panel's acks.
 */
@@ -111,7 +113,8 @@ export type IRecipeCockpitHubForTreecipeTab = Readonly<Pick<typeof RecipeCockpit
 
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE NAMES IT
 export const RECIPE_COCKPIT_TREECIPE_COMMANDS = [
-    'addIterationFriend',
+    'saveSelfReference',
+    'removeSelfReference',
     'removeTodo',
     'restoreTodo',
     'wireLookup',
@@ -138,8 +141,8 @@ export const RECIPE_COCKPIT_TREECIPE_COMMANDS = [
 ] as const;
 
 export const RECIPE_COCKPIT_TREECIPE_ACTION_KINDS = [
-    'addIterationFriend',
-    'postAddFriendState',
+    'saveSelfReference',
+    'removeSelfReference',
     'wireLookups',
     'postWireLookupState',
     'addParentObject',
@@ -167,8 +170,9 @@ export const RECIPE_COCKPIT_TREECIPE_ACTION_KINDS = [
 ] as const;
 
 export type RecipeCockpitTreecipePanelAction =
-    | { kind: 'addIterationFriend'; treeKey: string; objectApiName: string; iterationNickname: string; friendObjectApiName: string; recipeFilePath: string }
-    | { kind: 'postAddFriendState'; hostMessage: IRecipeCockpitAddFriendStateMessage }
+    // "Set up self-reference" (#733): THE DRAWN ROW AND THE FRIENDS ITS MODAL OFFERED; THE RECIPE FILE IS THE HOST'S
+    | { kind: 'saveSelfReference'; treeKey: string; recipeFilePath: string; objectApiName: string; objectNickname: string; isSetUp: boolean; friends: { objectApiName: string; nickname: string }[] }
+    | { kind: 'removeSelfReference'; treeKey: string; recipeFilePath: string; objectApiName: string; objectNickname: string }
     | { kind: 'wireLookups'; treeKey: string; recipeFilePath: string; wirings: IRecipeCockpitLookupWiringViewModel[]; isWireAll: boolean }
     | { kind: 'postWireLookupState'; hostMessage: IRecipeCockpitWireLookupStateMessage }
     | { kind: 'addParentObject'; treeKey: string; recipeFilePath: string; addition: IRecipeCockpitAddableParentViewModel }
@@ -215,46 +219,46 @@ export class RecipeCockpitTreecipeHost {
         switch ( panelMessage.command ) {
 
             /*
-                "+" on a self-lookup iteration posts four NAMES -- the card, the object, the
-                iteration's nickname and the friend -- and the four together must be a target the
-                confirmed-drawn model offered. The recipe file is the host's own, looked up by that
-                key; nothing posted is read as a path or as recipe text.
+                "Set up self-reference" (#733): Save posts the card, the object, its nickname and the
+                friends ticked, each an object and a nickname; Remove posts the first three. The
+                three must be a row the confirmed-drawn model offers the button on, and every friend
+                one its modal listed, once. The recipe file is the host's own, and what is written
+                is read again from disk. Each shares the one recipe write with a wiring.
             */
-            case 'addIterationFriend': {
+            case 'saveSelfReference':
+            case 'removeSelfReference': {
 
-                const { treeKey, objectApiName, objectNickname, friendObjectApiName } = panelMessage;
+                const closeWireLookupState: RecipeCockpitPanelAction = { kind: 'postWireLookupState', hostMessage: { command: 'wireLookupState', isRunning: false } };
 
-                // ONE AT A TIME -- THE ONE IN FLIGHT ALREADY HOLDS EVERY "+" DISABLED, AND ITS OWN END RE-ENABLES THEM
-                if ( panelState.addFriendStateMessage ) {
+                if ( panelState.wireLookupStateMessage ) {
                     return undefined;
                 }
 
-                // A WIRING WRITES THE SAME FILE AND RELOADS IT, SO A "+" WAITS FOR IT
-                if ( panelState.wireLookupStateMessage ) {
-                    return { kind: 'postAddFriendState', hostMessage: { command: 'addFriendState', isRunning: false } };
-                }
-
-                const recipeFilePath = typeof treeKey === 'string'
-                                        && typeof objectApiName === 'string'
-                                        && typeof objectNickname === 'string'
-                                        && typeof friendObjectApiName === 'string'
-                                        && !!panelState.recipeDataMessage
-                    ? panelState.insertableFriendTargets.get(RecipeCockpitDrawnModel.buildInsertableFriendKey(treeKey, objectApiName, objectNickname, friendObjectApiName))
+                const { treeKey, objectApiName, objectNickname, friends } = panelMessage;
+                const target = typeof treeKey === 'string' && typeof objectApiName === 'string' && typeof objectNickname === 'string' && !!panelState.recipeDataMessage
+                    ? panelState.selfReferenceTargets.get(RecipeCockpitDrawnModel.buildSelfReferenceKey(treeKey, objectApiName, objectNickname))
                     : undefined;
 
-                if ( recipeFilePath ) {
-                    return {
-                        kind: 'addIterationFriend',
-                        treeKey: treeKey as string,
-                        objectApiName: objectApiName as string,
-                        iterationNickname: objectNickname as string,
-                        friendObjectApiName: friendObjectApiName as string,
-                        recipeFilePath: recipeFilePath
-                    };
+                if ( !target ) {
+                    return closeWireLookupState;
                 }
 
-                // THE PANEL DISABLED EVERY "+" ON THE CLICK, SO EVEN A REFUSAL ANSWERS THAT NOTHING RUNS
-                return { kind: 'postAddFriendState', hostMessage: { command: 'addFriendState', isRunning: false } };
+                const targetNames = { treeKey: treeKey as string, recipeFilePath: target.recipeFilePath, objectApiName: target.objectApiName, objectNickname: target.objectNickname };
+
+                if ( panelMessage.command === 'removeSelfReference' ) {
+                    return target.hasCopy ? { kind: 'removeSelfReference', ...targetNames } : closeWireLookupState;
+                }
+
+                const offeredFriends = Array.isArray(friends) && friends.length <= target.friendChoices.length
+                    ? friends.map((postedFriend: unknown) => target.friendChoices.find(friendChoice => RecipeCockpitUntrustedValue.isPlainRecord(postedFriend)
+                                                                                                        && postedFriend.objectApiName === friendChoice.objectApiName
+                                                                                                        && postedFriend.nickname === friendChoice.nickname))
+                    : [undefined];
+                const chosenFriends = offeredFriends.filter((friendChoice): friendChoice is NonNullable<typeof friendChoice> => friendChoice !== undefined);
+
+                return chosenFriends.length === offeredFriends.length && new Set(chosenFriends).size === chosenFriends.length
+                    ? { kind: 'saveSelfReference', ...targetNames, isSetUp: !target.hasCopy, friends: chosenFriends.map(friendChoice => ({ objectApiName: friendChoice.objectApiName, nickname: friendChoice.nickname })) }
+                    : closeWireLookupState;
 
             }
 
@@ -278,7 +282,7 @@ export class RecipeCockpitTreecipeHost {
                 const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey);
                 const tree = recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === treeKey);
 
-                if ( panelState.addFriendStateMessage || !recipeFilePath || !tree ) {
+                if ( !recipeFilePath || !tree ) {
                     return closeWireLookupState;
                 }
 
@@ -323,7 +327,7 @@ export class RecipeCockpitTreecipeHost {
                     return undefined;
                 }
 
-                if ( panelState.addFriendStateMessage || !panelState.recipeDataMessage || typeof panelMessage.treeKey !== 'string' ) {
+                if ( !panelState.recipeDataMessage || typeof panelMessage.treeKey !== 'string' ) {
                     return closeWireLookupState;
                 }
 
@@ -370,8 +374,7 @@ export class RecipeCockpitTreecipeHost {
                 }
 
                 const { treeKey, objectApiName, objectNickname, fieldApiName } = panelMessage;
-                const target = !panelState.addFriendStateMessage
-                                && !!panelState.recipeDataMessage
+                const target = !!panelState.recipeDataMessage
                                 && typeof treeKey === 'string'
                                 && typeof objectApiName === 'string'
                                 && ( objectNickname === undefined || typeof objectNickname === 'string' )
@@ -400,8 +403,7 @@ export class RecipeCockpitTreecipeHost {
                 }
 
                 const { treeKey, objectApiName, objectNickname, fieldApiName } = panelMessage;
-                const target = !panelState.addFriendStateMessage
-                                && !!panelState.recipeDataMessage
+                const target = !!panelState.recipeDataMessage
                                 && typeof treeKey === 'string'
                                 && typeof objectApiName === 'string'
                                 && ( objectNickname === undefined || typeof objectNickname === 'string' )
@@ -913,14 +915,14 @@ export class RecipeCockpitTreecipeHost {
 
         switch ( panelAction.kind ) {
 
-            case 'addIterationFriend':
+            case 'saveSelfReference':
 
-                await RecipeCockpitTreecipeRecipeEdits.addFriendToIteration(hub, cockpitPanel, panelState, panelAction);
+                await RecipeCockpitTreecipeSelfReference.saveFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 
-            case 'postAddFriendState':
+            case 'removeSelfReference':
 
-                hub.postToPanel(cockpitPanel, panelAction.hostMessage);
+                await RecipeCockpitTreecipeSelfReference.removeFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 
             case 'wireLookups':

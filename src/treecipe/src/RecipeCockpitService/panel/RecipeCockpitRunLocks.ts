@@ -8,8 +8,7 @@ export const runLocks = {
     // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
     insertRunningTreeKey: null as string | null,
     insertRunningDatasetFolderName: null as string | null,
-    // WHETHER A FRIEND IS BEING ADDED, AND "Wire to…" / "Wire TODO lookups" (#151)
-    isAddFriendRunning: false,
+    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
     isWireLookupRunning: false,
     // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
     isScratchOrgRunning: false,

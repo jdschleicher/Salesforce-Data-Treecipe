@@ -653,8 +653,8 @@ export class RecipeCockpitService {
             dataOrgRequestSequence: 0,
             pendingInsertableTreeKeys: new Set(),
             insertableTreeKeys: new Set(),
-            pendingInsertableFriendTargets: new Map(),
-            insertableFriendTargets: new Map(),
+            pendingSelfReferenceTargets: new Map(),
+            selfReferenceTargets: new Map(),
             pendingWireableLookupTargets: new Map(),
             wireableLookupTargets: new Map(),
             pendingAddableParentTargets: new Map(),
@@ -1235,9 +1235,9 @@ export class RecipeCockpitService {
         panelState.insertableTreeKeys = new Set();
         panelState.pendingAssignableTreeKeys = new Set(RecipeCockpitTreecipeDataOrgs.collectAssignableTreeKeys(recipeViewModel));
         panelState.assignableTreeKeys = new Set();
-        // A "+" OF THE OLD MODEL NAMES AN ITERATION THE NEW ONE'S ROWS MAY NOT DRAW WHERE IT WAS
-        panelState.pendingInsertableFriendTargets = RecipeCockpitDrawnModel.collectInsertableFriendTargets(recipeViewModel);
-        panelState.insertableFriendTargets = new Map();
+        // A "Set up self-reference" OF THE OLD MODEL NAMES FRIENDS THE NEW ONE MAY NOT OFFER
+        panelState.pendingSelfReferenceTargets = RecipeCockpitDrawnModel.collectSelfReferenceTargets(recipeViewModel);
+        panelState.selfReferenceTargets = new Map();
         panelState.pendingWireableLookupTargets = RecipeCockpitDrawnModel.collectWireableLookupTargets(recipeViewModel, panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey);
         panelState.wireableLookupTargets = new Map();
         panelState.pendingAddableParentTargets = RecipeCockpitDrawnModel.collectAddableParentTargets(recipeViewModel, panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey);
@@ -1478,7 +1478,7 @@ export class RecipeCockpitService {
                 panelState.dataOrgObjectApiNames = new Set();
                 panelState.insertableTreeKeys = new Set();
                 panelState.assignableTreeKeys = new Set();
-                panelState.insertableFriendTargets = new Map();
+                panelState.selfReferenceTargets = new Map();
                 panelState.wireableLookupTargets = new Map();
                 panelState.addableParentTargets = new Map();
                 panelState.orgRecordLookupTargets = new Map();
@@ -1509,7 +1509,7 @@ export class RecipeCockpitService {
                 panelState.dataOrgObjectApiNames = panelState.pendingDataOrgObjectApiNames;
                 panelState.insertableTreeKeys = panelState.pendingInsertableTreeKeys;
                 panelState.assignableTreeKeys = panelState.pendingAssignableTreeKeys;
-                panelState.insertableFriendTargets = panelState.pendingInsertableFriendTargets;
+                panelState.selfReferenceTargets = panelState.pendingSelfReferenceTargets;
                 panelState.wireableLookupTargets = panelState.pendingWireableLookupTargets;
                 panelState.addableParentTargets = panelState.pendingAddableParentTargets;
                 panelState.orgRecordLookupTargets = panelState.pendingOrgRecordLookupTargets;
@@ -1542,7 +1542,7 @@ export class RecipeCockpitService {
                     panelState.dataOrgObjectApiNames = new Set();
                     panelState.insertableTreeKeys = new Set();
                     panelState.assignableTreeKeys = new Set();
-                    panelState.insertableFriendTargets = new Map();
+                    panelState.selfReferenceTargets = new Map();
                     panelState.wireableLookupTargets = new Map();
                     panelState.addableParentTargets = new Map();
                     panelState.orgRecordLookupTargets = new Map();
@@ -2532,10 +2532,6 @@ export class RecipeCockpitService {
 
         if ( panelState.insertStateMessage ) {
             replayMessages.push(panelState.insertStateMessage);
-        }
-
-        if ( panelState.addFriendStateMessage ) {
-            replayMessages.push(panelState.addFriendStateMessage);
         }
 
         if ( panelState.isOrgOpenInFlight ) {

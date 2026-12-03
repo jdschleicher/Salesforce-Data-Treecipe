@@ -106,6 +106,16 @@ const expectApplied = (writeResult: RecipeSelfReferenceWriteResult): Extract<Rec
     return writeResult;
 };
 
+// THE COPY AND ITS FRIENDS OF A READING; WHAT THE COPY COULD CARRY (friendSources) HAS ITS OWN TEST
+const readCopyAndFriends = (recipeText: string, target: ISelfReferenceTarget): unknown => {
+    const readResult = RecipeSelfReferenceWriter.readSelfReference(recipeText, target);
+    if ( 'refusal' in readResult ) {
+        return readResult;
+    }
+    const { copyNickname, friends } = readResult.selfReference;
+    return { isRead: true, selfReference: { ...( copyNickname !== undefined ? { copyNickname: copyNickname } : {} ), friends: friends } };
+};
+
 const expectRefusal = (writeResult: RecipeSelfReferenceWriteResult, reason: string): void => {
     expect(writeResult.isApplied).toBe(false);
     expect('refusal' in writeResult ? writeResult.refusal.reason : undefined).toBe(reason);
@@ -226,12 +236,38 @@ describe('RecipeSelfReferenceWriter, faker-js (nested) layout (#733)', () => {
 
     });
 
+    test('read tells what the copy could carry: each other block told apart by one nickname, its one-line fields and the ones that hold the object\'s nickname', () => {
+
+        const readResult = RecipeSelfReferenceWriter.readSelfReference(NESTED_RECIPE, NESTED_TARGET);
+
+        expect('refusal' in readResult ? [] : readResult.selfReference.friendSources).toEqual([
+            { objectApiName: 'Contact', nickname: 'Contact_NickName', oneLineFieldApiNames: ['LastName', 'AccountId'], fieldApiNamesHoldingObjectNickname: ['AccountId'] },
+            { objectApiName: 'Opportunity', nickname: 'Opportunity_NickName', oneLineFieldApiNames: ['AccountId'], fieldApiNamesHoldingObjectNickname: ['AccountId'] }
+        ]);
+
+    });
+
+    test('a recipe scanned once reads every target as its text does, with no second scan', () => {
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, SAME_STRUCTURE_REQUEST)).recipeText;
+        const scannedRecipe = RecipeSelfReferenceWriter.scanRecipe(setUpText);
+        const scanRecipeObjectsSpy = jest.spyOn(RecipeCockpitRecipeWriter, 'scanRecipeObjects');
+
+        const firstReading = RecipeSelfReferenceWriter.readSelfReference(scannedRecipe, NESTED_TARGET);
+        const secondReading = RecipeSelfReferenceWriter.readSelfReference(scannedRecipe, NESTED_TARGET);
+
+        expect(scanRecipeObjectsSpy).not.toHaveBeenCalled();
+        expect(firstReading).toEqual(RecipeSelfReferenceWriter.readSelfReference(setUpText, NESTED_TARGET));
+        expect(secondReading).toEqual(firstReading);
+
+    });
+
     test('read tells the copy and the friends it carries, each by the occurrence it was copied from', () => {
 
         const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(NESTED_RECIPE, { ...NESTED_TARGET, friends: [OPPORTUNITY_CHOICE] })).recipeText;
 
-        expect(RecipeSelfReferenceWriter.readSelfReference(NESTED_RECIPE, NESTED_TARGET)).toEqual({ isRead: true, selfReference: { friends: [] } });
-        expect(RecipeSelfReferenceWriter.readSelfReference(setUpText, NESTED_TARGET)).toEqual({
+        expect(readCopyAndFriends(NESTED_RECIPE, NESTED_TARGET)).toEqual({ isRead: true, selfReference: { friends: [] } });
+        expect(readCopyAndFriends(setUpText, NESTED_TARGET)).toEqual({
             isRead: true,
             selfReference: {
                 copyNickname: 'Account_child_NickName',
@@ -288,7 +324,7 @@ describe('RecipeSelfReferenceWriter, faker-js (nested) layout (#733)', () => {
             throw new Error(withAddedFriend.refusal.message);
         }
 
-        expect(RecipeSelfReferenceWriter.readSelfReference(withAddedFriend.recipeText, NESTED_TARGET)).toEqual({
+        expect(readCopyAndFriends(withAddedFriend.recipeText, NESTED_TARGET)).toEqual({
             isRead: true,
             selfReference: {
                 copyNickname: 'Account_child_NickName',
@@ -466,14 +502,22 @@ const withLinesAfterFlatAccount = (insertedLines: string[]): string => FLAT_RECI
     `    ParentId: ### TODO -- REFERENCE ID REQUIRED\n${insertedLines.join('\n')}\n`
 );
 
+// FLAT_RECIPE WITH THE COPY AFTER ACCOUNT AND CONTACT'S COPY AFTER CONTACT, THE LAST BLOCK OF THE FILE
+const FLAT_RECIPE_WITH_CONTACT_COPY = withLinesAfterFlatAccount(FLAT_COPY_BLOCK_LINES).replace(
+    /( {4}AccountId: ### TODO -- REFERENCE ID REQUIRED\n)$/,
+    `$1${FLAT_CONTACT_BLOCK_LINES.join('\n')}\n`
+);
+
 describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
 
-    test('set up writes the copy right after the object\'s block and each chosen friend after it, wired by nickname', () => {
+    test('set up writes the copy right after the object\'s block and each chosen friend right after the block it was copied from, wired by nickname', () => {
 
         const setUpResult = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, FLAT_REQUEST));
 
-        expect(setUpResult.recipeText).toBe(withLinesAfterFlatAccount([...FLAT_COPY_BLOCK_LINES, ...FLAT_CONTACT_BLOCK_LINES]));
-        expect(RecipeSelfReferenceWriter.readSelfReference(setUpResult.recipeText, FLAT_TARGET)).toEqual({
+        expect(setUpResult.recipeText).toBe(FLAT_RECIPE_WITH_CONTACT_COPY);
+        // THE BLOCK GENERATE TREECIPE WROTE STAYS THE FIRST OF ITS OBJECT, SO THE COCKPIT'S CARD DRAWS IT AND NOT THE COPY
+        expect(setUpResult.recipeText.indexOf('nickname: Contact_NickName')).toBeLessThan(setUpResult.recipeText.indexOf('nickname: Contact_child_NickName'));
+        expect(readCopyAndFriends(setUpResult.recipeText, FLAT_TARGET)).toEqual({
             isRead: true,
             selfReference: {
                 copyNickname: 'Account_child_NickName',
@@ -492,7 +536,37 @@ describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
 
     });
 
-    test('edit removes and adds friend blocks after the copy, leaving the copy\'s lines as they were', () => {
+    test('a friend written above the object gets its copy right after the self-reference copy, below the nickname it points at; remove gives the file back', () => {
+
+        const contactFirstRecipe = [
+            '- object: Contact',
+            '  nickname: Contact_NickName',
+            '  count: 1',
+            '  fields:',
+            '    LastName: ${{fake.last_name}}',
+            '    AccountId: ### TODO -- REFERENCE ID REQUIRED',
+            '',
+            '- object: Account',
+            '  nickname: Account_NickName',
+            '  count: 2',
+            '  fields:',
+            '    Name: ${{fake.company}}',
+            '    ParentId: ### TODO -- REFERENCE ID REQUIRED',
+            ''
+        ].join('\n');
+
+        const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(contactFirstRecipe, FLAT_REQUEST)).recipeText;
+
+        expect(setUpText).toBe(contactFirstRecipe.replace(/\n$/, `\n${[...FLAT_COPY_BLOCK_LINES, ...FLAT_CONTACT_BLOCK_LINES].join('\n')}\n`));
+        expect(expectApplied(RecipeSelfReferenceWriter.removeSelfReference(setUpText, FLAT_TARGET)).recipeText).toBe(contactFirstRecipe);
+
+        // AN EDIT PUTS IT IN THE SAME PLACE
+        const withoutContact = expectApplied(RecipeSelfReferenceWriter.editSelfReference(setUpText, { ...FLAT_TARGET, friends: [] })).recipeText;
+        expect(expectApplied(RecipeSelfReferenceWriter.editSelfReference(withoutContact, FLAT_REQUEST)).recipeText).toBe(setUpText);
+
+    });
+
+    test('edit removes a friend\'s block and adds one after the block it is copied from, leaving the copy\'s lines as they were', () => {
 
         const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, FLAT_REQUEST)).recipeText;
         const withoutContact = expectApplied(RecipeSelfReferenceWriter.editSelfReference(setUpText, { ...FLAT_TARGET, friends: [] }));
@@ -522,7 +596,7 @@ describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
         const setUpText = expectApplied(RecipeSelfReferenceWriter.setUpSelfReference(FLAT_RECIPE, { ...FLAT_TARGET, friends: [] })).recipeText;
         const wiredToCopy = setUpText.replace('    AccountId: ### TODO -- REFERENCE ID REQUIRED', '    AccountId: Account_child_NickName');
 
-        expect(RecipeSelfReferenceWriter.readSelfReference(wiredToCopy, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { copyNickname: 'Account_child_NickName', friends: [] } });
+        expect(readCopyAndFriends(wiredToCopy, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { copyNickname: 'Account_child_NickName', friends: [] } });
         const removeResult = RecipeSelfReferenceWriter.removeSelfReference(wiredToCopy, FLAT_TARGET);
         expectRefusal(removeResult, 'unsupported-self-reference-layout');
         expect('refusal' in removeResult ? removeResult.refusal.message : '').toContain('Contact (Contact_NickName).AccountId points at Account_child_NickName');
@@ -542,7 +616,7 @@ describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
             '# Level 1 - Contact'
         ].join('\n'));
 
-        expect(RecipeSelfReferenceWriter.readSelfReference(partnerBlock, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { friends: [] } });
+        expect(readCopyAndFriends(partnerBlock, FLAT_TARGET)).toEqual({ isRead: true, selfReference: { friends: [] } });
         expectRefusal(RecipeSelfReferenceWriter.removeSelfReference(partnerBlock, FLAT_TARGET), 'self-reference-not-found');
 
     });
@@ -580,8 +654,8 @@ describe('RecipeSelfReferenceWriter, snowfakery (flat) layout (#733)', () => {
         expect(loadedEntries.map(entry => [entry.object, entry.nickname, entry.object === 'Account' ? entry.fields.ParentId : entry.fields.AccountId])).toEqual([
             ['Account', 'Account_NickName', null],
             ['Account', 'Account_child_NickName', 'Account_NickName'],
-            ['Contact', 'Contact_child_NickName', 'Account_child_NickName'],
-            ['Contact', 'Contact_NickName', null]
+            ['Contact', 'Contact_NickName', null],
+            ['Contact', 'Contact_child_NickName', 'Account_child_NickName']
         ]);
 
         const snowfakeryRows = [

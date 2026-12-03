@@ -261,20 +261,15 @@ describe('RecipeCockpitService, wiring TODO lookups to nicknames (#151)', () => 
 
         });
 
-        it('admits one write at a time, waits for an Add friend in flight, and a reload replays the one in flight', () => {
+        it('admits one write at a time, a self-reference write waits for it, and a reload replays the one in flight', () => {
 
             const panelState = buildActivePanelState();
             panelState.wireLookupStateMessage = { command: 'wireLookupState', isRunning: true };
 
             expect(RecipeCockpitService.routePanelMessage(WIRE_CONTACT_MESSAGE, panelState)).toBeUndefined();
             expect(RecipeCockpitService.buildReplayMessages(panelState).map(hostMessage => hostMessage.command)).toEqual(['recipeData', 'wireLookupState']);
-            // A "+" WAITS FOR THE WIRING, WHICH WRITES THE SAME FILE
-            expect(RecipeCockpitService.routePanelMessage({ command: 'addIterationFriend', treeKey: TREE_KEY, objectApiName: 'Account', objectNickname: 'X', friendObjectApiName: 'Contact' }, panelState))
-                .toEqual({ kind: 'postAddFriendState', hostMessage: { command: 'addFriendState', isRunning: false } });
-
-            panelState.wireLookupStateMessage = undefined;
-            panelState.addFriendStateMessage = { command: 'addFriendState', isRunning: true };
-            expect(RecipeCockpitService.routePanelMessage(WIRE_CONTACT_MESSAGE, panelState)).toEqual(NOTHING_RUNS);
+            // "Set up self-reference" (#733) WRITES THE SAME FILE, SO IT WAITS FOR THE WIRING
+            expect(RecipeCockpitService.routePanelMessage({ command: 'saveSelfReference', treeKey: TREE_KEY, objectApiName: 'Account', objectNickname: 'X', friends: [] }, panelState)).toBeUndefined();
 
         });
 

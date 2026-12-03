@@ -6,7 +6,6 @@ import { hasOwnKey } from '../../RecipeCockpitOwnKey';
 import { buildSourceLink } from '../../RecipeCockpitPanelShared';
 import { savePanelPlace } from '../../shell/PanelPlace';
 import { buildTreeFieldState } from '../fieldEditor/FieldEditor';
-import { appendAddFriendControls } from '../fieldEditor/LookupWiring';
 import { applyTreeFieldVisibility, buildTreeFieldRow, formatParentLookups } from '../fieldRows/FieldRow';
 import { buildSelectAllFieldsElement, drawObjectFieldSelection } from '../fieldRows/FieldScope';
 import { hasAnyFieldMarker } from '../fieldRows/FieldMarkerFilters';
@@ -15,6 +14,7 @@ import { nicknameOfObject, readNestingParent } from '../navigation/Nicknames';
 import { drawStructureMatchCount } from '../navigation/StructureFilter';
 import { buildObjectRefreshButton } from '../objectRefresh/ObjectRefreshDialog';
 import { buildTodoListElement } from '../recordTypes/TodosToggles';
+import { buildSelfReferenceButton } from '../selfReference/SelfReferenceDialog';
 import { recordTypesState } from '../recordTypes/RecordTypesState';
 import { buildRecordCountElement } from './RecordCount';
 import { asCardObjectState } from './CardTypes';
@@ -201,14 +201,16 @@ export function buildTreeObjectState(treeObject: ICardTreeObject, object: ICardO
         objectHeaderElement.appendChild(buildRecordCountElement(treeObjectState));
     }
 
+    // RIGHT AFTER THE COUNT BOX (#733), ON THE ROWS THE HOST OFFERS IT FOR
+    const selfReferenceButtonElement = buildSelfReferenceButton(treeKey, object);
+    if (selfReferenceButtonElement) { objectHeaderElement.appendChild(selfReferenceButtonElement); }
+
     if (formatParentLookups(treeObject)) {
         objectHeaderElement.appendChild(treeObjectState.lookupsElement);
     }
 
     objectHeaderElement.appendChild(treeObjectState.exclusionElement);
     objectHeaderElement.appendChild(treeObjectState.countElement);
-
-    if (object.iteration) { appendAddFriendControls(treeKey, treeObjectState.object, objectHeaderElement); }
 
     // LAST ON THE ROW (#612): A CARD WITH A FOLDER, NEVER AN ITERATION, WHICH IS THE SAME OBJECT
     if (tree.folderName && !object.iteration) {

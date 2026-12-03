@@ -249,9 +249,8 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     }
     .sdtButton-primary:hover:not(:disabled) { filter: brightness(0.92); }
     .sdtButton-primary:active:not(:disabled) { filter: brightness(0.84); }
-    .treeAddFriend { font-weight: 600; }
     .favoritesControls { display: inline-flex; align-items: center; gap: 0.5rem; }
-    .treeAddFriendChoice, .historyAction { text-decoration: underline; }
+    .historyAction { text-decoration: underline; }
     .sdtButton-primary:disabled, .sdtButton-secondary:disabled {
         color: var(--sdt-disabled-text);
         background-color: var(--sdt-disabled-bg);
@@ -308,7 +307,6 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .sdtButton-link:hover { text-decoration: underline; }
     /* ☆ IS THE PENCIL'S COMPACT BUTTON, ITS CHARACTER AS TALL AS THE PENCIL BESIDE IT (#738); AFTER THE KINDS' STATES, WHOSE COMPACT SIZE INHERITS THE FONT */
     .treeFavorite { font-size: var(--sdt-glyph-size-large); line-height: 1; }
-    .treeAddFriends { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.5rem; }
     .treeBody { border-top: 1px solid var(--sdt-border); }
     .treeTabs { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem 0 0.6rem; position: sticky; top: 0; z-index: 7; background-color: var(--sdt-surface); }
     /* HELD AT THE TOP, THE STRIP IS NO LONGER ON ITS PANEL'S TOP EDGE, SO IT DRAWS THAT EDGE ITSELF */
@@ -1280,6 +1278,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     @media (max-width: 560px) {
         .treeFieldsBox.customTreecipeFields { margin-left: 0.6rem; }
     }
+    .selfReferenceModes { margin: 0.25rem 0 0.75rem 0; }
+    .selfReferenceNote { margin: 0.35rem 0; }
+    .selfReferenceFriendList { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.35rem 0; }
+    .selfReferenceFriend { display: flex; align-items: center; gap: 0.45rem; overflow-wrap: anywhere; }
+    .selfReferenceFriendDepth1 { padding-left: 1.5rem; }
+    .selfReferenceFriendDepth2 { padding-left: 3rem; }
+    .selfReferenceFriendDepth3 { padding-left: 4.5rem; }
+    .selfReferenceFriendDepth4 { padding-left: 6rem; }
+    .selfReferenceFriendCheck + .selfReferenceFriendLabel { cursor: pointer; }
     /* "Faker?" (#734): THE LIST OPENS UNDER ITS ROW, BOXED AS THE FIELD EDITOR IS, ITS ENTRIES TWO-LINE ROW HEADERS (#558) */
     .fakerPicker {
         position: relative;

@@ -1,0 +1,9 @@
+    .selfReferenceModes { margin: 0.25rem 0 0.75rem 0; }
+    .selfReferenceNote { margin: 0.35rem 0; }
+    .selfReferenceFriendList { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.35rem 0; }
+    .selfReferenceFriend { display: flex; align-items: center; gap: 0.45rem; overflow-wrap: anywhere; }
+    .selfReferenceFriendDepth1 { padding-left: 1.5rem; }
+    .selfReferenceFriendDepth2 { padding-left: 3rem; }
+    .selfReferenceFriendDepth3 { padding-left: 4.5rem; }
+    .selfReferenceFriendDepth4 { padding-left: 6rem; }
+    .selfReferenceFriendCheck + .selfReferenceFriendLabel { cursor: pointer; }
