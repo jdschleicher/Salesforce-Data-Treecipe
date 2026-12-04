@@ -12,6 +12,7 @@ export type CockpitPaletteToken =
     | 'added' | 'removed' | 'changed'
     | 'disabledBg' | 'disabledText'
     | 'orgSection'
+    | 'heatFew' | 'heatTens' | 'heatHundreds' | 'heatThousands'
     | 'excludedOverlay'
     | 'dialogBackdrop';
 
@@ -51,6 +52,11 @@ export const COCKPIT_PALETTE: Readonly<Record<CockpitPaletteToken, string>> = Ob
     disabledText: '#4F5654',
     // THE PINNED TARGET ORG MANAGER SECTION'S OWN LIGHT TINT (#433), A TOKEN OF ITS OWN SO A RETUNED header NEVER RECOLOURS IT; IT MUST STAY OPAQUE, SINCE CARDS SCROLL UNDER IT
     orgSection: '#EEF3FB',
+    // THE BRANCHES TAB'S RECORD COUNT CELLS (#766), LIGHTEST TO DEEPEST; --sdt-text ON EACH IS HELD TO 4.5:1. AN EMPTY OBJECT IS --sdt-muted ON --sdt-surface
+    heatFew: '#E3F7EF',
+    heatTens: '#BDEBD9',
+    heatHundreds: '#8FDDC0',
+    heatThousands: '#5FCFA6',
     // SLATE GRAY AT 40%, LAID OVER AN OBJECT THE STRUCTURE TAB EXCLUDES (#219); --sdt-text UNDER IT HOLDS 4.5:1, A TEST COMPOSITES IT
     excludedOverlay: 'rgba(148, 163, 184, 0.40)',
     // --sdt-text AT 55%, BEHIND AN IN-PANEL CONFIRMATION (#349); A TEST COMPOSITES IT AND HOLDS THE DIALOG'S EDGE TO 3:1 AGAINST IT

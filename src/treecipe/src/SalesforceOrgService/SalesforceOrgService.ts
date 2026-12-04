@@ -146,6 +146,9 @@ export interface IOrgDescribeRequestOptions {
     isCancellationRequested?: () => boolean;
 }
 
+// WHAT queryRecordCountsByField SENDS: ONE COUNT OF ONE OBJECT'S RECORDS PER VALUE OF ONE FIELD, WITH NO SECOND STATEMENT, NEVER A QUERY THAT READS RECORDS
+const GROUPED_RECORD_COUNT_QUERY_PATTERN = /^SELECT (\w+), COUNT\(Id\) recordCount FROM \w+ [^;]* GROUP BY \1$/;
+
 // THE ONE METHOD OF A CONNECTION THE ORGANIZATION AND PARENT ID QUERIES CALL
 export interface IOrgQuerySource {
     query(soql: string): Promise<unknown>;
@@ -441,6 +444,43 @@ export class SalesforceOrgService {
                 .map(queryRecord => this.asRecord(queryRecord)?.Id)
                 .filter((recordId): recordId is string => typeof recordId === 'string' && SALESFORCE_RECORD_ID_PATTERN.test(recordId))
             : [];
+
+    }
+
+    /*
+        How many records of one object each value of one field has (#766, #767): the answer of one
+        "SELECT <field>, COUNT(Id) recordCount FROM <object> … GROUP BY <field>". Any other query
+        is refused before it is sent. An answer with no records list, a row without the field it
+        is grouped by, a count that is not a whole number, or more groups than one answer holds
+        THROWS: a caller never reads it as "none".
+    */
+    static async queryRecordCountsByField(querySource: IOrgQuerySource, groupedCountQuery: string): Promise<{ fieldValue: string; recordCount: number }[]> {
+
+        const fieldApiName = GROUPED_RECORD_COUNT_QUERY_PATTERN.exec(groupedCountQuery)?.[1];
+
+        if ( fieldApiName === undefined ) {
+            throw new Error('Only a count of records grouped by one field is counted.');
+        }
+
+        const queryAnswer = this.asRecord(await querySource.query(groupedCountQuery));
+
+        if ( !queryAnswer || !Array.isArray(queryAnswer.records) || queryAnswer.done === false ) {
+            throw new Error('The org answered the count without its list of counts, or with more than one answer holds.');
+        }
+
+        return queryAnswer.records
+            .map(groupRecord => this.asRecord(groupRecord))
+            .map(groupRecord => {
+                // A ROW WITHOUT THE FIELD IT WAS GROUPED BY IS RECORDS THAT WOULD BE COUNTED UNDER NOTHING: NOT READ AS "NONE"
+                if ( !groupRecord || typeof groupRecord[fieldApiName] !== 'string' ) {
+                    throw new Error(`The org answered the count without the ${fieldApiName} each count is for.`);
+                }
+                const recordCount = groupRecord.recordCount;
+                if ( typeof recordCount !== 'number' || !Number.isInteger(recordCount) || recordCount < 0 ) {
+                    throw new Error('The org answered the count without a number of records.');
+                }
+                return { fieldValue: groupRecord[fieldApiName] as string, recordCount: recordCount };
+            });
 
     }
 

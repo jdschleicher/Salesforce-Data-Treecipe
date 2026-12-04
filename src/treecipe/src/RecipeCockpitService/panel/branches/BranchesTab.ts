@@ -1,10 +1,21 @@
 import { createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_BRANCHES_INTRO, RECIPE_COCKPIT_BRANCHES_READING_NOTE } from '../../RecipeCockpitBranchesConstants';
+import { RecipeCockpitBranchAffinity } from '../../RecipeCockpitBranchAffinity';
 import { RecipeCockpitTreeBranches } from '../../RecipeCockpitTreeBranches';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { renderedSequence, treeStates } from '../shell/PanelRender';
+import { findSelectedDataOrgLabel } from '../treecipe/dataOrg/DataOrgPickerState';
 import { buildBranchList, drawBranchList } from './BranchList';
-import type { BranchesPanelMessage, IBranchesTreeState, ITreeBranchChoicesMessage } from './BranchesTypes';
+import type {
+    BranchesPanelMessage,
+    IBranchesTabState,
+    IBranchesTreeState,
+    IBranchMarkButton,
+    ITreeBranchChoicesMessage,
+    ITreeBranchHeatMessage
+} from './BranchesTypes';
+import { readBranchHeat } from './BranchHeatCell';
+import { buildBranchHeatControls, drawBranchHeatControls } from './BranchHeatControls';
 import { buildSharedObjectsSection, drawSharedObjects } from './SharedObjectsSection';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
@@ -14,20 +25,37 @@ const vscodeApi: { postMessage(message: BranchesPanelMessage): void } = cockpitV
     The Branches tab (#765), on every card with a folder: the tree's shared objects and the
     branches that hang off them, worked out here from the lookups the card already holds
     (RecipeCockpitTreeBranches) and the marks the host keeps for the tree. A mark posts the tree's
-    KEY and the object's NAME; the host stores it and posts every mark back, and that answer is
-    the only thing that redraws the tab. No org is asked.
+    KEY and the object's NAME; the host stores it and posts every mark back, and that answer
+    redraws the tab. No org is asked until "Count records" is pressed (#766), which posts the
+    tree's KEY and the reader's WHERE; the counts the host answers with are drawn on the same rows.
+    What the counts say about each branch (#767) is worked out here with RecipeCockpitBranchAffinity
+    whenever the counts or the marks change, so a mark needs no new count.
 */
 export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HTMLElement): void {
 
     const sharedObjectsElement = buildSharedObjectsSection();
     const branchListElement = buildBranchList();
+    const heatControls = buildBranchHeatControls(function (rootWhereClause) {
+        vscodeApi.postMessage({ command: 'countBranchRecords', treeKey: treeState.tree.treeKey, rootWhereClause: rootWhereClause });
+    });
 
     panelElement.appendChild(createElement('div', 'treeBranchesIntro muted', RECIPE_COCKPIT_BRANCHES_INTRO));
+    panelElement.appendChild(heatControls.controlsElement);
     sharedObjectsElement.appendChild(createElement('div', 'treeBranchesNote muted', RECIPE_COCKPIT_BRANCHES_READING_NOTE));
     panelElement.appendChild(sharedObjectsElement);
     panelElement.appendChild(branchListElement);
 
-    treeState.branchesTab = { sharedObjectsElement: sharedObjectsElement, branchListElement: branchListElement, sharedChoices: null, markedObjectApiName: null };
+    treeState.branchesTab = {
+        sharedObjectsElement: sharedObjectsElement,
+        branchListElement: branchListElement,
+        heatControls: heatControls,
+        sharedChoices: null,
+        treeBranches: null,
+        heat: null,
+        branchAffinities: [],
+        markedObjectApiName: null
+    };
+    drawBranchHeatControls(heatControls, undefined, findSelectedDataOrgLabel(), null);
 
 }
 
@@ -47,9 +75,7 @@ export function requestTreeBranchChoices(treeState: IBranchesTreeState): void {
 // THE BRANCHES ARE WORKED OUT ONCE PER ANSWER, HERE, AND HANDED TO BOTH SECTIONS
 export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessage): void {
 
-    if (renderedSequence === null || choicesMessage.renderSequence !== renderedSequence) { return; }
-
-    const treeState: IBranchesTreeState | undefined = treeStates.find(function (candidateTreeState) { return candidateTreeState.tree.treeKey === choicesMessage.treeKey; });
+    const treeState = findDrawnTreeState(choicesMessage);
     const branchesTab = treeState ? treeState.branchesTab : undefined;
     if (!treeState || !branchesTab) { return; }
 
@@ -57,23 +83,109 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
         markedSharedObjectApiNames: readObjectApiNames(choicesMessage.markedSharedObjectApiNames),
         markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
     };
-    const treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
+    const markedObjectApiName = branchesTab.markedObjectApiName;
+
+    branchesTab.sharedChoices = sharedChoices;
+    branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
+    branchesTab.markedObjectApiName = null;
+
+    // COUNTS UNDER A ROOT THE MARKS MOVED ARE NOT COUNTS OF THIS VIEW (#766)
+    if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+        branchesTab.heat = null;
+    }
+    deriveBranchAffinities(branchesTab);
+
+    // A MARKED OBJECT'S ROW MOVES TO THE OTHER SECTION: A KEYBOARD READER STAYS ON IT RATHER THAN AT THE TOP OF THE PAGE
+    drawBranchesTab(treeState, branchesTab)
+        .filter(function (markButton) { return markButton.objectApiName === markedObjectApiName; })
+        .forEach(function (markButton) { focusElement(markButton.buttonElement); });
+
+}
+
+// A COUNT'S ANSWER (#766), DRAWN ON THE ROWS ALREADY THERE; ONE THAT ARRIVES BEFORE THE TREE'S MARKS WAITS FOR THEM
+export function renderTreeBranchHeat(heatMessage: ITreeBranchHeatMessage): void {
+
+    const treeState = findDrawnTreeState(heatMessage);
+    const branchesTab = treeState ? treeState.branchesTab : undefined;
+    if (!treeState || !branchesTab) { return; }
+
+    const heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+
+    // COUNTED UNDER A ROOT THE READER'S MARKS HAVE SINCE MOVED: NOT COUNTS OF THE BRANCHES ON SCREEN
+    if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) { return; }
+
+    branchesTab.heat = heat;
+    deriveBranchAffinities(branchesTab);
+    drawBranchesTab(treeState, branchesTab);
+
+}
+
+/*
+    Every Branches tab's count button and counts, redrawn when a count starts or ends and when the
+    Target Org Manager selection is drawn: the button names the org, and counts that arrived under
+    another org's label are another org's, so they are let go.
+*/
+export function drawBranchHeat(): void {
+
+    const orgPickerLabel = findSelectedDataOrgLabel();
+
+    treeStates.forEach(function (treeState: IBranchesTreeState) {
+
+        const branchesTab = treeState.branchesTab;
+        if (!branchesTab) { return; }
+
+        if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
+            branchesTab.heat = null;
+            deriveBranchAffinities(branchesTab);
+            drawBranchesTab(treeState, branchesTab);
+            return;
+        }
+
+        drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
+
+    });
+
+}
+
+function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTabState): IBranchMarkButton[] {
+
     const treeKey = treeState.tree.treeKey;
     const markObjectShared = function (objectApiName: string, isShared: boolean) {
         branchesTab.markedObjectApiName = objectApiName;
         vscodeApi.postMessage({ command: 'setBranchObjectShared', treeKey: treeKey, objectApiName: objectApiName, shared: isShared });
     };
 
-    const markedObjectApiName = branchesTab.markedObjectApiName;
+    const useParentQuery = function (valueFieldIndex: number, valueIndex: number) {
+        vscodeApi.postMessage({ command: 'useBranchParentQuery', treeKey: treeKey, valueFieldIndex: valueFieldIndex, valueIndex: valueIndex });
+    };
 
-    branchesTab.sharedChoices = sharedChoices;
-    branchesTab.markedObjectApiName = null;
+    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
 
-    // A MARKED OBJECT'S ROW MOVES TO THE OTHER SECTION: A KEYBOARD READER STAYS ON IT RATHER THAN AT THE TOP OF THE PAGE
-    drawSharedObjects(branchesTab.sharedObjectsElement, treeBranches, markObjectShared)
-        .concat(drawBranchList(branchesTab.branchListElement, treeBranches, markObjectShared))
-        .filter(function (markButton) { return markButton.objectApiName === markedObjectApiName; })
-        .forEach(function (markButton) { focusElement(markButton.buttonElement); });
+    if (!branchesTab.treeBranches) { return []; }
+
+    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
+        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery));
+
+}
+
+// ONCE PER COUNT AND PER ANSWER OF MARKS, NEVER PER DRAW: THE HOST APPLIES THE SAME RULE WHEN A VALUE IS HANDED TO THE ADAPTER
+function deriveBranchAffinities(branchesTab: IBranchesTabState): void {
+    branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches
+        ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount)
+        : [];
+}
+
+// THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE, READ FROM THE BRANCHES ALREADY WORKED OUT; UNKNOWN UNTIL THE TREE'S MARKS ARE READ
+function findCountRootObjectApiName(branchesTab: IBranchesTabState): string | undefined {
+    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : undefined;
+}
+
+// THE CARD AN ANSWER NAMES, ONLY ON THE MODEL IT WAS POSTED FOR
+function findDrawnTreeState(hostMessage: { renderSequence: unknown; treeKey: unknown }): IBranchesTreeState | undefined {
+
+    if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) { return undefined; }
+
+    return treeStates.find(function (candidateTreeState: IBranchesTreeState) { return candidateTreeState.tree.treeKey === hostMessage.treeKey; });
 
 }
 

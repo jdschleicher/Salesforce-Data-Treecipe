@@ -1258,6 +1258,78 @@ describe('SalesforceOrgService', () => {
 
     });
 
+    describe('queryRecordCountsByField (#766, #767)', () => {
+
+        const GROUPED_COUNT = "SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('001000000000001AAA', '001000000000002AAA') GROUP BY AccountId";
+
+        it('answers one count per value of the field', async () => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 2, done: true, records: [
+                { attributes: { type: 'AggregateResult' }, AccountId: '001000000000001AAA', recordCount: 40 },
+                { attributes: { type: 'AggregateResult' }, AccountId: '001000000000002AAA', recordCount: 2 }
+            ] }) };
+
+            expect(await SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT)).toEqual([
+                { fieldValue: '001000000000001AAA', recordCount: 40 },
+                { fieldValue: '001000000000002AAA', recordCount: 2 }
+            ]);
+            expect(querySource.query).toHaveBeenCalledWith(GROUPED_COUNT);
+
+        });
+
+        it.each([
+            [{ attributes: { type: 'AggregateResult' }, AccountId: null, recordCount: 9 }],
+            [{ attributes: { type: 'AggregateResult' }, recordCount: 9 }],
+            [null]
+        ])('throws on a row without the field it is grouped by, so its records are not read as none: %j', async groupRow => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ totalSize: 1, done: true, records: [groupRow] }) };
+
+            await expect(SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT))
+                .rejects.toThrow('The org answered the count without the AccountId each count is for.');
+
+        });
+
+        it.each([
+            ['SELECT Id FROM Case'],
+            ['DELETE FROM Case'],
+            ['SELECT COUNT() FROM Case'],
+            ["SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('001000000000001AAA') GROUP BY OwnerId"],
+            ["SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('001000000000001AAA'); DELETE GROUP BY AccountId"],
+            ["SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN ('001000000000001AAA') GROUP BY AccountId LIMIT 1"],
+            ["select AccountId, count(Id) recordCount from Case where AccountId IN ('001000000000001AAA') group by AccountId"]
+        ])('refuses anything but a count of one object grouped by the field it selects, before it is sent: %s', async groupedCountQuery => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn() };
+
+            await expect(SalesforceOrgService.queryRecordCountsByField(querySource, groupedCountQuery)).rejects.toThrow('Only a count of records grouped by one field is counted.');
+            expect(querySource.query).not.toHaveBeenCalled();
+
+        });
+
+        it.each([
+            [{ totalSize: 1 }],
+            [{ records: 'none' }],
+            [{ done: false, records: [] }],
+            [null]
+        ])('throws, rather than answering "none", for an answer without its whole list of counts: %j', async queryAnswer => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue(queryAnswer) };
+
+            await expect(SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT)).rejects.toThrow('without its list of counts');
+
+        });
+
+        it.each([['40'], [-1], [1.5], [undefined]])('throws for a count that is not a whole number: %j', async recordCount => {
+
+            const querySource: IOrgQuerySource = { query: jest.fn().mockResolvedValue({ done: true, records: [{ AccountId: '001000000000001AAA', recordCount: recordCount }] }) };
+
+            await expect(SalesforceOrgService.queryRecordCountsByField(querySource, GROUPED_COUNT)).rejects.toThrow('without a number of records');
+
+        });
+
+    });
+
     describe('queryExistingRecordIds and isSameRecordId (#421)', () => {
 
         it('asks for the named Ids of one object in one query and keeps only the Id-shaped answers', async () => {

@@ -778,6 +778,7 @@ export class RecipeCockpitService {
         this.adoptMetadataRetrieveRunState(this.recipeCockpitPanelState);
         this.adoptMetadataDeployRunState(this.recipeCockpitPanelState);
         RecipeCockpitQueryHost.adoptTreeQueryRunState(this.recipeCockpitPanelState);
+        RecipeCockpitBranchesHost.adoptRunState(this.recipeCockpitPanelState);
         RecipeCockpitAdapterState.adoptUpdaterLoadRunState(this.recipeCockpitPanelState);
         this.recipeCockpitPanelState.isOrgOpenInFlight = RecipeCockpitTreecipeDataOrgs.isOrgOpenInFlightForWindow;
 
@@ -794,6 +795,8 @@ export class RecipeCockpitService {
             this.recipeCockpitPanelState.metadataDeployStateMessage = previousPanelState.metadataDeployStateMessage;
             // AND A QUERY RUN'S (#367)
             this.recipeCockpitPanelState.treeQueryStateMessage = previousPanelState.treeQueryStateMessage;
+            // AND A BRANCH RECORD COUNT'S (#766)
+            this.recipeCockpitPanelState.treeBranchHeatStateMessage = previousPanelState.treeBranchHeatStateMessage;
             // AND AN UPDATER LOAD'S (#416)
             this.recipeCockpitPanelState.updaterLoadStateMessage = previousPanelState.updaterLoadStateMessage;
         }
@@ -2565,6 +2568,7 @@ export class RecipeCockpitService {
         }
 
         replayMessages.push(...RecipeCockpitQueryHost.buildReplayMessages(panelState));
+        replayMessages.push(...RecipeCockpitBranchesHost.buildReplayMessages(panelState));
 
         if ( panelState.updaterLoadStateMessage ) {
             replayMessages.push(panelState.updaterLoadStateMessage);
