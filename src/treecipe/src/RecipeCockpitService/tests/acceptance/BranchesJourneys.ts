@@ -66,7 +66,8 @@ const queriesSent = (journey: RecipeCockpitJourney) => journey.org.calls
 /*
     An org as a count finds it: Accounts with their Type, Opportunities each under an Account, and
     for each object with nothing below it, how many records each parent holds. A count's queries
-    are answered from it: Ids with the lookup they were narrowed by, or a count grouped by it.
+    are answered from it: Ids with the lookup they were narrowed by, or a count grouped by it. Every
+    record in it is linked up to an Account, so an object's whole count (#789) is all it holds.
 */
 interface ICountedOrg {
     accounts: { Id: string; Type: string }[];
@@ -78,6 +79,12 @@ function answerCountQuery(countedOrg: ICountedOrg, soql: string) {
     const objectApiName = ( /\bFROM (\w+)/.exec(soql) || [] )[1];
     const lookupFieldApiName = ( /WHERE (\w+) IN \(/.exec(soql) || [] )[1];
     const narrowedToIds = [...soql.matchAll(/'(\w{18})'/g)].map(idMatch => idMatch[1]);
+    if ( soql.startsWith('SELECT COUNT() FROM ') ) {
+        const linkedRecordCount = objectApiName === 'Account' ? countedOrg.accounts.length
+            : objectApiName === 'Opportunity' ? countedOrg.opportunities.length
+            : Object.values(countedOrg.recordCountsByParentId[objectApiName] ?? {}).reduce((recordTotal, recordCount) => recordTotal + recordCount, 0);
+        return { totalSize: linkedRecordCount, done: true, records: [] };
+    }
     const records: Record<string, unknown>[] =
         objectApiName === 'Account' ? countedOrg.accounts.map(account => ({ attributes: { type: 'Account' }, ...account }))
         : objectApiName === 'Opportunity' ? countedOrg.opportunities.filter(opportunity => narrowedToIds.includes(opportunity.AccountId)).map(opportunity => ({ attributes: { type: 'Opportunity' }, ...opportunity }))
@@ -212,7 +219,7 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
             await journey.click('button', 'Count records in qa');
             await journey.waitForNotification(/Counted/, notificationCountBefore);
 
-            await journey.step('only SELECTs were sent: the newest Accounts with their picklist, the Opportunities under them by Id, and a count grouped by parent for each object with nothing below it', () => {
+            await journey.step('only SELECTs were sent: the walk under the newest Accounts, which says which Accounts hold data, then one count per object of every record linked up to Account', () => {
                 const accountIdList = ACCOUNT_IDS.map(accountId => `'${accountId}'`).join(', ');
                 const opportunityIdList = OPPORTUNITY_IDS.map(opportunityId => `'${opportunityId}'`).join(', ');
                 expectEqual(queriesSent(journey), [
@@ -220,7 +227,12 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
                     `SELECT Id, AccountId FROM Opportunity WHERE AccountId IN (${accountIdList})`,
                     `SELECT OpportunityId, COUNT(Id) recordCount FROM OpportunityLineItem WHERE OpportunityId IN (${opportunityIdList}) GROUP BY OpportunityId`,
                     `SELECT Account__c, COUNT(Id) recordCount FROM Claim__c WHERE Account__c IN (${accountIdList}) GROUP BY Account__c`,
-                    `SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN (${accountIdList}) GROUP BY AccountId`
+                    `SELECT AccountId, COUNT(Id) recordCount FROM Case WHERE AccountId IN (${accountIdList}) GROUP BY AccountId`,
+                    'SELECT COUNT() FROM Account',
+                    'SELECT COUNT() FROM Opportunity WHERE AccountId != null',
+                    'SELECT COUNT() FROM OpportunityLineItem WHERE Opportunity.AccountId != null',
+                    'SELECT COUNT() FROM Claim__c WHERE Account__c != null',
+                    'SELECT COUNT() FROM Case WHERE AccountId != null'
                 ], 'The queries sent');
                 expectEqual(journey.org.calls.filter(orgCall => !ORG_READ_CALLS.includes(orgCall.call)).map(orgCall => orgCall.call), [], 'The org calls that are not reads');
                 expectEqual(journey.fileChanges, [], 'The file changes');
@@ -246,7 +258,8 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
                 screen.get('text', '0 records · 1 of 1 object empty', screen.get('group', 'Branch Claim__c'));
                 screen.get('text', '1,500 records · 0 of 1 object empty', screen.get('group', 'Branch Case'));
                 expectEqual(journey.notifications.slice(notificationCountBefore).map(notification => ({ kind: notification.kind, text: notification.text })),
-                    [{ kind: 'information', text: 'Counted 5 objects under 2 Account records in qa · qa@example.com.qa.' }], 'The notifications');
+                    [{ kind: 'information', text: 'Counted 5 objects in qa · qa@example.com.qa: every record linked up to Account.' }], 'The notifications');
+                screen.get('text', 'Counted in qa · qa@example.com.qa: every record linked up to Account.');
             });
 
             await journey.step('under 2 Account records no branch claims anything', () => {

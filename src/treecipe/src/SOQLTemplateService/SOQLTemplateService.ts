@@ -326,7 +326,7 @@ export class SOQLTemplateService {
 
     }
 
-    static getRelationshipNameFromField(fieldInfo: FieldInfo): string {
+    static getRelationshipNameFromField(fieldInfo: Pick<FieldInfo, 'fieldName'>): string {
 
         const fieldName = fieldInfo.fieldName;
 
@@ -335,7 +335,7 @@ export class SOQLTemplateService {
         }
 
         if (fieldName.endsWith('__c')) {
-            return fieldName.replace('__c', '__r');
+            return `${fieldName.slice(0, -'__c'.length)}__r`;
         }
 
         return fieldName;

@@ -24,6 +24,7 @@ export interface ITreeBranchHeatMessage {
     rootObjectApiName?: unknown;
     whereClause?: unknown;
     isRootSampled?: unknown;
+    isEveryLinkedRecordCounted?: unknown;
     objectCounts?: unknown;
     sampledRootCount?: unknown;
     rootValueFields?: unknown;
@@ -31,7 +32,7 @@ export interface ITreeBranchHeatMessage {
 
 // ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT
 export type BranchHeatObjectCount =
-    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean }
+    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; isUnderRootSample: boolean }
     | { status: 'failed'; failureReason: string }
     | { status: 'notUnderRoot' };
 
@@ -41,6 +42,8 @@ export interface IBranchHeat {
     rootObjectApiName: string;
     whereClause: string;
     isRootSampled: boolean;
+    // EVERY RECORD LINKED UP TO THE ROOT WAS COUNTED (#789): THE ROOT'S SAMPLE ONLY FEEDS THE BRANCH LINES
+    isEveryLinkedRecordCounted: boolean;
     countsByObjectApiName: Map<string, BranchHeatObjectCount>;
     // WHAT THE BRANCH LINES ARE WORKED OUT FROM (#767): THE ROOT RECORDS EACH OBJECT HOLDS DATA UNDER, AND THE ROOT'S VALUES
     affinityCount: IBranchAffinityCount;
