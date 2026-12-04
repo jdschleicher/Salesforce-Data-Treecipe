@@ -61,6 +61,9 @@ export type MarkBranchObjectShared = (objectApiName: string, isShared: boolean) 
 // A CLICK ON "Use as the Adapter's parent query": WHERE THE VALUE IS IN THE COUNT, NEVER THE VALUE
 export type UseBranchParentQuery = (valueFieldIndex: number, valueIndex: number) => void;
 
+// A CLICK ON "Customize from this branch" (#768): THE BRANCH'S PLACE IN THE LIST, AND THE BUTTON FOCUS RETURNS TO
+export type CustomizeFromBranch = (branchIndex: number, openerElement: HTMLElement) => void;
+
 // A SECTION'S MARK BUTTONS BY THE OBJECT EACH MARKS, SO THE TAB CAN PUT FOCUS BACK ON A ROW THAT MOVED
 export interface IBranchMarkButton {
     objectApiName: string;

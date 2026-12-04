@@ -147,6 +147,25 @@ export class RecipeCockpitTreeBranches {
         return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
 
+    /*
+        What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
+        the branch nor shared, in the tree's insert order. Nothing for an index the tree has no
+        branch at.
+    */
+    static listObjectsOutsideBranch(treeBranches: ITreeBranches, branchIndex: number, treeObjectApiNames: readonly string[]): string[] | undefined {
+
+        const branch = Number.isInteger(branchIndex) ? treeBranches.branches[branchIndex] : undefined;
+
+        if ( !branch ) {
+            return undefined;
+        }
+
+        const keptObjectApiNames = new Set([...branch.objectApiNames, ...treeBranches.sharedObjects.map(sharedObject => sharedObject.objectApiName)]);
+
+        return treeObjectApiNames.filter(objectApiName => !keptObjectApiNames.has(objectApiName));
+
+    }
+
     static listTreeObjectApiNames(treeObjects: readonly IBranchTreeObject[]): string[] {
         return this.buildLookupGraph(treeObjects).objectApiNames;
     }

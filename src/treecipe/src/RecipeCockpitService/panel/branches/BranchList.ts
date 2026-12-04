@@ -1,5 +1,7 @@
 import { createButton, createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
+    RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL,
+    RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE,
     RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS,
     RECIPE_COCKPIT_BRANCHES_BRANCH_GROUP_LABEL,
     RECIPE_COCKPIT_BRANCHES_LIST_HEADING,
@@ -11,13 +13,15 @@ import type { ITreeBranch, ITreeBranches } from '../../RecipeCockpitTreeBranches
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { buildBranchAffinityLine } from './BranchAffinityLine';
-import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
+import type { CustomizeFromBranch, IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
 import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
 
 /*
     The Branches tab's list of branches (#765): each branch under its name and object count, its
     objects in the tree's insert order, each with the button that marks it shared. After a count,
-    a branch's header is followed by what the count says about it (#767, BranchAffinityLine).
+    a branch's header is followed by what the count says about it (#767, BranchAffinityLine). A
+    branch of a card that can be customized ends its header with "Customize from this branch"
+    (#768), which names the branch by its index.
 */
 export function buildBranchList(): HTMLElement {
 
@@ -28,9 +32,9 @@ export function buildBranchList(): HTMLElement {
 
 }
 
-// branchAffinities: ONE PER BRANCH IN THE BRANCHES' ORDER, OR NONE WHEN NO COUNT SAYS ANYTHING ABOUT THEM
+// branchAffinities: ONE PER BRANCH IN THE BRANCHES' ORDER, OR NONE WHEN NO COUNT SAYS ANYTHING ABOUT THEM. customizeFromBranch: NULL ON A CARD NO COPY CAN BE BUILT FROM
 export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, branchAffinities: readonly IBranchAffinity[],
-                               markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery): IBranchMarkButton[] {
+                               markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery, customizeFromBranch: CustomizeFromBranch | null): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -44,9 +48,22 @@ export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBran
 
     treeBranches.branches.forEach(function (branch, branchIndex) {
         const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons));
+        const branchElement = buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons);
+        if (customizeFromBranch) { branchElement.children[0].appendChild(buildCustomizeButton(branch, branchIndex, customizeFromBranch)); }
+        listElement.appendChild(branchElement);
     });
     return markButtons;
+
+}
+
+function buildCustomizeButton(branch: ITreeBranch, branchIndex: number, customizeFromBranch: CustomizeFromBranch): HTMLButtonElement {
+
+    const customizeButton = createButton('secondary', 'treeBranchCustomize', RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL, 'compact');
+
+    customizeButton.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL + ': ' + branch.branchName);
+    customizeButton.setAttribute('title', RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE);
+    customizeButton.addEventListener('click', function () { customizeFromBranch(branchIndex, customizeButton); });
+    return customizeButton;
 
 }
 

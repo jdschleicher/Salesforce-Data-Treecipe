@@ -24,6 +24,8 @@ import {
     RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_OUT_OF_RUN_TEXT,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_OUT_OF_RUN_WITH_PREFIX,
+    RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX,
+    RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVED_TEXT,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVED_WITH_OBJECT_TEXT,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVED_WITH_PREFIX,
@@ -38,6 +40,7 @@ import {
     RECIPE_COCKPIT_CUSTOM_TREECIPE_SOURCE_NOTE,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_TITLE
 } from '../../../RecipeCockpitCustomTreecipeConstants';
+import { readBranchStart } from './CustomTreecipeBranchStart';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_TRANSFORM, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX, RECIPE_COCKPIT_TREE_LINKED_GLYPH_PATH } from '../../../RecipeCockpitPanelConstants';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { renderedSequence } from '../../shell/PanelRender';
@@ -78,6 +81,7 @@ interface ICustomTreecipePreviewMessage {
     objectCount?: unknown;
     folderName?: unknown;
     refusal?: unknown;
+    branchStart?: unknown;
 }
 
 interface ICustomTreecipePreview {
@@ -103,6 +107,15 @@ interface ICustomTreecipeDialog {
     removedObjects: Set<string>;
     removedFields: Map<string, Set<string>>;
     outOfRunObjects: Set<string>;
+    /*
+        Opened from a branch of the Branches tab (#768): the branch's index until the host's first
+        answer names what it leaves out, then null. Until then the body says it is reading, since
+        the rows would show every object kept. What that answer said about empty objects is kept
+        for the modal's life.
+    */
+    pendingBranchIndex: number | null;
+    noRecordObjects: Set<string>;
+    noRecordOrgLabel: string;
     expandedObjects: Set<string>;
     /*
         A removed object the reader opened to restore fields from (#715). A removal closes an object's list,
@@ -176,10 +189,14 @@ interface IDrawnElement {
 let customTreecipeDialog: ICustomTreecipeDialog | null = null;
 
 // THE CARD'S BUTTON: ONLY ON A CARD WITH ITS OWN RECIPE FILE, WHICH IS WHAT A COPY IS BUILT FROM
+export function canCustomizeTree(tree: { folderName?: string; runFakerRecipeFileName?: string }): boolean {
+    return !!tree.folderName && !!tree.runFakerRecipeFileName;
+}
+
 export function buildCustomizeTreeButton(treeState: CardTreeState): HTMLButtonElement | null {
 
     const tree = treeState.tree;
-    if (!tree.folderName || !tree.runFakerRecipeFileName) { return null; }
+    if (!canCustomizeTree(tree)) { return null; }
 
     const buttonElement = createButton('secondary', 'treeCustomize', RECIPE_COCKPIT_CUSTOMIZE_TREE_LABEL);
     buttonElement.addEventListener('click', function () { openCustomTreecipeDialog(treeState, buttonElement); });
@@ -214,7 +231,8 @@ function listDialogObjects(treeState: CardTreeState): IDialogObject[] {
 
 }
 
-export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement: HTMLElement | null): void {
+// branchIndex: THE BRANCH OF THE BRANCHES TAB THE MODAL IS OPENED FROM (#768); WITHOUT ONE IT STARTS WITH NOTHING REMOVED
+export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement: HTMLElement | null, branchIndex?: number): void {
 
     if (renderedSequence === null || isConfirmDialogOpen()) { return; }
     closeCustomTreecipeDialog(false);
@@ -263,6 +281,9 @@ export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement
         removedObjects: new Set(),
         removedFields: new Map(),
         outOfRunObjects: new Set(),
+        pendingBranchIndex: branchIndex === undefined ? null : branchIndex,
+        noRecordObjects: new Set(),
+        noRecordOrgLabel: '',
         expandedObjects: new Set(objects.length > 1 ? [objects[1].objectApiName] : []),
         openedRemovedObjects: new Set(),
         searchText: '',
@@ -559,7 +580,8 @@ function drawToolbar(dialog: ICustomTreecipeDialog): void {
     toolbar.deselectObjectsElement.textContent = isSearching ? RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_SHOWN_OBJECTS_LABEL : RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_OBJECTS_LABEL;
     toolbar.deselectFieldsElement.textContent = isSearching ? RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_SHOWN_FIELDS_LABEL : RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_FIELDS_LABEL;
     // THE SAVE STEP IS ABOUT THE NAME: A SEARCH KEYSTROKE THERE WOULD REDRAW AND HAND FOCUS TO THE NAME BOX
-    const isSaveStep = dialog.step === 'save';
+    // THE SAME WHILE A BRANCH'S REMOVAL IS READ (#768): THERE IS NOTHING TO SEARCH OR REMOVE YET
+    const isSaveStep = dialog.step === 'save' || dialog.pendingBranchIndex !== null;
     toolbar.searchElement.disabled = isSaveStep;
     toolbar.deselectObjectsElement.disabled = isSaveStep || listDeselectableObjectApiNames(dialog).length === 0;
     // UNTIL THE HOST'S FIRST PREVIEW, THE PANEL DOES NOT KNOW WHICH FIELDS ARE LOCKED
@@ -589,8 +611,11 @@ function postCustomTreecipePreview(): void {
 
     if (!customTreecipeDialog) { return; }
     customTreecipeDialog.previewSequence += 1;
-    const message = buildRemovalMessage(customTreecipeDialog);
-    message.command = 'previewCustomTreecipe';
+    // FROM A BRANCH, THE FIRST POST NAMES THE BRANCH BY ITS INDEX AND NO OBJECT: THE HOST ANSWERS WHAT IT LEAVES OUT
+    const message = customTreecipeDialog.pendingBranchIndex === null
+        ? buildRemovalMessage(customTreecipeDialog)
+        : { treeKey: customTreecipeDialog.tree.treeKey, renderSequence: renderedSequence, branchIndex: customTreecipeDialog.pendingBranchIndex };
+    message.command = customTreecipeDialog.pendingBranchIndex === null ? 'previewCustomTreecipe' : 'previewCustomTreecipeFromBranch';
     message.previewSequence = customTreecipeDialog.previewSequence;
     vscodeApi.postMessage(message);
 
@@ -621,6 +646,18 @@ export function renderCustomTreecipePreview(hostMessage: ICustomTreecipePreviewM
 
     const dialog = customTreecipeDialog;
     if (!dialog || hostMessage.renderSequence !== renderedSequence || hostMessage.treeKey !== dialog.tree.treeKey || hostMessage.previewSequence !== dialog.previewSequence) { return; }
+
+    // THE BRANCH'S REMOVAL BECOMES THE READER'S OWN, ONCE: FROM HERE ✕, ↺, SEARCH AND THE BULK BUTTONS WORK ON IT AS ON ANY OTHER
+    if (dialog.pendingBranchIndex !== null) {
+        const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects.map(function (dialogObject) { return dialogObject.objectApiName; }));
+        dialog.pendingBranchIndex = null;
+        dialog.removedObjects = branchStart.removedObjects;
+        dialog.noRecordObjects = branchStart.noRecordObjects;
+        dialog.noRecordOrgLabel = branchStart.noRecordOrgLabel;
+        // THE FIRST KEPT OBJECT AFTER THE ROOT OPENS, AS THE SECOND OBJECT DOES WITH NOTHING REMOVED
+        const firstKeptObject = dialog.objects.slice(1).find(function (dialogObject) { return !branchStart.removedObjects.has(dialogObject.objectApiName); });
+        dialog.expandedObjects = new Set(firstKeptObject ? [firstKeptObject.objectApiName] : []);
+    }
 
     const removedByObject = new Map<string, IExclusion>();
     readExclusions(hostMessage.objectSelection && hostMessage.objectSelection.exclusions).forEach(function (exclusion) { removedByObject.set(exclusion.objectApiName, exclusion); });
@@ -820,6 +857,10 @@ function buildObjectRow(dialog: ICustomTreecipeDialog, shownObject: IShownObject
         detailElement.appendChild(createElement('span', 'customTreecipeState', removal ? describeRemoval(removal) : RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVED_TEXT));
     } else if (outOfRun) {
         detailElement.appendChild(createElement('span', 'customTreecipeState', describeOutOfRun(outOfRun)));
+    }
+    // KEPT, AND EMPTY IN THE ORG THE BRANCH WAS COUNTED IN (#768): SAID, NOT REMOVED
+    if (!removal && !isDirectlyRemoved && dialog.noRecordObjects.has(objectApiName)) {
+        detailElement.appendChild(createElement('span', 'customTreecipeNoRecords muted', RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX + dialog.noRecordOrgLabel));
     }
     if (detailElement.children.length > 0) { rowElement.appendChild(detailElement); }
 
@@ -1084,6 +1125,7 @@ function signatureOfObjectRow(dialog: ICustomTreecipeDialog, shownObject: IShown
         !!preview,
         dialog.removedObjects.has(objectApiName),
         dialog.outOfRunObjects.has(objectApiName),
+        dialog.noRecordObjects.has(objectApiName),
         isListShown,
         preview ? preview.removedByObject.get(objectApiName) || null : null,
         preview ? preview.outOfRunByObject.get(objectApiName) || null : null,
@@ -1157,8 +1199,11 @@ function drawCustomTreecipeDialog(): void {
     if (dialog.isRootRemovalAsked) { nextElements.push(buildRootConfirmation(dialog)); }
     if (dialog.isEveryFieldRemovalAsked) { nextElements.push(buildEveryFieldConfirmation(dialog)); }
 
-    const shownObjects = listShownObjects(dialog);
-    if (shownObjects.length === 0) {
+    const isReadingBranch = dialog.pendingBranchIndex !== null;
+    if (isReadingBranch) { nextElements.push(createElement('p', 'customTreecipeReadingBranch muted', RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE)); }
+
+    const shownObjects = isReadingBranch ? [] : listShownObjects(dialog);
+    if (shownObjects.length === 0 && !isReadingBranch) {
         nextElements.push(createElement('p', 'customTreecipeNoMatch muted', RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_MATCH_PREFIX + '"' + dialog.searchText.trim() + '".'));
     }
     shownObjects.forEach(function (shownObject) {
