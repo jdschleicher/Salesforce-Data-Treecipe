@@ -7,6 +7,7 @@ Slice D of epic #764. Once a branch was found, making a recipe of it still meant
 ### Recipe Cockpit
 
 - **Customize from this branch**, at the end of each branch on the Branches tab, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed.
+- **A shared object keeps its parent.** If you marked an object shared that has a parent in another branch (Opportunity under Account), that parent stays in too, so the branch is not cut off from the tree.
 - **Every removed object is still listed**, and ↺ brings it back. Search, Deselect all, Restore all and ↺ on a field work as they do on removals you make yourself.
 - **If the selected org was counted**, a kept object that holds no records there says "No records in <org>". It is not removed. Without a count nothing is marked.
 - **Save as new Treecipe** writes the same `custom-<tree>` recipe and `customTreecipe.json` as before. The kept lines are byte-identical to the source recipe, for faker-js and snowfakery recipes.

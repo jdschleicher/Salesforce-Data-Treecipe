@@ -210,7 +210,22 @@ describe('"Customize from this branch" (#768), host half', () => {
 
         });
 
-        it('names the kept objects a count held for the selected org found empty, and never a removed one', async () => {
+        it('keeps the parent of a shared object that is in another branch, so the branch is not cut off the tree', async () => {
+
+            markShared(['Opportunity'], ['Account']);
+            const recipeDataMessage = await openAndDraw();
+
+            // BRANCHES ARE NOW Account (WITH Claim__c AND Case) AND OpportunityLineItem
+            await customizeFromBranch(recipeDataMessage.renderSequence, { branchIndex: 1 });
+
+            const preview = lastPosted('customTreecipePreview');
+            expect(preview.branchStart.removedObjectApiNames).toEqual(['Claim__c', 'Case']);
+            expect(preview.keptObjectCount).toBe(3);
+            expect(preview.objectSelection.exclusions.map((exclusion: any) => [exclusion.objectApiName, exclusion.kind])).toEqual([['Claim__c', 'excluded'], ['Case', 'excluded']]);
+
+        });
+
+        it('names every object a count held for the selected org found empty, kept or removed, and none the count did not read', async () => {
 
             const findHeldCounts = jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue({
                 orgUsername: 'qa@acme.example',
@@ -232,7 +247,7 @@ describe('"Customize from this branch" (#768), host half', () => {
 
             expect(lastPosted('customTreecipePreview').branchStart).toEqual({
                 removedObjectApiNames: ['Opportunity', 'OpportunityLineItem', 'Case'],
-                noRecordObjectApiNames: ['Claim__c'],
+                noRecordObjectApiNames: ['Opportunity', 'Claim__c'],
                 noRecordOrgLabel: 'qa · qa@acme.example'
             });
             // ASKED FOR THE COUNTS UNDER THE TREE'S COUNT ROOT

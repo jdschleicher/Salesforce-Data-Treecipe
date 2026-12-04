@@ -12,13 +12,15 @@ import type {
     "Customize from this branch" on the Branches tab (#768): what the Customize modal starts with.
     The panel names a branch by its index; this file finds the branch among the tree's branches as
     the reader's marks stand NOW, and answers the objects the new recipe starts without: every
-    object outside that branch and the shared objects. It reads no org and writes nothing.
+    object outside that branch, the shared objects and the parents a shared object needs to stay
+    in the tree. It reads no org and writes nothing.
 */
 
 /*
     What the modal is opened with. removedObjectApiNames are the reader's own removals from then on,
-    so ↺ restores each. noRecordObjectApiNames are kept objects the count held for the selected org
-    found empty: marked, never removed, since an empty object is still part of the branch's shape.
+    so ↺ restores each. noRecordObjectApiNames are the objects the count held for the selected org
+    found empty: the modal marks one while it is kept, so a removed object the reader restores says
+    so too. None is removed for it, since an empty object is still part of the branch's shape.
 */
 export interface IRecipeCockpitBranchCustomizeStart {
     removedObjectApiNames: string[];
@@ -48,7 +50,7 @@ export class RecipeCockpitBranchCustomize {
         const sharedChoices = RecipeCockpitBranchesHost.readBranchChoices(workspaceState).get(tree.folderName) ?? NO_BRANCH_SHARED_CHOICES;
         const treeBranches = RecipeCockpitTreeBranches.findBranches(tree.objects, sharedChoices);
         const { selectableObjectKeys } = panelState.treeHistoryAllowLists;
-        const removedObjectApiNames = RecipeCockpitTreeBranches.listObjectsOutsideBranch(treeBranches, branchIndex, RecipeCockpitTreeBranches.listTreeObjectApiNames(tree.objects))
+        const removedObjectApiNames = RecipeCockpitTreeBranches.listObjectsOutsideBranch(tree.objects, treeBranches, branchIndex)
             ?.filter(objectApiName => selectableObjectKeys.has(RecipeCockpitDrawnModel.buildSelectableObjectKey(tree.treeKey, objectApiName)));
 
         if ( !removedObjectApiNames ) {
@@ -63,12 +65,10 @@ export class RecipeCockpitBranchCustomize {
             return { removedObjectApiNames: removedObjectApiNames, noRecordObjectApiNames: [] };
         }
 
-        const removedObjectApiNameSet = new Set(removedObjectApiNames);
-
         return {
             removedObjectApiNames: removedObjectApiNames,
             noRecordObjectApiNames: heldCounts.heatCounts.objectCounts
-                .filter(objectCount => objectCount.status === 'counted' && objectCount.recordCount === 0 && !removedObjectApiNameSet.has(objectCount.objectApiName))
+                .filter(objectCount => objectCount.status === 'counted' && objectCount.recordCount === 0)
                 .map(objectCount => objectCount.objectApiName),
             noRecordOrgLabel: heldCounts.orgLabel
         };

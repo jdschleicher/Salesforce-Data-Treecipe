@@ -1392,17 +1392,40 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
     /*
-        What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
-        the branch nor shared, in the tree's insert order. Nothing for an index the tree has no
-        branch at.
-    */
-    static listObjectsOutsideBranch(treeBranches, branchIndex, treeObjectApiNames) {
+            What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
+            the branch nor shared, in the tree's insert order. Nothing for an index the tree has no
+            branch at.
+    
+            A kept object that has parents in the tree keeps one of them: a shared object the reader
+            marked (Opportunity, under Account) is cut off with everything below it once its only
+            parent is left out, and the recipe would hold nothing. The parent kept is the earliest in
+            insert order, and its own parent after it, up to an object with none.
+        */
+    static listObjectsOutsideBranch(treeObjects, treeBranches, branchIndex) {
       const branch = Number.isInteger(branchIndex) ? treeBranches.branches[branchIndex] : void 0;
       if (!branch) {
         return void 0;
       }
+      const objectApiNames = this.listTreeObjectApiNames(treeObjects);
+      const insertPositionByObjectApiName = new Map(objectApiNames.map((objectApiName, insertPosition) => [objectApiName, insertPosition]));
+      const insertOrderParentsByObjectApiName = new Map(objectApiNames.map((objectApiName) => [objectApiName, []]));
+      treeObjects.forEach((treeObject) => treeObject.parentLookups.forEach((lookup) => {
+        const parentPosition = insertPositionByObjectApiName.get(lookup.parentObjectApiName);
+        if (parentPosition !== void 0 && parentPosition < insertPositionByObjectApiName.get(treeObject.objectApiName)) {
+          insertOrderParentsByObjectApiName.get(treeObject.objectApiName).push(lookup.parentObjectApiName);
+        }
+      }));
       const keptObjectApiNames = /* @__PURE__ */ new Set([...branch.objectApiNames, ...treeBranches.sharedObjects.map((sharedObject) => sharedObject.objectApiName)]);
-      return treeObjectApiNames.filter((objectApiName) => !keptObjectApiNames.has(objectApiName));
+      const pendingObjectApiNames = [...keptObjectApiNames];
+      while (pendingObjectApiNames.length > 0) {
+        const parentObjectApiNames = insertOrderParentsByObjectApiName.get(pendingObjectApiNames.pop());
+        if (parentObjectApiNames.length > 0 && !parentObjectApiNames.some((parentObjectApiName) => keptObjectApiNames.has(parentObjectApiName))) {
+          const earliestParentObjectApiName = objectApiNames.find((objectApiName) => parentObjectApiNames.includes(objectApiName));
+          keptObjectApiNames.add(earliestParentObjectApiName);
+          pendingObjectApiNames.push(earliestParentObjectApiName);
+        }
+      }
+      return objectApiNames.filter((objectApiName) => !keptObjectApiNames.has(objectApiName));
     }
     static listTreeObjectApiNames(treeObjects) {
       return this.buildLookupGraph(treeObjects).objectApiNames;
@@ -3011,11 +3034,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     treeBranches.branches.forEach(function(branch, branchIndex) {
       const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-      const branchElement = buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons);
-      if (customizeFromBranch) {
-        branchElement.children[0].appendChild(buildCustomizeButton(branch, branchIndex, customizeFromBranch));
-      }
-      listElement.appendChild(branchElement);
+      const customizeButton = customizeFromBranch ? buildCustomizeButton(branch, branchIndex, customizeFromBranch) : null;
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons));
     });
     return markButtons;
   }
@@ -3028,7 +3048,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return customizeButton;
   }
-  function buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons) {
+  function buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -3037,6 +3057,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     headerElement.appendChild(createElement("span", "treeBranchName", branch.branchName));
     headerElement.appendChild(createElement("span", "treeBranchCount muted", pluralize(branch.objectApiNames.length, "object", "objects")));
     headerElement.appendChild(createElement("span", "treeBranchRecords muted", describeBranchHeat(heat, branch.objectApiNames)));
+    if (customizeButton) {
+      headerElement.appendChild(customizeButton);
+    }
     branch.objectApiNames.forEach(function(objectApiName) {
       const rowElement = createElement("tr", "");
       const actionCellElement = createElement("td", "");
@@ -3268,6 +3291,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return candidateTreeState.tree.treeKey === treeKey;
     });
     const customizeFromBranch = cardTreeState && canCustomizeTree(cardTreeState.tree) ? function(branchIndex, openerElement) {
+      if (branchesTab.markedObjectApiName !== null) {
+        return;
+      }
       openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);

@@ -816,6 +816,54 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        test('Deselect all objects and Deselect all fields work on the pre-filled removal', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+
+            expect(toolbarControl(panel, 'customTreecipeDeselectFields').disabled).toBeFalse();
+            toolbarControl(panel, 'customTreecipeDeselectFields').dispatch('click');
+            toolbarControl(panel, 'customTreecipeRemoveFields').dispatch('click');
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(CLAIM_BRANCH_REMOVAL);
+            expect(nameRequests(panel).at(-1).removedFields.length).toBeGreaterThan(0);
+            answer(panel, CLAIM_BRANCH_REMOVAL);
+
+            toolbarControl(panel, 'customTreecipeDeselectObjects').dispatch('click');
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(expect.arrayContaining([...CLAIM_BRANCH_REMOVAL, 'Claim__c']));
+
+        });
+
+        test('↺ on one field of an object the branch left out restores the object and what links it to the tree (#715)', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+            const lineItemRow = panel.findAll(dialog(panel), 'customTreecipeObject')
+                .find((rowElement: any) => panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent === 'OpportunityLineItem');
+
+            panel.findAll(lineItemRow, 'customTreecipeChevron')[0].dispatch('click');
+            panel.findAll(dialog(panel), 'customTreecipeRestore')
+                .find((buttonElement: any) => /^Restore OpportunityLineItem\.\w+, and what links it to the tree$/.test(buttonElement.attributes['aria-label'])).dispatch('click');
+
+            // THE PATH UP TO THE ROOT COMES BACK WITH IT: Opportunity, WHICH THE BRANCH ALSO LEFT OUT
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(['Case']);
+
+        });
+
+        test('while a mark awaits the host\'s answer the button opens nothing: the host\'s branches are already renumbered', () => {
+
+            const { panel, tabPanel, postChoices, markButton } = openBranchesTab();
+            postChoices();
+
+            markButton(RECIPE_COCKPIT_BRANCHES_MARK_SHARED_LABEL + ': Opportunity').dispatch('click');
+            customizeButtons(panel, tabPanel)[1].dispatch('click');
+            expect(fromBranchRequests(panel)).toEqual([]);
+
+            postChoices(['Opportunity']);
+            customizeButtons(panel, tabPanel)[1].dispatch('click');
+            expect(fromBranchRequests(panel)).toEqual([expect.objectContaining({ branchIndex: 1 })]);
+
+        });
+
         test('with a count, a kept object that holds no records says so and stays kept; a removed one says nothing', () => {
 
             const { panel } = openFromClaimBranch();
@@ -830,7 +878,7 @@ describe('The Branches tab, panel half (#765)', () => {
                 ['Case', true, []]
             ]);
 
-            // RESTORED, IT IS KEPT AND STILL EMPTY IN THAT ORG
+            // RESTORED, IT IS KEPT AND STILL EMPTY IN THAT ORG: THE HOST NAMES EVERY EMPTY OBJECT, KEPT OR NOT
             rowButton(panel, 'Restore Case').dispatch('click');
             answer(panel, ['Opportunity', 'OpportunityLineItem']);
             expect(objectRows(panel).find(row => row.name === 'Case')?.noRecords).toEqual([RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX + 'qa · qa@acme.example']);

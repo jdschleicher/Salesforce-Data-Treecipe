@@ -163,6 +163,8 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
     // THE MODAL POSTS THE INDEX ITSELF, WITH ITS OWN PREVIEW SEQUENCE; ONLY A CARD WITH ITS OWN RECIPE FILE HAS THE BUTTON, AS ON THE CARD (#768)
     const cardTreeState = treeStates.find(function (candidateTreeState) { return candidateTreeState.tree.treeKey === treeKey; });
     const customizeFromBranch = cardTreeState && canCustomizeTree(cardTreeState.tree) ? function (branchIndex: number, openerElement: HTMLElement) {
+        // A MARK NOT YET ANSWERED RENUMBERS THE BRANCHES ON THE HOST: THE INDEX DRAWN HERE WOULD NAME ANOTHER BRANCH, OR NONE
+        if (branchesTab.markedObjectApiName !== null) { return; }
         openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
 

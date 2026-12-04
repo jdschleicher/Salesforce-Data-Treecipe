@@ -48,9 +48,8 @@ export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBran
 
     treeBranches.branches.forEach(function (branch, branchIndex) {
         const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-        const branchElement = buildBranch(branch, heat, affinityLineElement, markObjectShared, markButtons);
-        if (customizeFromBranch) { branchElement.children[0].appendChild(buildCustomizeButton(branch, branchIndex, customizeFromBranch)); }
-        listElement.appendChild(branchElement);
+        const customizeButton = customizeFromBranch ? buildCustomizeButton(branch, branchIndex, customizeFromBranch) : null;
+        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons));
     });
     return markButtons;
 
@@ -67,7 +66,8 @@ function buildCustomizeButton(branch: ITreeBranch, branchIndex: number, customiz
 
 }
 
-function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
+function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, customizeButton: HTMLButtonElement | null,
+                     markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
 
     const branchElement = createElement('div', 'treeBranch');
     const headerElement = createElement('div', 'treeBranchHeader');
@@ -79,6 +79,7 @@ function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLine
     headerElement.appendChild(createElement('span', 'treeBranchCount muted', pluralize(branch.objectApiNames.length, 'object', 'objects')));
 
     headerElement.appendChild(createElement('span', 'treeBranchRecords muted', describeBranchHeat(heat, branch.objectApiNames)));
+    if (customizeButton) { headerElement.appendChild(customizeButton); }
 
     branch.objectApiNames.forEach(function (objectApiName) {
 
