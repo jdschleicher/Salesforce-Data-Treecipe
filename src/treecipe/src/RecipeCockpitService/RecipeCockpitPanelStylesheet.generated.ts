@@ -863,6 +863,8 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeBranch { margin-top: 0.5rem; }
     .treeBranchHeader { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
+    /* "Customize from this branch" (#768): LAST IN THE HEADER, AT ITS END */
+    .treeBranchCustomize { margin-left: auto; }
     .treeBranchesObject { white-space: nowrap; }
     .treeBranchAffinity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0.15rem 0 0.3rem; }
     .treeBranchAffinity:empty { display: none; }

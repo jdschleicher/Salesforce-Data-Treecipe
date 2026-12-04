@@ -224,6 +224,42 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
 
     });
 
+    describe('listObjectsOutsideBranch (#768)', () => {
+
+        const outsideBranch = (branchIndex: number, sharedChoices = NO_BRANCH_SHARED_CHOICES) =>
+            RecipeCockpitTreeBranches.listObjectsOutsideBranch(SHARED_ACCOUNT_TREE, RecipeCockpitTreeBranches.findBranches(SHARED_ACCOUNT_TREE, sharedChoices), branchIndex);
+
+        test('is every object that is neither in the branch nor shared, in insert order', () => {
+            expect(outsideBranch(0)).toEqual(['Claim__c', 'Case']);
+            expect(outsideBranch(1)).toEqual(['Opportunity', 'OpportunityLineItem', 'Case']);
+            expect(outsideBranch(2)).toEqual(['Opportunity', 'OpportunityLineItem', 'Claim__c']);
+        });
+
+        test('keeps an object the reader marked shared, with every branch', () => {
+            const sharedChoices = { markedSharedObjectApiNames: ['Opportunity'], markedNotSharedObjectApiNames: [] };
+            // BRANCHES: OpportunityLineItem, Claim__c, Case
+            expect(outsideBranch(0, sharedChoices)).toEqual(['Claim__c', 'Case']);
+            expect(outsideBranch(1, sharedChoices)).toEqual(['OpportunityLineItem', 'Case']);
+        });
+
+        test('keeps the parent a shared object needs to stay in the tree, although it is in another branch', () => {
+            const sharedChoices = { markedSharedObjectApiNames: ['Opportunity'], markedNotSharedObjectApiNames: ['Account'] };
+            // BRANCHES: Account (with Claim__c and Case), OpportunityLineItem
+            expect(RecipeCockpitTreeBranches.findBranches(SHARED_ACCOUNT_TREE, sharedChoices).branches.map(branch => branch.branchName)).toEqual(['Account', 'OpportunityLineItem']);
+            expect(outsideBranch(1, sharedChoices)).toEqual(['Claim__c', 'Case']);
+            expect(outsideBranch(0, sharedChoices)).toEqual(['OpportunityLineItem']);
+        });
+
+        test('with nothing shared the one branch leaves nothing out', () => {
+            expect(outsideBranch(0, { markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: ['Account'] })).toEqual([]);
+        });
+
+        test.each([[3], [-1], [1.5], [Number.NaN]])('answers nothing for an index the tree has no branch at: %s', branchIndex => {
+            expect(outsideBranch(branchIndex)).toBeUndefined();
+        });
+
+    });
+
     describe('findCountRootObjectApiName (#766)', () => {
 
         test('is the first shared object in insert order', () => {

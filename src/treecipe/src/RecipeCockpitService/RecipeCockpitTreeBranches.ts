@@ -147,6 +147,50 @@ export class RecipeCockpitTreeBranches {
         return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
 
+    /*
+        What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
+        the branch nor shared, in the tree's insert order. Nothing for an index the tree has no
+        branch at.
+
+        A kept object that has parents in the tree keeps one of them: a shared object the reader
+        marked (Opportunity, under Account) is cut off with everything below it once its only
+        parent is left out, and the recipe would hold nothing. The parent kept is the earliest in
+        insert order, and its own parent after it, up to an object with none.
+    */
+    static listObjectsOutsideBranch(treeObjects: readonly IBranchTreeObject[], treeBranches: ITreeBranches, branchIndex: number): string[] | undefined {
+
+        const branch = Number.isInteger(branchIndex) ? treeBranches.branches[branchIndex] : undefined;
+
+        if ( !branch ) {
+            return undefined;
+        }
+
+        const objectApiNames = this.listTreeObjectApiNames(treeObjects);
+        const insertPositionByObjectApiName = new Map(objectApiNames.map((objectApiName, insertPosition) => [objectApiName, insertPosition]));
+        const insertOrderParentsByObjectApiName = new Map<string, string[]>(objectApiNames.map(objectApiName => [objectApiName, []]));
+        treeObjects.forEach(treeObject => treeObject.parentLookups.forEach(lookup => {
+            const parentPosition = insertPositionByObjectApiName.get(lookup.parentObjectApiName);
+            if ( parentPosition !== undefined && parentPosition < ( insertPositionByObjectApiName.get(treeObject.objectApiName) as number ) ) {
+                ( insertOrderParentsByObjectApiName.get(treeObject.objectApiName) as string[] ).push(lookup.parentObjectApiName);
+            }
+        }));
+
+        const keptObjectApiNames = new Set([...branch.objectApiNames, ...treeBranches.sharedObjects.map(sharedObject => sharedObject.objectApiName)]);
+        const pendingObjectApiNames = [...keptObjectApiNames];
+
+        while ( pendingObjectApiNames.length > 0 ) {
+            const parentObjectApiNames = insertOrderParentsByObjectApiName.get(pendingObjectApiNames.pop() as string) as string[];
+            if ( parentObjectApiNames.length > 0 && !parentObjectApiNames.some(parentObjectApiName => keptObjectApiNames.has(parentObjectApiName)) ) {
+                const earliestParentObjectApiName = objectApiNames.find(objectApiName => parentObjectApiNames.includes(objectApiName)) as string;
+                keptObjectApiNames.add(earliestParentObjectApiName);
+                pendingObjectApiNames.push(earliestParentObjectApiName);
+            }
+        }
+
+        return objectApiNames.filter(objectApiName => !keptObjectApiNames.has(objectApiName));
+
+    }
+
     static listTreeObjectApiNames(treeObjects: readonly IBranchTreeObject[]): string[] {
         return this.buildLookupGraph(treeObjects).objectApiNames;
     }

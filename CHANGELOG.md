@@ -1,5 +1,22 @@
 # Change Log
 
+## [3.236.0] - Recipe Cockpit: Customize from this branch opens the Customize modal with the branch kept and the rest removed (#768)
+
+Slice D of epic #764. Once a branch was found, making a recipe of it still meant opening Customize and create new recipe and removing every other object by hand.
+
+### Recipe Cockpit
+
+- **Customize from this branch**, at the end of each branch on the Branches tab, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed.
+- **A shared object keeps its parent.** If you marked an object shared that has a parent in another branch (Opportunity under Account), that parent stays in too, so the branch is not cut off from the tree.
+- **Every removed object is still listed**, and ↺ brings it back. Search, Deselect all, Restore all and ↺ on a field work as they do on removals you make yourself.
+- **If the selected org was counted**, a kept object that holds no records there says "No records in <org>". It is not removed. Without a count nothing is marked.
+- **Save as new Treecipe** writes the same `custom-<tree>` recipe and `customTreecipe.json` as before. The kept lines are byte-identical to the source recipe, for faker-js and snowfakery recipes.
+- The button is on every branch, also in a tree with no shared object. A card with no recipe file of its own has no button, as it has no Customize button.
+
+### Not changed
+
+- Customize and create new recipe opened from the card's own button starts with nothing removed.
+- The `customTreecipe.json` format and version. No org is asked, and nothing is written until you save.
 ## [3.235.0] - Recipe Cockpit: a search or filter hides the objects with nothing matching, and Field / Object / Faker boxes choose what the search reads (#762)
 
 On a big tree, the objects a search did not match stayed listed as collapsed "no matching fields" rows and buried the few that did. The search also read object names, field names and faker expressions all at once.

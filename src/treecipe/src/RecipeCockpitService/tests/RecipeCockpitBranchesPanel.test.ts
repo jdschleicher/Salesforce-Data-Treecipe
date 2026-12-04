@@ -13,6 +13,8 @@ jest.mock('vscode', () => ({
 import {
     RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE,
+    RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL,
+    RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL,
     RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE,
@@ -27,6 +29,7 @@ import {
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL
 } from '../RecipeCockpitBranchesConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
+import { RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX, RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE } from '../RecipeCockpitCustomTreecipeConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 
@@ -675,6 +678,255 @@ describe('The Branches tab, panel half (#765)', () => {
                 expect(selectedTab(panel, sharedCard)).toBe(RECIPE_COCKPIT_BRANCHES_TAB_LABEL);
 
             });
+
+        });
+
+    });
+
+    describe('"Customize from this branch" (#768)', () => {
+
+        const dialog = (panel: any) => panel.cockpitDialogHostElement;
+        const customizeButtons = (panel: any, tabPanel: () => any) => panel.findAll(tabPanel(), 'treeBranchCustomize');
+        const fromBranchRequests = (panel: any) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'previewCustomTreecipeFromBranch');
+        const nameRequests = (panel: any) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'previewCustomTreecipe');
+        const lastRequest = (panel: any) => [...panel.postedHostMessages].reverse().find((hostMessage: any) => /^previewCustomTreecipe/.test(String(hostMessage.command)));
+        const excluded = (objectApiNames: string[]) => ({ exclusions: objectApiNames.map(objectApiName => ({ objectApiName, kind: 'excluded' })), disabledLookups: [] });
+        // THE HOST'S ANSWER TO THE LATEST REQUEST: THE REMOVALS IT WAS GIVEN, AND FOR THE FIRST ONE WHAT THE BRANCH LEAVES OUT
+        const answer = (panel: any, removedObjectApiNames: string[], overrides: Record<string, unknown> = {}) => panel.postToPanel({
+            command: 'customTreecipePreview', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, previewSequence: lastRequest(panel).previewSequence,
+            outOfRunExclusions: [], keptObjectCount: 5 - removedObjectApiNames.length, objectCount: 5, folderName: `custom-${SHARED_TREE_KEY}`,
+            objectSelection: excluded(removedObjectApiNames), ...overrides
+        });
+        const CLAIM_BRANCH_REMOVAL = ['Opportunity', 'OpportunityLineItem', 'Case'];
+        const answerClaimBranch = (panel: any, branchStart: Record<string, unknown> = {}) =>
+            answer(panel, CLAIM_BRANCH_REMOVAL, { branchStart: { removedObjectApiNames: CLAIM_BRANCH_REMOVAL, noRecordObjectApiNames: [], ...branchStart } });
+        const objectRows = (panel: any) => panel.findAll(dialog(panel), 'customTreecipeObject').map((rowElement: any) => ({
+            name: panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent,
+            isRemoved: rowElement.classList.contains('isRemoved'),
+            restoreLabels: panel.findAll(rowElement, 'customTreecipeRestore').map((buttonElement: any) => buttonElement.attributes['aria-label']),
+            noRecords: panel.findAll(rowElement, 'customTreecipeNoRecords').map((markElement: any) => markElement.textContent)
+        }));
+        const rowButton = (panel: any, ariaLabel: string) => [...panel.findAll(dialog(panel), 'customTreecipeRemove'), ...panel.findAll(dialog(panel), 'customTreecipeRestore')]
+            .find((buttonElement: any) => buttonElement.attributes['aria-label'] === ariaLabel);
+        const toolbarControl = (panel: any, className: string) => panel.findAll(dialog(panel), className)[0];
+        const openFromClaimBranch = () => {
+            const tab = openBranchesTab();
+            tab.postChoices();
+            customizeButtons(tab.panel, tab.tabPanel)[1].dispatch('click');
+            return tab;
+        };
+
+        test('each branch\'s header ends with the button, named for its branch', () => {
+
+            const { panel, tabPanel, postChoices } = openBranchesTab();
+
+            postChoices();
+
+            expect(customizeButtons(panel, tabPanel).map((buttonElement: any) => [buttonElement.textContent, buttonElement.attributes['aria-label'], buttonElement.attributes.title])).toEqual(
+                ['Opportunity', 'Claim__c', 'Case'].map(branchName => [RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL, `${RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL}: ${branchName}`, RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE]));
+            panel.findAll(tabPanel(), 'treeBranch').forEach((branchElement: any) =>
+                expect(panel.findAll(branchElement.children[0], 'treeBranchCustomize')).toHaveLength(1));
+
+        });
+
+        test('a tree with no shared object has it on its one branch, and a card with no recipe file of its own has none', () => {
+
+            const lead = openBranchesTab('Lead-ONLY');
+            lead.postChoices();
+            expect(customizeButtons(lead.panel, lead.tabPanel)).toHaveLength(1);
+
+            const recipe = loadRecipe();
+            recipe.trees.forEach(tree => { delete ( tree as { runFakerRecipeFileName?: string } ).runFakerRecipeFileName; });
+            const withoutRecipeFile = openBranchesTab(SHARED_TREE_KEY, recipe);
+            withoutRecipeFile.postChoices();
+            expect(customizeButtons(withoutRecipeFile.panel, withoutRecipeFile.tabPanel)).toEqual([]);
+
+        });
+
+        test('a click opens the modal and posts the branch\'s index and no name; until the answer it says it is reading', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            expect(fromBranchRequests(panel)).toEqual([{ command: 'previewCustomTreecipeFromBranch', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE, branchIndex: 1, previewSequence: 1 }]);
+            expect(nameRequests(panel)).toEqual([]);
+            expect(panel.findAll(dialog(panel), 'customTreecipeReadingBranch').map((noteElement: any) => noteElement.textContent)).toEqual([RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE]);
+            expect(objectRows(panel)).toEqual([]);
+            expect(['customTreecipeSearch', 'customTreecipeDeselectObjects', 'customTreecipeDeselectFields', 'customTreecipeRestoreAll', 'customTreecipeSave']
+                .map(className => toolbarControl(panel, className).disabled)).toEqual([true, true, true, true, true]);
+
+        });
+
+        test('the answer lists every object: the shared object and the branch kept, the rest removed with ↺, and Save is ready', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            answerClaimBranch(panel);
+
+            expect(panel.findAll(dialog(panel), 'customTreecipeReadingBranch')).toEqual([]);
+            expect(objectRows(panel).map(row => [row.name, row.isRemoved, row.restoreLabels])).toEqual([
+                ['Account', false, []],
+                ['Opportunity', true, ['Restore Opportunity']],
+                ['OpportunityLineItem', true, ['Restore OpportunityLineItem']],
+                ['Claim__c', false, []],
+                ['Case', true, ['Restore Case']]
+            ]);
+            expect(panel.findAll(dialog(panel), 'customTreecipeSummary')[0].textContent).toContain('New recipe keeps 2 of 5 objects');
+            expect(toolbarControl(panel, 'customTreecipeSave').disabled).toBeFalse();
+            // THE ANSWER IS DRAWN, NOT ASKED FOR AGAIN
+            expect(nameRequests(panel)).toEqual([]);
+
+        });
+
+        test('↺ on a removed object restores it: the removal posted is the branch\'s without it, by name as before', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+
+            rowButton(panel, 'Restore Case').dispatch('click');
+
+            expect(nameRequests(panel)).toEqual([{
+                command: 'previewCustomTreecipe', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE, previewSequence: 2,
+                removedObjectApiNames: ['Opportunity', 'OpportunityLineItem'], removedFields: [], outOfRunObjectApiNames: []
+            }]);
+            answer(panel, ['Opportunity', 'OpportunityLineItem']);
+            expect(objectRows(panel).filter(row => !row.isRemoved).map(row => row.name)).toEqual(['Account', 'Claim__c', 'Case']);
+
+        });
+
+        test('✕, search and the bulk buttons work on the pre-filled removal', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+
+            const searchElement = toolbarControl(panel, 'customTreecipeSearch');
+            searchElement.value = 'opportunity';
+            searchElement.dispatch('input');
+            expect(objectRows(panel).map(row => row.name)).toEqual(['Opportunity', 'OpportunityLineItem']);
+            searchElement.value = '';
+            searchElement.dispatch('input');
+
+            rowButton(panel, 'Remove Claim__c from the new recipe').dispatch('click');
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual([...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
+            answer(panel, [...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
+
+            toolbarControl(panel, 'customTreecipeRestoreAll').dispatch('click');
+            expect(nameRequests(panel).at(-1)).toMatchObject({ removedObjectApiNames: [], removedFields: [] });
+            answer(panel, []);
+            expect(objectRows(panel).every(row => !row.isRemoved)).toBeTrue();
+
+        });
+
+        test('Deselect all objects and Deselect all fields work on the pre-filled removal', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+
+            expect(toolbarControl(panel, 'customTreecipeDeselectFields').disabled).toBeFalse();
+            toolbarControl(panel, 'customTreecipeDeselectFields').dispatch('click');
+            toolbarControl(panel, 'customTreecipeRemoveFields').dispatch('click');
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(CLAIM_BRANCH_REMOVAL);
+            expect(nameRequests(panel).at(-1).removedFields.length).toBeGreaterThan(0);
+            answer(panel, CLAIM_BRANCH_REMOVAL);
+
+            toolbarControl(panel, 'customTreecipeDeselectObjects').dispatch('click');
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(expect.arrayContaining([...CLAIM_BRANCH_REMOVAL, 'Claim__c']));
+
+        });
+
+        test('↺ on one field of an object the branch left out restores the object and what links it to the tree (#715)', () => {
+
+            const { panel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+            const lineItemRow = panel.findAll(dialog(panel), 'customTreecipeObject')
+                .find((rowElement: any) => panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent === 'OpportunityLineItem');
+
+            panel.findAll(lineItemRow, 'customTreecipeChevron')[0].dispatch('click');
+            panel.findAll(dialog(panel), 'customTreecipeRestore')
+                .find((buttonElement: any) => /^Restore OpportunityLineItem\.\w+, and what links it to the tree$/.test(buttonElement.attributes['aria-label'])).dispatch('click');
+
+            // THE PATH UP TO THE ROOT COMES BACK WITH IT: Opportunity, WHICH THE BRANCH ALSO LEFT OUT
+            expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual(['Case']);
+
+        });
+
+        test('while a mark awaits the host\'s answer the button opens nothing: the host\'s branches are already renumbered', () => {
+
+            const { panel, tabPanel, postChoices, markButton } = openBranchesTab();
+            postChoices();
+
+            markButton(RECIPE_COCKPIT_BRANCHES_MARK_SHARED_LABEL + ': Opportunity').dispatch('click');
+            customizeButtons(panel, tabPanel)[1].dispatch('click');
+            expect(fromBranchRequests(panel)).toEqual([]);
+
+            postChoices(['Opportunity']);
+            customizeButtons(panel, tabPanel)[1].dispatch('click');
+            expect(fromBranchRequests(panel)).toEqual([expect.objectContaining({ branchIndex: 1 })]);
+
+        });
+
+        test('with a count, a kept object that holds no records says so and stays kept; a removed one says nothing', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            answerClaimBranch(panel, { noRecordObjectApiNames: ['Claim__c', 'Case'], noRecordOrgLabel: 'qa · qa@acme.example' });
+
+            expect(objectRows(panel).map(row => [row.name, row.isRemoved, row.noRecords])).toEqual([
+                ['Account', false, []],
+                ['Opportunity', true, []],
+                ['OpportunityLineItem', true, []],
+                ['Claim__c', false, [RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX + 'qa · qa@acme.example']],
+                ['Case', true, []]
+            ]);
+
+            // RESTORED, IT IS KEPT AND STILL EMPTY IN THAT ORG: THE HOST NAMES EVERY EMPTY OBJECT, KEPT OR NOT
+            rowButton(panel, 'Restore Case').dispatch('click');
+            answer(panel, ['Opportunity', 'OpportunityLineItem']);
+            expect(objectRows(panel).find(row => row.name === 'Case')?.noRecords).toEqual([RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX + 'qa · qa@acme.example']);
+
+        });
+
+        test('without a count no mark is drawn, and names the modal does not list or that are not text are not read', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            answer(panel, ['Case'], { branchStart: { removedObjectApiNames: ['Case', 'Contact', 7, '<img src=x>'], noRecordObjectApiNames: ['Claim__c'], noRecordOrgLabel: 7 } });
+
+            expect(objectRows(panel).map(row => [row.name, row.isRemoved, row.noRecords.length])).toEqual([
+                ['Account', false, 0], ['Opportunity', false, 0], ['OpportunityLineItem', false, 0], ['Claim__c', false, 0], ['Case', true, 0]
+            ]);
+
+        });
+
+        test('an answer for another model or an older request leaves the modal reading', () => {
+
+            const second = openFromClaimBranch();
+            second.panel.postToPanel({
+                command: 'customTreecipePreview', renderSequence: RENDER_SEQUENCE + 1, treeKey: SHARED_TREE_KEY, previewSequence: 1, outOfRunExclusions: [], keptObjectCount: 2, objectCount: 5,
+                objectSelection: excluded(CLAIM_BRANCH_REMOVAL), branchStart: { removedObjectApiNames: CLAIM_BRANCH_REMOVAL, noRecordObjectApiNames: [] }
+            });
+            second.panel.postToPanel({
+                command: 'customTreecipePreview', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, previewSequence: 0, outOfRunExclusions: [], keptObjectCount: 2, objectCount: 5,
+                objectSelection: excluded(CLAIM_BRANCH_REMOVAL), branchStart: { removedObjectApiNames: CLAIM_BRANCH_REMOVAL, noRecordObjectApiNames: [] }
+            });
+
+            expect(objectRows(second.panel)).toEqual([]);
+            expect(second.panel.findAll(dialog(second.panel), 'customTreecipeReadingBranch')).toHaveLength(1);
+
+        });
+
+        test('closing the modal puts focus back on the branch\'s button, and the card\'s own button still opens it with nothing removed', () => {
+
+            const { panel, tabPanel } = openFromClaimBranch();
+            answerClaimBranch(panel);
+
+            panel.findAll(dialog(panel), 'customTreecipeCancel')[0].dispatch('click');
+            expect(panel.activeElement()).toBe(customizeButtons(panel, tabPanel)[1]);
+
+            panel.findAll(panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeTitle')[0].textContent === SHARED_TREE_KEY), 'treeCustomize')[0].dispatch('click');
+
+            expect(nameRequests(panel)).toEqual([expect.objectContaining({ removedObjectApiNames: [], removedFields: [], outOfRunObjectApiNames: [] })]);
+            expect(fromBranchRequests(panel)).toHaveLength(1);
+            expect(objectRows(panel).map(row => row.isRemoved)).toEqual([false, false, false, false, false]);
 
         });
 

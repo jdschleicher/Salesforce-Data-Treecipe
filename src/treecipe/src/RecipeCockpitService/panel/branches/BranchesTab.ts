@@ -4,6 +4,7 @@ import { RecipeCockpitBranchAffinity } from '../../RecipeCockpitBranchAffinity';
 import { RecipeCockpitTreeBranches } from '../../RecipeCockpitTreeBranches';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { renderedSequence, treeStates } from '../shell/PanelRender';
+import { canCustomizeTree, openCustomTreecipeDialog } from '../treecipe/customTreecipe/CustomTreecipeDialog';
 import { findSelectedDataOrgLabel } from '../treecipe/dataOrg/DataOrgPickerState';
 import { buildBranchList, drawBranchList } from './BranchList';
 import type {
@@ -159,12 +160,20 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         vscodeApi.postMessage({ command: 'useBranchParentQuery', treeKey: treeKey, valueFieldIndex: valueFieldIndex, valueIndex: valueIndex });
     };
 
+    // THE MODAL POSTS THE INDEX ITSELF, WITH ITS OWN PREVIEW SEQUENCE; ONLY A CARD WITH ITS OWN RECIPE FILE HAS THE BUTTON, AS ON THE CARD (#768)
+    const cardTreeState = treeStates.find(function (candidateTreeState) { return candidateTreeState.tree.treeKey === treeKey; });
+    const customizeFromBranch = cardTreeState && canCustomizeTree(cardTreeState.tree) ? function (branchIndex: number, openerElement: HTMLElement) {
+        // A MARK NOT YET ANSWERED RENUMBERS THE BRANCHES ON THE HOST: THE INDEX DRAWN HERE WOULD NAME ANOTHER BRANCH, OR NONE
+        if (branchesTab.markedObjectApiName !== null) { return; }
+        openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
+    } : null;
+
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
 
     if (!branchesTab.treeBranches) { return []; }
 
     return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
-        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery));
+        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery, customizeFromBranch));
 
 }
 
