@@ -62,6 +62,8 @@ export function drawSearchScopeChecks(treeState: INavigationTreeState): void {
         const title = isOn && tickedCount === 1 ? RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE : scopeCheck.title;
         scopeCheck.toggleElement.textContent = isOn ? '✓' : '';
         scopeCheck.toggleElement.setAttribute('aria-checked', isOn ? 'true' : 'false');
+        // THE LAST TICKED BOX DOES NOTHING WHEN CLICKED, AND SAYS SO TO A SCREEN READER TOO
+        if (isOn && tickedCount === 1) { scopeCheck.toggleElement.setAttribute('aria-disabled', 'true'); } else { scopeCheck.toggleElement.removeAttribute('aria-disabled'); }
         scopeCheck.toggleElement.setAttribute('title', title);
         scopeCheck.labelElement.setAttribute('title', title);
     });

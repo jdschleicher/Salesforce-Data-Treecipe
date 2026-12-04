@@ -691,6 +691,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = "What the search reads";
   var RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = "The search has to read at least one of Field, Object and Faker";
   var RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the search or a filter to see every object.";
+  var RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the filter to see every object.";
   var RECIPE_COCKPIT_FRIEND_EMOJI = "👥";
   var RECIPE_COCKPIT_PARENT_NICKNAME_EMOJI = "🌳";
   var RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT = "Click to go to a child reference";
@@ -6666,7 +6667,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function openTreeObjectRow(treeState, treeObjectState, fieldState) {
     treeObjectState.isExpandedByReader = true;
     setTreeObjectExpanded(treeObjectState, true, false);
-    if (treeObjectState.isHiddenByStructure || fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains("hidden")) {
+    if (treeObjectState.isHiddenByStructure) {
+      clearStructureFilters(treeState);
+    }
+    if (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains("hidden")) {
       const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true || readActiveMarkerFilterKinds(treeObjectState).length > 0;
       treeObjectState.isHidingUnselected = false;
       treeObjectState.isTodosOnly = false;
@@ -6743,6 +6747,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const title = isOn && tickedCount === 1 ? RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE : scopeCheck.title;
       scopeCheck.toggleElement.textContent = isOn ? "✓" : "";
       scopeCheck.toggleElement.setAttribute("aria-checked", isOn ? "true" : "false");
+      if (isOn && tickedCount === 1) {
+        scopeCheck.toggleElement.setAttribute("aria-disabled", "true");
+      } else {
+        scopeCheck.toggleElement.removeAttribute("aria-disabled");
+      }
       scopeCheck.toggleElement.setAttribute("title", title);
       scopeCheck.labelElement.setAttribute("title", title);
     });
@@ -6898,13 +6907,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const isObjectNameMatch = !searchQuery || isSearchScopeOn(treeState, "object") && (treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1);
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
+    const isCardTodosOnly = isTodosOnlyIn(treeState);
+    let cardMatchingFieldCount = 0;
     const objectFieldSelection = isHidingUnselected ? findObjectFieldSelection(treeObjectState.tree, treeObjectState.object.objectApiName, occurrenceNicknameOf(treeObjectState.object)) : null;
     treeObjectState.fieldStates.forEach(function(fieldState) {
       const isSelected = !isHidingUnselected || !fieldState.field.lineNumber || !isTreeFieldUnticked(objectFieldSelection, fieldState.field.fieldApiName);
       if (isSelected) {
         selectedFieldCount++;
       }
-      fieldState.isMatch = isSelected && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field) && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isObjectTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery, searchScopes));
+      const isCardMatch = (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null) && (!isCardTodosOnly || fieldState.todos.length > 0) && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery, searchScopes));
+      if (isCardMatch) {
+        cardMatchingFieldCount++;
+      }
+      fieldState.isMatch = isCardMatch && isSelected && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field) && (!isObjectTodosOnly || fieldState.todos.length > 0);
       if (fieldState.isMatch) {
         objectMatchingFieldCount++;
       }
@@ -6915,10 +6930,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeObjectState.matchingFieldCount = objectMatchingFieldCount;
     treeObjectState.hasMatchingObjectTodos = hasMatchingObjectTodos;
     treeObjectState.isFilteredByStructure = isObjectFiltered;
-    const isCardTodosOnly = isTodosOnlyIn(treeState);
     const isCardFiltered = !!searchQuery || isRecordTypeFieldsOnly || isCardTodosOnly;
+    const hasCardMatchingObjectTodos = isCardTodosOnly && !isRecordTypeFieldsOnly && isObjectNameMatch && treeObjectState.objectTodos.length > 0;
     const isKeptByNameAlone = !!searchQuery && isObjectNameMatch && !isRecordTypeFieldsOnly && !isCardTodosOnly;
-    treeObjectState.isHiddenByStructure = isCardFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && !isKeptByNameAlone;
+    treeObjectState.isHiddenByStructure = isCardFiltered && cardMatchingFieldCount === 0 && !hasCardMatchingObjectTodos && !isKeptByNameAlone;
     setShown(treeObjectState.element, !treeObjectState.isHiddenByStructure);
     drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [
       { isOn: isHidingUnselected, label: RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL },
@@ -9443,7 +9458,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     structureElement.appendChild(loadRowElement);
     treeState.updaterObjectsElement = createElement("div", "updaterObjects");
     structureElement.appendChild(treeState.updaterObjectsElement);
-    treeState.updaterNoObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement.setAttribute("role", "status");
     structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
     treeState.updaterStructureStepElement = structureElement;
     panelElement.appendChild(structureElement);
@@ -11809,6 +11825,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     if (treeState.objectStates.length > 0) {
       treeState.noObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+      treeState.noObjectsMatchElement.setAttribute("role", "status");
       structureElement.appendChild(treeState.noObjectsMatchElement);
     } else {
       structureElement.appendChild(createElement("div", "treeEmpty muted", "This tree has no objects with a recipe."));

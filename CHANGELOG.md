@@ -18,6 +18,7 @@ On a big tree, the objects a search did not match stayed listed as collapsed "no
 - **An object's own Hide unselected, TODOs only, Required, VR and Formula never hide the object itself.** Their boxes are inside it, so it stays with its note saying which filters left no row.
 - **A nested friend with a match is shown without the object it is nested under** when that one has none. Its header still names the parent.
 - **Previously Used Data Sets, Query, Faker? and the Treecipes search** are flat lists and were reviewed with no change.
+
 ## [3.234.0] - Recipe Cockpit: after a count, each branch says which branches travel with it and the record type or picklist value that explains it (#767)
 
 Slice C of epic #764. A count showed how much data each branch holds, but not which branches hold it under the same records, or what kind of record a branch belongs to.

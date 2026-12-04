@@ -65,7 +65,7 @@ import {
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitPanelPlace } from '../RecipeCockpitPanelPlace';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../RecipeCockpitTreeUpdaterQuery';
-import { RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE } from '../RecipeCockpitNavigationConstants';
+import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../RecipeCockpitNavigationConstants';
 import { IPanelScriptOptions, runPanelScript } from './RecipeCockpitPanelHarness';
 
 const TREE_WORKSPACE_ROOT = path.join(__dirname, 'mocks', 'treeWorkspace');
@@ -370,7 +370,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'nothing like it');
             expect(updaterObjectsOf(panel, accountCard).every((objectElement: any) => panel.isHidden(objectElement))).toBe(true);
             expect(panel.isHidden(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0])).toBe(false);
-            expect(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0].textContent).toBe(RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+            expect(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', '');
             expect(updaterObjectsOf(panel, accountCard).some((objectElement: any) => panel.isHidden(objectElement))).toBe(false);

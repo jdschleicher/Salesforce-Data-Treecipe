@@ -2561,7 +2561,7 @@ describe('RecipeCockpitService', () => {
 
         });
 
-        it('given a search in one card\'s Treecipe tab, narrows only that card, and labels an object with no match rather than hiding it', () => {
+        it('given a search in one card\'s Treecipe tab, narrows only that card, and hides an object with no match (#762)', () => {
 
             const { panel } = renderTreeRecipe();
             const [firstTreeCard, secondTreeCard] = treeCardsOf(panel);
@@ -2581,7 +2581,7 @@ describe('RecipeCockpitService', () => {
 
             expect(panel.isHidden(treeBodyOf(firstTreeCard))).toBe(false);
             expect(textOf(panel, firstTreeCard, 'treeObjectName')).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
-            expect(textOf(panel, firstTreeCard, 'treeObjectCount')).toEqual(['no matching fields', 'no matching fields', 'no matching fields']);
+            expect(panel.findAll(firstTreeCard, 'treeObject').every((objectElement: any) => panel.isHidden(objectElement))).toBe(true);
             expect(textOf(panel, firstTreeCard, 'tabMatchCount')).toEqual(['no matches']);
 
         });

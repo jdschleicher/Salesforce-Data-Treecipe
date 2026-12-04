@@ -218,16 +218,22 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
         || ( isSearchScopeOn(treeState, 'object') && (treeObjectState.objectSearchText.indexOf(searchQuery) !== -1 || treeObjectState.friendSearchText.indexOf(searchQuery) !== -1) );
     let objectMatchingFieldCount = 0;
     let selectedFieldCount = 0;
+    // WHAT THE CARD'S SEARCH AND CHECKS ALONE MATCH, BEFORE THE OBJECT'S OWN FILTERS NARROW IT: THIS DECIDES WHETHER THE OBJECT IS HIDDEN (#762)
+    const isCardTodosOnly = isTodosOnlyIn(treeState);
+    let cardMatchingFieldCount = 0;
     const objectFieldSelection = isHidingUnselected ? findObjectFieldSelection(treeObjectState.tree, treeObjectState.object.objectApiName, occurrenceNicknameOf(treeObjectState.object)) : null;
 
     treeObjectState.fieldStates.forEach(function (fieldState) {
         const isSelected = !isHidingUnselected || !fieldState.field.lineNumber || !isTreeFieldUnticked(objectFieldSelection, fieldState.field.fieldApiName);
         if (isSelected) { selectedFieldCount++; }
-        fieldState.isMatch = isSelected
-            && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field)
-            && (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null)
-            && (!isObjectTodosOnly || fieldState.todos.length > 0)
+        const isCardMatch = (!isRecordTypeFieldsOnly || fieldState.recordTypeDeveloperNames !== null)
+            && (!isCardTodosOnly || fieldState.todos.length > 0)
             && (isObjectNameMatch || isFieldTextMatch(fieldState, searchQuery, searchScopes));
+        if (isCardMatch) { cardMatchingFieldCount++; }
+        fieldState.isMatch = isCardMatch
+            && isSelected
+            && isFieldMarkerFilterMatch(activeMarkerFilterKinds, fieldState.field)
+            && (!isObjectTodosOnly || fieldState.todos.length > 0);
         if (fieldState.isMatch) { objectMatchingFieldCount++; }
         applyTreeFieldVisibility(fieldState);
     });
@@ -239,14 +245,15 @@ export function filterTreeObjectRows(treeStateView: ITreeStateView, treeObjectSt
     treeObjectState.isFilteredByStructure = isObjectFiltered;
 
     /*
-        Hidden only by the CARD's search and checks. An object left empty by its own Hide
-        unselected, TODOs only, Required, VR or Formula stays, with its note: their switches are
-        in its body, so hiding it would leave no way to turn them off.
+        Hidden only by the CARD's search and checks, counted before the object's own filters. An
+        object its own Hide unselected, TODOs only, Required, VR or Formula leaves empty stays,
+        search on or off: their switches are in its body, so hiding it would leave no way to turn
+        them off.
     */
-    const isCardTodosOnly = isTodosOnlyIn(treeState);
     const isCardFiltered = !!searchQuery || isRecordTypeFieldsOnly || isCardTodosOnly;
+    const hasCardMatchingObjectTodos = isCardTodosOnly && !isRecordTypeFieldsOnly && isObjectNameMatch && treeObjectState.objectTodos.length > 0;
     const isKeptByNameAlone = !!searchQuery && isObjectNameMatch && !isRecordTypeFieldsOnly && !isCardTodosOnly;
-    treeObjectState.isHiddenByStructure = isCardFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && !isKeptByNameAlone;
+    treeObjectState.isHiddenByStructure = isCardFiltered && cardMatchingFieldCount === 0 && !hasCardMatchingObjectTodos && !isKeptByNameAlone;
     setShown(treeObjectState.element, !treeObjectState.isHiddenByStructure);
 
     drawMarkerFilterEmptyNote(treeObjectState, isMarkerFiltered && objectMatchingFieldCount === 0 && !hasMatchingObjectTodos && objectFieldCount > 0, [

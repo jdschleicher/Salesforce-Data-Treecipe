@@ -161,6 +161,47 @@ describe('RecipeCockpitService, objects hidden by the Treecipe tab\'s search and
 
     });
 
+    it('keeps an object its own "TODOs only" leaves empty while a search is on, switch included, whichever came first', () => {
+
+        const panel = drawRecipe();
+        const accountCard = panel.treeCards()[0];
+        const contact = objectNamed(panel, accountCard, 'Contact');
+
+        panel.typeIntoFilter('lastname', accountCard);
+        expect(shownObjectNamesOf(panel, accountCard)).toEqual(['Contact']);
+        panel.findAll(contact, 'treeObjectTodosToggle')[0].dispatch('click');
+
+        expect(panel.visibleFieldNamesOf(contact)).toEqual([]);
+        expect(shownObjectNamesOf(panel, accountCard)).toEqual(['Contact']);
+        expect(panel.isHidden(noObjectsNoteOf(panel, accountCard))).toBe(true);
+
+        panel.typeIntoFilter('', accountCard);
+        panel.typeIntoFilter('lastname', accountCard);
+        expect(shownObjectNamesOf(panel, accountCard)).toEqual(['Contact']);
+
+        panel.findAll(contact, 'treeObjectTodosToggle')[0].dispatch('click');
+        expect(panel.visibleFieldNamesOf(contact)).toEqual(['LastName']);
+
+    });
+
+    it('clears the card\'s search when a Treecipes search result opens an object it hides', () => {
+
+        const panel = drawRecipe();
+        const accountCard = panel.treeCards()[0];
+        panel.typeIntoFilter('rating', accountCard);
+        expect(panel.isHidden(objectNamed(panel, accountCard, 'Contact'))).toBe(true);
+
+        panel.typeIntoTreecipesSearch('Contact');
+        const contactResult = panel.findAll(panel.cockpitBodyElement, 'treecipesResult')
+            .find((resultElement: any) => panel.findAll(resultElement, 'treecipesResultText')[0].textContent === 'Contact');
+        contactResult.dispatch('click');
+
+        expect(panel.isHidden(objectNamed(panel, accountCard, 'Contact'))).toBe(false);
+        expect(isObjectExpanded(panel, objectNamed(panel, accountCard, 'Contact'))).toBe(true);
+        expect(shownObjectNamesOf(panel, accountCard)).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
+
+    });
+
     it('shows a nested friend that matches on its own when the object it is nested under is hidden', () => {
 
         const recipe = loadTreeRecipe();
@@ -264,6 +305,8 @@ describe('RecipeCockpitService, the Treecipe search\'s Field, Object and Faker b
 
         expect(tickedScopesOf(panel, accountCard)).toEqual(['Faker']);
         expect(scopeBoxOf(panel, accountCard, 'Faker').attributes.title).toBe(RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE);
+        expect(scopeBoxOf(panel, accountCard, 'Faker').attributes['aria-disabled']).toBe('true');
+        expect(scopeBoxOf(panel, accountCard, 'Field').attributes).not.toHaveProperty('aria-disabled');
         expect(scopeBoxOf(panel, accountCard, 'Field').attributes.title).not.toBe(RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE);
 
     });

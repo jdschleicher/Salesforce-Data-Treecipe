@@ -283,8 +283,10 @@ function openTreeObjectRow(treeState: INavigationTreeState, treeObjectState: INa
     treeObjectState.isExpandedByReader = true;
     setTreeObjectExpanded(treeObjectState, true, false);
 
-    // A SEARCH OR CHECK THAT HIDES THE WHOLE OBJECT (#762) IS CLEARED THE SAME WAY
-    if (treeObjectState.isHiddenByStructure || (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains('hidden'))) {
+    // AN OBJECT HIDDEN WHOLE (#762) IS HIDDEN BY THE CARD'S SEARCH AND CHECKS ALONE, SO ONLY THOSE ARE CLEARED AND ITS OWN FILTERS STAY
+    if (treeObjectState.isHiddenByStructure) { clearStructureFilters(treeState); }
+
+    if (fieldState && fieldState.rowElement && fieldState.rowElement.classList.contains('hidden')) {
         // HIDE UNSELECTED (#483) HIDES EXACTLY THE UNTICKED FIELD A DISABLED INSERT'S LINK OPENS
         const hadObjectFilter = isObjectHidingUnselectedIn(treeObjectState) || treeObjectState.isTodosOnly === true || readActiveMarkerFilterKinds(treeObjectState).length > 0;
         treeObjectState.isHidingUnselected = false;

@@ -51,6 +51,8 @@ export const RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = 'What the search reads';
 export const RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = 'The search has to read at least one of Field, Object and Faker';
 // WHAT A CARD'S OBJECT LIST SAYS WHEN ITS SEARCH AND FILTERS HIDE EVERY OBJECT (#762)
 export const RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = 'No objects match. Clear the search or a filter to see every object.';
+// THE TREECIPE ADAPTER'S FILTER BOX IS ITS ONLY FILTER
+export const RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = 'No objects match. Clear the filter to see every object.';
 
 /*
     A friend chip (#411) and a row's nickname (#380) each start with an emoji (#432), hidden from a

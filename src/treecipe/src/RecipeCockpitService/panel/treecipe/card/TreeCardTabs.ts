@@ -76,6 +76,7 @@ export function ensureTreeBodyBuilt(treeStateView: ITreeStateView): void {
 
     if (treeState.objectStates.length > 0) {
         treeState.noObjectsMatchElement = createElement('div', 'treeNoObjectsMatch muted hidden', RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+        treeState.noObjectsMatchElement.setAttribute('role', 'status');
         structureElement.appendChild(treeState.noObjectsMatchElement);
     } else {
         structureElement.appendChild(createElement('div', 'treeEmpty muted', 'This tree has no objects with a recipe.'));

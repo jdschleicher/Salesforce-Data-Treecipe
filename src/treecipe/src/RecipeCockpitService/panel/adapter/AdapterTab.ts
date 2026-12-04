@@ -60,7 +60,7 @@ import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_
 import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
 import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
-import { RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE } from '../../RecipeCockpitNavigationConstants';
+import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../../RecipeCockpitNavigationConstants';
 import { savePanelPlace } from '../shell/PanelPlace';
 import { buildSourceLink, pluralize } from '../RecipeCockpitPanelShared';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../../RecipeCockpitAdapterConstants';
@@ -180,7 +180,8 @@ export function buildUpdaterTab(treeState: IAdapterTreeState, panelElement: HTML
 
     treeState.updaterObjectsElement = createElement('div', 'updaterObjects');
     structureElement.appendChild(treeState.updaterObjectsElement);
-    treeState.updaterNoObjectsMatchElement = createElement('div', 'treeNoObjectsMatch muted hidden', RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement = createElement('div', 'treeNoObjectsMatch muted hidden', RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement.setAttribute('role', 'status');
     structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
     treeState.updaterStructureStepElement = structureElement;
     panelElement.appendChild(structureElement);
