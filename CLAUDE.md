@@ -198,7 +198,7 @@ src/
     │   │   ├── treecipe/fieldEditor/         # The Treecipe tab's field editor, picklist tiles and lookup wiring (#653)
     │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655); FieldRowMarkers (one rule list for R, VR, F), FieldMarkerFilters (Required, VR, Formula, #747) and FieldRowTrailing (markers, die, ↗ yml), shared with the Adapter's Generate new records (#748)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
-    │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656)
+    │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656); SearchScopes.ts is the search box's Field, Object and Faker boxes (#762)
     │   │   ├── treecipe/objectRefresh/       # "Get latest object detail"'s row button and host-driven dialog (#612, #657)
     │   │   ├── treecipe/selfReference/       # "Set up self-reference" (#733): the object row's button after the count box and its modal (same structure or chosen friends, Save, Remove)
     │   │   ├── treecipe/recordTypes/         # The Treecipe tab's Record types section, "Record type fields only" and "TODOs only" (#652)

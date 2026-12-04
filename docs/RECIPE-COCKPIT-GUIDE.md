@@ -39,6 +39,11 @@ A friend, an object nested under another's `friends:` in a faker-js recipe, show
 Each chip reads the parent's nickname (**Account_NickName**), the same on every friend of that parent; click it to jump to that parent. A parent no one row holds shows its nickname, or its object when it has none, as muted text.
 A parent with friends shows **👥 N** right after its nickname; click it to list its friends under *Click to go to a friend*, each named by its chip and its place among that parent's friends (**Account_NickName-2: Case**), and jump to one.
 
+While a card's Treecipe search, **Click to show fields with open TODOs** or **Click to show record type impacted fields only** is on, an object with nothing matching is hidden, header and all, and the list says **No objects match** when none is left.
+Clear them and every object is back, opened or closed as you left it. An object's own **Hide unselected**, **TODOs only**, **Required**, **VR** and **Formula** never hide the object itself, since their boxes are inside it.
+**Field**, **Object** and **Faker**, at the end of the search box, choose what the search reads: field API names, labels and types; object API names, nicknames and friends; each field's recipe value.
+All three start ticked, at least one always stays ticked, and each card remembers them. The Treecipe Adapter's filter hides an object with no matching row the same way.
+
 Generate Treecipe marks what still needs a hand edit with a TODO comment, such as a lookup with no parent yet or a validation rule it could not apply.
 Tick **Click to show fields with open TODOs**, in the tile under a card's Treecipe search, to see just the fields and objects with one (or the **TODOs only** beside an opened object's **All fields** for that object alone), or open its **Troubleshooting** tab, whose **TODO's** list shows them all: one card per object, which you click to open, then each TODO under its field with a link to its line (**↗ yml**). The same tile holds **Click to show record type impacted fields only**, for the picklist fields a record type restricts, and **Manage record types**, which opens the record types the tree is generated with.
 Its **Open** list holds the TODOs still in the recipe, and **Removed** the ones you took out.

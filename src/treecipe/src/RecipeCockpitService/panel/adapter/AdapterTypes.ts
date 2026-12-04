@@ -495,6 +495,7 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterUpdateCard?: IActionCardView;
     updaterUpdateButtonElement: HTMLButtonElement;
     updaterObjectsElement: HTMLElement;
+    updaterNoObjectsMatchElement: HTMLElement;
     updaterSnapshotListElement?: HTMLElement;
     updaterSnapshotButtonElements?: IUpdaterSnapshotButton[];
 }

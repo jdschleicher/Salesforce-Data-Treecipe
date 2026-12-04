@@ -19,8 +19,8 @@ import { savePanelPlace } from '../../shell/PanelPlace';
 
 /*
     The card's "TODOs only" (#354): per card and panel-only, kept in the reader's place. It narrows
-    the rows to the fields whose recipe lines carry a TODO comment, with the search, and never hides
-    an object. A card with no TODO draws it disabled.
+    the rows to the fields whose recipe lines carry a TODO comment, with the search, and hides an
+    object with none (#762). A card with no TODO draws it disabled.
 */
 function todoCountOf(treeState: IRecordTypesTreeState): number {
     if (typeof treeState.todoCount !== 'number') {

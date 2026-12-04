@@ -12,6 +12,7 @@ describe('RecipeCockpitPanelPlace (#670)', () => {
         isRecordTypesExpanded: true,
         isRecordTypeFieldsOnly: true,
         isTodosOnly: true,
+        uncheckedSearchScopes: ['object'],
         todosOnlyObjectKeys: ['Account'],
         hideUnselectedObjectKeys: ['Contact'],
         fieldMarkerFilterObjectKeys: { required: ['Account'], formula: ['Contact'] },

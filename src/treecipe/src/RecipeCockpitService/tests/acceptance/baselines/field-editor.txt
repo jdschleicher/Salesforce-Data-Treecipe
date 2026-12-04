@@ -36,6 +36,13 @@ tabpanel "Treecipe"
   button "Generate fake data and insert for Account-thru-Visit__c (recipe-fakerjs--Account-thru-Visit__c-2026-10-15T09-00-00.yml)"
   text "You will be asked which org to insert into."
   searchbox "Search objects, fields and faker expressions (Account-thru-Visit__c)" = ""
+  group "What the search reads (Account-thru-Visit__c)"
+    checkbox "Field (Account-thru-Visit__c)" [checked]
+    text "Field"
+    checkbox "Object (Account-thru-Visit__c)" [checked]
+    text "Object"
+    checkbox "Faker (Account-thru-Visit__c)" [checked]
+    text "Faker"
   text "51 fields"
   group "Treecipe filters and record types"
     checkbox "Click to show record type impacted fields only (Account-thru-Visit__c)"

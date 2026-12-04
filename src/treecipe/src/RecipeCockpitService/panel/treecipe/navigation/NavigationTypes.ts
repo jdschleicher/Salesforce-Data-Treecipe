@@ -1,3 +1,4 @@
+import type { RecipeCockpitSearchScope } from '../../../RecipeCockpitNavigationConstants';
 import type { RecipeCockpitTodosView, RecipeCockpitTroubleshootingSubTab } from '../../../RecipeCockpitTroubleshootingConstants';
 import type { IDataOrgTreeState } from '../dataOrg/DataOrgTypes';
 import type { IFieldRowFieldState, IFieldRowObject, IFieldRowObjectState, IFieldRowTreeState } from '../fieldRows/FieldRowTypes';
@@ -64,6 +65,8 @@ export interface INavigationObjectState extends IFieldRowObjectState, IReference
     matchingFieldCount: number;
     hasMatchingObjectTodos: boolean;
     isFilteredByStructure: boolean;
+    // NOTHING IN IT MATCHES THE CARD'S SEARCH OR FILTERS, SO ITS WHOLE ROW IS HIDDEN (#762)
+    isHiddenByStructure?: boolean;
 }
 
 export interface INicknameUsage {
@@ -83,8 +86,17 @@ export interface IFriendIndex {
 }
 
 export interface IStructureSearch {
+    element: HTMLElement;
     inputElement: HTMLInputElement;
     matchCountElement: HTMLElement;
+}
+
+// ONE OF THE SEARCH BOX'S Field, Object AND Faker BOXES (#762)
+export interface ISearchScopeCheck {
+    scope: RecipeCockpitSearchScope;
+    title: string;
+    toggleElement: HTMLButtonElement;
+    labelElement: HTMLElement;
 }
 
 export interface INavigationTree {
@@ -105,6 +117,9 @@ export interface INavigationTreeState extends IFieldRowTreeState {
     friendIndex?: IFriendIndex;
     searchTexts: Record<string, string>;
     structureSearch?: IStructureSearch;
+    uncheckedSearchScopes?: RecipeCockpitSearchScope[];
+    searchScopeChecks?: ISearchScopeCheck[];
+    noObjectsMatchElement?: HTMLElement;
     recordTypeObjectStates?: IRecordTypeObjectState[];
 }
 

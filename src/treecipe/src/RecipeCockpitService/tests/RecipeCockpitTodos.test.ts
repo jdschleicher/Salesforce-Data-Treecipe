@@ -475,7 +475,7 @@ describe('RecipeCockpitService, the "TODOs only" filter (#354)', () => {
 
         });
 
-        it('never hides an object without a TODO, and says so', () => {
+        it('hides an object without a TODO (#762)', () => {
 
             const recipe = loadTreeRecipe();
             const otherChild = objectOf(recipe, 'OtherChildObject__c');
@@ -487,8 +487,8 @@ describe('RecipeCockpitService, the "TODOs only" filter (#354)', () => {
 
             const otherChildElement = objectNamed(panel, accountCard, 'OtherChildObject__c');
             expect(otherChildElement).toBeDefined();
-            expect(isObjectExpanded(panel, otherChildElement)).toBe(false);
-            expect(panel.objectCountOf(otherChildElement)).toBe('no TODOs');
+            expect(panel.isHidden(otherChildElement)).toBe(true);
+            expect(panel.isHidden(objectNamed(panel, accountCard, 'Account'))).toBe(false);
 
         });
 

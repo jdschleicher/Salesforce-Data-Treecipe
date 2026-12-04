@@ -65,6 +65,7 @@ import {
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitPanelPlace } from '../RecipeCockpitPanelPlace';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../RecipeCockpitTreeUpdaterQuery';
+import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../RecipeCockpitNavigationConstants';
 import { IPanelScriptOptions, runPanelScript } from './RecipeCockpitPanelHarness';
 
 const TREE_WORKSPACE_ROOT = path.join(__dirname, 'mocks', 'treeWorkspace');
@@ -345,7 +346,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
     describe('its search', () => {
 
-        it('narrows rows by field name, label or type, never hides an object, and counts what matches', () => {
+        it('narrows rows by field name, label or type, hides an object with no matching row (#762), and counts what matches', () => {
 
             const { panel, accountCard } = openUpdater();
             const updaterPanel = updaterPanelOf(panel, accountCard);
@@ -358,13 +359,22 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             expect(panel.isHidden(otherObject.children[1])).toBe(false);
             expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Score__c'))).toBe(false);
             expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Ratio__c'))).toBe(true);
-            expect(panel.findAll(accountObject.children[0], 'updaterObjectCount')[0].textContent).toBe('no matching fields');
+            expect(panel.isHidden(accountObject)).toBe(true);
+            expect(panel.isHidden(otherObject)).toBe(false);
+            expect(panel.isHidden(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0])).toBe(true);
             expect(panel.findAll(updaterPanel, 'tabMatchCount')[0].textContent).toMatch(/^1 of \d+ fields$/);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'percent');
             expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Ratio__c'))).toBe(false);
 
+            panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'nothing like it');
+            expect(updaterObjectsOf(panel, accountCard).every((objectElement: any) => panel.isHidden(objectElement))).toBe(true);
+            expect(panel.isHidden(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0])).toBe(false);
+            expect(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
+
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', '');
+            expect(updaterObjectsOf(panel, accountCard).some((objectElement: any) => panel.isHidden(objectElement))).toBe(false);
+            expect(panel.isHidden(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0])).toBe(true);
             expect(panel.isHidden(otherObject.children[1])).toBe(true);
 
         });
