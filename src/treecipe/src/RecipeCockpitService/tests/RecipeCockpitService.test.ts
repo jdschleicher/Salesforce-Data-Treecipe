@@ -2561,7 +2561,7 @@ describe('RecipeCockpitService', () => {
 
         });
 
-        it('given a search in one card\'s Treecipe tab, narrows only that card, and labels an object with no match rather than hiding it', () => {
+        it('given a search in one card\'s Treecipe tab, narrows only that card, and hides an object with no match (#762)', () => {
 
             const { panel } = renderTreeRecipe();
             const [firstTreeCard, secondTreeCard] = treeCardsOf(panel);
@@ -2581,7 +2581,7 @@ describe('RecipeCockpitService', () => {
 
             expect(panel.isHidden(treeBodyOf(firstTreeCard))).toBe(false);
             expect(textOf(panel, firstTreeCard, 'treeObjectName')).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
-            expect(textOf(panel, firstTreeCard, 'treeObjectCount')).toEqual(['no matching fields', 'no matching fields', 'no matching fields']);
+            expect(panel.findAll(firstTreeCard, 'treeObject').every((objectElement: any) => panel.isHidden(objectElement))).toBe(true);
             expect(textOf(panel, firstTreeCard, 'tabMatchCount')).toEqual(['no matches']);
 
         });
@@ -2878,11 +2878,8 @@ describe('RecipeCockpitService', () => {
 
         });
 
-        /*
-            An object with no match stays on screen, collapsed and labelled: hiding it would make a
-            filter look like a truncation.
-        */
-        it('given a filter, narrows fields live and labels an object with no match rather than hiding it', () => {
+        // AN OBJECT WITH NO MATCH IS HIDDEN, HEADER INCLUDED (#762); THE TAB'S COUNT SAYS A FILTER DID IT
+        it('given a filter, narrows fields live and hides an object with no match', () => {
 
             const panel = renderFixtureRecipe();
             panel.expandAllTrees();
@@ -2895,9 +2892,7 @@ describe('RecipeCockpitService', () => {
             expect(panel.visibleFieldNamesOf(accountElement)).toEqual(['Industry', 'Industry_Group__c']);
             expect(panel.objectCountOf(accountElement)).toBe('2 of 5 fields');
 
-            expect(panel.isHidden(contactElement)).toBe(false);
-            expect(panel.isHidden(panel.objectBodyOf(contactElement))).toBe(true);
-            expect(panel.objectCountOf(contactElement)).toBe('no matching fields');
+            expect(panel.isHidden(contactElement)).toBe(true);
 
             expect(panel.findAll(panel.cockpitBodyElement, 'tabMatchCount')[0].textContent).toBe('2 of 7 fields');
 

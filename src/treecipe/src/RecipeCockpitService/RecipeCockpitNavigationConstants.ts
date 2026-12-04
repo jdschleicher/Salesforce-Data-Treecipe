@@ -12,7 +12,8 @@
     EXPANDS rather than by how many match. A one-letter query matches nearly every field in an org;
     opening every object for it would build the whole recipe at once, which is exactly the cost
     building on expand exists to avoid. Past this many, a matching object stays collapsed with its
-    match count on its header -- still on screen and still one click away, never hidden.
+    match count on its header, still on screen and one click away. An object with no match is
+    hidden (#762).
 */
 export const RECIPE_COCKPIT_AUTO_EXPAND_OBJECT_LIMIT = 25;
 
@@ -23,6 +24,35 @@ export const RECIPE_COCKPIT_AUTO_EXPAND_OBJECT_LIMIT = 25;
     object always opens, however wide, so a query never answers with nothing expanded.
 */
 export const RECIPE_COCKPIT_AUTO_EXPAND_ROW_BUDGET = 2000;
+
+/*
+    What the Treecipe tab's search reads (#762), one box each at the end of the search box, all
+    ticked until the reader unticks one. The last ticked box stays ticked: a search that reads
+    nothing would hide every object.
+*/
+export type RecipeCockpitSearchScope = 'field' | 'object' | 'faker';
+export const RECIPE_COCKPIT_SEARCH_SCOPES: ReadonlyArray<{ scope: RecipeCockpitSearchScope; label: string; title: string }> = [
+    { scope: 'field', label: 'Field', title: 'Search field API names, labels and types' },
+    { scope: 'object', label: 'Object', title: 'Search object API names, nicknames and friends' },
+    { scope: 'faker', label: 'Faker', title: 'Search the recipe value of each field' }
+];
+// WHAT A SAVED PLACE MAY UNTICK: KNOWN BOXES ONLY, IN THE ORDER ABOVE, AND NEVER ALL OF THEM. THE PANEL AND THE HOST BOTH READ A PLACE WITH IT
+export function readUncheckedSearchScopes(savedScopes: unknown): RecipeCockpitSearchScope[] {
+
+    const savedNames: unknown[] = Array.isArray(savedScopes) ? savedScopes : [];
+    const uncheckedSearchScopes = RECIPE_COCKPIT_SEARCH_SCOPES
+        .map(function (searchScope) { return searchScope.scope; })
+        .filter(function (scope) { return savedNames.indexOf(scope) !== -1; });
+
+    return uncheckedSearchScopes.length < RECIPE_COCKPIT_SEARCH_SCOPES.length ? uncheckedSearchScopes : [];
+
+}
+export const RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = 'What the search reads';
+export const RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = 'The search has to read at least one of Field, Object and Faker';
+// WHAT A CARD'S OBJECT LIST SAYS WHEN ITS SEARCH AND FILTERS HIDE EVERY OBJECT (#762)
+export const RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = 'No objects match. Clear the search or a filter to see every object.';
+// THE TREECIPE ADAPTER'S FILTER BOX IS ITS ONLY FILTER
+export const RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = 'No objects match. Clear the filter to see every object.';
 
 /*
     A friend chip (#411) and a row's nickname (#380) each start with an emoji (#432), hidden from a

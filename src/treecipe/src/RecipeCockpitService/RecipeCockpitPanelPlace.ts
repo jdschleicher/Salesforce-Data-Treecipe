@@ -16,6 +16,8 @@ import type { RecipeCockpitHistorySortColumn, RecipeCockpitTroubleshootingSubTab
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import { RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS } from './RecipeCockpitFieldRowsConstants';
 import type { FieldMarkerFilterKind } from './RecipeCockpitFieldRowsConstants';
+import { readUncheckedSearchScopes } from './RecipeCockpitNavigationConstants';
+import type { RecipeCockpitSearchScope } from './RecipeCockpitNavigationConstants';
 import type {
     IRecipeCockpitRecordTypesFocusRequest,
     IRecipeCockpitTreeFocus,
@@ -63,6 +65,7 @@ export interface IRecipeCockpitPanelTreePlace {
     isRecordTypeFieldsOnly?: true;
     // THE TREECIPE TAB'S "TODOs only" CHECK (#354); A PLACE SAVED BEFORE IT HAS NONE AND READS AS OFF
     isTodosOnly?: true;
+    uncheckedSearchScopes?: RecipeCockpitSearchScope[];
     // EACH OBJECT'S OWN "TODOs only" (#477), BY OBJECT PLACE KEY, ONLY WHEN ONE IS ON
     todosOnlyObjectKeys?: string[];
     // EACH OBJECT'S OWN "Hide unselected" (#483), BY OBJECT PLACE KEY, ONLY WHEN ONE IS ON
@@ -230,6 +233,11 @@ export class RecipeCockpitPanelPlace {
             field: 'isTodosOnly',
             check: candidateTree => candidateTree.isTodosOnly === true ? true : undefined,
             reason: '"TODOs only" is on (#354)'
+        },
+        {
+            field: 'uncheckedSearchScopes',
+            check: candidateTree => RecipeCockpitPanelPlace.namesWhenAny(readUncheckedSearchScopes(candidateTree.uncheckedSearchScopes)) as RecipeCockpitSearchScope[] | undefined,
+            reason: 'the Field, Object or Faker boxes of the Treecipe search that are unticked (#762); an unknown box is dropped, and all three unticked reads as none'
         },
         {
             field: 'todosOnlyObjectKeys',

@@ -38,33 +38,46 @@ const vscodeApi: { postMessage(message: FieldRowsPanelMessage): void } = cockpit
     draws that follow a selection answer. The row's text is written with textContent; every click
     posts names only.
 */
-// ONE LOWERCASED HAYSTACK PER FIELD (searchTextOf, #655), EMPTIED FOR EVERY MODEL, SO A HAYSTACK NEVER OUTLIVES THE FIELD IT WAS LOWERCASED FROM
-let fieldSearchTexts: Map<IFieldRowField, string> = new Map();
+// ONE PAIR OF LOWERCASED HAYSTACKS PER FIELD (searchTextsOf, #655), EMPTIED FOR EVERY MODEL, SO A HAYSTACK NEVER OUTLIVES THE FIELD IT WAS LOWERCASED FROM
+interface IFieldSearchTexts {
+    fieldText: string;
+    fakerText: string;
+}
+
+let fieldSearchTexts: Map<IFieldRowField, IFieldSearchTexts> = new Map();
 
 export function resetFieldSearchTexts(): void {
     fieldSearchTexts = new Map();
 }
 
 /*
-    One lowercased haystack per FIELD, shared by every occurrence of its object a card draws, so
-    the faker expression that dominates it is lowercased and held once. The type is matched
-    separately, as the type with its size the row draws, because a match has to be on screen.
+    Lowercased once per FIELD, shared by every occurrence of its object a card draws: what the
+    search's Field box reads, and the faker expression its Faker box reads (#762). The type is
+    matched separately, as the type with its size the row draws, because a match has to be on screen.
 */
-function searchTextOf(field: IFieldRowField): string {
+function searchTextsOf(field: IFieldRowField): IFieldSearchTexts {
 
-    let fieldSearchText = fieldSearchTexts.get(field);
+    let searchTexts = fieldSearchTexts.get(field);
 
-    if (fieldSearchText === undefined) {
-        fieldSearchText = [field.fieldApiName, field.fieldLabel, field.controllingField, field.recipeValue].join('\n').toLowerCase();
-        fieldSearchTexts.set(field, fieldSearchText);
+    if (searchTexts === undefined) {
+        searchTexts = {
+            fieldText: [field.fieldApiName, field.fieldLabel, field.controllingField].join('\n').toLowerCase(),
+            fakerText: String(field.recipeValue === undefined || field.recipeValue === null ? '' : field.recipeValue).toLowerCase()
+        };
+        fieldSearchTexts.set(field, searchTexts);
     }
 
-    return fieldSearchText;
+    return searchTexts;
 
 }
 
-export function isFieldTextMatch(fieldState: IFieldRowFieldState, searchQuery: string): boolean {
-    return searchTextOf(fieldState.field).indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1;
+export function isFieldTextMatch(fieldState: IFieldRowFieldState, searchQuery: string, searchScopes: { isFieldOn: boolean; isFakerOn: boolean }): boolean {
+
+    const searchTexts = searchTextsOf(fieldState.field);
+
+    return ( searchScopes.isFieldOn && (searchTexts.fieldText.indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1) )
+        || ( searchScopes.isFakerOn && searchTexts.fakerText.indexOf(searchQuery) !== -1 );
+
 }
 
 // A SELF-LOOKUP NAMES ONLY ITS FIELD: "(ParentId)" SAYS WHAT "(ParentId → Account)" SAYS ON Account, WITHOUT THE REPEAT

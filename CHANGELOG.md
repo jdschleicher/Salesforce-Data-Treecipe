@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.235.0] - Recipe Cockpit: Customize from this branch opens the Customize modal with the branch kept and the rest removed (#768)
+## [3.236.0] - Recipe Cockpit: Customize from this branch opens the Customize modal with the branch kept and the rest removed (#768)
 
 Slice D of epic #764. Once a branch was found, making a recipe of it still meant opening Customize and create new recipe and removing every other object by hand.
 
@@ -17,6 +17,24 @@ Slice D of epic #764. Once a branch was found, making a recipe of it still meant
 
 - Customize and create new recipe opened from the card's own button starts with nothing removed.
 - The `customTreecipe.json` format and version. No org is asked, and nothing is written until you save.
+## [3.235.0] - Recipe Cockpit: a search or filter hides the objects with nothing matching, and Field / Object / Faker boxes choose what the search reads (#762)
+
+On a big tree, the objects a search did not match stayed listed as collapsed "no matching fields" rows and buried the few that did. The search also read object names, field names and faker expressions all at once.
+
+### Recipe Cockpit
+
+- **An object with nothing matching is hidden, header included**, while a card's Treecipe search, **Click to show fields with open TODOs** or **Click to show record type impacted fields only** is on. An object the search names, and one whose only TODOs are on the object, stay.
+- **Clearing the search and checks brings every object back**, opened or closed as you left it.
+- **"No objects match"** is shown once when nothing in the card matches. The tab's count still reads "no matches".
+- **Field, Object and Faker** are three boxes at the end of the Treecipe search box, all ticked to start. **Field** reads API names, labels and types, **Object** reads object API names, nicknames and friends, **Faker** reads each field's recipe value. With only **Faker** ticked, `faker.person` no longer matches an object named `Person__c`.
+- **The last ticked box stays ticked**, and each card remembers its boxes across a reload.
+- **The Treecipe Adapter's filter hides an object with no matching row** the same way, with the same note. It has no scope boxes.
+
+### What does not change
+
+- **An object's own Hide unselected, TODOs only, Required, VR and Formula never hide the object itself.** Their boxes are inside it, so it stays with its note saying which filters left no row.
+- **A nested friend with a match is shown without the object it is nested under** when that one has none. Its header still names the parent.
+- **Previously Used Data Sets, Query, Faker? and the Treecipes search** are flat lists and were reviewed with no change.
 
 ## [3.234.0] - Recipe Cockpit: after a count, each branch says which branches travel with it and the record type or picklist value that explains it (#767)
 

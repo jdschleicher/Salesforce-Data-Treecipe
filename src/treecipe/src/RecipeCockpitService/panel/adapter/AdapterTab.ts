@@ -60,6 +60,7 @@ import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_
 import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
 import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
+import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../../RecipeCockpitNavigationConstants';
 import { savePanelPlace } from '../shell/PanelPlace';
 import { buildSourceLink, pluralize } from '../RecipeCockpitPanelShared';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../../RecipeCockpitAdapterConstants';
@@ -179,6 +180,9 @@ export function buildUpdaterTab(treeState: IAdapterTreeState, panelElement: HTML
 
     treeState.updaterObjectsElement = createElement('div', 'updaterObjects');
     structureElement.appendChild(treeState.updaterObjectsElement);
+    treeState.updaterNoObjectsMatchElement = createElement('div', 'treeNoObjectsMatch muted hidden', RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement.setAttribute('role', 'status');
+    structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
     treeState.updaterStructureStepElement = structureElement;
     panelElement.appendChild(structureElement);
 
@@ -744,7 +748,7 @@ export function drawUpdaterSummary(treeState: IUpdaterFieldTreeState): void {
 
 }
 
-// THE TREECIPE TAB'S RULE: AN OBJECT IS NEVER HIDDEN, ONLY ITS ROWS, AND A SEARCH OPENS ITS MATCHES WITHIN THE SAME BUDGET
+// THE TREECIPE TAB'S RULE (#762): AN OBJECT WITH NO MATCHING ROW IS HIDDEN, AND A SEARCH OPENS ITS MATCHES WITHIN THE SAME BUDGET
 export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
 
     const updaterSearch = treeState.updaterSearch;
@@ -754,11 +758,13 @@ export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
     const searchQuery = treeState.searchQueries.updater;
     let totalFieldCount = 0;
     let matchingFieldCount = 0;
+    let shownObjectCount = 0;
 
     updaterObjectStates.forEach(function (updaterObjectState) {
 
         const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
         let objectMatchingFieldCount = 0;
+        let hasMatchingOrgOnlyField = false;
 
         updaterObjectState.fieldStates.forEach(function (fieldState) {
             fieldState.isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || (fieldState.orgSearchText !== '' && fieldState.orgSearchText.indexOf(searchQuery) !== -1);
@@ -770,7 +776,12 @@ export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
         updaterObjectState.orgOnlyFieldStates.forEach(function (orgOnlyFieldState) {
             orgOnlyFieldState.isMatch = !searchQuery || isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
             if (orgOnlyFieldState.rowElement) { setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch); }
+            if (orgOnlyFieldState.isMatch) { hasMatchingOrgOnlyField = true; }
         });
+
+        const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
+        setShown(updaterObjectState.element, isObjectShown);
+        if (isObjectShown) { shownObjectCount++; }
 
         const objectFieldCount = updaterObjectState.fieldStates.length;
         updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
@@ -787,6 +798,8 @@ export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
     updaterSearch.matchCountElement.textContent = !searchQuery
         ? pluralize(totalFieldCount, 'field', 'fields')
         : matchingFieldCount > 0 ? matchingFieldCount + ' of ' + pluralize(totalFieldCount, 'field', 'fields') : 'no matches';
+
+    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
 
     if (!searchQuery) {
         updaterObjectStates.forEach(function (updaterObjectState) {
