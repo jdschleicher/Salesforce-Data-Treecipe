@@ -99,10 +99,46 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
 
     });
 
-    test.each([['Picklist'], ['Lookup'], ['Checkbox'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
+    test.each([['Picklist'], ['Lookup'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
 
         expect(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'Website' })).toEqual([]);
         expect(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName: 'Website' })).toEqual({ suggestedEntries: [], otherEntries: [] });
+
+    });
+
+    describe('the entries faker 10 brought (#784)', () => {
+
+        test('a Checkbox field lists only true-or-false entries: IsActive__c suggests True or false, Do_Not_Call__c suggests Mostly false', () => {
+
+            const activeRanking = RecipeFakerCatalog.rankForField({ fieldType: 'Checkbox', fieldApiName: 'IsActive__c', fieldLabel: 'Active' });
+
+            expect(entryIdsOf([...activeRanking.suggestedEntries, ...activeRanking.otherEntries]).sort()).toEqual(['datatype.boolean', 'datatype.boolean.mostlyFalse', 'datatype.boolean.mostlyTrue']);
+            expect(entryIdsOf(activeRanking.suggestedEntries)[0]).toBe('datatype.boolean.mostlyTrue');
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Checkbox', fieldApiName: 'Do_Not_Call__c' }).suggestedEntries)[0]).toBe('datatype.boolean.mostlyFalse');
+
+        });
+
+        test.each([
+            ['Text', 'UPC__c', 'Product UPC', 'commerce.upc'],
+            ['TextArea', 'Mailing_Address__c', 'Mailing Address', 'location.postalAddress'],
+            ['Text', 'Routing_Number__c', 'Routing Number', 'finance.routingNumber'],
+            ['Text', 'VIN__c', 'Vehicle VIN', 'vehicle.vin'],
+            ['Text', 'License_Plate__c', 'License Plate', 'vehicle.vrm'],
+            ['Text', 'Middle_Name__c', 'Middle Name', 'person.middleName'],
+            ['Text', 'Card_CVV__c', 'CVV', 'finance.creditCardCVV'],
+            ['Number', 'Port__c', 'Port', 'internet.port'],
+            ['Date', 'Upcoming_Reminder__c', 'Upcoming Reminder', 'date.soon']
+        ])('a %s field named %s suggests its entry first', (fieldType, fieldApiName, fieldLabel, expectedEntryId) => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName, fieldLabel }).suggestedEntries)[0]).toBe(expectedEntryId);
+
+        });
+
+        test('"routing" suggests the routing number, no longer the SWIFT / BIC code', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Routing__c' }).suggestedEntries)).toEqual(['finance.routingNumber']);
+
+        });
 
     });
 

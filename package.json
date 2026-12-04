@@ -3,7 +3,7 @@
   "displayName": "Salesforce Data Treecipe",
   "description": "source-fidelity driven development, pairs well with cumulus-ci",
   "icon": "images/datatreecipe.png",
-  "version": "3.235.0",
+  "version": "3.236.0",
   "engines": {
     "vscode": "^1.94.0"
   },
@@ -170,7 +170,7 @@
     "watch:typecheck": "tsc --noEmit --watch -p ./"
   },
   "devDependencies": {
-    "@faker-js/faker": "9.7.0",
+    "@faker-js/faker": "10.6.0",
     "@types/jest": "29.5.14",
     "@types/js-yaml": "4.0.9",
     "@types/node": "22.15.3",

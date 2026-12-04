@@ -3,8 +3,11 @@ module.exports = {
     preset: 'ts-jest',
     testEnvironment: 'node',
     transform: {
-        '^.+\\.ts$': 'ts-jest'
+        '^.+\\.ts$': 'ts-jest',
+        '/node_modules/@faker-js/faker/.+\\.js$': '<rootDir>/jestSetup/EsmPackageTransform.js'
     },
+    // @faker-js/faker 10 is ES modules only (#784); every other package stays untransformed
+    transformIgnorePatterns: ['/node_modules/(?!@faker-js/faker/)'],
     testPathIgnorePatterns: [
         "force-app/main/default/*",
         "force-app/test/*",
