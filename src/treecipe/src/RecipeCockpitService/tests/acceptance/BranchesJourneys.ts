@@ -7,10 +7,12 @@ import {
     RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL,
     RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL,
+    RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL,
     RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE,
     RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS,
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL
 } from '../../RecipeCockpitBranchesConstants';
+import { RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX } from '../../RecipeCockpitCustomTreecipeConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../../RecipeCockpitShellConstants';
 import { RecipeCockpitJourney } from './RecipeCockpitJourney';
 import { expectEqual } from './TreecipeTabWorkspace';
@@ -36,6 +38,7 @@ const ORG_LISTING_CALLS = ['Org.create', 'org.refreshAuth'];
 const ORG_READ_CALLS = [...ORG_LISTING_CALLS, 'connection.query', 'connection.describe'];
 
 const AFFINITY_GROUP_PATTERN = new RegExp(`^${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} `);
+const NO_RECORDS_PATTERN = new RegExp(`^${RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX}`);
 const USE_PARENT_QUERY_BUTTON_PATTERN = new RegExp(`^${RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL}`);
 
 export async function openBranchesJourney(): Promise<RecipeCockpitJourney> {
@@ -316,6 +319,56 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
 
             await journey.step('step 2 names the parent and the WHERE it will load under', () => {
                 journey.screen().get('text', "Parent: Account · WHERE Type = 'Customer'");
+            });
+
+        }
+    },
+
+    {
+        name: 'the Branches tab: Customize from this branch opens the modal with the shared object and the branch kept, marks the object the count found empty, and saves a custom tree of them',
+        run: async journey => {
+
+            journey.org.queryAnswer = (_username, soql) => answerCountQuery(SMALL_ORG, soql);
+            await journey.pickOrg('qa');
+            const countNotificationsBefore = journey.notifications.length;
+            await journey.click('button', 'Count records in qa');
+            await journey.waitForNotification(/Counted/, countNotificationsBefore);
+
+            await journey.click('button', `${RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL}: Claim__c`);
+
+            await journey.step('the modal keeps Account and Claim__c, lists every other object as removed with ↺, and says Claim__c holds no records in the org counted', () => {
+                const screen = journey.screen();
+                const dialog = screen.get('dialog', 'Customize and create new recipe');
+                screen.get('text', /^New recipe keeps 2 of 5 objects · /, dialog);
+                expectEqual(screen.findAll('button', /^Restore [A-Z]/, dialog).map(button => button.name), ['Restore Opportunity', 'Restore OpportunityLineItem', 'Restore Case'], 'The ↺ buttons');
+                expectEqual(screen.findAll('button', /^Remove \w+ from the new recipe$/, dialog).map(button => button.name),
+                    ['Remove Account from the new recipe', 'Remove Claim__c from the new recipe'], 'The ✕ buttons of objects');
+                expectEqual(screen.findAll('text', NO_RECORDS_PATTERN, dialog).map(text => text.name), [`${RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX}qa · qa@example.com.qa`], 'The no records marks');
+                expectEqual(journey.fileChanges, [], 'The file changes before a save');
+            });
+
+            await journey.click('button', 'Restore Case');
+
+            await journey.step('↺ on Case brings it back, and the other two stay removed', () => {
+                const screen = journey.screen();
+                screen.get('text', /^New recipe keeps 3 of 5 objects · /);
+                expectEqual(screen.findAll('button', /^Restore [A-Z]/).map(button => button.name), ['Restore Opportunity', 'Restore OpportunityLineItem'], 'The ↺ buttons');
+            });
+
+            await journey.click('button', 'Remove Case from the new recipe');
+            await journey.click('button', 'Save as new Treecipe');
+            await journey.type('Name (optional)', 'Claims');
+            const saveNotificationsBefore = journey.notifications.length;
+            await journey.click('button', 'Save');
+            await journey.waitForNotification(new RegExp(`^Saved custom-${SHARED_TREE_NAME}, `), saveNotificationsBefore);
+
+            await journey.step('custom-<tree> holds the recipe of Account and Claim__c and its customTreecipe.json, and nothing else was written', () => {
+                const customFolderRelativePath = `treecipe/GeneratedRecipes/recipe-2026-11-20T10-00-00/custom-${SHARED_TREE_NAME}/`;
+                const writtenPaths = journey.fileChanges.map(fileChange => `${fileChange.change} ${fileChange.relativePath}`).sort();
+                expectEqual(writtenPaths.length, 2, 'How many files were written');
+                expectEqual(writtenPaths[0], `written ${customFolderRelativePath}customTreecipe.json`, 'The definition file');
+                expectEqual(writtenPaths[1].startsWith(`written ${customFolderRelativePath}recipe--custom-${SHARED_TREE_NAME}-`), true, 'The recipe file');
+                expectEqual(journey.org.calls.filter(orgCall => !ORG_READ_CALLS.includes(orgCall.call)).map(orgCall => orgCall.call), [], 'The org calls that are not reads');
             });
 
         }

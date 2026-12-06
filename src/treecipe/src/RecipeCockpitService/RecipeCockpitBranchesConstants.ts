@@ -126,3 +126,7 @@ export const RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE = 'Not every record of 
 export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL = 'Use as the Adapter’s parent query';
 
 export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = 'Opens the Treecipe Adapter on step 1 with this object as the parent and this value as its WHERE. Nothing is loaded until you press Load there.';
+
+// A BRANCH HEADER'S BUTTON (#768): THE CUSTOMIZE MODAL, OPENED WITH THE SHARED OBJECTS AND THIS BRANCH KEPT
+export const RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL = 'Customize from this branch';
+export const RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE = 'Opens Customize and create new recipe with the shared objects and this branch kept and every other object removed. Nothing is saved until you press Save as new Treecipe there.';
