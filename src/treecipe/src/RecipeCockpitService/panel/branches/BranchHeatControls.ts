@@ -6,6 +6,8 @@ import {
     RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE,
     RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL,
     RECIPE_COCKPIT_BRANCH_HEAT_GROUP_LABEL,
+    RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX,
+    RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX,
     RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE,
     RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT,
     RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL
@@ -61,8 +63,15 @@ export function drawBranchHeatControls(heatControls: IBranchHeatControls, rootOb
 
 }
 
-// WHAT THE COUNTS ON SCREEN WERE READ FROM: THE ORG, THE ROOT RECORDS THEY ARE UNDER, AND WHETHER THOSE ARE A SAMPLE
+// WHAT THE COUNTS ON SCREEN WERE READ FROM: THE ORG, AND EVERY LINKED RECORD OR THE ROOT RECORDS THEY ARE UNDER, AND WHETHER THOSE ARE A SAMPLE
 function describeBranchHeatSample(heat: IBranchHeat): string {
+
+    if (heat.isEveryLinkedRecordCounted) {
+        return 'Counted in ' + heat.orgLabel + ': ' + RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX + heat.rootObjectApiName + '.'
+            + ( heat.isRootSampled
+                ? RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + ' newest ' + heat.rootObjectApiName + ' records.'
+                : '' );
+    }
 
     const rootCount = heat.countsByObjectApiName.get(heat.rootObjectApiName);
     const rootRecordCount = rootCount && rootCount.status === 'counted' ? rootCount.recordCount : 0;
