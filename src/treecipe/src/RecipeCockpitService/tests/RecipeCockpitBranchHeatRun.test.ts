@@ -15,6 +15,7 @@ import * as vscode from 'vscode';
 
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
 import { RecipeCockpitBranchHeatRun } from '../RecipeCockpitBranchHeatRun';
+import { RecipeCockpitBranchLinkedCountQuery } from '../RecipeCockpitBranchLinkedCountQuery';
 import { RecipeCockpitBranchHeatQuery } from '../RecipeCockpitBranchHeatQuery';
 import {
     IRecipeCockpitHubForBranchesTab,
@@ -398,6 +399,42 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
             expect(postedMessages.some(postedMessage => postedMessage.command === 'treeBranchHeat')).toBeFalse();
             expect(warnings()).toEqual(['Counting records in prod · admin@acme.example was cancelled, so no count was kept.']);
+
+        });
+
+        test('a root only the whole count failed on is one row\'s failure: the objects under it are counted and said so', async () => {
+
+            const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+            connectOrg({ ...LARGE_ORG, Account: (soql: string) => { if ( soql.startsWith('SELECT COUNT()') ) { throw new Error('QUERY_TIMEOUT'); } return idPage('001', 201); } });
+
+            await countRecords(hub, cockpitPanel);
+
+            const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+            expect(heatMessage.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'QUERY_TIMEOUT' });
+            expect(heatMessage.objectCounts[1]).toMatchObject({ objectApiName: 'Opportunity', status: 'counted', recordCount: 9100 });
+            expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
+
+        });
+
+        test('an object no one query follows up to the root keeps the walk\'s count, and the outcome says it is under the sample', async () => {
+
+            const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+            connectOrg(LARGE_ORG);
+            const countLinkedRecords = jest.spyOn(RecipeCockpitBranchLinkedCountQuery, 'countLinkedRecords');
+            countLinkedRecords.mockImplementation(async (...countArguments) => {
+                countLinkedRecords.mockRestore();
+                const linkedCounts = await RecipeCockpitBranchLinkedCountQuery.countLinkedRecords(...countArguments);
+                linkedCounts.countsByObjectApiName.delete('Case');
+                return linkedCounts;
+            });
+
+            await countRecords(hub, cockpitPanel);
+
+            const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+            // THE WALK'S COUNT: 4 UNDER EACH OF THE TWO PARTS OF Ids IT ASKED UNDER
+            expect(heatMessage.objectCounts[4]).toMatchObject({ objectApiName: 'Case', status: 'counted', recordCount: 8, isUnderRootSample: true });
+            expect(informations()).toEqual(['Counted 5 objects in prod · admin@acme.example: every record linked up to Account. '
+                + '1 could not be followed up to Account in one query and is counted under its 200 newest records: shown with +.']);
 
         });
 

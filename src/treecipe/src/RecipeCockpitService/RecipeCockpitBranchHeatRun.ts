@@ -24,8 +24,9 @@ import type { IRecipeCockpitPanelState, RecipeCockpitHostMessage } from './Recip
     Org Manager -- any org, since every query is a SELECT -- counts the tree with
     RecipeCockpitBranchHeatQuery behind a cancellable progress, and says how it went in ONE
     notification. With no WHERE typed, RecipeCockpitBranchLinkedCountQuery then counts every record
-    linked up to the root (#789), so the sample only says which root records hold data. One count per window. The counts are held in memory for the window, per tree
-    folder and for the org they were read from, and written nowhere.
+    linked up to the root (#789), so the sample only says which root records hold data. One count
+    per window. The counts are held in memory for the window, per tree folder and for the org they
+    were read from, and written nowhere.
 */
 
 // ONE COUNT PER WINDOW: WHILE isRunning EVERY COUNT BUTTON IS DISABLED. STORED AND REPLAYED LIKE A QUERY RUN'S
@@ -275,8 +276,9 @@ export class RecipeCockpitBranchHeatRun {
         const failedCount = heatCounts.objectCounts.filter(objectCount => objectCount.status === 'failed').length;
         const rootCount = heatCounts.objectCounts.find(objectCount => objectCount.objectApiName === heatCounts.rootObjectApiName);
 
-        // WITH NO ROOT RECORDS READ, NOTHING UNDER THEM WAS ASKED FOR: SAY THE ONE REASON, NOT "0 OBJECTS UNDER 0 RECORDS"
-        if ( rootCount?.status === 'failed' ) {
+        // WITH NO ROOT RECORDS READ, NOTHING UNDER THEM WAS ASKED FOR: SAY THE ONE REASON, NOT "0 OBJECTS UNDER 0 RECORDS".
+        // A ROOT WHOSE WHOLE COUNT ALONE FAILED (#789) WAS READ BY THE WALK, AND THE OBJECTS UNDER IT ARE COUNTED
+        if ( rootCount?.status === 'failed' && !heatCounts.isEveryLinkedRecordCounted ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(
                 `${BRANCH_HEAT_REFUSAL_PREFIX}: ${heatCounts.rootObjectApiName} could not be read in ${orgLabel}: ${rootCount.failureReason}`));
             return;
@@ -291,17 +293,21 @@ export class RecipeCockpitBranchHeatRun {
             ? `Counted ${objectsText} in ${orgLabel}: every record linked up to ${heatCounts.rootObjectApiName}.`
             : `Counted ${objectsText} under ${sampleText} in ${orgLabel}.`;
 
+        const underRootSampleCount = heatCounts.objectCounts.filter(objectCount => objectCount.status === 'counted' && objectCount.isUnderRootSample).length;
+        const underRootSampleText = underRootSampleCount > 0
+            ? ` ${underRootSampleCount} could not be followed up to ${heatCounts.rootObjectApiName} in one query and ${underRootSampleCount === 1 ? 'is' : 'are'} counted under its ${RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE} newest records: shown with +.`
+            : '';
         const failedText = failedCount > 0 ? ` ${failedCount} could not be counted: the Branches tab shows the reason on each row.` : '';
         const rootValuesText = heatCounts.rootValuesFailureReason !== undefined
             ? ` No branch names a record type or picklist value: ${heatCounts.rootObjectApiName} could not be read with them in ${orgLabel}: ${heatCounts.rootValuesFailureReason}`
             : '';
 
         if ( failedText || rootValuesText ) {
-            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${failedText}${rootValuesText}`));
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${underRootSampleText}${failedText}${rootValuesText}`));
             return;
         }
 
-        VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(outcomeText));
+        VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${underRootSampleText}`));
 
     }
 

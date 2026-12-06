@@ -11,8 +11,9 @@ Slice F of epic #764. With no WHERE, a count read only under the 200 newest reco
 - **These counts are whole.** They have no 2,000 record limit and no **+**.
 - **The line under the button says "every record linked up to Account"**, and the notification says the same.
 - **Travels with and the value that explains a branch are still read from the 200 newest root records.** The branch line now says "sampled" when the org holds more than were read.
-- **An object one query cannot follow up to the first shared object is counted under those 200 records and shown with +.** That is an object more than six lookups below it, or one reached through a lookup that can name several objects (`WhoId`, `WhatId`). Its tooltip says why.
-- **A count the org refuses or times out on shows the org's reason on its row.** The other rows still fill.
+- **An object one query cannot follow up to the first shared object is counted under those 200 records and shown with +.** That is an object more than six lookups below it, or one reached through a lookup that can name several objects (`WhoId`, `WhatId`). Its tooltip says why, and the notification says how many there are.
+- **An object with two lookups toward the first shared object is counted through one of them**: a Case with `ContactId` and `AccountId`, in a tree where Contact is under Account, is counted where its Contact has an Account.
+- **A count the org refuses or times out on shows the org's reason on its row.** The other rows still fill, the first shared object's own row included.
 
 ### What does not change
 

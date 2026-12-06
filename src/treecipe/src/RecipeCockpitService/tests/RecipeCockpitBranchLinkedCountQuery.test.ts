@@ -76,6 +76,18 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
             ]);
         });
 
+        test('an object with two lookups toward the root is counted by one path, the one its deepest parent gives', () => {
+            expect(RecipeCockpitBranchLinkedCountQuery.planLinkedCounts([
+                treeObject('Account'),
+                treeObject('Contact', ['AccountId', 'Account']),
+                treeObject('Case', ['AccountId', 'Account'], ['ContactId', 'Contact'])
+            ], 'Account')).toEqual([
+                { objectApiName: 'Account', countQuery: 'SELECT COUNT() FROM Account' },
+                { objectApiName: 'Contact', countQuery: 'SELECT COUNT() FROM Contact WHERE AccountId != null' },
+                { objectApiName: 'Case', countQuery: 'SELECT COUNT() FROM Case WHERE Contact.AccountId != null' }
+            ]);
+        });
+
         test('an object no lookup ties to the root is not planned, and neither is a root the tree does not list', () => {
             const plannedObjectApiNames = RecipeCockpitBranchLinkedCountQuery.planLinkedCounts(SHARED_ACCOUNT_TREE, 'Account')?.map(planStep => planStep.objectApiName);
             expect(plannedObjectApiNames).not.toContain('Lead');
@@ -174,6 +186,39 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
 
             expect(linkedCounts.countsByObjectApiName.get('Opportunity')).toEqual({ status: 'failed', failureReason: 'The org\'s answer to the count could not be read.' });
             expect(linkedCounts.countsByObjectApiName.get('Account')).toEqual({ status: 'counted', recordCount: 5 });
+
+        });
+
+        test('a record whose lookups do not reach the root is not counted, at any level', async () => {
+
+            // AN ORG OF RECORDS THAT ANSWERS A COUNT BY FOLLOWING THE QUERY'S PATH RECORD BY RECORD, AS SOQL DOES
+            const recordsByObjectApiName: Record<string, Record<string, unknown>[]> = {
+                Account: [{ Id: '001A' }, { Id: '001B' }],
+                Opportunity: [{ Id: '006A', AccountId: '001A' }, { Id: '006B', AccountId: '001B' }, { Id: '006Unlinked', AccountId: null }],
+                OpportunityLineItem: [
+                    { Id: '00kA', Opportunity: { AccountId: '001A' } },
+                    { Id: '00kUnderUnlinked', Opportunity: { AccountId: null } },
+                    { Id: '00kNoOpportunity', Opportunity: null }
+                ]
+            };
+            const readPath = (record: unknown, pathParts: string[]): unknown =>
+                pathParts.reduce<unknown>((value, pathPart) => (value as Record<string, unknown> | null | undefined)?.[pathPart], record);
+            const orgSource = {
+                query: async (soql: string) => {
+                    const [, objectApiName, , lookupPath] = /^SELECT COUNT\(\) FROM (\w+)( WHERE ([\w.]+) != null)?$/.exec(soql) ?? [];
+                    const linkedRecords = recordsByObjectApiName[objectApiName]
+                        .filter(record => lookupPath === undefined || (readPath(record, lookupPath.split('.')) ?? null) !== null);
+                    return { totalSize: linkedRecords.length, done: true, records: [] };
+                }
+            };
+
+            const linkedCounts = await RecipeCockpitBranchLinkedCountQuery.countLinkedRecords(orgSource, SHARED_ACCOUNT_TREE.slice(0, 3), 'Account', () => false);
+
+            expect([...linkedCounts.countsByObjectApiName]).toEqual([
+                ['Account', { status: 'counted', recordCount: 2 }],
+                ['Opportunity', { status: 'counted', recordCount: 2 }],
+                ['OpportunityLineItem', { status: 'counted', recordCount: 1 }]
+            ]);
 
         });
 
