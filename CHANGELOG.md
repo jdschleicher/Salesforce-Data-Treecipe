@@ -7,7 +7,7 @@ Slice G of epic #764. An object with two lookups toward the first shared object 
 ### Recipe Cockpit
 
 - **Count records, with no WHERE, counts an object when any of its lookup paths reaches the first shared object.** The Case above is asked once: `SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null`. An object with one path is asked the same query as before.
-- **A path one query cannot follow is left out, and the object is still counted through the others**: a lookup such as WhatId that can name several objects, a path more than six lookups long, a parent whose lookup has no relationship name. Only an object with no path left is counted under the 200 newest records, with a + after its count.
+- **A path one query cannot follow is left out, and the object is still counted through the others**: a lookup such as WhatId that can name several objects, a path more than six lookups long, a parent whose lookup has no relationship name. A record linked only through a path left out is not counted. Only an object with no path left is counted under the 200 newest records, with a + after its count.
 - **At most 10 paths go into one count**, the shortest first. A lookup from an object to itself adds no path.
 - A count with a WHERE, and what "travels with" and "explained by" read, are unchanged. Whether an `OR` across paths times out on a very large org where one path did not has not been tried on a real org; a count the org refuses still shows its reason on that row, and the other rows fill.
 

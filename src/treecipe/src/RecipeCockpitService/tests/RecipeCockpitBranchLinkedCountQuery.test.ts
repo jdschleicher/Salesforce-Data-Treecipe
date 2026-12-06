@@ -194,6 +194,28 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
 
         });
 
+        test('with more unfinished paths than are followed, the shortest path is still kept, whatever order the tree lists the lookups in (#793)', () => {
+
+            // Visit__c LOOKS UP TO 40 PARENTS: 39 REACH Account IN FOUR MORE LOOKUPS THROUGH 30 OBJECTS EACH, ONE IN TWO MORE
+            const range = (count: number) => Array.from({ length: count }, (_unused, index) => index);
+            const buildTree = (visitLookups: [string, string][]) => [
+                treeObject('Account'),
+                treeObject('Region__c', ['Account__c', 'Account']),
+                treeObject('Site__c', ['Region__c', 'Region__c']),
+                ...range(30).map(siteIndex => treeObject(`Room${siteIndex}__c`, ['Site__c', 'Site__c'])),
+                ...range(39).map(parentIndex => treeObject(`Far${parentIndex}__c`, ...range(30).map((roomIndex): [string, string] => [`Room${roomIndex}__c`, `Room${roomIndex}__c`]))),
+                treeObject('Near__c', ['Region__c', 'Region__c']),
+                treeObject('Visit__c', ...visitLookups)
+            ];
+            const visitLookups: [string, string][] = [...range(39).map((parentIndex): [string, string] => [`Far${parentIndex}__c`, `Far${parentIndex}__c`]), ['Near__c', 'Near__c']];
+
+            const visitPlan = planOf('Visit__c', buildTree(visitLookups));
+
+            expect(visitPlan).toMatchObject({ countQuery: expect.stringMatching(/^SELECT COUNT\(\) FROM Visit__c WHERE Near__r\.Region__r\.Account__c != null OR Far0__r\.Room0__r\.Site__r\.Region__r\.Account__c != null OR /) });
+            expect(planOf('Visit__c', buildTree([...visitLookups].reverse()))).toEqual(visitPlan);
+
+        });
+
         test('an object no lookup ties to the root is not planned, and neither is a root the tree does not list', () => {
             const plannedObjectApiNames = RecipeCockpitBranchLinkedCountQuery.planLinkedCounts(SHARED_ACCOUNT_TREE, 'Account')?.map(planStep => planStep.objectApiName);
             expect(plannedObjectApiNames).not.toContain('Lead');

@@ -34,8 +34,8 @@ export const RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT = 5;
 // 10 PATHS OF 5 RELATIONSHIPS STAY UNDER THE CHILD-TO-PARENT RELATIONSHIPS ONE SOQL QUERY MAY NAME; PAST IT THE SHORTEST PATHS ARE KEPT
 export const RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT = 10;
 
-// A TREE DENSE WITH LOOKUPS HAS MORE PATHS THAN ARE WORTH LISTING: EACH LEVEL FOLLOWS THIS MANY UNFINISHED PATHS AT MOST
-const UNFINISHED_PATHS_FOLLOWED_PER_LEVEL = 1000;
+// A TREE DENSE WITH LOOKUPS HAS MORE PATHS THAN ARE WORTH LISTING: EACH LEVEL FOLLOWS THIS MANY UNFINISHED PATHS AT MOST, THOSE NEAREST THE ROOT
+const UNFINISHED_PATHS_FOLLOWED_PER_LEVEL = 200;
 
 // A LOOKUP THAT CAN NAME A RECORD OF SEVERAL OBJECTS: "WhatId != null" WOULD ALSO COUNT RECORDS LINKED TO AN OBJECT OUTSIDE THE TREE
 const POLYMORPHIC_LOOKUP_FIELD_API_NAMES: readonly string[] = ['WhoId', 'WhatId'];
@@ -92,6 +92,7 @@ export class RecipeCockpitBranchLinkedCountQuery {
         const treeLookupsByObjectApiName = new Map(listedTreeObjects
             .filter(treeObject => countPlan.some(countStep => countStep.objectApiName === treeObject.objectApiName))
             .map(treeObject => [treeObject.objectApiName, treeObject.treeLookups]));
+        const lookupCountToRootByObjectApiName = this.countLookupsToRoot(rootObjectApiName, treeLookupsByObjectApiName);
 
         return countPlan.map((countStep): BranchLinkedCountPlanStep => {
 
@@ -105,13 +106,12 @@ export class RecipeCockpitBranchLinkedCountQuery {
                 return { objectApiName: objectApiName, countQuery: `SELECT COUNT() FROM ${objectApiName}` };
             }
 
-            const lookupPaths = this.listLookupPathsUpToRoot(objectApiName, rootObjectApiName, treeLookupsByObjectApiName);
-            const brokenRuleOf = (lookupFieldApiNames: readonly string[]) => UNFOLLOWABLE_PATH_RULES.find(pathRule => pathRule.isBroken(lookupFieldApiNames));
-            const followablePaths = lookupPaths.filter(lookupFieldApiNames => !brokenRuleOf(lookupFieldApiNames)).slice(0, RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT);
+            const lookupPaths = this.listLookupPathsUpToRoot(objectApiName, rootObjectApiName, treeLookupsByObjectApiName, lookupCountToRootByObjectApiName);
+            const followablePaths = lookupPaths.filter(lookupFieldApiNames => !this.findBrokenPathRule(lookupFieldApiNames)).slice(0, RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT);
 
             if ( followablePaths.length === 0 ) {
                 // NO PATH LISTED: THE ROOT IS FURTHER UP THAN ONE FIELD PATH REACHES
-                return { objectApiName: objectApiName, leftToWalkRuleName: lookupPaths.length === 0 ? 'tooManyRelationships' : brokenRuleOf(lookupPaths[0]).name };
+                return { objectApiName: objectApiName, leftToWalkRuleName: lookupPaths.length === 0 ? 'tooManyRelationships' : this.findBrokenPathRule(lookupPaths[0]).name };
             }
 
             const linkedByAnyPath = followablePaths.map(lookupFieldApiNames => [
@@ -202,21 +202,33 @@ export class RecipeCockpitBranchLinkedCountQuery {
         Every path of lookups from an object up to the root (#793), each as its lookup fields from
         the object upward: shortest first, then by name, each once. A lookup from an object to
         itself adds no path, and a path ends where it would come back to an object it passed. Paths
-        with more relationships than one field path follows are not listed.
+        with more relationships than one field path follows are not listed, and no longer path
+        is listed once a filter's worth can be followed.
     */
     private static listLookupPathsUpToRoot(objectApiName: string,
                                            rootObjectApiName: string,
-                                           treeLookupsByObjectApiName: ReadonlyMap<string, readonly IRecipeCockpitUpdaterTreeLookup[]>): string[][] {
+                                           treeLookupsByObjectApiName: ReadonlyMap<string, readonly IRecipeCockpitUpdaterTreeLookup[]>,
+                                           lookupCountToRootByObjectApiName: ReadonlyMap<string, number>): string[][] {
+
+        const lookupCountLimit = RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT + 1;
+        const nameOf = (lookupFieldApiNames: readonly string[]) => lookupFieldApiNames.join('.');
 
         const lookupPaths: string[][] = [];
-        let unfinishedPaths: { passedObjectApiNames: string[]; lookupFieldApiNames: string[] }[] = [{ passedObjectApiNames: [objectApiName], lookupFieldApiNames: [] }];
+        let followablePathCount = 0;
+        let unfinishedPaths: { passedObjectApiNames: string[]; lookupFieldApiNames: string[]; lookupCountToRoot: number }[] =
+            [{ passedObjectApiNames: [objectApiName], lookupFieldApiNames: [], lookupCountToRoot: 0 }];
 
-        for ( let lookupCount = 1; lookupCount <= RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT + 1 && unfinishedPaths.length > 0; lookupCount++ ) {
+        for ( let lookupCount = 1; lookupCount <= lookupCountLimit && unfinishedPaths.length > 0 && followablePathCount < RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT; lookupCount++ ) {
 
             const pathsOfThisLength = new Map<string, string[]>();
             const longerPaths: typeof unfinishedPaths = [];
 
-            unfinishedPaths.slice(0, UNFINISHED_PATHS_FOLLOWED_PER_LEVEL).forEach(unfinishedPath => {
+            // PAST THE BOUND, THE PATHS KEPT ARE THOSE THAT CAN END SOONEST, THEN BY NAME: NEVER BY THE ORDER THE TREE LISTS ITS LOOKUPS IN
+            const followedPaths = unfinishedPaths.length <= UNFINISHED_PATHS_FOLLOWED_PER_LEVEL ? unfinishedPaths : unfinishedPaths
+                .sort((path, otherPath) => path.lookupCountToRoot - otherPath.lookupCountToRoot || ( nameOf(path.lookupFieldApiNames) < nameOf(otherPath.lookupFieldApiNames) ? -1 : 1 ))
+                .slice(0, UNFINISHED_PATHS_FOLLOWED_PER_LEVEL);
+
+            followedPaths.forEach(unfinishedPath => {
 
                 const fromObjectApiName = unfinishedPath.passedObjectApiNames[unfinishedPath.passedObjectApiNames.length - 1];
 
@@ -224,23 +236,52 @@ export class RecipeCockpitBranchLinkedCountQuery {
 
                     const lookupFieldApiNames = [...unfinishedPath.lookupFieldApiNames, treeLookup.fieldApiName];
 
+                    const lookupCountToRoot = lookupCountToRootByObjectApiName.get(treeLookup.parentObjectApiName);
+
                     if ( treeLookup.parentObjectApiName === rootObjectApiName ) {
-                        pathsOfThisLength.set(lookupFieldApiNames.join('.'), lookupFieldApiNames);
-                    } else if ( !unfinishedPath.passedObjectApiNames.includes(treeLookup.parentObjectApiName) && treeLookupsByObjectApiName.has(treeLookup.parentObjectApiName) ) {
-                        longerPaths.push({ passedObjectApiNames: [...unfinishedPath.passedObjectApiNames, treeLookup.parentObjectApiName], lookupFieldApiNames: lookupFieldApiNames });
+                        pathsOfThisLength.set(nameOf(lookupFieldApiNames), lookupFieldApiNames);
+                    } else if ( lookupCountToRoot !== undefined && lookupCount + lookupCountToRoot <= lookupCountLimit
+                            && !unfinishedPath.passedObjectApiNames.includes(treeLookup.parentObjectApiName) ) {
+                        longerPaths.push({
+                            passedObjectApiNames: [...unfinishedPath.passedObjectApiNames, treeLookup.parentObjectApiName],
+                            lookupFieldApiNames: lookupFieldApiNames,
+                            lookupCountToRoot: lookupCountToRoot
+                        });
                     }
 
                 });
 
             });
 
-            lookupPaths.push(...[...pathsOfThisLength.keys()].sort((pathName, otherPathName) => pathName < otherPathName ? -1 : 1).map(pathName => pathsOfThisLength.get(pathName)));
+            const sortedPathsOfThisLength = [...pathsOfThisLength.keys()].sort((pathName, otherPathName) => pathName < otherPathName ? -1 : 1).map(pathName => pathsOfThisLength.get(pathName));
+            lookupPaths.push(...sortedPathsOfThisLength);
+            followablePathCount += sortedPathsOfThisLength.filter(lookupFieldApiNames => !this.findBrokenPathRule(lookupFieldApiNames)).length;
             unfinishedPaths = longerPaths;
 
         }
 
         return lookupPaths;
 
+    }
+
+    // THE FEWEST LOOKUPS FROM EACH OBJECT UP TO THE ROOT, FOUND A LEVEL AT A TIME FROM THE ROOT DOWN
+    private static countLookupsToRoot(rootObjectApiName: string, treeLookupsByObjectApiName: ReadonlyMap<string, readonly IRecipeCockpitUpdaterTreeLookup[]>): Map<string, number> {
+
+        const lookupCountToRootByObjectApiName = new Map<string, number>([[rootObjectApiName, 0]]);
+
+        for ( let lookupCount = 1, isGrowing = true; isGrowing; lookupCount++ ) {
+            const objectApiNamesOfThisLevel = [...treeLookupsByObjectApiName].filter(([objectApiName, treeLookups]) => !lookupCountToRootByObjectApiName.has(objectApiName)
+                && treeLookups.some(treeLookup => lookupCountToRootByObjectApiName.has(treeLookup.parentObjectApiName))).map(([objectApiName]) => objectApiName);
+            objectApiNamesOfThisLevel.forEach(objectApiName => lookupCountToRootByObjectApiName.set(objectApiName, lookupCount));
+            isGrowing = objectApiNamesOfThisLevel.length > 0;
+        }
+
+        return lookupCountToRootByObjectApiName;
+
+    }
+
+    private static findBrokenPathRule(lookupFieldApiNames: readonly string[]) {
+        return UNFOLLOWABLE_PATH_RULES.find(pathRule => pathRule.isBroken(lookupFieldApiNames));
     }
 
     // A SELECT COUNT() ANSWERS WITH totalSize AND NO RECORD. ANYTHING ELSE THROWS RATHER THAN READ AS "NO RECORDS"
