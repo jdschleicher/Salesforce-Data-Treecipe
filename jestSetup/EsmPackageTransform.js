@@ -6,16 +6,21 @@
 const esbuild = require('esbuild');
 const crypto = require('crypto');
 
+const TRANSFORM_OPTIONS = { format: 'cjs', loader: 'js', target: 'node20' };
+
 module.exports = {
 
     process(sourceText, sourcePath) {
-        const { code } = esbuild.transformSync(sourceText, { format: 'cjs', loader: 'js', target: 'node20', sourcefile: sourcePath });
+        const { code } = esbuild.transformSync(sourceText, { ...TRANSFORM_OPTIONS, sourcefile: sourcePath });
         return { code };
     },
 
-    // Jest's cache does not know the esbuild version; a new one must not reuse output the old one made
-    getCacheKey(sourceText, sourcePath) {
-        return crypto.createHash('sha256').update(esbuild.version).update('\0').update(sourcePath).update('\0').update(sourceText).digest('hex');
+    // A getCacheKey replaces Jest's own key, so this one holds what Jest's held (the config) and what
+    // it never knew: the esbuild version and the options above
+    getCacheKey(sourceText, sourcePath, transformOptions) {
+        return crypto.createHash('sha256')
+            .update([esbuild.version, JSON.stringify(TRANSFORM_OPTIONS), transformOptions.configString, sourcePath, sourceText].join('\0'))
+            .digest('hex');
     }
 
 };

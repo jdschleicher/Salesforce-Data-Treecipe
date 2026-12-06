@@ -122,6 +122,10 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
             ['Text', 'UPC__c', 'Product UPC', 'commerce.upc'],
             ['TextArea', 'Mailing_Address__c', 'Mailing Address', 'location.postalAddress'],
             ['Text', 'Routing_Number__c', 'Routing Number', 'finance.routingNumber'],
+            ['Text', 'Currency_Name__c', 'Currency Name', 'finance.currencyName'],
+            ['Text', 'Street_Name__c', 'Street Name', 'location.street'],
+            ['Text', 'Country_ISO3__c', 'Country ISO3', 'location.countryCode.alpha3'],
+            ['Text', 'Country_Code_Alpha_3__c', 'Country Code Alpha 3', 'location.countryCode.alpha3'],
             ['Text', 'VIN__c', 'Vehicle VIN', 'vehicle.vin'],
             ['Text', 'License_Plate__c', 'License Plate', 'vehicle.vrm'],
             ['Text', 'Middle_Name__c', 'Middle Name', 'person.middleName'],
@@ -131,6 +135,27 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
         ])('a %s field named %s suggests its entry first', (fieldType, fieldApiName, fieldLabel, expectedEntryId) => {
 
             expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName, fieldLabel }).suggestedEntries)[0]).toBe(expectedEntryId);
+
+        });
+
+        test.each([
+            ['Phone_Extension__c', 'system.fileExt'],
+            ['Ext__c', 'system.fileExt'],
+            ['Vehicle_Type__c', 'vehicle.vin'],
+            ['Registration_Status__c', 'vehicle.vrm']
+        ])('a field named %s does not suggest %s, which only shares a word with it', (fieldApiName, unrelatedEntryId) => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName }).suggestedEntries)).not.toContain(unrelatedEntryId);
+
+        });
+
+        test('Card brand gives the same names in both backends', () => {
+
+            const cardBrandEntry = RecipeFakerCatalog.findEntry('finance.creditCardIssuer')!;
+            const brandsIn = (expression: string) => (expression.match(/'[^']+'|"[^"]+"/g) ?? []).map(quoted => quoted.slice(1, -1));
+
+            expect(brandsIn(cardBrandEntry.expressions['faker-js'])).toEqual(brandsIn(cardBrandEntry.expressions.snowfakery));
+            expect(brandsIn(cardBrandEntry.expressions['faker-js']).length).toBeGreaterThan(1);
 
         });
 

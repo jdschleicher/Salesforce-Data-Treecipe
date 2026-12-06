@@ -4,7 +4,8 @@ module.exports = {
     testEnvironment: 'node',
     transform: {
         '^.+\\.ts$': 'ts-jest',
-        '/node_modules/@faker-js/faker/.+\\.js$': '<rootDir>/jestSetup/EsmPackageTransform.js'
+        // EITHER SEPARATOR: JEST REWRITES transformIgnorePatterns FOR WINDOWS, BUT NOT A transform KEY
+        '[\\\\/]node_modules[\\\\/]@faker-js[\\\\/]faker[\\\\/].+\\.js$': '<rootDir>/jestSetup/EsmPackageTransform.js'
     },
     // @faker-js/faker 10 is ES modules only (#784); every other package stays untransformed
     transformIgnorePatterns: ['/node_modules/(?!@faker-js/faker/)'],

@@ -13,9 +13,10 @@ Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot 
 
 - **A Checkbox field now has a list**: True or false, Mostly true (80%) and Mostly false (20%). `IsActive__c` suggests Mostly true, `Do_Not_Call__c` Mostly false.
 - **Two functions new in faker 10**: UPC barcode (12 digits), and Full mailing address, on several lines (Text Area and Long Text Area).
-- **Fifteen more**: Middle name, Street name, Building number, Country code with 3 letters, Network port (Number and Text), ABA routing number, Card security code (CVV), Card brand, PIN, Currency name, Vehicle VIN, License plate, Version (1.2.3), File extension, and Date in the next 30 days.
+- **Fifteen more**: Middle name, Street name, Building number, Country code with 3 letters, Network port (Number and Text), ABA routing number, Card security code (3 or 4 digits), Card brand (Visa, Mastercard, American Express or Discover, the same four in both backends), PIN, Currency name, Vehicle VIN, License plate, Version (1.2.3), File extension, and Date in the next 30 days.
 - Each has a faker-js and a snowfakery expression, run by the catalog's contract test in both. Python Faker has no middle name, so snowfakery's Middle name is a first name.
 - **"routing" now suggests the ABA routing number** instead of the SWIFT / BIC code.
+- **A keyword suggests an entry only for a field it describes**: Phone_Extension__c does not suggest File extension, Vehicle_Type__c not a VIN, Registration_Status__c not a license plate; Currency_Name__c, Street_Name__c and Country_ISO3__c suggest their own entry first.
 
 ### What does not change
 
@@ -25,7 +26,7 @@ Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot 
 
 ### Development
 
-- faker 10 ships only ES modules. esbuild already bundles it into `out/extension.js`; Jest runs CommonJS, so `jestSetup/EsmPackageTransform.js` turns faker's files into CommonJS with esbuild for tests only, and `jest.config.js` applies it to `@faker-js/faker` and nothing else.
+- faker 10 ships only ES modules. esbuild already bundles it into `out/extension.js`; Jest runs CommonJS, so `jestSetup/EsmPackageTransform.js` turns faker's files into CommonJS with esbuild for tests only, and `jest.config.js` applies it to `@faker-js/faker` and nothing else, with either path separator so it also runs on Windows.
 
 ## [3.235.0] - Recipe Cockpit: a search or filter hides the objects with nothing matching, and Field / Object / Faker boxes choose what the search reads (#762)
 
