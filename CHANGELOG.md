@@ -24,6 +24,10 @@ Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot 
 - **A data set made by Run Faker holds different values for the same seed**, since faker 10's word lists and number draws differ: the eleven faker-js golden data sets were regenerated (in UTC, as CI runs), each value for value, with the same fields and shapes. snowfakery's are unchanged.
 - **The 66 entries already in the list** keep their ids, expressions and keywords, apart from the BIC entry's "routing".
 
+### snowfakery: a long number stays the digits snowfakery wrote
+
+- snowfakery writes a value made only of digits as a JSON number, and reading it rounded a whole number longer than 15 or 16 digits: the existing Credit card number entry's 19-digit `4039704463096417384` was sent as `4039704463096417300`. Run Faker, the cockpit's examples and the Adapter's values now keep such a number as the digits written, as text. A shorter number, a decimal and every text value read as before.
+
 ### Development
 
 - faker 10 ships only ES modules. esbuild already bundles it into `out/extension.js`; Jest runs CommonJS, so `jestSetup/EsmPackageTransform.js` turns faker's files into CommonJS with esbuild for tests only, and `jest.config.js` applies it to `@faker-js/faker` and nothing else, with either path separator so it also runs on Windows.
