@@ -843,6 +843,8 @@ export interface IRecipeCockpitPanelMessage {
     // useBranchParentQuery (#767): WHERE THE EXPLAINING VALUE IS IN THE COUNT THE HOST HOLDS
     valueFieldIndex?: unknown;
     valueIndex?: unknown;
+    // "Customize from this branch" (#768): THE BRANCH'S PLACE IN THE BRANCHES TAB'S LIST
+    branchIndex?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;

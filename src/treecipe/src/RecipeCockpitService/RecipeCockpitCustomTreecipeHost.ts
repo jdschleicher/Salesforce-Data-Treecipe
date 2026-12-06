@@ -4,6 +4,10 @@ import * as vscode from 'vscode';
 import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
+import {
+    IRecipeCockpitBranchCustomizeStart,
+    RecipeCockpitBranchCustomize
+} from './RecipeCockpitBranchCustomize';
 import type { IObjectSelectionExclusion } from './RecipeCockpitObjectSelection';
 import {
     ICustomTreecipeDefinition,
@@ -57,11 +61,13 @@ export type IRecipeCockpitHubForCustomTreecipe = Readonly<Pick<typeof RecipeCock
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE NAMES IT
 export const RECIPE_COCKPIT_CUSTOM_TREECIPE_COMMANDS = [
     'previewCustomTreecipe',
+    'previewCustomTreecipeFromBranch',
     'saveCustomTreecipe'
 ] as const;
 
 export const RECIPE_COCKPIT_CUSTOM_TREECIPE_ACTION_KINDS = [
     'previewCustomTreecipe',
+    'previewCustomTreecipeFromBranch',
     'saveCustomTreecipe'
 ] as const;
 
@@ -93,10 +99,13 @@ export interface IRecipeCockpitCustomTreecipePreviewMessage {
     objectCount: number;
     folderName?: string;
     refusal?: string;
+    // ONLY ON THE ANSWER TO "Customize from this branch" (#768): WHAT THE MODAL STARTS WITH, WHICH objectSelection ABOVE IS ALREADY WORKED OUT FROM
+    branchStart?: IRecipeCockpitBranchCustomizeStart;
 }
 
 export type RecipeCockpitCustomTreecipePanelAction =
     | { kind: 'previewCustomTreecipe'; treeKey: string; previewSequence: number; removal: IRecipeCockpitCustomTreecipeRemoval }
+    | { kind: 'previewCustomTreecipeFromBranch'; treeKey: string; previewSequence: number; branchIndex: number }
     | { kind: 'saveCustomTreecipe'; treeKey: string; removal: IRecipeCockpitCustomTreecipeRemoval; name: string };
 
 export class RecipeCockpitCustomTreecipeHost {
@@ -117,6 +126,25 @@ export class RecipeCockpitCustomTreecipeHost {
         switch ( panelMessage.command ) {
 
             /*
+                "Customize from this branch" (#768) posts a branch's INDEX on the Branches tab and
+                no name: the removal is the host's, from the drawn card and the reader's marks. An
+                index the tree has no branch at is refused here.
+            */
+            case 'previewCustomTreecipeFromBranch': {
+
+                const { treeKey, renderSequence, previewSequence, branchIndex } = panelMessage;
+                const tree = typeof treeKey === 'string' && this.isCustomizableTreeKey(panelState, treeKey, renderSequence)
+                    ? panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === treeKey)
+                    : undefined;
+
+                return tree && this.isSequence(previewSequence) && this.isSequence(branchIndex)
+                        && RecipeCockpitBranchCustomize.listStartingRemoval(hub.recipeCockpitWorkspaceState, panelState, tree, branchIndex)
+                    ? { kind: 'previewCustomTreecipeFromBranch', treeKey: tree.treeKey, previewSequence: previewSequence, branchIndex: branchIndex }
+                    : undefined;
+
+            }
+
+            /*
                 "Customize and create new recipe" (#677) posts NAMES, each one a key the confirmed-drawn
                 model drew a chain link or a checkbox for on this card, so nothing it names is ever
                 written raw. Only a card with its own recipe file can be copied.
@@ -126,9 +154,7 @@ export class RecipeCockpitCustomTreecipeHost {
 
                 const { treeKey, renderSequence, previewSequence, name } = panelMessage;
 
-                if ( typeof treeKey !== 'string' || !panelState.recipeDataMessage || renderSequence !== panelState.recipeDataMessage.renderSequence
-                        || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey)
-                        || !panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.has(treeKey) ) {
+                if ( typeof treeKey !== 'string' || !this.isCustomizableTreeKey(panelState, treeKey, renderSequence) ) {
                     return undefined;
                 }
 
@@ -138,7 +164,7 @@ export class RecipeCockpitCustomTreecipeHost {
                 }
 
                 if ( panelMessage.command === 'previewCustomTreecipe' ) {
-                    return typeof previewSequence === 'number' && Number.isSafeInteger(previewSequence) && previewSequence >= 0
+                    return this.isSequence(previewSequence)
                         ? { kind: 'previewCustomTreecipe', treeKey: treeKey, previewSequence: previewSequence, removal: removal }
                         : undefined;
                 }
@@ -155,6 +181,19 @@ export class RecipeCockpitCustomTreecipeHost {
 
     }
 
+    // A CARD OF THE MODEL ON SCREEN WITH ITS OWN RECIPE FILE: THE ONLY CARD A COPY IS BUILT FROM
+    private static isCustomizableTreeKey(panelState: IRecipeCockpitPanelState, treeKey: string, renderSequence: unknown): boolean {
+
+        return !!panelState.recipeDataMessage && renderSequence === panelState.recipeDataMessage.renderSequence
+            && panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey)
+            && panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.has(treeKey);
+
+    }
+
+    private static isSequence(candidate: unknown): candidate is number {
+        return typeof candidate === 'number' && Number.isSafeInteger(candidate) && candidate >= 0;
+    }
+
     static async executePanelAction(hub: IRecipeCockpitHubForCustomTreecipe, cockpitPanel: vscode.WebviewPanel, panelAction: RecipeCockpitCustomTreecipePanelAction) {
 
         const panelState = hub.recipeCockpitPanelState;
@@ -163,8 +202,22 @@ export class RecipeCockpitCustomTreecipeHost {
 
             case 'previewCustomTreecipe':
 
-                this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction);
+                this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction.treeKey, panelAction.previewSequence, panelAction.removal);
                 return;
+
+            // THE MARKS ARE READ AGAIN HERE: THE REMOVAL ANSWERED IS THE ONE OF THE BRANCHES AS THEY STAND NOW
+            case 'previewCustomTreecipeFromBranch': {
+
+                const tree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
+                const branchStart = tree ? RecipeCockpitBranchCustomize.planStart(hub.recipeCockpitWorkspaceState, panelState, tree, panelAction.branchIndex) : undefined;
+
+                if ( branchStart ) {
+                    this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction.treeKey, panelAction.previewSequence,
+                        { removedObjectApiNames: branchStart.removedObjectApiNames, removedFieldApiNamesByObject: new Map(), outOfRunObjectApiNames: [] }, branchStart);
+                }
+                return;
+
+            }
 
             case 'saveCustomTreecipe':
 
@@ -294,12 +347,12 @@ export class RecipeCockpitCustomTreecipeHost {
     }
 
     private static previewCustomTreecipe(hub: IRecipeCockpitHubForCustomTreecipe, cockpitPanel: vscode.WebviewPanel,
-                                            panelState: IRecipeCockpitPanelState,
-                                            panelAction: Extract<RecipeCockpitCustomTreecipePanelAction, { kind: 'previewCustomTreecipe' }>) {
+                                            panelState: IRecipeCockpitPanelState, treeKey: string, previewSequence: number,
+                                            removal: IRecipeCockpitCustomTreecipeRemoval, branchStart?: IRecipeCockpitBranchCustomizeStart) {
 
         const recipeDataMessage = panelState.recipeDataMessage;
-        const tree = recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
-        const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(panelAction.treeKey);
+        const tree = recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === treeKey);
+        const recipeFilePath = panelState.treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.get(treeKey);
         if ( !recipeDataMessage || !tree || !recipeFilePath ) {
             return;
         }
@@ -309,10 +362,11 @@ export class RecipeCockpitCustomTreecipeHost {
         hub.postToPanel(cockpitPanel, {
             command: 'customTreecipePreview',
             renderSequence: recipeDataMessage.renderSequence,
-            previewSequence: panelAction.previewSequence,
-            treeKey: panelAction.treeKey,
-            ...this.buildCustomTreecipePreview(hub, recipeDataMessage.recipe, tree, panelAction.removal),
-            ...( 'refusal' in location ? { refusal: location.refusal } : { folderName: location.folderName } )
+            previewSequence: previewSequence,
+            treeKey: treeKey,
+            ...this.buildCustomTreecipePreview(hub, recipeDataMessage.recipe, tree, removal),
+            ...( 'refusal' in location ? { refusal: location.refusal } : { folderName: location.folderName } ),
+            ...( branchStart ? { branchStart: branchStart } : {} )
         });
 
     }
