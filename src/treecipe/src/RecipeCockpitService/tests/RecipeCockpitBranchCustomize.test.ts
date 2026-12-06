@@ -15,6 +15,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import { RecipeCockpitService } from '../RecipeCockpitService';
+import { RecipeCockpitBranchFieldHeatRun } from '../RecipeCockpitBranchFieldHeatRun';
 import { RecipeCockpitBranchHeatRun } from '../RecipeCockpitBranchHeatRun';
 import { RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY, RECIPE_COCKPIT_BRANCH_CHOICES_VERSION } from '../RecipeCockpitBranchesHost';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_VERSION, RecipeCockpitCustomTreecipe } from '../RecipeCockpitCustomTreecipe';
@@ -252,6 +253,94 @@ describe('"Customize from this branch" (#768), host half', () => {
             });
             // ASKED FOR THE COUNTS UNDER THE TREE'S COUNT ROOT
             expect(findHeldCounts.mock.calls.at(-1)?.[2]).toBe('Account');
+
+        });
+
+    });
+
+    describe('with field counts (#769)', () => {
+
+        const HELD_COUNTS = {
+            orgUsername: 'qa@acme.example',
+            orgLabel: 'qa · qa@acme.example',
+            heatCounts: {
+                rootObjectApiName: 'Account', whereClause: '', isRootSampled: false, sampledRootCount: 2, rootValueFields: [], isCancelled: false, readRecordsByObjectApiName: new Map(),
+                objectCounts: [
+                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, rootPositions: [0, 1], isRootSetPartial: false },
+                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 3, isUnderPartialSet: false, rootPositions: [0], isRootSetPartial: false }
+                ]
+            }
+        } as ReturnType<typeof RecipeCockpitBranchHeatRun.findHeldCounts>;
+        const counted = (fieldApiName: string, filledCount: number) => ({ fieldApiName, status: 'counted' as const, filledCount });
+        const holdFieldCounts = (objectCounts: unknown[]) => {
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(HELD_COUNTS);
+            return jest.spyOn(RecipeCockpitBranchFieldHeatRun, 'findHeldFieldCounts').mockReturnValue({
+                heldCounts: HELD_COUNTS!,
+                objectCountsByApiName: new Map((objectCounts as { objectApiName: string }[]).map(objectCount => [objectCount.objectApiName, objectCount])) as any
+            });
+        };
+
+        it('starts without each field no counted record fills, but keeps required fields, the branch\'s lookups and every field of a removed object', async () => {
+
+            holdFieldCounts([
+                { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [counted('Name', 0), counted('Type', 0)] },
+                { objectApiName: 'Claim__c', status: 'counted', recordCount: 3, isUnderPartialSet: false, fieldCounts: [counted('Summary__c', 0), counted('Account__c', 0)] },
+                { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, fieldCounts: [counted('Subject', 0)] }
+            ]);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            const preview = lastPosted('customTreecipePreview');
+            // Account.Name IS REQUIRED BY SALESFORCE; Claim__c.Account__c TIES THE BRANCH TO ITS KEPT PARENT; Case IS REMOVED WHOLE
+            expect(preview.branchStart).toMatchObject({
+                removedFields: [{ objectApiName: 'Account', fieldApiName: 'Type' }, { objectApiName: 'Claim__c', fieldApiName: 'Summary__c' }],
+                emptyFieldOrgLabel: 'qa · qa@acme.example'
+            });
+            // THE PREVIEW IS THE CARD'S OWN FOR THAT REMOVAL, AS FOR A READER'S ✕
+            const excludedFields = Object.fromEntries(preview.fieldSelection.objects.map((objectFieldSelection: any) => [objectFieldSelection.objectApiName, objectFieldSelection.excludedFieldApiNames]));
+            expect(excludedFields).toMatchObject({ Account: ['Type'], Claim__c: ['Summary__c'] });
+
+        });
+
+        it('keeps every field of an object with no records, and a field the count did not read as counted', async () => {
+
+            holdFieldCounts([
+                { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false, fieldCounts: [] },
+                { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [{ fieldApiName: 'Type', status: 'notReadable', reason: 'hidden' }] }
+            ]);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toEqual([]);
+
+        });
+
+        it('leaves out a field the card locks, as its ✕ would be off', async () => {
+
+            holdFieldCounts([{ objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [counted('Type', 0)] }]);
+            const buildCustomTreecipeTree = RecipeCockpitCustomTreecipeHost.buildCustomTreecipeTree.bind(RecipeCockpitCustomTreecipeHost);
+            jest.spyOn(RecipeCockpitCustomTreecipeHost, 'buildCustomTreecipeTree').mockImplementation((...buildArguments) => {
+                const customTree = buildCustomTreecipeTree(...buildArguments);
+                return { ...customTree, fieldSelection: { objects: [{ objectApiName: 'Account', excludedFieldApiNames: [], lockedFields: [{ fieldApiName: 'Type', reason: 'locked' }] }] } };
+            });
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toEqual([]);
+
+        });
+
+        it('without field counts says nothing of fields', async () => {
+
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(HELD_COUNTS);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toBeUndefined();
 
         });
 

@@ -865,6 +865,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
     /* "Customize from this branch" (#768): LAST IN THE HEADER, AT ITS END */
     .treeBranchCustomize { margin-left: auto; }
+    /* "Count field values" (#769) SITS BEFORE IT; WITHOUT IT, THE COUNT BUTTON TAKES THE END */
+    .treeBranchFieldHeatCount { margin-left: auto; }
+    .treeBranchFieldHeatCount + .treeBranchCustomize { margin-left: 0; }
+    /* AN OBJECT'S FIELD COUNTS (#769): A DISCLOSURE UNDER ITS ROW, OPENING THE SHARED FIELD ROWS; THE COUNT SITS AFTER THE MARKERS */
+    .treeBranchFields { padding: 0.15rem 0.6rem 0.35rem 1.2rem; }
+    .treeBranchFieldList { margin-top: 0.25rem; }
+    .treeBranchFieldCount { font-variant-numeric: tabular-nums; color: var(--sdt-text); white-space: nowrap; }
+    .treeBranchFieldCount.muted, .treeBranchFieldCount.treeBranchHeatFailed { white-space: normal; }
+    .treeBranchFieldEmpty { color: var(--sdt-removed); font-weight: 600; }
     .treeBranchesObject { white-space: nowrap; }
     .treeBranchAffinity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0.15rem 0 0.3rem; }
     .treeBranchAffinity:empty { display: none; }

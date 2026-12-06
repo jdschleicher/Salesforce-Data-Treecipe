@@ -211,9 +211,14 @@ export class RecipeCockpitCustomTreecipeHost {
                 const tree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
                 const branchStart = tree ? RecipeCockpitBranchCustomize.planStart(hub.recipeCockpitWorkspaceState, panelState, tree, panelAction.branchIndex) : undefined;
 
-                if ( branchStart ) {
+                if ( tree && branchStart && panelState.recipeDataMessage ) {
+                    const startingStart = this.leaveOutLockedFields(hub, panelState.recipeDataMessage.recipe, tree, branchStart);
+                    const removedFieldApiNamesByObject = new Map<string, Set<string>>();
+                    ( startingStart.removedFields ?? [] ).forEach(removedField => {
+                        removedFieldApiNamesByObject.set(removedField.objectApiName, ( removedFieldApiNamesByObject.get(removedField.objectApiName) ?? new Set<string>() ).add(removedField.fieldApiName));
+                    });
                     this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction.treeKey, panelAction.previewSequence,
-                        { removedObjectApiNames: branchStart.removedObjectApiNames, removedFieldApiNamesByObject: new Map(), outOfRunObjectApiNames: [] }, branchStart);
+                        { removedObjectApiNames: startingStart.removedObjectApiNames, removedFieldApiNamesByObject: removedFieldApiNamesByObject, outOfRunObjectApiNames: [] }, startingStart);
                 }
                 return;
 
@@ -225,6 +230,30 @@ export class RecipeCockpitCustomTreecipeHost {
                 return;
 
         }
+
+    }
+
+    /*
+        A branch's empty fields (#769) start removed only where the card would let a reader's ✕
+        remove them: a field the card locks (a lookup a kept object needs, a read-only field) stays,
+        as its ✕ would be off. The locks are the card's own, worked out with the branch's objects
+        removed.
+    */
+    private static leaveOutLockedFields(hub: IRecipeCockpitHubForCustomTreecipe, recipeViewModel: IRecipeCockpitRecipeViewModel,
+                                        tree: IRecipeCockpitTreeViewModel, branchStart: IRecipeCockpitBranchCustomizeStart): IRecipeCockpitBranchCustomizeStart {
+
+        if ( !branchStart.removedFields || branchStart.removedFields.length === 0 ) {
+            return branchStart;
+        }
+
+        const objectsOnlyTree = this.buildCustomTreecipeTree(hub, recipeViewModel, tree, branchStart.removedObjectApiNames, new Map());
+        const lockedFieldKeys = new Set(( objectsOnlyTree.fieldSelection?.objects ?? [] )
+            .flatMap(objectFieldSelection => objectFieldSelection.lockedFields.map(lockedField => `${objectFieldSelection.objectApiName}\n${lockedField.fieldApiName}`)));
+
+        return {
+            ...branchStart,
+            removedFields: branchStart.removedFields.filter(removedField => !lockedFieldKeys.has(`${removedField.objectApiName}\n${removedField.fieldApiName}`))
+        };
 
     }
 

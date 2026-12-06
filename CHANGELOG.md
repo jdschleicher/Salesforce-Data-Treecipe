@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.237.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
+
+Slice E of epic #764. A branch said how many records it held, but not which of its fields those records use, so a recipe made from it still wrote every field.
+
+### Recipe Cockpit
+
+- **Count field values**, at the end of each branch on the Branches tab, counts for each field of the branch's objects how many of the records the last record count read hold a value. It reads the same org and the same records, and writes nothing.
+- **Each object row opens a Fields line**: "Fields: 14 of 38 empty". The field rows are the Treecipe tab's, with the count and its share after the markers: "96 of 120 · 80%". A field no record fills is marked.
+- **Long text, rich text, encrypted, address and location fields say "not counted"** and why: the org cannot count them. **A field you cannot read says "not readable"**, and the other fields still fill.
+- **An object with no records says so**, and keeps all its fields.
+- **Customize from this branch then starts with each empty field removed.** Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any field back.
+- The button waits for Count records, and the run is cancellable and shares its one-run-per-window lock. A query too long for one request is split by field.
+
+### Not changed
+
+- Customize from this branch without a field count starts with no field removed.
+- Nothing is written to disk, and the counts are cleared when the record counts are.
+
 ## [3.236.0] - Recipe Cockpit: Customize from this branch opens the Customize modal with the branch kept and the rest removed (#768)
 
 Slice D of epic #764. Once a branch was found, making a recipe of it still meant opening Customize and create new recipe and removing every other object by hand.

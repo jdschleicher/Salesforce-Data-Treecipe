@@ -13,7 +13,8 @@ import type { ITreeBranch, ITreeBranches } from '../../RecipeCockpitTreeBranches
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { buildBranchAffinityLine } from './BranchAffinityLine';
-import type { CustomizeFromBranch, IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
+import { buildBranchFieldHeatButton, buildObjectFieldHeatRow } from './BranchFieldHeat';
+import type { CustomizeFromBranch, IBranchFieldHeatView, IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
 import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
 
 /*
@@ -21,7 +22,8 @@ import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
     objects in the tree's insert order, each with the button that marks it shared. After a count,
     a branch's header is followed by what the count says about it (#767, BranchAffinityLine). A
     branch of a card that can be customized ends its header with "Customize from this branch"
-    (#768), which names the branch by its index.
+    (#768), which names the branch by its index, after "Count field values" (#769), whose counts
+    open under each object's row (BranchFieldHeat).
 */
 export function buildBranchList(): HTMLElement {
 
@@ -33,8 +35,9 @@ export function buildBranchList(): HTMLElement {
 }
 
 // branchAffinities: ONE PER BRANCH IN THE BRANCHES' ORDER, OR NONE WHEN NO COUNT SAYS ANYTHING ABOUT THEM. customizeFromBranch: NULL ON A CARD NO COPY CAN BE BUILT FROM
-export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, branchAffinities: readonly IBranchAffinity[],
-                               markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery, customizeFromBranch: CustomizeFromBranch | null): IBranchMarkButton[] {
+export function drawBranchList(listElement: HTMLElement, treeKey: string, treeBranches: ITreeBranches, heat: IBranchHeat | null, branchAffinities: readonly IBranchAffinity[],
+                               markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery, customizeFromBranch: CustomizeFromBranch | null,
+                               fieldHeatView: IBranchFieldHeatView, redraw: (toggledObjectApiName: string) => void): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -48,8 +51,9 @@ export function drawBranchList(listElement: HTMLElement, treeBranches: ITreeBran
 
     treeBranches.branches.forEach(function (branch, branchIndex) {
         const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-        const customizeButton = customizeFromBranch ? buildCustomizeButton(branch, branchIndex, customizeFromBranch) : null;
-        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons));
+        const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)]
+            .concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
+        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw));
     });
     return markButtons;
 
@@ -66,8 +70,8 @@ function buildCustomizeButton(branch: ITreeBranch, branchIndex: number, customiz
 
 }
 
-function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, customizeButton: HTMLButtonElement | null,
-                     markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[]): HTMLElement {
+function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, headerButtons: HTMLButtonElement[],
+                     markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[], fieldHeatView: IBranchFieldHeatView, redraw: (toggledObjectApiName: string) => void): HTMLElement {
 
     const branchElement = createElement('div', 'treeBranch');
     const headerElement = createElement('div', 'treeBranchHeader');
@@ -79,7 +83,7 @@ function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLine
     headerElement.appendChild(createElement('span', 'treeBranchCount muted', pluralize(branch.objectApiNames.length, 'object', 'objects')));
 
     headerElement.appendChild(createElement('span', 'treeBranchRecords muted', describeBranchHeat(heat, branch.objectApiNames)));
-    if (customizeButton) { headerElement.appendChild(customizeButton); }
+    headerButtons.forEach(function (headerButton) { headerElement.appendChild(headerButton); });
 
     branch.objectApiNames.forEach(function (objectApiName) {
 
@@ -96,6 +100,9 @@ function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLine
         rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
         rowElement.appendChild(actionCellElement);
         branchTable.bodyElement.appendChild(rowElement);
+
+        const fieldHeatRowElement = buildObjectFieldHeatRow(objectApiName, RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS.length, fieldHeatView, redraw);
+        if (fieldHeatRowElement) { branchTable.bodyElement.appendChild(fieldHeatRowElement); }
 
     });
 

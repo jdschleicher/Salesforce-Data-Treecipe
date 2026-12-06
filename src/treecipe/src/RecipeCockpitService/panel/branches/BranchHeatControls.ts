@@ -45,7 +45,8 @@ export function buildBranchHeatControls(countRecords: (rootWhereClause: string) 
 
 /*
     The button names the org chosen in Target Org Manager, and is disabled while a count runs in
-    this window or the tree has no root to count under yet. The WHERE box names the root object.
+    this window -- a record count or a branch's field count (#769) -- or the tree has no root to
+    count under yet. The WHERE box names the root object.
 */
 export function drawBranchHeatControls(heatControls: IBranchHeatControls, rootObjectApiName: string | undefined, orgPickerLabel: string, heat: IBranchHeat | null): void {
 
@@ -56,7 +57,7 @@ export function drawBranchHeatControls(heatControls: IBranchHeatControls, rootOb
     heatControls.countButton.textContent = runLocks.isBranchHeatRunning ? RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL
         : orgPickerLabel ? RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL + orgPickerLabel
         : RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL;
-    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || rootObjectApiName === undefined;
+    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null || rootObjectApiName === undefined;
     heatControls.sampleElement.textContent = heat ? describeBranchHeatSample(heat) : RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE;
 
 }

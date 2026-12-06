@@ -41,6 +41,7 @@ import {
     RECIPE_COCKPIT_CUSTOM_TREECIPE_TITLE
 } from '../../../RecipeCockpitCustomTreecipeConstants';
 import { readBranchStart } from './CustomTreecipeBranchStart';
+import { RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX, RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX } from '../../../RecipeCockpitBranchesConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_TRANSFORM, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX, RECIPE_COCKPIT_TREE_LINKED_GLYPH_PATH } from '../../../RecipeCockpitPanelConstants';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { renderedSequence } from '../../shell/PanelRender';
@@ -129,6 +130,8 @@ interface ICustomTreecipeDialog {
     isEveryFieldRemovalAsked: boolean;
     // WHAT THE LAST FIELD ↺ BROUGHT BACK WITH IT (#715), SAID IN THE STATUS LINE UNTIL THE NEXT CHANGE
     restoredAlongNote: string;
+    // OPENED FROM A BRANCH WITH FIELD COUNTS (#769): WHY FIELDS START REMOVED, SAID IN THE STATUS LINE UNTIL THE FIRST CHANGE
+    branchStartNote: string;
     step: 'edit' | 'save';
     previewSequence: number;
     preview: ICustomTreecipePreview | null;
@@ -291,6 +294,7 @@ export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement
         isRootRemovalAsked: false,
         isEveryFieldRemovalAsked: false,
         restoredAlongNote: '',
+        branchStartNote: '',
         step: 'edit',
         previewSequence: 0,
         preview: null,
@@ -626,6 +630,7 @@ function changeRemoval(applyChange: (dialog: ICustomTreecipeDialog) => void): vo
 
     if (!customTreecipeDialog) { return; }
     customTreecipeDialog.restoredAlongNote = '';
+    customTreecipeDialog.branchStartNote = '';
     applyChange(customTreecipeDialog);
     drawCustomTreecipeDialog();
     postCustomTreecipePreview();
@@ -649,9 +654,13 @@ export function renderCustomTreecipePreview(hostMessage: ICustomTreecipePreviewM
 
     // THE BRANCH'S REMOVAL BECOMES THE READER'S OWN, ONCE: FROM HERE ✕, ↺, SEARCH AND THE BULK BUTTONS WORK ON IT AS ON ANY OTHER
     if (dialog.pendingBranchIndex !== null) {
-        const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects.map(function (dialogObject) { return dialogObject.objectApiName; }));
+        const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects);
         dialog.pendingBranchIndex = null;
         dialog.removedObjects = branchStart.removedObjects;
+        dialog.removedFields = branchStart.removedFields;
+        dialog.branchStartNote = branchStart.removedFields.size > 0
+            ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX + branchStart.emptyFieldOrgLabel + RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX
+            : '';
         dialog.noRecordObjects = branchStart.noRecordObjects;
         dialog.noRecordOrgLabel = branchStart.noRecordOrgLabel;
         // THE FIRST KEPT OBJECT AFTER THE ROOT OPENS, AS THE SECOND OBJECT DOES WITH NOTHING REMOVED
@@ -1228,7 +1237,7 @@ function drawCustomTreecipeDialog(): void {
     const isNothingLeft = keptObjectCount === 0;
     if (dialog.step === 'edit') { dialog.saveElement.classList.remove('hidden'); } else { dialog.saveElement.classList.add('hidden'); }
     dialog.saveElement.disabled = !hasRemovals(dialog) || isNothingLeft || !preview || !!preview.refusal;
-    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + ' ' : '') + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE
+    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + ' ' : '') + (dialog.branchStartNote ? dialog.branchStartNote + ' ' : '') + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE
         : !hasRemovals(dialog) ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE
         : preview && preview.refusal ? preview.refusal
         : preview && preview.folderName ? 'Ready to save as ' + preview.folderName + '.'

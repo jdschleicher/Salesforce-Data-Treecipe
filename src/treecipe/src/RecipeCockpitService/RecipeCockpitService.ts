@@ -797,6 +797,8 @@ export class RecipeCockpitService {
             this.recipeCockpitPanelState.treeQueryStateMessage = previousPanelState.treeQueryStateMessage;
             // AND A BRANCH RECORD COUNT'S (#766)
             this.recipeCockpitPanelState.treeBranchHeatStateMessage = previousPanelState.treeBranchHeatStateMessage;
+            // AND A BRANCH FIELD COUNT'S (#769)
+            this.recipeCockpitPanelState.treeBranchFieldHeatStateMessage = previousPanelState.treeBranchFieldHeatStateMessage;
             // AND AN UPDATER LOAD'S (#416)
             this.recipeCockpitPanelState.updaterLoadStateMessage = previousPanelState.updaterLoadStateMessage;
         }

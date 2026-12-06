@@ -1,8 +1,11 @@
+import { RecipeCockpitBranchFieldHeatRun } from './RecipeCockpitBranchFieldHeatRun';
+import type { BranchFieldObjectCount } from './RecipeCockpitBranchFieldHeatQuery';
 import { RecipeCockpitBranchHeatRun } from './RecipeCockpitBranchHeatRun';
 import { RecipeCockpitBranchesHost } from './RecipeCockpitBranchesHost';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 import { NO_BRANCH_SHARED_CHOICES, RecipeCockpitTreeBranches } from './RecipeCockpitTreeBranches';
 import type {
+    IRecipeCockpitFieldViewModel,
     IRecipeCockpitPanelState,
     IRecipeCockpitTreeViewModel,
     IRecipeCockpitWorkspaceState
@@ -27,7 +30,50 @@ export interface IRecipeCockpitBranchCustomizeStart {
     noRecordObjectApiNames: string[];
     // THE ORG THE COUNT WAS MADE IN; SET ONLY WITH A COUNT
     noRecordOrgLabel?: string;
+    /*
+        The fields no counted record fills (#769), removed like a reader's ✕ so ↺ restores each.
+        Set only with field counts held under the same record counts; the Customize host leaves out
+        the ones the card locks before it answers.
+    */
+    removedFields?: IRecipeCockpitBranchCustomizeField[];
+    emptyFieldOrgLabel?: string;
 }
+
+export interface IRecipeCockpitBranchCustomizeField {
+    objectApiName: string;
+    fieldApiName: string;
+}
+
+// WHAT A FIELD AT ZERO IS CHECKED AGAINST BEFORE IT STARTS REMOVED
+interface IEmptyFieldContext {
+    treeKey: string;
+    objectApiName: string;
+    field: IRecipeCockpitFieldViewModel;
+    branchLookupFieldApiNames: ReadonlySet<string>;
+    selectableFieldKeys: ReadonlySet<string>;
+}
+
+/*
+    A field no counted record fills still stays when any of these holds, in order. A locked field
+    stays too; the Customize host knows the card's locks and leaves those out after this.
+*/
+const EMPTY_FIELD_KEPT_RULES: readonly { ruleName: string; reason: string; isKept(context: IEmptyFieldContext): boolean }[] = [
+    {
+        ruleName: 'required',
+        reason: 'Salesforce, the field itself or a page layout requires it (a solid or outlined R): a record without it is refused',
+        isKept: context => context.field.requiredBy !== undefined || ( context.field.requiredByLayoutNames?.length ?? 0 ) > 0
+    },
+    {
+        ruleName: 'branch lookup',
+        reason: 'it is the lookup to a parent the new recipe keeps, which ties the branch together',
+        isKept: context => context.branchLookupFieldApiNames.has(context.field.fieldApiName)
+    },
+    {
+        ruleName: 'not on the card',
+        reason: 'the card draws no checkbox for it, so the modal could not post it back',
+        isKept: context => !context.selectableFieldKeys.has(RecipeCockpitDrawnModel.buildSelectableFieldKey(context.treeKey, context.objectApiName, context.field.fieldApiName))
+    }
+];
 
 export class RecipeCockpitBranchCustomize {
 
@@ -65,13 +111,60 @@ export class RecipeCockpitBranchCustomize {
             return { removedObjectApiNames: removedObjectApiNames, noRecordObjectApiNames: [] };
         }
 
+        const heldFieldCounts = RecipeCockpitBranchFieldHeatRun.findHeldFieldCounts(panelState, tree, heldCounts.heatCounts.rootObjectApiName);
+
         return {
             removedObjectApiNames: removedObjectApiNames,
             noRecordObjectApiNames: heldCounts.heatCounts.objectCounts
                 .filter(objectCount => objectCount.status === 'counted' && objectCount.recordCount === 0)
                 .map(objectCount => objectCount.objectApiName),
-            noRecordOrgLabel: heldCounts.orgLabel
+            noRecordOrgLabel: heldCounts.orgLabel,
+            ...( heldFieldCounts ? {
+                removedFields: this.listEmptyFields(panelState, tree, removedObjectApiNames, heldFieldCounts.objectCountsByApiName),
+                emptyFieldOrgLabel: heldFieldCounts.heldCounts.orgLabel
+            } : {} )
         };
+
+    }
+
+    /*
+        Every field counted at zero on a kept object with records, unless a rule above keeps it.
+        An object with no records keeps every field: zero of zero says nothing.
+    */
+    static listEmptyFields(panelState: IRecipeCockpitPanelState, tree: IRecipeCockpitTreeViewModel, removedObjectApiNames: readonly string[],
+                           objectCountsByApiName: ReadonlyMap<string, BranchFieldObjectCount>): IRecipeCockpitBranchCustomizeField[] {
+
+        const removedObjects = new Set(removedObjectApiNames);
+        const recipeObjects = panelState.recipeDataMessage?.recipe.objects ?? [];
+        const emptyFields: IRecipeCockpitBranchCustomizeField[] = [];
+
+        objectCountsByApiName.forEach((objectCount, objectApiName) => {
+
+            if ( objectCount.status !== 'counted' || objectCount.recordCount === 0 || removedObjects.has(objectApiName) ) {
+                return;
+            }
+
+            const branchLookupFieldApiNames = new Set(tree.objects
+                .filter(treeObject => treeObject.objectApiName === objectApiName)
+                .flatMap(treeObject => treeObject.parentLookups)
+                .filter(parentLookup => !removedObjects.has(parentLookup.parentObjectApiName))
+                .map(parentLookup => parentLookup.fieldApiName));
+            const fields = recipeObjects.find(recipeObject => recipeObject.objectApiName === objectApiName)?.fields ?? [];
+
+            objectCount.fieldCounts
+                .filter(fieldCount => fieldCount.status === 'counted' && fieldCount.filledCount === 0)
+                .forEach(fieldCount => {
+                    const field = fields.find(candidateField => candidateField.fieldApiName === fieldCount.fieldApiName);
+                    const context = field ? { treeKey: tree.treeKey, objectApiName: objectApiName, field: field, branchLookupFieldApiNames: branchLookupFieldApiNames,
+                        selectableFieldKeys: panelState.treeHistoryAllowLists.selectableFieldKeys } : undefined;
+                    if ( context && !EMPTY_FIELD_KEPT_RULES.some(keptRule => keptRule.isKept(context)) ) {
+                        emptyFields.push({ objectApiName: objectApiName, fieldApiName: fieldCount.fieldApiName });
+                    }
+                });
+
+        });
+
+        return emptyFields;
 
     }
 
