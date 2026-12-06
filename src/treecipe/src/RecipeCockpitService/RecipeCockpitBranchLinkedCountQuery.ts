@@ -7,7 +7,7 @@ import {
     IBranchHeatTreeObject,
     RecipeCockpitBranchHeatQuery
 } from './RecipeCockpitBranchHeatQuery';
-import { IRecipeCockpitUpdaterLoadStep, RecipeCockpitTreeUpdaterQuery } from './RecipeCockpitTreeUpdaterQuery';
+import { IRecipeCockpitUpdaterTreeLookup, RecipeCockpitTreeUpdaterQuery } from './RecipeCockpitTreeUpdaterQuery';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 
 /*
@@ -15,19 +15,27 @@ import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
     tree holds that are LINKED UP TO the count root, in the whole org. Imports no vscode.
 
     One SELECT COUNT() per object, and no Id is passed between levels: an object's records are
-    those whose lookups, followed parent by parent to the root, are all filled.
+    those with a path of lookups, followed parent by parent to the root, that is filled all the
+    way. An object with several paths is counted when ANY of them is (#793).
 
         SELECT COUNT() FROM Account
         SELECT COUNT() FROM Opportunity WHERE AccountId != null
         SELECT COUNT() FROM OpportunityLineItem WHERE Opportunity.AccountId != null
+        SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null
 
-    The lookups are the ones RecipeCockpitBranchHeatQuery's walk narrows by (planLoad), so both
-    reads place an object under the same parent. An object this cannot be asked of is left to the
-    walk, whose count under the sampled root records is then a floor.
+    The objects are the ones RecipeCockpitBranchHeatQuery's walk reads (planLoad), in its order.
+    An object none of whose paths one query can follow is left to the walk, whose count under the
+    sampled root records is then a floor.
 */
 
 // SOQL FOLLOWS AT MOST FIVE CHILD-TO-PARENT RELATIONSHIPS IN ONE FIELD PATH
 export const RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT = 5;
+
+// 10 PATHS OF 5 RELATIONSHIPS STAY UNDER THE CHILD-TO-PARENT RELATIONSHIPS ONE SOQL QUERY MAY NAME; PAST IT THE SHORTEST PATHS ARE KEPT
+export const RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT = 10;
+
+// A TREE DENSE WITH LOOKUPS HAS MORE PATHS THAN ARE WORTH LISTING: EACH LEVEL FOLLOWS THIS MANY UNFINISHED PATHS AT MOST, THOSE NEAREST THE ROOT
+const UNFINISHED_PATHS_FOLLOWED_PER_LEVEL = 200;
 
 // A LOOKUP THAT CAN NAME A RECORD OF SEVERAL OBJECTS: "WhatId != null" WOULD ALSO COUNT RECORDS LINKED TO AN OBJECT OUTSIDE THE TREE
 const POLYMORPHIC_LOOKUP_FIELD_API_NAMES: readonly string[] = ['WhoId', 'WhatId'];
@@ -36,25 +44,21 @@ const BRANCH_LINKED_COUNT_FAILURE_REASON_MAX_LENGTH = 300;
 
 export type BranchLinkedCountWalkRuleName = 'notAnApiName' | 'polymorphicLookup' | 'noRelationshipName' | 'tooManyRelationships';
 
-// WHY AN OBJECT'S LINKED RECORDS CANNOT BE COUNTED IN ONE QUERY, CHECKED IN ORDER. lookupFieldApiNames: FROM THE OBJECT UP TO THE ROOT
-const LEFT_TO_WALK_RULES: readonly { name: BranchLinkedCountWalkRuleName; isBroken: (objectApiName: string, lookupFieldApiNames: readonly string[]) => boolean }[] = [
+// WHY ONE QUERY CANNOT FOLLOW A PATH OF LOOKUPS, CHECKED IN ORDER. lookupFieldApiNames: FROM THE OBJECT UP TO THE ROOT
+const UNFOLLOWABLE_PATH_RULES: readonly { name: BranchLinkedCountWalkRuleName; isBroken: (lookupFieldApiNames: readonly string[]) => boolean }[] = [
     {
         name: 'notAnApiName',
-        isBroken: (objectApiName, lookupFieldApiNames) => !SalesforceApiName.isApiName(objectApiName) || lookupFieldApiNames.some(fieldApiName => !SalesforceApiName.isApiName(fieldApiName))
+        isBroken: lookupFieldApiNames => lookupFieldApiNames.some(fieldApiName => !SalesforceApiName.isApiName(fieldApiName))
     },
     {
         name: 'polymorphicLookup',
-        isBroken: (_objectApiName, lookupFieldApiNames) => lookupFieldApiNames.some(fieldApiName => POLYMORPHIC_LOOKUP_FIELD_API_NAMES.includes(fieldApiName))
+        isBroken: lookupFieldApiNames => lookupFieldApiNames.some(fieldApiName => POLYMORPHIC_LOOKUP_FIELD_API_NAMES.includes(fieldApiName))
     },
     {
         // A STANDARD LOOKUP THAT DOES NOT END IN "Id" HAS NO RELATIONSHIP NAME THE FIELD'S OWN NAME GIVES
         name: 'noRelationshipName',
-        isBroken: (_objectApiName, lookupFieldApiNames) => lookupFieldApiNames.slice(0, -1)
+        isBroken: lookupFieldApiNames => lookupFieldApiNames.slice(0, -1)
             .some(fieldApiName => SOQLTemplateService.getRelationshipNameFromField({ fieldName: fieldApiName }) === fieldApiName)
-    },
-    {
-        name: 'tooManyRelationships',
-        isBroken: (_objectApiName, lookupFieldApiNames) => lookupFieldApiNames.length - 1 > RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT
     }
 ];
 
@@ -77,34 +81,45 @@ export class RecipeCockpitBranchLinkedCountQuery {
     // ONE STEP PER OBJECT UNDER THE ROOT, THE ROOT FIRST, IN THE WALK'S ORDER. Undefined FOR A ROOT THE TREE DOES NOT LIST
     static planLinkedCounts(treeObjects: readonly IBranchHeatTreeObject[], rootObjectApiName: string): BranchLinkedCountPlanStep[] | undefined {
 
-        const countPlan = RecipeCockpitTreeUpdaterQuery.planLoad(RecipeCockpitBranchHeatQuery.listTreeObjects(treeObjects), rootObjectApiName);
+        const listedTreeObjects = RecipeCockpitBranchHeatQuery.listTreeObjects(treeObjects);
+        const countPlan = RecipeCockpitTreeUpdaterQuery.planLoad(listedTreeObjects, rootObjectApiName);
 
         if ( !countPlan ) {
             return undefined;
         }
 
-        const stepByObjectApiName = new Map(countPlan.map(countStep => [countStep.objectApiName, countStep]));
+        // ONLY THE OBJECTS UNDER THE ROOT: A PARENT OUTSIDE THEM LEADS NO PATH TO IT
+        const treeLookupsByObjectApiName = new Map(listedTreeObjects
+            .filter(treeObject => countPlan.some(countStep => countStep.objectApiName === treeObject.objectApiName))
+            .map(treeObject => [treeObject.objectApiName, treeObject.treeLookups]));
+        const lookupCountToRootByObjectApiName = this.countLookupsToRoot(rootObjectApiName, treeLookupsByObjectApiName);
 
-        return countPlan.map(countStep => {
+        return countPlan.map((countStep): BranchLinkedCountPlanStep => {
 
             const objectApiName = countStep.objectApiName;
-            const lookupFieldApiNames = this.listLookupsUpToRoot(countStep, stepByObjectApiName);
-            const brokenRule = LEFT_TO_WALK_RULES.find(leftToWalkRule => leftToWalkRule.isBroken(objectApiName, lookupFieldApiNames));
 
-            if ( brokenRule ) {
-                return { objectApiName: objectApiName, leftToWalkRuleName: brokenRule.name };
+            if ( !SalesforceApiName.isApiName(objectApiName) ) {
+                return { objectApiName: objectApiName, leftToWalkRuleName: 'notAnApiName' };
             }
 
-            if ( lookupFieldApiNames.length === 0 ) {
+            if ( objectApiName === rootObjectApiName ) {
                 return { objectApiName: objectApiName, countQuery: `SELECT COUNT() FROM ${objectApiName}` };
             }
 
-            const lookupToRootPath = [
+            const lookupPaths = this.listLookupPathsUpToRoot(objectApiName, rootObjectApiName, treeLookupsByObjectApiName, lookupCountToRootByObjectApiName);
+            const followablePaths = lookupPaths.filter(lookupFieldApiNames => !this.findBrokenPathRule(lookupFieldApiNames)).slice(0, RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT);
+
+            if ( followablePaths.length === 0 ) {
+                // NO PATH LISTED: THE ROOT IS FURTHER UP THAN ONE FIELD PATH REACHES
+                return { objectApiName: objectApiName, leftToWalkRuleName: lookupPaths.length === 0 ? 'tooManyRelationships' : this.findBrokenPathRule(lookupPaths[0]).name };
+            }
+
+            const linkedByAnyPath = followablePaths.map(lookupFieldApiNames => [
                 ...lookupFieldApiNames.slice(0, -1).map(fieldApiName => SOQLTemplateService.getRelationshipNameFromField({ fieldName: fieldApiName })),
                 lookupFieldApiNames[lookupFieldApiNames.length - 1]
-            ].join('.');
+            ].join('.') + ' != null').join(' OR ');
 
-            return { objectApiName: objectApiName, countQuery: `SELECT COUNT() FROM ${objectApiName} WHERE ${lookupToRootPath} != null` };
+            return { objectApiName: objectApiName, countQuery: `SELECT COUNT() FROM ${objectApiName} WHERE ${linkedByAnyPath}` };
 
         });
 
@@ -183,17 +198,90 @@ export class RecipeCockpitBranchLinkedCountQuery {
 
     }
 
-    // THE LOOKUP EACH LEVEL IS NARROWED BY, FROM THE OBJECT UP TO THE ROOT; NONE FOR THE ROOT ITSELF
-    private static listLookupsUpToRoot(countStep: IRecipeCockpitUpdaterLoadStep, stepByObjectApiName: ReadonlyMap<string, IRecipeCockpitUpdaterLoadStep>): string[] {
+    /*
+        Every path of lookups from an object up to the root (#793), each as its lookup fields from
+        the object upward: shortest first, then by name, each once. A lookup from an object to
+        itself adds no path, and a path ends where it would come back to an object it passed. Paths
+        with more relationships than one field path follows are not listed, and no longer path
+        is listed once a filter's worth can be followed.
+    */
+    private static listLookupPathsUpToRoot(objectApiName: string,
+                                           rootObjectApiName: string,
+                                           treeLookupsByObjectApiName: ReadonlyMap<string, readonly IRecipeCockpitUpdaterTreeLookup[]>,
+                                           lookupCountToRootByObjectApiName: ReadonlyMap<string, number>): string[][] {
 
-        const lookupFieldApiNames: string[] = [];
+        const lookupCountLimit = RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT + 1;
+        const nameOf = (lookupFieldApiNames: readonly string[]) => lookupFieldApiNames.join('.');
 
-        for ( let levelStep: IRecipeCockpitUpdaterLoadStep | undefined = countStep; levelStep?.narrowingLookup; levelStep = stepByObjectApiName.get(levelStep.narrowingLookup.parentObjectApiName) ) {
-            lookupFieldApiNames.push(levelStep.narrowingLookup.fieldApiName);
+        const lookupPaths: string[][] = [];
+        let followablePathCount = 0;
+        let unfinishedPaths: { passedObjectApiNames: string[]; lookupFieldApiNames: string[]; lookupCountToRoot: number }[] =
+            [{ passedObjectApiNames: [objectApiName], lookupFieldApiNames: [], lookupCountToRoot: 0 }];
+
+        for ( let lookupCount = 1; lookupCount <= lookupCountLimit && unfinishedPaths.length > 0 && followablePathCount < RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT; lookupCount++ ) {
+
+            const pathsOfThisLength = new Map<string, string[]>();
+            const longerPaths: typeof unfinishedPaths = [];
+
+            // PAST THE BOUND, THE PATHS KEPT ARE THOSE THAT CAN END SOONEST, THEN BY NAME: NEVER BY THE ORDER THE TREE LISTS ITS LOOKUPS IN
+            const followedPaths = unfinishedPaths.length <= UNFINISHED_PATHS_FOLLOWED_PER_LEVEL ? unfinishedPaths : unfinishedPaths
+                .sort((path, otherPath) => path.lookupCountToRoot - otherPath.lookupCountToRoot || ( nameOf(path.lookupFieldApiNames) < nameOf(otherPath.lookupFieldApiNames) ? -1 : 1 ))
+                .slice(0, UNFINISHED_PATHS_FOLLOWED_PER_LEVEL);
+
+            followedPaths.forEach(unfinishedPath => {
+
+                const fromObjectApiName = unfinishedPath.passedObjectApiNames[unfinishedPath.passedObjectApiNames.length - 1];
+
+                ( treeLookupsByObjectApiName.get(fromObjectApiName) ?? [] ).forEach(treeLookup => {
+
+                    const lookupFieldApiNames = [...unfinishedPath.lookupFieldApiNames, treeLookup.fieldApiName];
+
+                    const lookupCountToRoot = lookupCountToRootByObjectApiName.get(treeLookup.parentObjectApiName);
+
+                    if ( treeLookup.parentObjectApiName === rootObjectApiName ) {
+                        pathsOfThisLength.set(nameOf(lookupFieldApiNames), lookupFieldApiNames);
+                    } else if ( lookupCountToRoot !== undefined && lookupCount + lookupCountToRoot <= lookupCountLimit
+                            && !unfinishedPath.passedObjectApiNames.includes(treeLookup.parentObjectApiName) ) {
+                        longerPaths.push({
+                            passedObjectApiNames: [...unfinishedPath.passedObjectApiNames, treeLookup.parentObjectApiName],
+                            lookupFieldApiNames: lookupFieldApiNames,
+                            lookupCountToRoot: lookupCountToRoot
+                        });
+                    }
+
+                });
+
+            });
+
+            const sortedPathsOfThisLength = [...pathsOfThisLength.keys()].sort((pathName, otherPathName) => pathName < otherPathName ? -1 : 1).map(pathName => pathsOfThisLength.get(pathName));
+            lookupPaths.push(...sortedPathsOfThisLength);
+            followablePathCount += sortedPathsOfThisLength.filter(lookupFieldApiNames => !this.findBrokenPathRule(lookupFieldApiNames)).length;
+            unfinishedPaths = longerPaths;
+
         }
 
-        return lookupFieldApiNames;
+        return lookupPaths;
 
+    }
+
+    // THE FEWEST LOOKUPS FROM EACH OBJECT UP TO THE ROOT, FOUND A LEVEL AT A TIME FROM THE ROOT DOWN
+    private static countLookupsToRoot(rootObjectApiName: string, treeLookupsByObjectApiName: ReadonlyMap<string, readonly IRecipeCockpitUpdaterTreeLookup[]>): Map<string, number> {
+
+        const lookupCountToRootByObjectApiName = new Map<string, number>([[rootObjectApiName, 0]]);
+
+        for ( let lookupCount = 1, isGrowing = true; isGrowing; lookupCount++ ) {
+            const objectApiNamesOfThisLevel = [...treeLookupsByObjectApiName].filter(([objectApiName, treeLookups]) => !lookupCountToRootByObjectApiName.has(objectApiName)
+                && treeLookups.some(treeLookup => lookupCountToRootByObjectApiName.has(treeLookup.parentObjectApiName))).map(([objectApiName]) => objectApiName);
+            objectApiNamesOfThisLevel.forEach(objectApiName => lookupCountToRootByObjectApiName.set(objectApiName, lookupCount));
+            isGrowing = objectApiNamesOfThisLevel.length > 0;
+        }
+
+        return lookupCountToRootByObjectApiName;
+
+    }
+
+    private static findBrokenPathRule(lookupFieldApiNames: readonly string[]) {
+        return UNFOLLOWABLE_PATH_RULES.find(pathRule => pathRule.isBroken(lookupFieldApiNames));
     }
 
     // A SELECT COUNT() ANSWERS WITH totalSize AND NO RECORD. ANYTHING ELSE THROWS RATHER THAN READ AS "NO RECORDS"

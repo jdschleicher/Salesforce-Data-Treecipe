@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.239.0] - A custom Hierarchy field is written as a lookup to User in both backends, and the Recipe Cockpit treats it as one (#763)
+## [3.240.0] - A custom Hierarchy field is written as a lookup to User in both backends, and the Recipe Cockpit treats it as one (#763)
 
 A Hierarchy field became a lookup only when the #400 map named it (`Account.ParentId`). A custom one, such as `User.Approver__c`, was written as "FieldType Not Handled".
 
@@ -20,6 +20,17 @@ A Hierarchy field became a lookup only when the #400 map named it (`Account.Pare
 
 - `Account.ParentId`, `Campaign.ParentId` and the other #400 fields write the same lines.
 - A standard Hierarchy field the #400 map does not name (`User.ManagerId`) is still "FieldType Not Handled".
+
+## [3.239.0] - Recipe Cockpit: with no WHERE, the Branches tab counts an object through every lookup path to the first shared object (#793)
+
+Slice G of epic #764. An object with two lookups toward the first shared object was counted through one of them only (#789): a Case under Contact under Account was counted when its Contact had an Account, so a Case with an Account and no Contact was missed while the tab said "every record linked up to Account".
+
+### Recipe Cockpit
+
+- **Count records, with no WHERE, counts an object when any of its lookup paths reaches the first shared object.** The Case above is asked once: `SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null`. An object with one path is asked the same query as before.
+- **A path one query cannot follow is left out, and the object is still counted through the others**: a lookup such as WhatId that can name several objects, a path more than six lookups long, a parent whose lookup has no relationship name. A record linked only through a path left out is not counted. Only an object with no path left is counted under the 200 newest records, with a + after its count.
+- **At most 10 paths go into one count**, the shortest first. A lookup from an object to itself adds no path.
+- A count with a WHERE, and what "travels with" and "explained by" read, are unchanged. Whether an `OR` across paths times out on a very large org where one path did not has not been tried on a real org; a count the org refuses still shows its reason on that row, and the other rows fill.
 
 ## [3.238.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
 

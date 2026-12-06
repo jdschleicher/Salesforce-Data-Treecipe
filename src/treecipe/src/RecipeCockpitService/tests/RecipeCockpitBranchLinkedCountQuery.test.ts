@@ -7,6 +7,7 @@ import * as path from 'path';
 import { IBranchHeatCounts, IBranchHeatTreeObject } from '../RecipeCockpitBranchHeatQuery';
 import {
     IBranchLinkedCounts,
+    RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT,
     RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT,
     RecipeCockpitBranchLinkedCountQuery
 } from '../RecipeCockpitBranchLinkedCountQuery';
@@ -76,7 +77,7 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
             ]);
         });
 
-        test('an object with two lookups toward the root is counted by one path, the one its deepest parent gives', () => {
+        test('an object with two lookup paths to the root is counted when either is filled, in one query (#793)', () => {
             expect(RecipeCockpitBranchLinkedCountQuery.planLinkedCounts([
                 treeObject('Account'),
                 treeObject('Contact', ['AccountId', 'Account']),
@@ -84,8 +85,135 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
             ], 'Account')).toEqual([
                 { objectApiName: 'Account', countQuery: 'SELECT COUNT() FROM Account' },
                 { objectApiName: 'Contact', countQuery: 'SELECT COUNT() FROM Contact WHERE AccountId != null' },
+                { objectApiName: 'Case', countQuery: 'SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null' }
+            ]);
+        });
+
+        const planOf = (objectApiName: string, tree: IBranchHeatTreeObject[]) =>
+            RecipeCockpitBranchLinkedCountQuery.planLinkedCounts(tree, 'Account')?.find(planStep => planStep.objectApiName === objectApiName);
+
+        test('paths are listed shortest first, then by name, whatever order the tree lists the lookups in, and each once (#793)', () => {
+
+            const visitPlan = planOf('Visit__c', [
+                treeObject('Account'),
+                treeObject('Contact', ['AccountId', 'Account']),
+                treeObject('Asset', ['AccountId', 'Account']),
+                treeObject('Visit__c', ['Contact__c', 'Contact'], ['Site__c', 'Account'], ['Asset__c', 'Asset'], ['Billing__c', 'Account'], ['Asset__c', 'Asset'])
+            ]);
+
+            expect(visitPlan).toEqual({
+                objectApiName: 'Visit__c',
+                countQuery: 'SELECT COUNT() FROM Visit__c WHERE Billing__c != null OR Site__c != null OR Asset__r.AccountId != null OR Contact__r.AccountId != null'
+            });
+
+        });
+
+        test.each([
+            ['a lookup that can name several objects', ['WhatId', 'Account']],
+            ['a name that is no api name', ['AccountId != null OR Name', 'Account']],
+            ['a parent whose lookup gives no relationship name', ['RootAccount', 'Asset']]
+        ] as [string, [string, string]][])('a path through %s is left out, and the object is still counted through its other path (#793)', (_caseName, unfollowableLookup) => {
+
+            const taskPlan = planOf('Task', [
+                treeObject('Account'),
+                treeObject('Asset', ['RootAccount', 'Account']),
+                treeObject('Task', unfollowableLookup, ['AccountId', 'Account'])
+            ]);
+
+            expect(taskPlan).toEqual({ objectApiName: 'Task', countQuery: 'SELECT COUNT() FROM Task WHERE AccountId != null' });
+
+        });
+
+        test('a path with more relationships than SOQL follows is left out, and the object is counted through its shorter path (#793)', () => {
+
+            const deepLevel = RECIPE_COCKPIT_BRANCH_LINKED_COUNT_RELATIONSHIP_LIMIT + 2;
+            const chainTree = buildChainTree(deepLevel);
+            chainTree[deepLevel] = treeObject(`Level${deepLevel}__c`, [`Level${deepLevel - 1}__c`, `Level${deepLevel - 1}__c`], ['Account__c', 'Account']);
+
+            expect(planOf(`Level${deepLevel}__c`, chainTree)).toEqual({ objectApiName: 'Level7__c', countQuery: 'SELECT COUNT() FROM Level7__c WHERE Account__c != null' });
+
+        });
+
+        test('an object none of whose paths can be followed is left to the walk, with the rule its shortest path breaks (#793)', () => {
+
+            const followupPlan = planOf('Followup__c', [
+                treeObject('Account'),
+                treeObject('Task', ['WhatId', 'Account']),
+                treeObject('Asset', ['RootAccount', 'Account']),
+                treeObject('Visit__c', ['RootAccount', 'Asset']),
+                treeObject('Followup__c', ['Visit__c', 'Visit__c'], ['Activity__c', 'Task'])
+            ]);
+
+            expect(followupPlan).toEqual({ objectApiName: 'Followup__c', leftToWalkRuleName: 'polymorphicLookup' });
+
+        });
+
+        test('a lookup from an object to itself adds no path, and a cycle between objects ends the path (#793)', () => {
+
+            const cycleTree = [
+                treeObject('Account', ['ParentId', 'Account']),
+                treeObject('Contact', ['AccountId', 'Account'], ['ReportsToId', 'Contact'], ['Sponsor__c', 'Case']),
+                treeObject('Case', ['ContactId', 'Contact'], ['ParentId', 'Case'])
+            ];
+
+            expect(RecipeCockpitBranchLinkedCountQuery.planLinkedCounts(cycleTree, 'Account')).toEqual([
+                { objectApiName: 'Account', countQuery: 'SELECT COUNT() FROM Account' },
+                { objectApiName: 'Contact', countQuery: 'SELECT COUNT() FROM Contact WHERE AccountId != null' },
                 { objectApiName: 'Case', countQuery: 'SELECT COUNT() FROM Case WHERE Contact.AccountId != null' }
             ]);
+
+        });
+
+        test('past the cap on paths in one filter, the shortest are kept (#793)', () => {
+
+            const directLookups = Array.from({ length: RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT - 1 }, (_unused, lookupIndex): [string, string] => [`Site${lookupIndex}__c`, 'Account']);
+            const visitPlan = planOf('Visit__c', [
+                treeObject('Account'),
+                treeObject('Contact', ['AccountId', 'Account']),
+                treeObject('Asset', ['AccountId', 'Account']),
+                treeObject('Visit__c', ['Contact__c', 'Contact'], ['Asset__c', 'Asset'], ...directLookups)
+            ]);
+
+            expect(visitPlan).toEqual({
+                objectApiName: 'Visit__c',
+                countQuery: `SELECT COUNT() FROM Visit__c WHERE ${[...directLookups.map(([fieldApiName]) => `${fieldApiName} != null`), 'Asset__r.AccountId != null'].join(' OR ')}`
+            });
+
+        });
+
+        test('a tree dense with lookups is planned without listing every path it holds (#793)', () => {
+
+            // 40 OBJECTS, EACH WITH A LOOKUP TO EVERY OBJECT BEFORE IT: MORE PATHS OF SIX LOOKUPS THAN COULD BE LISTED
+            const denseTree = [treeObject('Account'), ...Array.from({ length: 40 }, (_unused, objectIndex) => treeObject(`Dense${objectIndex}__c`,
+                ['Account__c', 'Account'], ...Array.from({ length: objectIndex }, (_alsoUnused, parentIndex): [string, string] => [`Dense${parentIndex}__c`, `Dense${parentIndex}__c`])))];
+
+            const lastPlan = planOf('Dense39__c', denseTree);
+
+            expect(lastPlan && 'countQuery' in lastPlan && lastPlan.countQuery.split(' OR ')).toHaveLength(RECIPE_COCKPIT_BRANCH_LINKED_COUNT_PATH_LIMIT);
+            expect(lastPlan).toMatchObject({ countQuery: expect.stringMatching(/^SELECT COUNT\(\) FROM Dense39__c WHERE Account__c != null OR Dense0__r\.Account__c != null OR Dense10__r\.Account__c != null/) });
+
+        });
+
+        test('with more unfinished paths than are followed, the shortest path is still kept, whatever order the tree lists the lookups in (#793)', () => {
+
+            // Visit__c LOOKS UP TO 40 PARENTS: 39 REACH Account IN FOUR MORE LOOKUPS THROUGH 30 OBJECTS EACH, ONE IN TWO MORE
+            const range = (count: number) => Array.from({ length: count }, (_unused, index) => index);
+            const buildTree = (visitLookups: [string, string][]) => [
+                treeObject('Account'),
+                treeObject('Region__c', ['Account__c', 'Account']),
+                treeObject('Site__c', ['Region__c', 'Region__c']),
+                ...range(30).map(siteIndex => treeObject(`Room${siteIndex}__c`, ['Site__c', 'Site__c'])),
+                ...range(39).map(parentIndex => treeObject(`Far${parentIndex}__c`, ...range(30).map((roomIndex): [string, string] => [`Room${roomIndex}__c`, `Room${roomIndex}__c`]))),
+                treeObject('Near__c', ['Region__c', 'Region__c']),
+                treeObject('Visit__c', ...visitLookups)
+            ];
+            const visitLookups: [string, string][] = [...range(39).map((parentIndex): [string, string] => [`Far${parentIndex}__c`, `Far${parentIndex}__c`]), ['Near__c', 'Near__c']];
+
+            const visitPlan = planOf('Visit__c', buildTree(visitLookups));
+
+            expect(visitPlan).toMatchObject({ countQuery: expect.stringMatching(/^SELECT COUNT\(\) FROM Visit__c WHERE Near__r\.Region__r\.Account__c != null OR Far0__r\.Room0__r\.Site__r\.Region__r\.Account__c != null OR /) });
+            expect(planOf('Visit__c', buildTree([...visitLookups].reverse()))).toEqual(visitPlan);
+
         });
 
         test('an object no lookup ties to the root is not planned, and neither is a root the tree does not list', () => {
@@ -150,6 +278,8 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
             ], 'Account');
 
             expect(linkedCountPlan?.[1]).toEqual({ objectApiName: 'Claim__c', leftToWalkRuleName: 'notAnApiName' });
+            expect(RecipeCockpitBranchLinkedCountQuery.planLinkedCounts([treeObject('Account'), treeObject('Claim__c WHERE Name', ['Account__c', 'Account'])], 'Account')?.[1])
+                .toEqual({ objectApiName: 'Claim__c WHERE Name', leftToWalkRuleName: 'notAnApiName' });
 
         });
 
@@ -186,6 +316,40 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
 
             expect(linkedCounts.countsByObjectApiName.get('Opportunity')).toEqual({ status: 'failed', failureReason: 'The org\'s answer to the count could not be read.' });
             expect(linkedCounts.countsByObjectApiName.get('Account')).toEqual({ status: 'counted', recordCount: 5 });
+
+        });
+
+        test('a Case with an Account and no Contact is counted, and so is one whose Contact has an Account; one with neither is not (#793)', async () => {
+
+            const cases: Record<string, unknown>[] = [
+                { Id: '500AccountOnly', AccountId: '001A', Contact: null },
+                { Id: '500ContactWithAccount', AccountId: null, Contact: { AccountId: '001A' } },
+                { Id: '500Neither', AccountId: null, Contact: null }
+            ];
+            const readPath = (record: unknown, pathParts: string[]): unknown =>
+                pathParts.reduce<unknown>((value, pathPart) => (value as Record<string, unknown> | null | undefined)?.[pathPart], record);
+            const sentCaseQueries: string[] = [];
+            const orgSource = {
+                query: async (soql: string) => {
+                    const [, objectApiName, filter] = /^SELECT COUNT\(\) FROM (\w+)(?: WHERE (.+))?$/.exec(soql) ?? [];
+                    if ( objectApiName !== 'Case' ) {
+                        return { totalSize: 1, done: true, records: [] };
+                    }
+                    sentCaseQueries.push(soql);
+                    const lookupPaths = filter.split(' OR ').map(pathFilter => /^([\w.]+) != null$/.exec(pathFilter)[1]);
+                    const linkedCases = cases.filter(caseRecord => lookupPaths.some(lookupPath => ( readPath(caseRecord, lookupPath.split('.')) ?? null ) !== null));
+                    return { totalSize: linkedCases.length, done: true, records: [] };
+                }
+            };
+
+            const linkedCounts = await RecipeCockpitBranchLinkedCountQuery.countLinkedRecords(orgSource, [
+                treeObject('Account'),
+                treeObject('Contact', ['AccountId', 'Account']),
+                treeObject('Case', ['AccountId', 'Account'], ['ContactId', 'Contact'])
+            ], 'Account');
+
+            expect(sentCaseQueries).toEqual(['SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null']);
+            expect(linkedCounts.countsByObjectApiName.get('Case')).toEqual({ status: 'counted', recordCount: 2 });
 
         });
 
