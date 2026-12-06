@@ -224,8 +224,7 @@ export class RecipeService {
 
                 case 'hierarchy':
 
-                    // A HIERARCHY FIELD WHOSE PARENT IS KNOWN (Account.ParentId, #400) IS WRITTEN AS EITHER BACKEND WRITES A LOOKUP; ONE WITH NONE STAYS "NOT HANDLED"
-                    return this.getFakeValueIfExpectedSalesforceFieldType(xmlFieldDetail.referenceTo ? 'lookup' : fieldType);
+                    return this.getHierarchyRecipeValue(xmlFieldDetail);
 
                 case 'text':
                 case 'textarea':
@@ -376,6 +375,34 @@ export class RecipeService {
 
     }
 
+    /*
+        A Hierarchy field is written as either backend writes a lookup once its parent is known: a
+        <referenceTo>, a custom relationship mapping, the #400 map, or User for a custom one (#763).
+        A <referenceTo> that is not an api name is one SKIPPED TODO, as for any name the recipe would
+        carry. A standard one with no known parent (User.ManagerId) stays "not handled", as before.
+    */
+    getHierarchyRecipeValue(xmlFieldDetail: XMLFieldDetail): string {
+
+        if ( !xmlFieldDetail.referenceTo ) {
+            return this.buildFieldTypeNotHandledTodo('hierarchy');
+        }
+
+        if ( !SalesforceApiName.isApiName(xmlFieldDetail.referenceTo) ) {
+            return this.buildInvalidApiNameTodo('HIERARCHY PARENT SKIPPED -- referenceTo',
+                                                xmlFieldDetail.referenceTo,
+                                                `fix the <referenceTo> of "${RecipeYamlScalar.escapeForComment(String(xmlFieldDetail.apiName ?? ''))}" and regenerate`);
+        }
+
+        return this.getFakeValueIfExpectedSalesforceFieldType('hierarchy');
+
+    }
+
+    buildFieldTypeNotHandledTodo(fieldType: string): string {
+
+        return `"### TODO -- FieldType Not Handled -- ${fieldType} does not exist in this programs Salesforce field map."`;
+
+    }
+
     getFakeValueIfExpectedSalesforceFieldType(fieldType:string):string {
         let recipeValue = null;
         const fieldToRecipeValueMap:Record<string, string> = this.getFakerFieldTypeMappings();
@@ -384,7 +411,7 @@ export class RecipeService {
             recipeValue = fieldToRecipeValueMap[fieldType];
         } else {
             // NOT THROWING EXCEPTION HERE, WE WANT THE REMAINING FIELDS TO BE PROCESSED
-            recipeValue = `"### TODO -- FieldType Not Handled -- ${fieldType} does not exist in this programs Salesforce field map."`;
+            recipeValue = this.buildFieldTypeNotHandledTodo(fieldType);
         }    
 
         return recipeValue;

@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.239.0] - A custom Hierarchy field is written as a lookup to User in both backends, and the Recipe Cockpit treats it as one (#763)
+
+A Hierarchy field became a lookup only when the #400 map named it (`Account.ParentId`). A custom one, such as `User.Approver__c`, was written as "FieldType Not Handled".
+
+### Recipe generation
+
+- **A Hierarchy field's `<referenceTo>` is read**, as a Lookup's is.
+- **A custom Hierarchy field with no `<referenceTo>` takes User as its parent**, the only parent Salesforce allows. It is a User → User self-lookup, written as `### TODO -- REFERENCE ID REQUIRED` in faker-js and snowfakery, like `Account.ParentId`.
+- **A `<referenceTo>` that is not a Salesforce api name** is one `### TODO -- HIERARCHY PARENT SKIPPED -- …` line. No relationship is recorded, and generation goes on.
+- An explicit `<referenceTo>` and a custom relationship mapping still come first.
+
+### Recipe Cockpit
+
+- A custom Hierarchy field is listed as a lookup to User: Set up self-reference offers it, and a fixed value for it must be a record Id (#627).
+- A Troubleshooting deploy reads a Hierarchy field's `<referenceTo>` too.
+
+### Not changed
+
+- `Account.ParentId`, `Campaign.ParentId` and the other #400 fields write the same lines.
+- A standard Hierarchy field the #400 map does not name (`User.ManagerId`) is still "FieldType Not Handled".
+
 ## [3.238.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
 
 Slice E of epic #764. A branch said how many records it held, but not which of its fields those records use, so a recipe made from it still wrote every field.

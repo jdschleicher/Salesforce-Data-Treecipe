@@ -129,7 +129,7 @@ export class XmlFileProcessor {
 
         }
         
-      } else if ( typeValue === "Lookup" || typeValue === "MasterDetail" ) {
+      } else if ( typeValue === "Lookup" || typeValue === "MasterDetail" || typeValue === "Hierarchy" ) {
         
         const referenceTo = fieldXML.CustomField.referenceTo? fieldXML.CustomField.referenceTo[0] : null;
         xmlFieldDetail.referenceTo = referenceTo;

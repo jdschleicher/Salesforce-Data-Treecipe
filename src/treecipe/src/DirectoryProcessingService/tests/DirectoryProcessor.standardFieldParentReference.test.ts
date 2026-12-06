@@ -117,6 +117,45 @@ describe.each([
 
     });
 
+    test('a custom Hierarchy field with no <referenceTo> (User.Approver__c) takes User as its parent and is written as a lookup (#763)', async () => {
+
+        const fieldInfo = await buildFieldInfo('User', 'Approver__c', 'Hierarchy');
+
+        expect(fieldInfo.type).toBe('Hierarchy');
+        expect(fieldInfo.referenceTo).toBe('User');
+        expect(fieldInfo.recipeValue).toBe(RelationshipService.referenceIdRequiredTodo);
+
+    });
+
+    test('a custom Hierarchy field\'s <referenceTo> is read and kept (#763)', async () => {
+
+        const fieldInfo = await buildFieldInfo('User', 'Approver__c', 'Hierarchy', '<referenceTo>User</referenceTo>');
+
+        expect(fieldInfo.referenceTo).toBe('User');
+        expect(fieldInfo.recipeValue).toBe(RelationshipService.referenceIdRequiredTodo);
+
+    });
+
+    test('a custom relationship mapping wins over the User default for a custom Hierarchy field (#763)', async () => {
+
+        jest.spyOn(ConfigurationService, 'getCustomRelationshipMappings').mockReturnValue({ 'User.Approver__c': 'Approver_Group__c' });
+        directoryProcessor = new DirectoryProcessor();
+
+        const fieldInfo = await buildFieldInfo('User', 'Approver__c', 'Hierarchy');
+
+        expect(fieldInfo.referenceTo).toBe('Approver_Group__c');
+
+    });
+
+    test('a Hierarchy <referenceTo> that is not an api name is one SKIPPED TODO, no parent is recorded, and the walk goes on (#763)', async () => {
+
+        const fieldInfo = await buildFieldInfo('User', 'Approver__c', 'Hierarchy', '<referenceTo>Us er</referenceTo>');
+
+        expect(fieldInfo.referenceTo).toBe('Us er');
+        expect(fieldInfo.recipeValue).toBe('### TODO -- HIERARCHY PARENT SKIPPED -- referenceTo "Us er" is not a valid Salesforce api name ([A-Za-z][A-Za-z0-9_]*); fix the <referenceTo> of "Approver__c" and regenerate');
+
+    });
+
     test('a field of another type with a mapped name is left alone', async () => {
 
         const fieldInfo = await buildFieldInfo('Account', 'ParentId', 'Text', '<length>20</length>');
