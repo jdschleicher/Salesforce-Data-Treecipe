@@ -750,7 +750,8 @@ export class DirectoryProcessor {
     A well-known standard lookup or hierarchy field (Account.ParentId) has no <referenceTo> in source
     format, so its parent comes from StandardFieldParentReferenceMap (#400). An explicit <referenceTo>
     always wins, and so does a custom relationship mapping, which the relationship step reads for a
-    field left without one. A Hierarchy field the map does not name keeps no parent, as before.
+    field left without one. A CUSTOM Hierarchy field the map cannot name takes User, the only parent
+    Salesforce allows it (#763); a standard one the map does not name keeps no parent, as before.
 
     A mapped HIERARCHY field is the exception: its recipe value is decided by referenceTo alone (a
     Lookup is always the REFERENCE ID TODO, a Hierarchy only with a parent), so the mapping's parent
@@ -780,7 +781,8 @@ export class DirectoryProcessor {
       return;
     }
 
-    const parentObjectApiName = StandardFieldParentReferenceMap.resolveParentObjectApiName(associatedObjectName, fieldXMLDetail.apiName);
+    const parentObjectApiName = StandardFieldParentReferenceMap.resolveParentObjectApiName(associatedObjectName, fieldXMLDetail.apiName)
+      ?? StandardFieldParentReferenceMap.resolveCustomHierarchyParentObjectApiName(fieldXMLDetail.fieldType, fieldXMLDetail.apiName);
     if ( SalesforceApiName.isApiName(parentObjectApiName) ) {
       fieldXMLDetail.referenceTo = parentObjectApiName;
     }

@@ -49,6 +49,9 @@ import { RelationshipService } from '../../RelationshipService/RelationshipServi
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { ILookupWiringContext, IRecipeFilterLookup, RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
+import { RecipeCockpitSelfReferenceModel } from '../RecipeCockpitSelfReferenceModel';
+import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
+import { IRecipeCockpitFieldViewModel, IRecipeCockpitTreeViewModel } from '../RecipeCockpitViewModel';
 
 const STANDARD_FIELD_PARENT_OBJECTS_PATH = path.join(__dirname, '..', '..', 'DirectoryProcessingService', 'tests', 'mocks', 'StandardFieldParentSalesforceMetadataDirectory', 'objects');
 
@@ -111,12 +114,40 @@ describe.each([
 
     });
 
-    test('a Hierarchy field the map does not name (User.ManagerId) records no lookup and keeps its old value', () => {
+    test('a standard Hierarchy field the map does not name (User.ManagerId) records no lookup and keeps its old value', () => {
 
-        expect(wiringContext.parentLookupsByObjectApiName.get('User')).toEqual([]);
+        expect(wiringContext.parentLookupsByObjectApiName.get('User').map(parentLookup => parentLookup.fieldApiName)).not.toContain('ManagerId');
 
         const userRecipe = objectInfoWrapper.RecipeFiles.find(recipeFile => recipeFile.objects.includes('User')).content;
         expect(userRecipe).toContain('ManagerId: "### TODO -- FieldType Not Handled -- hierarchy does not exist in this programs Salesforce field map."');
+
+    });
+
+    test('a custom Hierarchy field with no <referenceTo> (User.Approver__c) is a lookup to User, written once as a TODO like any self-lookup (#763)', () => {
+
+        expect(wiringContext.parentLookupsByObjectApiName.get('User')).toEqual([{ fieldApiName: 'Approver__c', parentObjectApiName: 'User' }]);
+
+        const userRecipe = objectInfoWrapper.RecipeFiles.find(recipeFile => recipeFile.objects.includes('User')).content;
+        expect(userRecipe).toMatch(new RegExp(`^ +Approver__c: ${RelationshipService.referenceIdRequiredTodo}$`, 'm'));
+        const userRecipes = flattenObjectRecipes(yaml.load(userRecipe) as LoadedObjectRecipe[]).filter(objectRecipe => objectRecipe.object === 'User');
+        expect(userRecipes.map(objectRecipe => [objectRecipe.nickname, objectRecipe.fields?.Approver__c ?? null])).toEqual([['User_NickName', null]]);
+
+    });
+
+    test('Set up self-reference offers User.Approver__c (User → User), as for any self-lookup (#733, #763)', () => {
+
+        expect(RecipeCockpitSelfReferenceModel.listSelfLookupFieldApiNames('User', wiringContext.parentLookupsByObjectApiName.get('User'))).toEqual(['Approver__c']);
+
+    });
+
+    test('a fixed value for User.Approver__c must be a record Id from the org, as for any lookup (#627, #763)', () => {
+
+        const approverField = { fieldApiName: 'Approver__c', fieldType: 'Hierarchy' } as IRecipeCockpitFieldViewModel;
+        const userTree = { objects: [{ objectApiName: 'User', parentLookups: wiringContext.parentLookupsByObjectApiName.get('User') }] } as unknown as IRecipeCockpitTreeViewModel;
+
+        expect(RecipeCockpitTreeSelectionStore.isLookupField(userTree, 'User', approverField)).toBe(true);
+        expect(RecipeCockpitTreeSelectionStore.findLookupValueRefusal(userTree, 'User', approverField, 'Jane Approver')).toMatch(/^Not saved: User\.Approver__c /);
+        expect(RecipeCockpitTreeSelectionStore.findLookupValueRefusal(userTree, 'User', approverField, '005000000000001AAA')).toBeUndefined();
 
     });
 
