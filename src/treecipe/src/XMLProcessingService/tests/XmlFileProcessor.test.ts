@@ -811,7 +811,7 @@ describe('processXmlFieldContent reads a Hierarchy field\'s <referenceTo> as it 
     test.each([
         ['a Hierarchy with <referenceTo>', '<type>Hierarchy</type><referenceTo>User</referenceTo>', 'User'],
         ['a Lookup with <referenceTo>', '<type>Lookup</type><referenceTo>User</referenceTo>', 'User'],
-        ['a Hierarchy with none, as source format usually writes it', '<type>Hierarchy</type>', null],
+        ['a Hierarchy with none, as source format usually writes it, sets no key', '<type>Hierarchy</type>', undefined],
         ['a Lookup with none', '<type>Lookup</type>', null]
     ])('%s', async (unusedCase, innerMarkup, expectedReferenceTo) => {
 

@@ -129,10 +129,15 @@ export class XmlFileProcessor {
 
         }
         
-      } else if ( typeValue === "Lookup" || typeValue === "MasterDetail" || typeValue === "Hierarchy" ) {
+      } else if ( typeValue === "Lookup" || typeValue === "MasterDetail" ) {
         
         const referenceTo = fieldXML.CustomField.referenceTo? fieldXML.CustomField.referenceTo[0] : null;
         xmlFieldDetail.referenceTo = referenceTo;
+
+      } else if ( typeValue === "Hierarchy" && fieldXML.CustomField.referenceTo ) {
+
+        // ONLY WHEN PRESENT (#763): AN UNMAPPED STANDARD HIERARCHY (User.ManagerId) KEEPS NO referenceTo KEY, SO THE OBJECTS WRAPPER IT WRITES IS UNCHANGED
+        xmlFieldDetail.referenceTo = fieldXML.CustomField.referenceTo[0];
 
       }
       

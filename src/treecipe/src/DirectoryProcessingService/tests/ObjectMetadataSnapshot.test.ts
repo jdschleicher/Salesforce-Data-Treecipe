@@ -123,8 +123,7 @@ describe.each(BACKENDS)('DirectoryProcessor with an ObjectMetadataSnapshot, %s (
         const secondCopy = await metadataSnapshot.readFieldXmlDetail('/objects/Account/fields/ParentId.field-meta.xml', read);
 
         expect(read).toHaveBeenCalledTimes(1);
-        // A HIERARCHY FIELD WITH NO <referenceTo> PARSES IT AS null, AS A LOOKUP DOES (#763)
-        expect(secondCopy.referenceTo).toBeNull();
+        expect(secondCopy.referenceTo).toBeUndefined();
         expect(Object.getPrototypeOf(secondCopy)).toBe(Object.getPrototypeOf(parsedDetail));
 
     });
