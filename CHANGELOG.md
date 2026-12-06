@@ -1,12 +1,12 @@
 # Change Log
 
-## [3.237.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
+## [3.238.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
 
 Slice E of epic #764. A branch said how many records it held, but not which of its fields those records use, so a recipe made from it still wrote every field.
 
 ### Recipe Cockpit
 
-- **Count field values**, at the end of each branch on the Branches tab, counts for each field of the branch's objects how many of the records the last record count read hold a value. It reads the same org and the same records, and writes nothing.
+- **Count field values**, at the end of each branch on the Branches tab, counts for each field of the branch's objects how many records hold a value, under the root records the last record count read: the 200 newest, or the first 200 a WHERE matches. With no WHERE that is a sample, even though the record count covers every linked record (#789). It reads the same org and writes nothing.
 - **Each object row opens a Fields line**: "Fields: 14 of 38 empty". The field rows are the Treecipe tab's, with the count and its share after the markers: "96 of 120 · 80%". A field no record fills is marked.
 - **Long text, rich text, encrypted, address and location fields say "not counted"** and why: the org cannot count them. **A field you cannot read says "not readable"**, and the other fields still fill.
 - **An object with no records says so**, and keeps all its fields.
@@ -17,6 +17,30 @@ Slice E of epic #764. A branch said how many records it held, but not which of i
 
 - Customize from this branch without a field count starts with no field removed.
 - Nothing is written to disk, and the counts are cleared when the record counts are.
+
+## [3.237.0] - Recipe Cockpit: with no WHERE, the Branches tab counts every record linked up to the first shared object, not those under its 200 newest records (#789)
+
+Slice F of epic #764. With no WHERE, a count read only under the 200 newest records of the first shared object, so the heat showed a slice of the org and a branch whose data sat under older records looked empty.
+
+### Recipe Cockpit
+
+- **With no WHERE, each object's count is every record the org holds that is linked up to the first shared object.** One `SELECT COUNT()` per object, such as `SELECT COUNT() FROM OpportunityLineItem WHERE Opportunity.AccountId != null`. The first shared object's own row is all its records.
+- **A record whose lookups do not reach the first shared object is not counted**: a Contact with no Account, or a line item whose Opportunity has none.
+- **These counts are whole.** They have no 2,000 record limit and no **+**.
+- **The line under the button says "every record linked up to Account"**, and the notification says the same.
+- **Travels with and the value that explains a branch are still read from the 200 newest root records.** The branch line now says "sampled" when the org holds more than were read.
+- **An object one query cannot follow up to the first shared object is counted under those 200 records and shown with +.** That is an object more than six lookups below it, or one reached through a lookup that can name several objects (`WhoId`, `WhatId`). Its tooltip says why, and the notification says how many there are.
+- **An object with two lookups toward the first shared object is counted through one of them**: a Case with `ContactId` and `AccountId`, in a tree where Contact is under Account, is counted where its Contact has an Account.
+- **A count the org refuses or times out on shows the org's reason on its row.** The other rows still fill, the first shared object's own row included.
+
+### What does not change
+
+- **A count with a WHERE**: it is still read under the first 200 records the WHERE matches, with the 2,000 record limit below them.
+- **Nothing is counted until the button is pressed**, every query is a SELECT, any org the picker lists can be read, and the counts are not saved.
+
+### Also fixed
+
+- **A SOQL template names the right relationship for a custom lookup whose name holds `__c` before its end** (`ns__cool_Parent__c` is `ns__cool_Parent__r`, where it was `ns__rool_Parent__c`).
 
 ## [3.236.0] - Recipe Cockpit: Customize from this branch opens the Customize modal with the branch kept and the rest removed (#768)
 
@@ -35,6 +59,7 @@ Slice D of epic #764. Once a branch was found, making a recipe of it still meant
 
 - Customize and create new recipe opened from the card's own button starts with nothing removed.
 - The `customTreecipe.json` format and version. No org is asked, and nothing is written until you save.
+
 ## [3.235.0] - Recipe Cockpit: a search or filter hides the objects with nothing matching, and Field / Object / Faker boxes choose what the search reads (#762)
 
 On a big tree, the objects a search did not match stayed listed as collapsed "no matching fields" rows and buried the few that did. The search also read object names, field names and faker expressions all at once.

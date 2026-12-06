@@ -4,7 +4,8 @@ import {
     RECIPE_COCKPIT_BRANCH_HEAT_BUCKETS,
     RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX,
     RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE,
-    RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX
+    RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX,
+    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE
 } from '../../RecipeCockpitBranchesConstants';
 import { readBranchAffinityCount } from './BranchAffinityLine';
 import type { BranchHeatObjectCount, IBranchHeat, ITreeBranchHeatMessage } from './BranchesTypes';
@@ -30,7 +31,10 @@ export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPi
         if (typeof objectApiName !== 'string') { return; }
 
         if (candidateCount.status === 'counted' && typeof candidateCount.recordCount === 'number' && Number.isInteger(candidateCount.recordCount) && candidateCount.recordCount >= 0) {
-            countsByObjectApiName.set(objectApiName, { status: 'counted', recordCount: candidateCount.recordCount, isUnderPartialSet: candidateCount.isUnderPartialSet === true });
+            countsByObjectApiName.set(objectApiName, {
+                status: 'counted', recordCount: candidateCount.recordCount,
+                isUnderPartialSet: candidateCount.isUnderPartialSet === true, isUnderRootSample: candidateCount.isUnderRootSample === true
+            });
         }
         if (candidateCount.status === 'failed') {
             countsByObjectApiName.set(objectApiName, { status: 'failed', failureReason: String(candidateCount.failureReason || '').slice(0, FAILURE_REASON_MAX_LENGTH) });
@@ -46,6 +50,7 @@ export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPi
         rootObjectApiName: typeof heatMessage.rootObjectApiName === 'string' ? heatMessage.rootObjectApiName : '',
         whereClause: typeof heatMessage.whereClause === 'string' ? heatMessage.whereClause : '',
         isRootSampled: heatMessage.isRootSampled === true,
+        isEveryLinkedRecordCounted: heatMessage.isEveryLinkedRecordCounted === true,
         countsByObjectApiName: countsByObjectApiName,
         affinityCount: readBranchAffinityCount(heatMessage),
         countedOrgPickerLabel: countedOrgPickerLabel
@@ -77,10 +82,11 @@ export function buildBranchHeatCell(heat: IBranchHeat | null, objectApiName: str
     }
 
     const heatBucket = findBranchHeatBucket(objectCount.recordCount);
-    const countText = formatRecordCount(objectCount.recordCount) + ( objectCount.isUnderPartialSet ? '+' : '' );
+    const floorNote = objectCount.isUnderRootSample ? RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE : objectCount.isUnderPartialSet ? RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE : '';
+    const countText = formatRecordCount(objectCount.recordCount) + ( floorNote ? '+' : '' );
     const cellElement = createElement('td', 'treeBranchHeat treeBranchHeat-' + heatBucket.key, countText);
 
-    cellElement.setAttribute('title', objectCount.isUnderPartialSet ? formatRecordCount(objectCount.recordCount) + ' ' + RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE : heatBucket.label);
+    cellElement.setAttribute('title', floorNote ? formatRecordCount(objectCount.recordCount) + ' ' + floorNote : heatBucket.label);
     return cellElement;
 
 }
@@ -99,7 +105,7 @@ export function describeBranchHeat(heat: IBranchHeat | null, objectApiNames: rea
         countedObjectCount++;
         recordTotal += objectCount.recordCount;
         emptyObjectCount += objectCount.recordCount === 0 ? 1 : 0;
-        isFloor = isFloor || objectCount.isUnderPartialSet;
+        isFloor = isFloor || objectCount.isUnderPartialSet || objectCount.isUnderRootSample;
     });
 
     if (countedObjectCount === 0) { return ''; }

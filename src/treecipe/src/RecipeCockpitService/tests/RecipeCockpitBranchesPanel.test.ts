@@ -26,7 +26,8 @@ import {
     RECIPE_COCKPIT_BRANCHES_NO_BRANCH_NOTE,
     RECIPE_COCKPIT_BRANCHES_READING_NOTE,
     RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS,
-    RECIPE_COCKPIT_BRANCHES_TAB_LABEL
+    RECIPE_COCKPIT_BRANCHES_TAB_LABEL,
+    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE
 } from '../RecipeCockpitBranchesConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX, RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE } from '../RecipeCockpitCustomTreecipeConstants';
@@ -354,6 +355,64 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        describe('with every linked record counted (#789)', () => {
+
+            const WHOLE_COUNTS = [COUNTED('Account', 48000), COUNTED('Opportunity', 9100), { ...COUNTED('OpportunityLineItem', 42), isUnderRootSample: true }, COUNTED('Claim__c', 0), COUNTED('Case', 7)];
+
+            test('the line under the button says every linked record was counted, and what the sample is still read for', () => {
+
+                const { postChoices, postHeat, textsOf } = openCountedTab();
+
+                postChoices();
+                postHeat(WHOLE_COUNTS, { isEveryLinkedRecordCounted: true });
+
+                expect(textsOf('treeBranchHeatSample'))
+                    .toEqual(['Counted in qa · qa@acme.example: every record linked up to Account. What travels together is read from the 200 newest Account records.']);
+
+            });
+
+            test('a root the sample read whole says nothing of a sample', () => {
+
+                const { postChoices, postHeat, textsOf } = openCountedTab();
+
+                postChoices();
+                postHeat(WHOLE_COUNTS, { isEveryLinkedRecordCounted: true, isRootSampled: false });
+
+                expect(textsOf('treeBranchHeatSample')).toEqual(['Counted in qa · qa@acme.example: every record linked up to Account.']);
+
+            });
+
+            test('an object counted under the sample alone is a floor, says why, and makes its branch\'s total one', () => {
+
+                const { panel, tabPanel, postChoices, postHeat, heatCells, textsOf } = openCountedTab();
+
+                postChoices();
+                postHeat(WHOLE_COUNTS, { isEveryLinkedRecordCounted: true });
+
+                expect(heatCells().slice(0, 3)).toEqual([
+                    { text: '48,000', className: 'treeBranchHeat treeBranchHeat-thousands' },
+                    { text: '9,100', className: 'treeBranchHeat treeBranchHeat-thousands' },
+                    { text: '42+', className: 'treeBranchHeat treeBranchHeat-tens' }
+                ]);
+                expect(panel.findAll(tabPanel(), 'treeBranchHeat')[2].attributes.title).toBe(`42 ${RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE}`);
+                expect(textsOf('treeBranchRecords')[0]).toBe('9,142+ records · 0 of 2 objects empty');
+
+            });
+
+            test.each([['true'], [1], [{}]])('anything but true (%p) is read as counts under the root\'s records', isEveryLinkedRecordCounted => {
+
+                const { postChoices, postHeat, textsOf } = openCountedTab();
+
+                postChoices();
+                postHeat([{ ...COUNTED('Account', 200), isUnderRootSample: 'yes' }], { isEveryLinkedRecordCounted: isEveryLinkedRecordCounted });
+
+                expect(textsOf('treeBranchHeatSample')).toEqual(['Counted in qa · qa@acme.example, under a sample: the 200 newest Account records. The org holds more.']);
+                expect(textsOf('treeBranchHeat')[0]).toBe('200');
+
+            });
+
+        });
+
         test('an object that failed shows its reason, one not under the root says so, and the rest still fill', () => {
 
             const { postChoices, postHeat, heatCells } = openCountedTab();
@@ -513,6 +572,21 @@ describe('The Branches tab, panel half (#765)', () => {
                 ['Data under 12 of 20 Account records.', 'Travels with Claim__c (91% shared).', '100% of them have Type = Customer.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL],
                 ['Data under 11 of 20 Account records.', 'Travels with Opportunity (91% shared).', '100% of them have Type = Customer.', RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL],
                 ['Data under 8 of 20 Account records.', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE]
+            ]);
+
+        });
+
+        test('under a sample of the root\'s records each branch says its root records are sampled', () => {
+
+            const { postChoices, postHeat, lines } = openAffinityTab();
+
+            postChoices();
+            postHeat({ isRootSampled: true, isEveryLinkedRecordCounted: true });
+
+            expect(lines().map(line => line[0])).toEqual([
+                'Data under 12 of 20 sampled Account records.',
+                'Data under 11 of 20 sampled Account records.',
+                'Data under 8 of 20 sampled Account records.'
             ]);
 
         });

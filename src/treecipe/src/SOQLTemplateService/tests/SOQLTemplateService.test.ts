@@ -84,6 +84,10 @@ describe('SOQLTemplateService', () => {
             expect(SOQLTemplateService.getRelationshipNameFromField(field)).toBe('Parent_Object__r');
         });
 
+        it('changes only the __c a custom lookup ends in, so a namespace or name that starts with c keeps its own', () => {
+            expect(SOQLTemplateService.getRelationshipNameFromField({ fieldName: 'ns__cool_Parent__c' })).toBe('ns__cool_Parent__r');
+        });
+
         it('returns the fieldName unchanged for unrecognized patterns', () => {
             const field = FieldInfo.create('Obj__c', 'SomeField', 'Some Field', 'Lookup', [], null, null, null);
             expect(SOQLTemplateService.getRelationshipNameFromField(field)).toBe('SomeField');

@@ -7,6 +7,7 @@ import {
     RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL,
+    RECIPE_COCKPIT_BRANCH_AFFINITY_SAMPLED_TEXT,
     RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX,
     RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE,
     RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX,
@@ -83,7 +84,8 @@ export function buildBranchAffinityLine(heat: IBranchHeat | null, branchAffinity
     lineElement.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL + ' ' + branchAffinity.branchName);
     lineElement.appendChild(createElement('span', 'treeBranchAffinityUnder', RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX
         + ( branchAffinity.isPartial ? RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST : '' )
-        + branchAffinity.rootRecordCount + ' of ' + heat.affinityCount.sampledRootCount + ' ' + heat.rootObjectApiName
+        + branchAffinity.rootRecordCount + ' of ' + heat.affinityCount.sampledRootCount + ' '
+        + ( heat.isRootSampled ? RECIPE_COCKPIT_BRANCH_AFFINITY_SAMPLED_TEXT : '' ) + heat.rootObjectApiName
         + ( heat.affinityCount.sampledRootCount === 1 ? ' record.' : ' records.' )));
 
     if (branchAffinity.isTooFew) {
