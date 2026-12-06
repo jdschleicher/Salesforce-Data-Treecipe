@@ -80,6 +80,17 @@ export interface IBranchHeatCounts {
     isCancelled: boolean;
     // SET BY RecipeCockpitBranchLinkedCountQuery (#789): EACH COUNT IS EVERY RECORD LINKED UP TO THE ROOT, AND THE SAMPLE ONLY SAYS WHICH ROOT RECORDS HOLD DATA
     isEveryLinkedRecordCounted?: boolean;
+    /*
+        The Ids each object was read as: the root's sample, and every object with objects below it
+        (#769: a field count reads the same records through them). HOST ONLY, never posted.
+    */
+    readRecordsByObjectApiName: Map<string, IBranchHeatReadRecords>;
+}
+
+// THE RECORDS OF ONE OBJECT A COUNT READ; isPartialSet: NOT EVERY RECORD UNDER THE SAMPLE IS AMONG THEM (THE Id CAP, ON IT OR ABOVE)
+export interface IBranchHeatReadRecords {
+    recordIds: string[];
+    isPartialSet: boolean;
 }
 
 export interface IBranchHeatOrgSource extends IRecipeCockpitQueryPageSource {
@@ -292,7 +303,12 @@ export class RecipeCockpitBranchHeatQuery {
                     ? countByObjectApiName.get(treeObject.objectApiName)
                     : { objectApiName: treeObject.objectApiName, status: 'notUnderRoot' })
                 .filter((objectCount): objectCount is BranchHeatObjectCount => objectCount !== undefined),
-            isCancelled: isCancelled
+            isCancelled: isCancelled,
+            readRecordsByObjectApiName: new Map([...countedByObjectApiName]
+                // AN OBJECT WITH NOTHING BELOW IT IS COUNTED, NOT READ: IT HAS NO Ids
+                .filter(([objectApiName]) => objectApiName === rootObjectApiName || countPlan.some(countStep => countStep.narrowingLookup?.parentObjectApiName === objectApiName))
+                .map(([objectApiName, countedObject]) => [objectApiName,
+                { recordIds: [...countedObject.rootPositionByRecordId.keys()], isPartialSet: countedObject.isPartialSet }]))
         };
 
     }

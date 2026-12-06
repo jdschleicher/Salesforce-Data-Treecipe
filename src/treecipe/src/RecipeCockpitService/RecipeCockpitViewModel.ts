@@ -34,6 +34,10 @@ import type {
     IRecipeCockpitTreeBranchHeatMessage,
     IRecipeCockpitTreeBranchHeatStateMessage
 } from './RecipeCockpitBranchHeatRun';
+import type {
+    IRecipeCockpitTreeBranchFieldHeatMessage,
+    IRecipeCockpitTreeBranchFieldHeatStateMessage
+} from './RecipeCockpitBranchFieldHeatRun';
 import type { IRecipeCockpitBranchParentQueryMessage } from './RecipeCockpitBranchParentQuery';
 import type {
     IRecipeCockpitTreeBranchChoicesMessage,
@@ -1231,6 +1235,8 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitTreeBranchChoicesMessage
                                         | IRecipeCockpitTreeBranchHeatStateMessage
                                         | IRecipeCockpitTreeBranchHeatMessage
+                                        | IRecipeCockpitTreeBranchFieldHeatStateMessage
+                                        | IRecipeCockpitTreeBranchFieldHeatMessage
                                         | IRecipeCockpitBranchParentQueryMessage
                                         | IRecipeCockpitTreeValidationRulesMessage
                                         | IRecipeCockpitTreeQueryStateMessage
@@ -1486,6 +1492,8 @@ export interface IRecipeCockpitPanelState {
     treeQueryStateMessage?: IRecipeCockpitTreeQueryStateMessage;
     // THE BRANCHES TAB'S COUNT (#766): ONE PER WINDOW, STORED AND REPLAYED LIKE A QUERY RUN'S
     treeBranchHeatStateMessage?: IRecipeCockpitTreeBranchHeatStateMessage;
+    // A BRANCH'S FIELD COUNT (#769): SHARES THE RECORD COUNT'S ONE RUN PER WINDOW, STORED AND REPLAYED LIKE IT
+    treeBranchFieldHeatStateMessage?: IRecipeCockpitTreeBranchFieldHeatStateMessage;
     // THE LAST PREVIEW POSTED (#367), REPLAYED WHILE ITS MODEL IS THE ONE ON SCREEN
     treeQueryResultMessage?: IRecipeCockpitTreeQueryResultMessage;
     // THE TREECIPE UPDATER'S LOAD (#416): ONE PER WINDOW, STORED AND REPLAYED LIKE A QUERY RUN'S

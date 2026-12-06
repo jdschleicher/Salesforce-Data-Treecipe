@@ -149,7 +149,11 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
                     { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
                     { objectApiName: 'Lead', status: 'notUnderRoot' }
                 ],
-                isCancelled: false
+                isCancelled: false,
+                readRecordsByObjectApiName: new Map([
+                    ['Account', { recordIds: [recordId('001', 0), recordId('001', 1)], isPartialSet: false }],
+                    ['Opportunity', { recordIds: [recordId('006', 0), recordId('006', 1), recordId('006', 2)], isPartialSet: false }]
+                ])
             });
             expect(sentQueries).toEqual([
                 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201',

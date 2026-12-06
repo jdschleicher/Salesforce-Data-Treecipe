@@ -88,6 +88,22 @@ export class RecipeCockpitBranchHeatRun {
     // BY WORKSPACE ROOT AND TREE FOLDER: THE ONE IDENTITY A TREE KEEPS ACROSS RUNS. A Map, SO A FOLDER NAMED __proto__ IS A KEY LIKE ANY OTHER
     private static heldCountsByTreeFolder = new Map<string, IHeldBranchHeatCounts>();
 
+    // ONE ORG RUN OF THE TAB PER WINDOW: A RECORD COUNT OR A FIELD COUNT (#769), WHICH CLAIMS IT HERE
+    static tryClaimCountRun(): boolean {
+
+        if ( this.isCountInFlight ) {
+            return false;
+        }
+
+        this.isCountInFlight = true;
+        return true;
+
+    }
+
+    static releaseCountRun() {
+        this.isCountInFlight = false;
+    }
+
     static clearHeldCounts() {
         this.heldCountsByTreeFolder.clear();
     }
@@ -329,7 +345,7 @@ export class RecipeCockpitBranchHeatRun {
 
     }
 
-    private static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
+    static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
         return JSON.stringify([panelState.workspaceRoot, drawnTree.folderName]);
     }
 

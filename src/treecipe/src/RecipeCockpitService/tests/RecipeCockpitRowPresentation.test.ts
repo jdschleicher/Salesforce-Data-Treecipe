@@ -197,6 +197,40 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
 
     });
 
+    describe('a branch\'s field counts (#769)', () => {
+
+        it('draws an opened object\'s fields in a bordered row box: one treeField per field, its header the shared field row header, the count after the markers', () => {
+
+            const branchesRoot = path.join(__dirname, 'mocks', 'branchesWorkspace');
+            const branchesRecipe = RecipeCockpitModelBuild.loadRecipeRunByRuns(RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(branchesRoot, 'treecipe', 'GeneratedRecipes')),
+                branchesRoot, 'recipe-2026-11-20T10-00-00').recipeViewModel;
+            const panel = runPanelScript({});
+            panel.postToPanel({ command: 'recipeData', recipe: branchesRecipe, renderSequence: 3 });
+            panel.postToPanel({ command: 'rendered' });
+            panel.expandAllTrees();
+            const sharedCard = panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeTitle')[0].textContent === 'Account-thru-Case');
+            panel.openTab(sharedCard, 'Branches');
+            panel.postToPanel({ command: 'treeBranchChoices', renderSequence: 3, treeKey: 'Account-thru-Case', markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: [] });
+            panel.postToPanel({ command: 'treeBranchHeat', renderSequence: 3, treeKey: 'Account-thru-Case', orgLabel: 'qa', rootObjectApiName: 'Account', whereClause: '', isRootSampled: false,
+                objectCounts: [{ objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false }, { objectApiName: 'Case', status: 'counted', recordCount: 2, isUnderPartialSet: false }] });
+            panel.postToPanel({ command: 'treeBranchFieldHeat', renderSequence: 3, treeKey: 'Account-thru-Case', orgLabel: 'qa',
+                objectCounts: [{ objectApiName: 'Case', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [{ fieldApiName: 'Subject', status: 'counted', filledCount: 1 }] }] });
+            const tabPanel = panel.tabPanelOf(sharedCard, 'treeBranches');
+            panel.findAll(tabPanel, 'treeBranchFieldsToggle')[0].dispatch('click');
+
+            const [fieldsBox] = panel.findAll(panel.tabPanelOf(sharedCard, 'treeBranches'), 'treeFieldsBox');
+            expect(fieldsBox.children.length).toBeGreaterThan(0);
+            fieldsBox.children.forEach((fieldElement: any) => {
+                expect(fieldElement.className.split(' ')).toContain('treeField');
+                const [headerElement] = fieldElement.children;
+                expect(headerElement.children.map((childElement: any) => childElement.className.split(' ')[0])).toEqual(['treeFieldName', 'fieldType', 'treeFieldTrailing']);
+                expect(headerElement.children[2].children.at(-1).className.split(' ')).toContain('treeBranchFieldCount');
+            });
+
+        });
+
+    });
+
     describe('a "Faker?" list (#734)', () => {
 
         it('draws each entry as a two-line row header: the label that picks it and its category, then its expression and example', () => {

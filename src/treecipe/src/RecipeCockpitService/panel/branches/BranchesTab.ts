@@ -6,13 +6,17 @@ import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { renderedSequence, treeStates } from '../shell/PanelRender';
 import { canCustomizeTree, openCustomTreecipeDialog } from '../treecipe/customTreecipe/CustomTreecipeDialog';
 import { findSelectedDataOrgLabel } from '../treecipe/dataOrg/DataOrgPickerState';
+import { drawBranchFieldHeatButton, readBranchFieldHeat } from './BranchFieldHeat';
 import { buildBranchList, drawBranchList } from './BranchList';
 import type {
     BranchesPanelMessage,
     IBranchesTabState,
     IBranchesTreeState,
+    IBranchFieldHeatView,
+    IBranchFieldRowField,
     IBranchMarkButton,
     ITreeBranchChoicesMessage,
+    ITreeBranchFieldHeatMessage,
     ITreeBranchHeatMessage
 } from './BranchesTypes';
 import { readBranchHeat } from './BranchHeatCell';
@@ -30,7 +34,8 @@ const vscodeApi: { postMessage(message: BranchesPanelMessage): void } = cockpitV
     redraws the tab. No org is asked until "Count records" is pressed (#766), which posts the
     tree's KEY and the reader's WHERE; the counts the host answers with are drawn on the same rows.
     What the counts say about each branch (#767) is worked out here with RecipeCockpitBranchAffinity
-    whenever the counts or the marks change, so a mark needs no new count.
+    whenever the counts or the marks change, so a mark needs no new count. A branch's field counts
+    (#769) are asked for by its index once records are counted, and let go with those counts.
 */
 export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HTMLElement): void {
 
@@ -54,7 +59,11 @@ export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HT
         treeBranches: null,
         heat: null,
         branchAffinities: [],
-        markedObjectApiName: null
+        markedObjectApiName: null,
+        fieldHeat: null,
+        openFieldObjectApiNames: new Set(),
+        fieldToggleButtonsByObjectApiName: new Map(),
+        fieldHeatCountButtons: []
     };
     drawBranchHeatControls(heatControls, undefined, findSelectedDataOrgLabel(), null);
 
@@ -93,6 +102,7 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
     // COUNTS UNDER A ROOT THE MARKS MOVED ARE NOT COUNTS OF THIS VIEW (#766)
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
         branchesTab.heat = null;
+        branchesTab.fieldHeat = null;
     }
     deriveBranchAffinities(branchesTab);
 
@@ -116,9 +126,31 @@ export function renderTreeBranchHeat(heatMessage: ITreeBranchHeatMessage): void 
     if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) { return; }
 
     branchesTab.heat = heat;
+    // FIELD COUNTS READ UNDER EARLIER RECORD COUNTS ARE LET GO; THE HOST POSTS ANY STILL HELD UNDER THESE RIGHT AFTER THEM
+    branchesTab.fieldHeat = null;
     deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab);
 
+}
+
+// A FIELD COUNT'S ANSWER (#769), DRAWN UNDER THE OBJECT ROWS ALREADY THERE; ONLY WHILE THE RECORD COUNTS IT WAS READ UNDER ARE ON SCREEN
+export function renderTreeBranchFieldHeat(fieldHeatMessage: ITreeBranchFieldHeatMessage): void {
+
+    const treeState = findDrawnTreeState(fieldHeatMessage);
+    const branchesTab = treeState ? treeState.branchesTab : undefined;
+    if (!treeState || !branchesTab || !branchesTab.heat) { return; }
+
+    const fieldHeat = readBranchFieldHeat(fieldHeatMessage);
+    if (fieldHeat.orgLabel !== branchesTab.heat.orgLabel) { return; }
+
+    branchesTab.fieldHeat = fieldHeat;
+    drawBranchesTab(treeState, branchesTab);
+
+}
+
+// A FIELD COUNT STARTING OR ENDING: EVERY COUNT BUTTON IS DRAWN AGAIN IN PLACE, AS A RECORD COUNT'S ARE
+export function drawBranchFieldHeatState(): void {
+    drawBranchHeat();
 }
 
 /*
@@ -137,15 +169,21 @@ export function drawBranchHeat(): void {
 
         if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
             branchesTab.heat = null;
+            branchesTab.fieldHeat = null;
             deriveBranchAffinities(branchesTab);
             drawBranchesTab(treeState, branchesTab);
             return;
         }
 
         drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
+        drawFieldHeatCountButtons(treeState, branchesTab);
 
     });
 
+}
+
+function drawFieldHeatCountButtons(treeState: IBranchesTreeState, branchesTab: IBranchesTabState): void {
+    branchesTab.fieldHeatCountButtons.forEach(function (countButton) { drawBranchFieldHeatButton(countButton, treeState.tree.treeKey, branchesTab.heat !== null); });
 }
 
 function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTabState): IBranchMarkButton[] {
@@ -168,12 +206,33 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
 
+    // A BRANCH'S INDEX, AS "Customize from this branch" POSTS IT; NOT WHILE A MARK AWAITS ITS ANSWER, FOR THE SAME REASON
+    const fieldHeatView: IBranchFieldHeatView = {
+        fieldHeat: branchesTab.fieldHeat,
+        listFields: function (objectApiName) { return listCardFields(treeState, objectApiName); },
+        openObjectApiNames: branchesTab.openFieldObjectApiNames,
+        toggleButtonsByObjectApiName: new Map(),
+        countButtons: [],
+        countFieldValues: branchesTab.heat ? function (branchIndex: number) {
+            if (branchesTab.markedObjectApiName !== null) { return; }
+            vscodeApi.postMessage({ command: 'countBranchFieldValues', treeKey: treeKey, branchIndex: branchIndex });
+        } : null
+    };
+    // AN OPENED OR CLOSED FIELD LIST REDRAWS THE TAB: A KEYBOARD READER STAYS ON THE OBJECT'S DISCLOSURE
+    const redraw = function (toggledObjectApiName: string) {
+        drawBranchesTab(treeState, branchesTab);
+        focusElement(branchesTab.fieldToggleButtonsByObjectApiName.get(toggledObjectApiName) || null);
+    };
+    branchesTab.fieldToggleButtonsByObjectApiName = fieldHeatView.toggleButtonsByObjectApiName;
+    branchesTab.fieldHeatCountButtons = fieldHeatView.countButtons;
+
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
 
     if (!branchesTab.treeBranches) { return []; }
 
     return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
-        .concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery, customizeFromBranch));
+        .concat(drawBranchList(branchesTab.branchListElement, treeKey, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities,
+            markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw));
 
 }
 
@@ -196,6 +255,12 @@ function findDrawnTreeState(hostMessage: { renderSequence: unknown; treeKey: unk
 
     return treeStates.find(function (candidateTreeState: IBranchesTreeState) { return candidateTreeState.tree.treeKey === hostMessage.treeKey; });
 
+}
+
+// THE FIELDS THE CARD DRAWS FOR AN OBJECT, IN THE CARD'S ORDER: THE FIELD ROWS OF A FIELD COUNT
+function listCardFields(treeState: IBranchesTreeState, objectApiName: string): IBranchFieldRowField[] {
+    const objectState = ( treeState.objectStates || [] ).find(function (candidateState) { return candidateState.object.objectApiName === objectApiName; });
+    return objectState ? objectState.object.fields : [];
 }
 
 function readObjectApiNames(postedNames: unknown): string[] {

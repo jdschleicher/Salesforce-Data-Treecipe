@@ -281,7 +281,8 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
                 walkCounted('Claim__c', 2, [1]),
                 { objectApiName: 'Lead', status: 'notUnderRoot' }
             ],
-            isCancelled: false
+            isCancelled: false,
+            readRecordsByObjectApiName: new Map([['Account', { recordIds: ['001000000000001', '001000000000002', '001000000000003'], isPartialSet: false }]])
         });
 
         const LINKED_COUNTS: IBranchLinkedCounts = {
@@ -324,6 +325,11 @@ describe('RecipeCockpitBranchLinkedCountQuery (#789)', () => {
             expect(objectCounts[5]).toEqual({ objectApiName: 'Claim__c', status: 'failed', failureReason: 'QUERY_TIMEOUT' });
             expect(objectCounts[6]).toEqual({ objectApiName: 'Lead', status: 'notUnderRoot' });
 
+        });
+
+        test('the walk\'s read records are kept, so a field count (#769) still reads under the sampled root records', () => {
+            const walkCounts = buildWalkCounts(true);
+            expect(RecipeCockpitBranchLinkedCountQuery.applyLinkedCounts(walkCounts, LINKED_COUNTS).readRecordsByObjectApiName).toBe(walkCounts.readRecordsByObjectApiName);
         });
 
         test('whole counts that were cancelled make the counts cancelled, so none is kept', () => {
