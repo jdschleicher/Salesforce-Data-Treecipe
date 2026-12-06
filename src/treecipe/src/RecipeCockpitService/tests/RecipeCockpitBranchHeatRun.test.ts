@@ -373,6 +373,23 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
         });
 
+        test('an object with two lookup paths to the root is asked one count of either path, and its row fills (#793)', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            const { sentQueries } = connectOrg(LARGE_ORG);
+            panelState.recipeDataMessage.recipe.trees.find(tree => tree.treeKey === SHARED_TREE_KEY).objects
+                .find(drawnObject => drawnObject.objectApiName === 'Case').parentLookups.push({ fieldApiName: 'Opportunity__c', parentObjectApiName: 'Opportunity' } as never);
+
+            await countRecords(hub, cockpitPanel);
+
+            expect(sentQueries().filter(sentQuery => sentQuery.startsWith('SELECT COUNT() FROM Case')))
+                .toEqual(['SELECT COUNT() FROM Case WHERE AccountId != null OR Opportunity__r.AccountId != null']);
+            const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+            expect(heatMessage.objectCounts.find((objectCount: { objectApiName: string }) => objectCount.objectApiName === 'Case')).toMatchObject({ status: 'counted', recordCount: 0 });
+
+        });
+
         test('a whole count the org refuses is on its row with the org\'s reason, and the others are still whole', async () => {
 
             const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
