@@ -10,8 +10,8 @@ Slice E of epic #764. A branch said how many records it held, but not which of i
 - **Each object row opens a Fields line**: "Fields: 14 of 38 empty". The field rows are the Treecipe tab's, with the count and its share after the markers: "96 of 120 · 80%". A field no record fills is marked.
 - **Long text, rich text, encrypted, address and location fields say "not counted"** and why: the org cannot count them. **A field you cannot read says "not readable"**, and the other fields still fill.
 - **An object with no records says so**, and keeps all its fields.
-- **Customize from this branch then starts with each empty field removed.** Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any field back.
-- The button waits for Count records, and the run is cancellable and shares its one-run-per-window lock. A query too long for one request is split by field.
+- **Customize from this branch then starts with each empty field of the branch's objects removed.** Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any field back. The shared objects are not counted and keep all their fields.
+- The button waits for Count records, and the run is cancellable and shares its one-run-per-window lock. A query too long for one request is split by field. A field the org refuses is found in a few queries, not one per field, and an expired session or a limit fails the object instead of marking every field "not readable".
 
 ### Not changed
 

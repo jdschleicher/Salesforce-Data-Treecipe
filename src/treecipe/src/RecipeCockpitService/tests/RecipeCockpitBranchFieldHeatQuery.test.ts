@@ -47,7 +47,7 @@ const buildOrg = (recordCountPerQuery: number, filledCountByField: Record<string
             const countedFields = [...soql.matchAll(/COUNT\((\w+)\) (f\d+)/g)];
             const refused = countedFields.find(([, fieldApiName]) => refusedFieldApiNames.includes(fieldApiName));
             if ( refused ) {
-                throw new Error(`No such column '${refused[1]}' on entity`);
+                throw Object.assign(new Error(`No such column '${refused[1]}' on entity`), { errorCode: 'INVALID_FIELD' });
             }
             const row: Record<string, unknown> = { attributes: { type: 'AggregateResult' }, recordCount: recordCountPerQuery };
             countedFields.forEach(([, fieldApiName, alias]) => { row[alias] = filledCountByField[fieldApiName] ?? 0; });
@@ -139,8 +139,130 @@ describe('RecipeCockpitBranchFieldHeatQuery (#769)', () => {
             { fieldApiName: 'Hidden__c', status: 'notReadable', reason: "No such column 'Hidden__c' on entity" },
             { fieldApiName: 'Industry', status: 'counted', filledCount: 2 }
         ] });
-        // THE WHOLE PART ONCE, THEN EACH OF ITS FIELDS
-        expect(sentQueries.filter(sentQuery => sentQuery.includes(' f0'))).toHaveLength(4);
+        // THE WHOLE PART, ITS HALVES UNTIL Hidden__c IS ALONE, THEN THE READABLE FIELDS TOGETHER
+        expect(sentQueries.filter(sentQuery => sentQuery.includes(' f0'))).toEqual([
+            expect.stringContaining('COUNT(Name) f0, COUNT(Hidden__c) f1, COUNT(Industry) f2'),
+            expect.stringContaining('COUNT(Name) f0, COUNT(Hidden__c) f1 FROM'),
+            expect.stringContaining('COUNT(Name) f0 FROM'),
+            expect.stringContaining('COUNT(Hidden__c) f0 FROM'),
+            expect.stringContaining('COUNT(Industry) f0 FROM'),
+            expect.stringContaining('COUNT(Name) f0, COUNT(Industry) f1 FROM')
+        ]);
+
+    });
+
+    test('one hidden field among hundreds is found by halves on the first part of the Ids, not asked about field by field over every part', async () => {
+
+        const fieldApiNames = Array.from({ length: 340 }, (_unused, index) => `F${index}__c`);
+        const { orgSource, sentQueries } = buildOrg(1, {}, ['F200__c']);
+
+        const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(orgSource, SALES_TREE, 'Account', readRecords([['Account', recordIds('001', 2000)]]),
+            [fieldObject('Account', ...fieldApiNames.map((fieldApiName): [string, string] => [fieldApiName, 'Text']))]);
+
+        const counted = fieldCounts.objectCounts[0];
+        expect(counted.status === 'counted' && counted.fieldCounts.filter(fieldCount => fieldCount.status === 'notReadable').map(fieldCount => fieldCount.fieldApiName)).toEqual(['F200__c']);
+        expect(counted.status === 'counted' && counted.fieldCounts.filter(fieldCount => fieldCount.status === 'counted')).toHaveLength(339);
+        // 14 PARTS OF THE Ids: THEIR RECORD COUNTS, THE REFUSED PART ONCE, TWO PROBES PER HALVING, AND THE READABLE FIELDS OVER EVERY PART
+        const fieldChunkCount = RecipeCockpitBranchFieldHeatQuery.planFieldChunks('Account', fieldApiNames, { narrowingFieldApiName: 'Id', recordIds: recordIds('001', 2000), isUnderPartialSet: false }).length;
+        expect(sentQueries.length).toBeLessThanOrEqual(14 + fieldChunkCount * 14 + 2 * Math.ceil(Math.log2(340)) + 14);
+
+    });
+
+    test('an error that is not a field\'s (a session, a limit, the network) fails the object, and no field is asked about alone', async () => {
+
+        const sentQueries: string[] = [];
+        const expiredSessionOrg = {
+            query: async (soql: string) => {
+                sentQueries.push(soql);
+                if ( soql.includes(' f0') ) {
+                    throw Object.assign(new Error('Session expired or invalid'), { errorCode: 'INVALID_SESSION_ID' });
+                }
+                return { records: [{ recordCount: 3 }] };
+            }
+        };
+
+        const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(expiredSessionOrg, SALES_TREE, 'Account', readRecords([['Account', recordIds('001', 3)]]),
+            [fieldObject('Account', ['Name', 'Text'], ['Industry', 'Picklist'])]);
+
+        expect(fieldCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'Session expired or invalid' });
+        expect(sentQueries.filter(sentQuery => sentQuery.includes(' f0'))).toHaveLength(1);
+
+    });
+
+    test('a lookup whose name is not an api name is failed with the reason and sends no query', async () => {
+
+        const { orgSource, sentQueries } = buildOrg(1, {});
+        const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(orgSource, [treeObject('Account'), treeObject('Opportunity', ['Account Id', 'Account'])], 'Account',
+            readRecords([['Account', recordIds('001', 1)]]), [fieldObject('Opportunity', ['StageName', 'Picklist'])]);
+
+        expect(fieldCounts.objectCounts[0]).toEqual({ objectApiName: 'Opportunity', status: 'failed', failureReason: 'Opportunity.Account Id is not an api name.' });
+        expect(sentQueries).toEqual([]);
+
+    });
+
+    test('a session lost while the refused fields are searched for fails the object', async () => {
+
+        let fieldQueryCount = 0;
+        const sessionLostOrg = {
+            query: async (soql: string) => {
+                if ( !soql.includes(' f0') ) {
+                    return { records: [{ recordCount: 2 }] };
+                }
+                fieldQueryCount += 1;
+                throw fieldQueryCount === 1
+                    ? Object.assign(new Error("No such column 'Hidden__c'"), { errorCode: 'INVALID_FIELD' })
+                    : Object.assign(new Error('Session expired or invalid'), { errorCode: 'INVALID_SESSION_ID' });
+            }
+        };
+
+        const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(sessionLostOrg, SALES_TREE, 'Account', readRecords([['Account', recordIds('001', 2)]]),
+            [fieldObject('Account', ['Name', 'Text'], ['Hidden__c', 'Text'])]);
+
+        expect(fieldCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'Session expired or invalid' });
+
+    });
+
+    test('a cancel while fields are counted or searched for stops asking, and counts no field it did not finish', async () => {
+
+        const cancelAfterFieldQueries = async (cancelAtFieldQuery: number, refusedFieldApiNames: string[]) => {
+            const { orgSource, sentQueries } = buildOrg(1, { Name: 1, Industry: 1 }, refusedFieldApiNames);
+            const isCancelled = () => sentQueries.filter(sentQuery => sentQuery.includes(' f0')).length >= cancelAtFieldQuery;
+            const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(orgSource, SALES_TREE, 'Account', readRecords([['Account', recordIds('001', 300)]]),
+                [fieldObject('Account', ['Name', 'Text'], ['Hidden__c', 'Text'], ['Industry', 'Picklist'])], isCancelled);
+            return { fieldCounts, fieldQueryCount: sentQueries.filter(sentQuery => sentQuery.includes(' f0')).length };
+        };
+
+        // CANCELLED AFTER THE FIRST OF TWO PARTS OF THE Ids: NO FIELD IS COUNTED
+        const midSum = await cancelAfterFieldQueries(1, []);
+        expect(midSum.fieldCounts.isCancelled).toBeTrue();
+        expect(midSum.fieldQueryCount).toBe(1);
+        expect(midSum.fieldCounts.objectCounts[0].status === 'counted' && midSum.fieldCounts.objectCounts[0].fieldCounts).toEqual([]);
+
+        // CANCELLED WHILE THE REFUSED FIELD IS SEARCHED FOR: NO MORE PROBES
+        const midSearch = await cancelAfterFieldQueries(2, ['Hidden__c']);
+        expect(midSearch.fieldCounts.isCancelled).toBeTrue();
+        expect(midSearch.fieldQueryCount).toBe(2);
+
+    });
+
+    test('fields read alone that the org then refuses together fail the object', async () => {
+
+        const flakyOrg = {
+            query: async (soql: string) => {
+                const countedFields = [...soql.matchAll(/COUNT\((\w+)\) (f\d+)/g)];
+                if ( countedFields.length > 1 ) {
+                    throw Object.assign(new Error('MALFORMED_QUERY: too complicated'), { errorCode: 'MALFORMED_QUERY' });
+                }
+                const row: Record<string, unknown> = { recordCount: 2 };
+                countedFields.forEach(([, , alias]) => { row[alias] = 1; });
+                return { records: [row] };
+            }
+        };
+
+        const fieldCounts = await RecipeCockpitBranchFieldHeatQuery.countFieldValues(flakyOrg, SALES_TREE, 'Account', readRecords([['Account', recordIds('001', 2)]]),
+            [fieldObject('Account', ['Name', 'Text'], ['Industry', 'Picklist'], ['Type', 'Picklist'])]);
+
+        expect(fieldCounts.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'MALFORMED_QUERY: too complicated' });
 
     });
 
@@ -155,6 +277,9 @@ describe('RecipeCockpitBranchFieldHeatQuery (#769)', () => {
         expect(fieldChunks.flat()).toEqual(fieldApiNames);
         fieldChunks.forEach(fieldChunk => expect(encodeURIComponent(RecipeCockpitBranchFieldHeatQuery.buildCountQuery('Opportunity', fieldChunk, 'AccountId', narrowing.recordIds)).length)
             .toBeLessThanOrEqual(RECIPE_COCKPIT_UPDATER_QUERY_ENCODED_MAX_LENGTH));
+        // EACH PART IS FULL: ONE MORE FIELD WOULD NOT FIT
+        fieldChunks.slice(0, -1).forEach((fieldChunk, chunkIndex) => expect(encodeURIComponent(RecipeCockpitBranchFieldHeatQuery.buildCountQuery('Opportunity',
+            [...fieldChunk, fieldChunks[chunkIndex + 1][0]], 'AccountId', narrowing.recordIds)).length).toBeGreaterThan(RECIPE_COCKPIT_UPDATER_QUERY_ENCODED_MAX_LENGTH));
 
     });
 

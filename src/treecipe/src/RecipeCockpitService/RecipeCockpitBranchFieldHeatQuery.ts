@@ -36,6 +36,9 @@ export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELD_CAP = 800;
 // AN ORG'S ERROR TEXT IS SHOWN ON THE ROW, SO IT IS HELD TO A LENGTH
 const FIELD_HEAT_FAILURE_REASON_MAX_LENGTH = 300;
 
+// THE ORG'S ERROR CODES FOR A FIELD A QUERY CANNOT READ OR COUNT: A FIELD THE USER CANNOT SEE IS INVALID_FIELD, ONE THAT CANNOT BE AGGREGATED MALFORMED_QUERY
+const FIELD_REFUSAL_ERROR_CODES: ReadonlySet<string> = new Set(['INVALID_FIELD', 'MALFORMED_QUERY']);
+
 const SALESFORCE_RECORD_ID_PATTERN = /^[A-Za-z0-9]{15}(?:[A-Za-z0-9]{3})?$/;
 
 const RECORD_COUNT_ALIAS = 'recordCount';
@@ -123,17 +126,23 @@ export class RecipeCockpitBranchFieldHeatQuery {
     */
     static planFieldChunks(objectApiName: string, fieldApiNames: readonly string[], narrowing: IFieldHeatNarrowing): string[][] {
 
+        // encodeURIComponent ENCODES CHARACTER BY CHARACTER, SO A QUERY'S ENCODED LENGTH IS ITS FIELDLESS QUERY'S PLUS EACH COLUMN'S
         const longestIdChunk = this.chunkIds(narrowing.recordIds)[0] ?? [];
-        const encodedLengthOf = (chunkFieldApiNames: readonly string[]) => encodeURIComponent(this.buildCountQuery(objectApiName, chunkFieldApiNames, narrowing.narrowingFieldApiName, longestIdChunk)).length;
+        const fieldlessEncodedLength = encodeURIComponent(this.buildCountQuery(objectApiName, [], narrowing.narrowingFieldApiName, longestIdChunk)).length;
+        const columnEncodedLength = (fieldApiName: string, fieldIndex: number) => encodeURIComponent(`, COUNT(${fieldApiName}) f${fieldIndex}`).length;
         const fieldChunks: string[][] = [];
+        let lastChunkEncodedLength = 0;
 
         fieldApiNames.forEach(fieldApiName => {
             const lastChunk = fieldChunks[fieldChunks.length - 1];
-            if ( lastChunk && encodedLengthOf([...lastChunk, fieldApiName]) <= RECIPE_COCKPIT_UPDATER_QUERY_ENCODED_MAX_LENGTH ) {
+            const grownEncodedLength = lastChunk ? lastChunkEncodedLength + columnEncodedLength(fieldApiName, lastChunk.length) : 0;
+            if ( lastChunk && grownEncodedLength <= RECIPE_COCKPIT_UPDATER_QUERY_ENCODED_MAX_LENGTH ) {
                 lastChunk.push(fieldApiName);
+                lastChunkEncodedLength = grownEncodedLength;
                 return;
             }
             fieldChunks.push([fieldApiName]);
+            lastChunkEncodedLength = fieldlessEncodedLength + columnEncodedLength(fieldApiName, 0);
         });
 
         return fieldChunks;
@@ -238,35 +247,97 @@ export class RecipeCockpitBranchFieldHeatQuery {
 
     }
 
-    // ONE PART OF THE FIELDS OVER EVERY PART OF THE Ids; A REFUSED PART IS ASKED AGAIN ONE FIELD AT A TIME, AND A REFUSED FIELD IS "not readable"
+    /*
+        One part of the fields over every part of the Ids. When the org refuses a field in it, the
+        refused fields are found by halving the part on the first part of the Ids only (a field's
+        refusal does not depend on which records are asked about), and the rest are counted again
+        together: one hidden field costs a few probes, not a query per field per part of the Ids.
+    */
     private static async countFieldChunk(orgSource: { query(soql: string): Promise<unknown> }, objectApiName: string, fieldChunk: readonly string[],
                                          narrowingFieldApiName: string, idChunks: readonly string[][],
                                          fieldCountByApiName: Map<string, BranchFieldCount>, isCancellationRequested: () => boolean): Promise<void> {
 
-        const filledCounts = fieldChunk.map(() => 0);
+        let countedFieldApiNames: readonly string[] = fieldChunk;
+        let filledCounts: number[] | undefined;
 
         try {
-            for ( const idChunk of idChunks ) {
-                if ( isCancellationRequested() ) {
-                    return;
-                }
-                ( await this.readCounts(orgSource, this.buildCountQuery(objectApiName, fieldChunk, narrowingFieldApiName, idChunk), fieldChunk.length) )
-                    .filledCounts.forEach((filledCount, fieldIndex) => { filledCounts[fieldIndex] += filledCount; });
+            filledCounts = await this.sumFilledCounts(orgSource, objectApiName, countedFieldApiNames, narrowingFieldApiName, idChunks, isCancellationRequested);
+        } catch (chunkRefusal) {
+            if ( !this.isFieldRefusal(chunkRefusal) ) {
+                throw chunkRefusal;
             }
-        } catch (chunkError) {
-            if ( fieldChunk.length === 1 ) {
-                fieldCountByApiName.set(fieldChunk[0], { fieldApiName: fieldChunk[0], status: 'notReadable', reason: this.describeFailure(chunkError) });
-                return;
-            }
-            for ( const fieldApiName of fieldChunk ) {
-                await this.countFieldChunk(orgSource, objectApiName, [fieldApiName], narrowingFieldApiName, idChunks, fieldCountByApiName, isCancellationRequested);
-            }
+            countedFieldApiNames = await this.findReadableFields(orgSource, objectApiName, fieldChunk, chunkRefusal, narrowingFieldApiName, idChunks[0] ?? [],
+                fieldCountByApiName, isCancellationRequested);
+            // A SECOND REFUSAL OF FIELDS EACH READ ALONE IS NOT A FIELD'S: IT FAILS THE OBJECT
+            filledCounts = countedFieldApiNames.length > 0
+                ? await this.sumFilledCounts(orgSource, objectApiName, countedFieldApiNames, narrowingFieldApiName, idChunks, isCancellationRequested)
+                : [];
+        }
+
+        if ( !filledCounts ) {
             return;
         }
 
-        fieldChunk.forEach((fieldApiName, fieldIndex) => {
-            fieldCountByApiName.set(fieldApiName, { fieldApiName: fieldApiName, status: 'counted', filledCount: filledCounts[fieldIndex] });
+        countedFieldApiNames.forEach((fieldApiName, fieldIndex) => {
+            fieldCountByApiName.set(fieldApiName, { fieldApiName: fieldApiName, status: 'counted', filledCount: filledCounts?.[fieldIndex] ?? 0 });
         });
+
+    }
+
+    // EACH FIELD'S FILLED COUNT SUMMED OVER EVERY PART OF THE Ids, OR undefined WHEN A CANCEL CAME FIRST
+    private static async sumFilledCounts(orgSource: { query(soql: string): Promise<unknown> }, objectApiName: string, fieldApiNames: readonly string[],
+                                         narrowingFieldApiName: string, idChunks: readonly string[][], isCancellationRequested: () => boolean): Promise<number[] | undefined> {
+
+        const filledCounts = fieldApiNames.map(() => 0);
+        for ( const idChunk of idChunks ) {
+            if ( isCancellationRequested() ) {
+                return undefined;
+            }
+            ( await this.readCounts(orgSource, this.buildCountQuery(objectApiName, fieldApiNames, narrowingFieldApiName, idChunk), fieldApiNames.length) )
+                .filledCounts.forEach((filledCount, fieldIndex) => { filledCounts[fieldIndex] += filledCount; });
+        }
+        return filledCounts;
+
+    }
+
+    // THE FIELDS OF A REFUSED PART THE ORG READS, FOUND BY HALVES; A FIELD REFUSED ALONE IS "not readable" WITH THE ORG'S REASON
+    private static async findReadableFields(orgSource: { query(soql: string): Promise<unknown> }, objectApiName: string, refusedFieldApiNames: readonly string[],
+                                            refusal: unknown, narrowingFieldApiName: string, probeIdChunk: readonly string[],
+                                            fieldCountByApiName: Map<string, BranchFieldCount>, isCancellationRequested: () => boolean): Promise<string[]> {
+
+        if ( refusedFieldApiNames.length === 1 ) {
+            fieldCountByApiName.set(refusedFieldApiNames[0], { fieldApiName: refusedFieldApiNames[0], status: 'notReadable', reason: this.describeFailure(refusal) });
+            return [];
+        }
+
+        const middleIndex = Math.ceil(refusedFieldApiNames.length / 2);
+        const readableFieldApiNames: string[] = [];
+
+        for ( const half of [refusedFieldApiNames.slice(0, middleIndex), refusedFieldApiNames.slice(middleIndex)] ) {
+            if ( isCancellationRequested() ) {
+                return readableFieldApiNames;
+            }
+            try {
+                await this.readCounts(orgSource, this.buildCountQuery(objectApiName, half, narrowingFieldApiName, probeIdChunk), half.length);
+                readableFieldApiNames.push(...half);
+            } catch (halfRefusal) {
+                if ( !this.isFieldRefusal(halfRefusal) ) {
+                    throw halfRefusal;
+                }
+                readableFieldApiNames.push(...await this.findReadableFields(orgSource, objectApiName, half, halfRefusal, narrowingFieldApiName, probeIdChunk,
+                    fieldCountByApiName, isCancellationRequested));
+            }
+        }
+
+        return readableFieldApiNames;
+
+    }
+
+    // ONLY AN ERROR THAT NAMES THE QUERY'S FIELDS IS A FIELD'S; A SESSION, LIMIT OR NETWORK ERROR FAILS THE OBJECT RATHER THAN MARKING EVERY FIELD "not readable"
+    private static isFieldRefusal(thrown: unknown): boolean {
+
+        const errorRecord = typeof thrown === 'object' && thrown !== null ? thrown as { errorCode?: unknown; name?: unknown } : undefined;
+        return [errorRecord?.errorCode, errorRecord?.name].some(errorCode => typeof errorCode === 'string' && FIELD_REFUSAL_ERROR_CODES.has(errorCode));
 
     }
 

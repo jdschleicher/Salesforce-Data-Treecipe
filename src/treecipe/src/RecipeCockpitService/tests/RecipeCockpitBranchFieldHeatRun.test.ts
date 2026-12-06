@@ -79,7 +79,7 @@ const connectOrg = (refusedFields: string[] = []) => {
             if ( soql.startsWith('SELECT COUNT(Id) recordCount') ) {
                 const countedFields = [...soql.matchAll(/COUNT\((\w+)\) (f\d+)/g)];
                 if ( countedFields.some(([, fieldApiName]) => refusedFields.includes(fieldApiName)) ) {
-                    throw new Error('No such column');
+                    throw Object.assign(new Error('No such column'), { errorCode: 'INVALID_FIELD' });
                 }
                 const row: Record<string, unknown> = { recordCount: /FROM Opportunity\b/.test(soql) ? 3 : 5 };
                 countedFields.forEach(([, fieldApiName, alias]) => { row[alias] = FILLED_BY_FIELD[fieldApiName] ?? 0; });
