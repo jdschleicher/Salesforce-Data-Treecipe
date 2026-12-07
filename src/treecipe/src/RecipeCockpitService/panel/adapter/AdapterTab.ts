@@ -34,6 +34,7 @@ import {
 import { buildActionCard, buildTabSearch, buildToggleElement } from '../RecipeCockpitPanelBuilders';
 import { applyAdapterMetadataChanges, drawAdapterFieldOrgChip, drawAdapterObjectOrgOnlyFields, requestAdapterMetadataRetrieve, requestAdapterRetrievedFilesApply } from './AdapterRetrieve';
 import { buildAdapterChildBlock } from './AdapterChild';
+import { buildAdapterCreateTreecipeElement } from './AdapterCreateTreecipe';
 import { buildUpdaterFieldEditElement, drawUpdaterFieldEdit } from './AdapterFieldEditor';
 import { buildUpdaterFieldFakerPickerElement, canOfferAdapterFakerPicker } from './AdapterFakerPicker';
 import { applyUpdaterRecords, drawUpdaterLoadButtons, drawUpdaterObjectRecords, requestUpdaterParentChange, requestUpdaterRecords, requestUpdaterUpdate, sumUpdaterEdits } from './AdapterLoadAndUpdate';
@@ -177,6 +178,7 @@ export function buildUpdaterTab(treeState: IAdapterTreeState, panelElement: HTML
     loadRowElement.appendChild(treeState.updaterLoadNoteElement);
     structureElement.appendChild(cardsElement);
     structureElement.appendChild(loadRowElement);
+    structureElement.appendChild(buildAdapterCreateTreecipeElement(treeState));
 
     treeState.updaterObjectsElement = createElement('div', 'updaterObjects');
     structureElement.appendChild(treeState.updaterObjectsElement);

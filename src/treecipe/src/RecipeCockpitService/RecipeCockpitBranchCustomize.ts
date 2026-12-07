@@ -37,6 +37,13 @@ export interface IRecipeCockpitBranchCustomizeStart {
     */
     removedFields?: IRecipeCockpitBranchCustomizeField[];
     emptyFieldOrgLabel?: string;
+    /*
+        Set only on a start made from the records a Treecipe Adapter load holds (#803): the modal
+        then says the fields no LOADED record fills start removed, and, when the load stopped at
+        its cap, that the start was made from a sample of sampledRecordCount records.
+    */
+    startSource?: 'loadedRecords';
+    sampledRecordCount?: number;
 }
 
 export interface IRecipeCockpitBranchCustomizeField {
@@ -135,12 +142,36 @@ export class RecipeCockpitBranchCustomize {
                            objectCountsByApiName: ReadonlyMap<string, BranchFieldObjectCount>): IRecipeCockpitBranchCustomizeField[] {
 
         const removedObjects = new Set(removedObjectApiNames);
+        const emptyFieldApiNamesByObject = new Map<string, string[]>();
+
+        objectCountsByApiName.forEach((objectCount, objectApiName) => {
+            if ( objectCount.status !== 'counted' || objectCount.recordCount === 0 || removedObjects.has(objectApiName) ) {
+                return;
+            }
+            emptyFieldApiNamesByObject.set(objectApiName, objectCount.fieldCounts
+                .filter(fieldCount => fieldCount.status === 'counted' && fieldCount.filledCount === 0)
+                .map(fieldCount => fieldCount.fieldApiName));
+        });
+
+        return this.leaveOutKeptEmptyFields(panelState, tree, removedObjectApiNames, emptyFieldApiNamesByObject);
+
+    }
+
+    /*
+        The empty fields that may start removed: each one on a kept object that EMPTY_FIELD_KEPT_RULES
+        does not keep. Shared by a branch's field counts (#769) and an Adapter load (#803), so both
+        starts keep the same fields.
+    */
+    static leaveOutKeptEmptyFields(panelState: IRecipeCockpitPanelState, tree: IRecipeCockpitTreeViewModel, removedObjectApiNames: readonly string[],
+                                   emptyFieldApiNamesByObject: ReadonlyMap<string, readonly string[]>): IRecipeCockpitBranchCustomizeField[] {
+
+        const removedObjects = new Set(removedObjectApiNames);
         const recipeObjects = panelState.recipeDataMessage?.recipe.objects ?? [];
         const emptyFields: IRecipeCockpitBranchCustomizeField[] = [];
 
-        objectCountsByApiName.forEach((objectCount, objectApiName) => {
+        emptyFieldApiNamesByObject.forEach((emptyFieldApiNames, objectApiName) => {
 
-            if ( objectCount.status !== 'counted' || objectCount.recordCount === 0 || removedObjects.has(objectApiName) ) {
+            if ( removedObjects.has(objectApiName) ) {
                 return;
             }
 
@@ -151,16 +182,14 @@ export class RecipeCockpitBranchCustomize {
                 .map(parentLookup => parentLookup.fieldApiName));
             const fields = recipeObjects.find(recipeObject => recipeObject.objectApiName === objectApiName)?.fields ?? [];
 
-            objectCount.fieldCounts
-                .filter(fieldCount => fieldCount.status === 'counted' && fieldCount.filledCount === 0)
-                .forEach(fieldCount => {
-                    const field = fields.find(candidateField => candidateField.fieldApiName === fieldCount.fieldApiName);
-                    const context = field ? { treeKey: tree.treeKey, objectApiName: objectApiName, field: field, branchLookupFieldApiNames: branchLookupFieldApiNames,
-                        selectableFieldKeys: panelState.treeHistoryAllowLists.selectableFieldKeys } : undefined;
-                    if ( context && !EMPTY_FIELD_KEPT_RULES.some(keptRule => keptRule.isKept(context)) ) {
-                        emptyFields.push({ objectApiName: objectApiName, fieldApiName: fieldCount.fieldApiName });
-                    }
-                });
+            emptyFieldApiNames.forEach(fieldApiName => {
+                const field = fields.find(candidateField => candidateField.fieldApiName === fieldApiName);
+                const context = field ? { treeKey: tree.treeKey, objectApiName: objectApiName, field: field, branchLookupFieldApiNames: branchLookupFieldApiNames,
+                    selectableFieldKeys: panelState.treeHistoryAllowLists.selectableFieldKeys } : undefined;
+                if ( context && !EMPTY_FIELD_KEPT_RULES.some(keptRule => keptRule.isKept(context)) ) {
+                    emptyFields.push({ objectApiName: objectApiName, fieldApiName: fieldApiName });
+                }
+            });
 
         });
 

@@ -8,6 +8,7 @@ import {
     IRecipeCockpitBranchCustomizeStart,
     RecipeCockpitBranchCustomize
 } from './RecipeCockpitBranchCustomize';
+import { RecipeCockpitAdapterCustomize } from './RecipeCockpitAdapterCustomize';
 import type { IObjectSelectionExclusion } from './RecipeCockpitObjectSelection';
 import {
     ICustomTreecipeDefinition,
@@ -23,6 +24,7 @@ import {
 // TYPES ONLY: THE HUB IMPORTS THIS FILE, AND A HOST NEVER LOADS THE HUB'S CODE
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type {
+    IRecipeCockpitObjectCountViewModel,
     IRecipeCockpitPanelMessage,
     IRecipeCockpitPanelState,
     IRecipeCockpitRecipeViewModel,
@@ -62,12 +64,14 @@ export type IRecipeCockpitHubForCustomTreecipe = Readonly<Pick<typeof RecipeCock
 export const RECIPE_COCKPIT_CUSTOM_TREECIPE_COMMANDS = [
     'previewCustomTreecipe',
     'previewCustomTreecipeFromBranch',
+    'previewCustomTreecipeFromLoadedRecords',
     'saveCustomTreecipe'
 ] as const;
 
 export const RECIPE_COCKPIT_CUSTOM_TREECIPE_ACTION_KINDS = [
     'previewCustomTreecipe',
     'previewCustomTreecipeFromBranch',
+    'previewCustomTreecipeFromLoadedRecords',
     'saveCustomTreecipe'
 ] as const;
 
@@ -101,12 +105,15 @@ export interface IRecipeCockpitCustomTreecipePreviewMessage {
     refusal?: string;
     // ONLY ON THE ANSWER TO "Customize from this branch" (#768): WHAT THE MODAL STARTS WITH, WHICH objectSelection ABOVE IS ALREADY WORKED OUT FROM
     branchStart?: IRecipeCockpitBranchCustomizeStart;
+    // ONLY ON THE ANSWER TO "Create Treecipe from loaded records" (#803) WHEN THE LOAD IS NO LONGER HELD: THE MODAL CLOSES, AND THE HOST'S WARNING SAYS WHY
+    isStartRefused?: true;
 }
 
 export type RecipeCockpitCustomTreecipePanelAction =
     | { kind: 'previewCustomTreecipe'; treeKey: string; previewSequence: number; removal: IRecipeCockpitCustomTreecipeRemoval }
     | { kind: 'previewCustomTreecipeFromBranch'; treeKey: string; previewSequence: number; branchIndex: number }
-    | { kind: 'saveCustomTreecipe'; treeKey: string; removal: IRecipeCockpitCustomTreecipeRemoval; name: string };
+    | { kind: 'previewCustomTreecipeFromLoadedRecords'; treeKey: string; previewSequence: number }
+    | { kind: 'saveCustomTreecipe'; treeKey: string; removal: IRecipeCockpitCustomTreecipeRemoval; name: string; isFromLoadedRecords: boolean };
 
 export class RecipeCockpitCustomTreecipeHost {
 
@@ -145,6 +152,20 @@ export class RecipeCockpitCustomTreecipeHost {
             }
 
             /*
+                "Create Treecipe from loaded records" (#803) posts the card and no name: the start
+                is the host's, from the records the Adapter holds. Whether those are still held is
+                answered by the executor, which says so to the reader, never by an empty modal.
+            */
+            case 'previewCustomTreecipeFromLoadedRecords': {
+
+                const { treeKey, renderSequence, previewSequence } = panelMessage;
+                return typeof treeKey === 'string' && this.isCustomizableTreeKey(panelState, treeKey, renderSequence) && this.isSequence(previewSequence)
+                    ? { kind: 'previewCustomTreecipeFromLoadedRecords', treeKey: treeKey, previewSequence: previewSequence }
+                    : undefined;
+
+            }
+
+            /*
                 "Customize and create new recipe" (#677) posts NAMES, each one a key the confirmed-drawn
                 model drew a chain link or a checkbox for on this card, so nothing it names is ever
                 written raw. Only a card with its own recipe file can be copied.
@@ -152,7 +173,7 @@ export class RecipeCockpitCustomTreecipeHost {
             case 'previewCustomTreecipe':
             case 'saveCustomTreecipe': {
 
-                const { treeKey, renderSequence, previewSequence, name } = panelMessage;
+                const { treeKey, renderSequence, previewSequence, name, fromLoadedRecords } = panelMessage;
 
                 if ( typeof treeKey !== 'string' || !this.isCustomizableTreeKey(panelState, treeKey, renderSequence) ) {
                     return undefined;
@@ -170,7 +191,8 @@ export class RecipeCockpitCustomTreecipeHost {
                 }
 
                 return typeof name === 'string' && name.length <= RECIPE_COCKPIT_CUSTOM_TREE_NAME_MAX_LENGTH
-                    ? { kind: 'saveCustomTreecipe', treeKey: treeKey, removal: removal, name: name }
+                        && ( fromLoadedRecords === undefined || typeof fromLoadedRecords === 'boolean' )
+                    ? { kind: 'saveCustomTreecipe', treeKey: treeKey, removal: removal, name: name, isFromLoadedRecords: fromLoadedRecords === true }
                     : undefined;
 
             }
@@ -211,15 +233,34 @@ export class RecipeCockpitCustomTreecipeHost {
                 const tree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
                 const branchStart = tree ? RecipeCockpitBranchCustomize.planStart(hub.recipeCockpitWorkspaceState, panelState, tree, panelAction.branchIndex) : undefined;
 
-                if ( tree && branchStart && panelState.recipeDataMessage ) {
-                    const startingStart = this.leaveOutLockedFields(hub, panelState.recipeDataMessage.recipe, tree, branchStart);
-                    const removedFieldApiNamesByObject = new Map<string, Set<string>>();
-                    ( startingStart.removedFields ?? [] ).forEach(removedField => {
-                        removedFieldApiNamesByObject.set(removedField.objectApiName, ( removedFieldApiNamesByObject.get(removedField.objectApiName) ?? new Set<string>() ).add(removedField.fieldApiName));
-                    });
-                    this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction.treeKey, panelAction.previewSequence,
-                        { removedObjectApiNames: startingStart.removedObjectApiNames, removedFieldApiNamesByObject: removedFieldApiNamesByObject, outOfRunObjectApiNames: [] }, startingStart);
+                if ( tree && branchStart ) {
+                    this.previewCustomTreecipeStart(hub, cockpitPanel, panelState, tree, panelAction.previewSequence, branchStart);
                 }
+                return;
+
+            }
+
+            // THE LOAD IS LOOKED FOR AGAIN HERE: ONE LET GO SINCE THE CLICK IS ONE WARNING, AND THE WAITING MODAL CLOSES
+            case 'previewCustomTreecipeFromLoadedRecords': {
+
+                const recipeDataMessage = panelState.recipeDataMessage;
+                const tree = recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
+                if ( !recipeDataMessage || !tree ) {
+                    return;
+                }
+
+                const loadedRecordsPlan = RecipeCockpitAdapterCustomize.planStart(panelState, tree);
+                if ( 'refusal' in loadedRecordsPlan ) {
+                    VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(
+                        `No Treecipe was started from the loaded records of ${hub.toSingleLine(tree.customName ?? tree.title)}: ${loadedRecordsPlan.refusal}`));
+                    hub.postToPanel(cockpitPanel, {
+                        command: 'customTreecipePreview', renderSequence: recipeDataMessage.renderSequence, previewSequence: panelAction.previewSequence, treeKey: tree.treeKey,
+                        outOfRunExclusions: [], keptObjectCount: 0, objectCount: 0, isStartRefused: true
+                    });
+                    return;
+                }
+
+                this.previewCustomTreecipeStart(hub, cockpitPanel, panelState, tree, panelAction.previewSequence, loadedRecordsPlan.start);
                 return;
 
             }
@@ -230,6 +271,24 @@ export class RecipeCockpitCustomTreecipeHost {
                 return;
 
         }
+
+    }
+
+    // A START MADE BY THE HOST (A BRANCH, #768, OR A LOAD, #803) IS ANSWERED AS THE REMOVAL IT MAKES, WITH THE START ITSELF FOR THE MODAL TO TAKE AS ITS OWN
+    private static previewCustomTreecipeStart(hub: IRecipeCockpitHubForCustomTreecipe, cockpitPanel: vscode.WebviewPanel, panelState: IRecipeCockpitPanelState,
+                                              tree: IRecipeCockpitTreeViewModel, previewSequence: number, customizeStart: IRecipeCockpitBranchCustomizeStart) {
+
+        if ( !panelState.recipeDataMessage ) {
+            return;
+        }
+
+        const startingStart = this.leaveOutLockedFields(hub, panelState.recipeDataMessage.recipe, tree, customizeStart);
+        const removedFieldApiNamesByObject = new Map<string, Set<string>>();
+        ( startingStart.removedFields ?? [] ).forEach(removedField => {
+            removedFieldApiNamesByObject.set(removedField.objectApiName, ( removedFieldApiNamesByObject.get(removedField.objectApiName) ?? new Set<string>() ).add(removedField.fieldApiName));
+        });
+        this.previewCustomTreecipe(hub, cockpitPanel, panelState, tree.treeKey, previewSequence,
+            { removedObjectApiNames: startingStart.removedObjectApiNames, removedFieldApiNamesByObject: removedFieldApiNamesByObject, outOfRunObjectApiNames: [] }, startingStart);
 
     }
 
@@ -402,6 +461,17 @@ export class RecipeCockpitCustomTreecipeHost {
 
     private static isCustomTreecipeSaveInFlight = false;
 
+    // THE CARD'S CHANGED COUNTS WITH EACH LOADED COUNT IN PLACE OF THE CARD'S FOR THE SAME OCCURRENCE
+    static mergeObjectCounts(cardObjectCounts: readonly IRecipeCockpitObjectCountViewModel[],
+                             loadedObjectCounts: readonly IRecipeCockpitObjectCountViewModel[]): IRecipeCockpitObjectCountViewModel[] {
+
+        const occurrenceKeyOf = (objectCount: IRecipeCockpitObjectCountViewModel) => `${objectCount.objectApiName}\n${objectCount.nickname ?? ''}`;
+        const loadedOccurrenceKeys = new Set(loadedObjectCounts.map(occurrenceKeyOf));
+
+        return [...cardObjectCounts.filter(objectCount => !loadedOccurrenceKeys.has(occurrenceKeyOf(objectCount))), ...loadedObjectCounts];
+
+    }
+
     /*
         "Save as new Treecipe" (#677). The modal's save step is the confirmation, so the host plans
         everything again here: the card's copy by its own rules, the filtered recipe Run Faker would
@@ -438,10 +508,24 @@ export class RecipeCockpitCustomTreecipeHost {
             return;
         }
 
+        // A RECIPE STARTED FROM LOADED RECORDS (#803) IS SAVED WITH THE LOAD'S COUNTS, WORKED OUT AGAIN NOW FROM THE LOAD STILL HELD
+        let loadedObjectCounts: IRecipeCockpitObjectCountViewModel[] | undefined;
+        if ( panelAction.isFromLoadedRecords ) {
+            const loadedRecordsPlan = RecipeCockpitAdapterCustomize.planStart(panelState, tree);
+            if ( 'refusal' in loadedRecordsPlan ) {
+                refuse(`its counts come from the loaded records, and ${loadedRecordsPlan.refusal}`);
+                return;
+            }
+            loadedObjectCounts = loadedRecordsPlan.objectCounts;
+        }
+
         this.isCustomTreecipeSaveInFlight = true;
         try {
 
             const customTree = this.buildCustomTreecipeTree(hub, recipeDataMessage.recipe, tree, removal.removedObjectApiNames, removal.removedFieldApiNamesByObject);
+            if ( loadedObjectCounts ) {
+                customTree.objectCounts = this.mergeObjectCounts(customTree.objectCounts ?? [], loadedObjectCounts);
+            }
             const removedObjectApiNames = hub.listExcludedObjectApiNames(customTree);
             const keptObjectApiNames = tree.objects
                 .filter(treeObject => treeObject.iterationNickname === undefined && !removedObjectApiNames.includes(treeObject.objectApiName))

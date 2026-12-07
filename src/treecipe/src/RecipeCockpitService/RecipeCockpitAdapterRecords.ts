@@ -477,6 +477,7 @@ export class RecipeCockpitAdapterRecords {
             // THE LOAD'S PLAN STARTS AT THE PARENT (#444), AND THE ROUTER HOLDS EVERY LOAD TO ITS PLAN
             parentObjectApiName: requests[0].objectApiName,
             whereClausesByObjectApiName: new Map(requests.map(request => [request.objectApiName, request.whereClause] as const)),
+            isTruncated: isTruncated,
             columnFieldApiNamesByObjectApiName: columnFieldApiNamesByObjectApiName,
             lookupFieldApiNamesByObjectApiName: lookupFieldApiNamesByObjectApiName,
             // PAGE 0 OF EVERY OBJECT READ GOES WITH THE MESSAGE BELOW
