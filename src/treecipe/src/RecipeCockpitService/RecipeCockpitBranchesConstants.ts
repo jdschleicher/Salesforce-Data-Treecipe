@@ -71,6 +71,11 @@ export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL = 'Count records in '
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL = 'Count records…';
 
+// AN OBJECT ROW'S BUTTON (#797): A COUNT WITH THAT OBJECT AS THE ROOT, AND NO WHERE
+export const RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL = 'Count from here';
+
+export const RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE = 'Counts in the selected org every record linked up to this object, with this object as the root: objects above it say Not under it. The WHERE box then narrows this object’s records. It only reads: nothing in the org is changed.';
+
 export const RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL = 'Counting…';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = 'Counts each object’s records that are linked up to the root object, or, with a WHERE, those under the root records it matches. It only reads: nothing in the org is changed.';

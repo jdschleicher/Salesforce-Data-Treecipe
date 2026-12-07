@@ -191,7 +191,7 @@ src/
     │   │   ├── shell/                        # The model on screen and its failure path, the reader's place, help and the CHANGELOG button (#657); PinnedBars.ts holds the org section, Treecipe dropdown, card header and tab strip at the top while a tab scrolls (#753)
     │   │   ├── adapter/                      # The Treecipe Adapter tab: steps, field editor, load and update, the record table to edit (#721), the Generate new records tab (#722), retrieve, add child (#641)
     │   │   ├── datasets/                     # Previously Used Data Sets: the tab, a row and its insert journey (#642)
-    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list; the count's controls and a row's Records cell (#766); what the count says about a branch (#767); a branch's field counts (BranchFieldHeat.ts, #769)
+    │   │   ├── branches/                     # The Branches tab (#765): the tab and its marks, the Shared objects section, the branch list; the count's controls and a row's Records cell (#766); what the count says about a branch (#767); a branch's field counts (BranchFieldHeat.ts, #769); a row's "Count from here" (BranchCountRootButton.ts, #797)
     │   │   ├── query/                        # The Query tab (#640)
     │   │   ├── treecipe/dataOrg/             # Target Org Manager's picker and connection check, a tree's insert button and its reasons (#654)
     │   │   ├── treecipe/fakerPicker/         # "Faker?" (#734): the list of catalog entries under a field row, its examples, and the Treecipe tab's button; adapter/AdapterFakerPicker.ts puts it in the Adapter's editors

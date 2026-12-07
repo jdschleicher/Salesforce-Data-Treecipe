@@ -8,10 +8,12 @@ import { canCustomizeTree, openCustomTreecipeDialog } from '../treecipe/customTr
 import { findSelectedDataOrgLabel } from '../treecipe/dataOrg/DataOrgPickerState';
 import { drawBranchFieldHeatButton, readBranchFieldHeat } from './BranchFieldHeat';
 import { buildBranchList, drawBranchList } from './BranchList';
+import { drawCountRootButton } from './BranchCountRootButton';
 import type {
     BranchesPanelMessage,
     IBranchesTabState,
     IBranchesTreeState,
+    IBranchCountRootView,
     IBranchFieldHeatView,
     IBranchFieldRowField,
     IBranchMarkButton,
@@ -35,7 +37,9 @@ const vscodeApi: { postMessage(message: BranchesPanelMessage): void } = cockpitV
     tree's KEY and the reader's WHERE; the counts the host answers with are drawn on the same rows.
     What the counts say about each branch (#767) is worked out here with RecipeCockpitBranchAffinity
     whenever the counts or the marks change, so a mark needs no new count. A branch's field counts
-    (#769) are asked for by its index once records are counted, and let go with those counts.
+    (#769) are asked for by its index once records are counted, and let go with those counts. An
+    object row's "Count from here" (#797) posts the object's NAME; the host answers with the marks
+    and the root it now counts under, then with the counts.
 */
 export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HTMLElement): void {
 
@@ -56,6 +60,8 @@ export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HT
         branchListElement: branchListElement,
         heatControls: heatControls,
         sharedChoices: null,
+        chosenCountRootObjectApiName: null,
+        countRootButtonsByObjectApiName: new Map(),
         treeBranches: null,
         heat: null,
         branchAffinities: [],
@@ -94,12 +100,19 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
         markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
     };
     const markedObjectApiName = branchesTab.markedObjectApiName;
+    const countRootBefore = findCountRootObjectApiName(branchesTab);
 
     branchesTab.sharedChoices = sharedChoices;
+    branchesTab.chosenCountRootObjectApiName = typeof choicesMessage.chosenCountRootObjectApiName === 'string' ? choicesMessage.chosenCountRootObjectApiName : null;
     branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
     branchesTab.markedObjectApiName = null;
 
-    // COUNTS UNDER A ROOT THE MARKS MOVED ARE NOT COUNTS OF THIS VIEW (#766)
+    // A WHERE TYPED FOR THE ROOT BEFORE WOULD BE SENT UNDER THE NEW ONE, WHICH SELDOM HAS ITS FIELDS (#797)
+    if (countRootBefore !== undefined && countRootBefore !== findCountRootObjectApiName(branchesTab)) {
+        branchesTab.heatControls.whereInputElement.value = '';
+    }
+
+    // COUNTS UNDER A ROOT THE MARKS OR "Count from here" MOVED ARE NOT COUNTS OF THIS VIEW (#766, #797)
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
         branchesTab.heat = null;
         branchesTab.fieldHeat = null;
@@ -177,6 +190,7 @@ export function drawBranchHeat(): void {
 
         drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
         drawFieldHeatCountButtons(treeState, branchesTab);
+        branchesTab.countRootButtonsByObjectApiName.forEach(drawCountRootButton);
 
     });
 
@@ -206,6 +220,18 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
 
+    // EVERY ROW IS DRAWN AGAIN: A KEYBOARD READER ON A "Count from here" STAYS ON ITS OBJECT'S NEW BUTTON (#797)
+    const focusedCountRootObjectApiName = [...branchesTab.countRootButtonsByObjectApiName]
+        .filter(function ([, countButton]) { return countButton === document.activeElement; })
+        .map(function ([objectApiName]) { return objectApiName; })[0];
+    const countRootView: IBranchCountRootView = {
+        countFromHere: function (objectApiName: string) {
+            vscodeApi.postMessage({ command: 'countBranchRecordsFrom', treeKey: treeKey, objectApiName: objectApiName });
+        },
+        buttonsByObjectApiName: new Map()
+    };
+    branchesTab.countRootButtonsByObjectApiName = countRootView.buttonsByObjectApiName;
+
     // A BRANCH'S INDEX, AS "Customize from this branch" POSTS IT; NOT WHILE A MARK AWAITS ITS ANSWER, FOR THE SAME REASON
     const fieldHeatView: IBranchFieldHeatView = {
         fieldHeat: branchesTab.fieldHeat,
@@ -230,9 +256,14 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
 
     if (!branchesTab.treeBranches) { return []; }
 
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
+    const markButtons = drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, countRootView)
         .concat(drawBranchList(branchesTab.branchListElement, treeKey, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities,
-            markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw));
+            markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, countRootView));
+
+    if (focusedCountRootObjectApiName !== undefined) {
+        focusElement(countRootView.buttonsByObjectApiName.get(focusedCountRootObjectApiName) || null);
+    }
+    return markButtons;
 
 }
 
@@ -243,9 +274,11 @@ function deriveBranchAffinities(branchesTab: IBranchesTabState): void {
         : [];
 }
 
-// THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE, READ FROM THE BRANCHES ALREADY WORKED OUT; UNKNOWN UNTIL THE TREE'S MARKS ARE READ
+// THE ROOT THE HOST WILL COUNT UNDER, BY THE SAME RULE, READ FROM THE BRANCHES ALREADY WORKED OUT AND THE ROOT THE READER CHOSE; UNKNOWN UNTIL THE TREE'S MARKS ARE READ
 function findCountRootObjectApiName(branchesTab: IBranchesTabState): string | undefined {
-    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : undefined;
+    return branchesTab.treeBranches
+        ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches, branchesTab.chosenCountRootObjectApiName ?? undefined)
+        : undefined;
 }
 
 // THE CARD AN ANSWER NAMES, ONLY ON THE MODEL IT WAS POSTED FOR

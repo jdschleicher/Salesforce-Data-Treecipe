@@ -90,7 +90,8 @@ function answerCountQuery(countedOrg: ICountedOrg, soql: string) {
     }
     const records: Record<string, unknown>[] =
         objectApiName === 'Account' ? countedOrg.accounts.map(account => ({ attributes: { type: 'Account' }, ...account }))
-        : objectApiName === 'Opportunity' ? countedOrg.opportunities.filter(opportunity => narrowedToIds.includes(opportunity.AccountId)).map(opportunity => ({ attributes: { type: 'Opportunity' }, ...opportunity }))
+        // NOT NARROWED: Opportunity IS THE ROOT, COUNTED FROM HERE (#797)
+        : objectApiName === 'Opportunity' ? countedOrg.opportunities.filter(opportunity => !lookupFieldApiName || narrowedToIds.includes(opportunity.AccountId)).map(opportunity => ({ attributes: { type: 'Opportunity' }, ...opportunity }))
         : narrowedToIds.filter(parentId => ( countedOrg.recordCountsByParentId[objectApiName]?.[parentId] ?? 0 ) > 0)
             .map(parentId => ({ attributes: { type: 'AggregateResult' }, [lookupFieldApiName]: parentId, recordCount: countedOrg.recordCountsByParentId[objectApiName][parentId] }));
     return { totalSize: records.length, done: true, records: records };
@@ -270,6 +271,42 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
                 ['Opportunity', 'Claim__c', 'Case'].forEach(branchName =>
                     screen.get('text', RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE, screen.get('group', `${RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL} ${branchName}`)));
                 expectEqual(screen.findAll('button', USE_PARENT_QUERY_BUTTON_PATTERN).length, 0, 'The parent query buttons');
+            });
+
+        }
+    },
+
+    {
+        name: 'the Branches tab: Count from here on Opportunity counts with Opportunity as the root, the objects above and beside it say they are not under it, and the WHERE box names it (#797)',
+        run: async journey => {
+
+            journey.org.queryAnswer = (_username, soql) => answerCountQuery(SMALL_ORG, soql);
+            await journey.pickOrg('qa');
+
+            const notificationCountBefore = journey.notifications.length;
+            await journey.click('button', 'Count from here: Opportunity');
+            await journey.waitForNotification(/Counted/, notificationCountBefore);
+
+            await journey.step('only Opportunity and the line items under it were asked, with SELECTs only', () => {
+                expectEqual(queriesSent(journey).filter(sentQuery => !/\bFROM (Opportunity|OpportunityLineItem)\b/.test(sentQuery)), [], 'The queries of objects not under Opportunity');
+                expectEqual(queriesSent(journey)[0], 'SELECT Id FROM Opportunity ORDER BY CreatedDate DESC LIMIT 201', 'The first query');
+                expectEqual(journey.org.calls.filter(orgCall => !ORG_READ_CALLS.includes(orgCall.call)).map(orgCall => orgCall.call), [], 'The org calls that are not reads');
+            });
+
+            await journey.step('each row says its count under Opportunity, and the tab and notification name Opportunity as the root', () => {
+                const screen = journey.screen();
+                const recordsOf = (groupName: string) => screen.findAll('row', undefined, screen.get('group', groupName)).slice(1)
+                    .map(row => screen.findAll('cell', undefined, row).map(cell => cell.name))
+                    .map(cells => [cells[0], cells[cells.length - 2]]);
+                expectEqual({ shared: recordsOf('Shared objects'), opportunity: recordsOf('Branch Opportunity'), case: recordsOf('Branch Case') }, {
+                    shared: [['Account', 'Not under Opportunity']],
+                    opportunity: [['Opportunity', '3'], ['OpportunityLineItem', '12']],
+                    case: [['Case', 'Not under Opportunity']]
+                }, 'The Records column');
+                screen.get('textbox', 'WHERE, optional, for Opportunity');
+                screen.get('text', 'Counted in qa · qa@example.com.qa: every record linked up to Opportunity.');
+                expectEqual(journey.notifications.slice(notificationCountBefore).map(notification => notification.text),
+                    ['Counted 2 objects in qa · qa@example.com.qa: every record linked up to Opportunity.'], 'The notifications');
             });
 
         }
