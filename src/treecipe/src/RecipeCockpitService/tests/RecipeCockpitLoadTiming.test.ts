@@ -90,9 +90,8 @@ describe('Recipe Cockpit load timing (#802)', () => {
         expect(String(runPicker.value)).toMatch(new RegExp(` · custom-${FIRST_TREE_FOLDER_NAME}$`));
 
         const timings = { firstOpenMs: Math.round(firstOpenMs), reopenMs: Math.round(reopenMs), customTreecipeSaveMs: Math.round(customTreecipeSaveMs) };
-        console.log(`Recipe Cockpit load timing on ${PROJECT_SIZE.objectCount} × ${PROJECT_SIZE.fieldsPerObject}: ${JSON.stringify(timings)}, open budgets ${JSON.stringify(LOGGED_OPEN_BUDGET_MS)}`);
-
         if ( IS_TIMING_RUN ) {
+            console.log(`Recipe Cockpit load timing on ${PROJECT_SIZE.objectCount} × ${PROJECT_SIZE.fieldsPerObject}: ${JSON.stringify(timings)}, open budgets ${JSON.stringify(LOGGED_OPEN_BUDGET_MS)}`);
             expect(timings.customTreecipeSaveMs).toBeLessThanOrEqual(LOAD_BUDGET_MS.customTreecipeSave);
         }
 

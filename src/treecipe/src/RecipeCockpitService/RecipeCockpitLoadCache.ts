@@ -18,6 +18,8 @@ import * as fs from 'fs';
     only the scan and parse are reused when the text is the same.
 
     A kept value is SHARED between loads: a caller hands out a copy of anything a load mutates.
+    Keys are file paths with no workspace root, so a caller checks a path is inside the workspace
+    (SfdxProjectService.isPathContainedInWorkspace) before asking for it, as every caller does.
 */
 export type RecipeCockpitLoadCacheKind = 'objectsWrapper' | 'layoutRequiredFields' | 'validationRuleRecordedName' | 'recipeSource';
 
