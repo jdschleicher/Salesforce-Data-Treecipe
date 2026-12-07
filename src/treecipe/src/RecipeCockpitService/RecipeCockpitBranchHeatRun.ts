@@ -12,6 +12,7 @@ import {
     RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE,
     RecipeCockpitBranchHeatQuery
 } from './RecipeCockpitBranchHeatQuery';
+import { RecipeCockpitBranchLinkedCountQuery } from './RecipeCockpitBranchLinkedCountQuery';
 // TYPES ONLY: THE BRANCHES HOST CALLS THIS RUN, AND A RUN NEVER LOADS THE HUB'S CODE
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type { IBranchRootValueField } from './RecipeCockpitBranchAffinity';
@@ -22,8 +23,10 @@ import type { IRecipeCockpitPanelState, RecipeCockpitHostMessage } from './Recip
     "Count records in <org>" on the Branches tab (#766): the run. It reads the org chosen in Target
     Org Manager -- any org, since every query is a SELECT -- counts the tree with
     RecipeCockpitBranchHeatQuery behind a cancellable progress, and says how it went in ONE
-    notification. One count per window. The counts are held in memory for the window, per tree
-    folder and for the org they were read from, and written nowhere.
+    notification. With no WHERE typed, RecipeCockpitBranchLinkedCountQuery then counts every record
+    linked up to the root (#789), so the sample only says which root records hold data. One count
+    per window. The counts are held in memory for the window, per tree folder and for the org they
+    were read from, and written nowhere.
 */
 
 // ONE COUNT PER WINDOW: WHILE isRunning EVERY COUNT BUTTON IS DISABLED. STORED AND REPLAYED LIKE A QUERY RUN'S
@@ -42,6 +45,8 @@ export interface IRecipeCockpitTreeBranchHeatMessage {
     rootObjectApiName: string;
     whereClause: string;
     isRootSampled: boolean;
+    // PRESENT ONLY WHEN TRUE (#789): THE COUNTS ARE EVERY RECORD LINKED UP TO THE ROOT, NOT THOSE UNDER THE SAMPLED ROOT RECORDS
+    isEveryLinkedRecordCounted?: boolean;
     objectCounts: BranchHeatObjectCount[];
     // WHAT THE PANEL SAYS ABOUT BRANCHES FROM (#767): HOW MANY ROOT RECORDS WERE SAMPLED, AND THE VALUES READ WITH THEM
     sampledRootCount: number;
@@ -82,6 +87,22 @@ export class RecipeCockpitBranchHeatRun {
 
     // BY WORKSPACE ROOT AND TREE FOLDER: THE ONE IDENTITY A TREE KEEPS ACROSS RUNS. A Map, SO A FOLDER NAMED __proto__ IS A KEY LIKE ANY OTHER
     private static heldCountsByTreeFolder = new Map<string, IHeldBranchHeatCounts>();
+
+    // ONE ORG RUN OF THE TAB PER WINDOW: A RECORD COUNT OR A FIELD COUNT (#769), WHICH CLAIMS IT HERE
+    static tryClaimCountRun(): boolean {
+
+        if ( this.isCountInFlight ) {
+            return false;
+        }
+
+        this.isCountInFlight = true;
+        return true;
+
+    }
+
+    static releaseCountRun() {
+        this.isCountInFlight = false;
+    }
 
     static clearHeldCounts() {
         this.heldCountsByTreeFolder.clear();
@@ -207,11 +228,22 @@ export class RecipeCockpitBranchHeatRun {
                     return undefined;
                 }
                 const querySource = SalesforceOrgService.toQuerySource(connection);
-                return await RecipeCockpitBranchHeatQuery.countTreeRecords({
+                const orgSource = {
                     query: querySource.query,
                     queryMore: async (nextRecordsUrl: string) => await connection.queryMore(nextRecordsUrl),
                     countRecordsByField: (groupedCountQuery: string) => SalesforceOrgService.queryRecordCountsByField(querySource, groupedCountQuery)
-                }, drawnTree.objects, rootObjectApiName, whereClause, () => cancellationToken.isCancellationRequested, rootValueRequest);
+                };
+                const isCancellationRequested = () => cancellationToken.isCancellationRequested;
+                const walkCounts = await RecipeCockpitBranchHeatQuery.countTreeRecords(orgSource, drawnTree.objects, rootObjectApiName, whereClause, isCancellationRequested, rootValueRequest);
+
+                // A WHERE NARROWS THE ROOT'S RECORDS, SO ITS COUNTS STAY THE WALK'S; A ROOT THE ORG REFUSED IS SAID ONCE, WITH NOTHING MORE ASKED
+                if ( whereClause.trim() !== '' || 'refusal' in walkCounts || walkCounts.isCancelled
+                        || walkCounts.objectCounts.find(objectCount => objectCount.objectApiName === rootObjectApiName)?.status !== 'counted' ) {
+                    return walkCounts;
+                }
+
+                return RecipeCockpitBranchLinkedCountQuery.applyLinkedCounts(walkCounts,
+                    await RecipeCockpitBranchLinkedCountQuery.countLinkedRecords(orgSource, drawnTree.objects, rootObjectApiName, isCancellationRequested));
             });
         } catch (countError) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`Counting records in ${orgLabel} failed: ${RecipeCockpitUntrustedValue.describeThrown(countError)}`));
@@ -260,8 +292,9 @@ export class RecipeCockpitBranchHeatRun {
         const failedCount = heatCounts.objectCounts.filter(objectCount => objectCount.status === 'failed').length;
         const rootCount = heatCounts.objectCounts.find(objectCount => objectCount.objectApiName === heatCounts.rootObjectApiName);
 
-        // WITH NO ROOT RECORDS READ, NOTHING UNDER THEM WAS ASKED FOR: SAY THE ONE REASON, NOT "0 OBJECTS UNDER 0 RECORDS"
-        if ( rootCount?.status === 'failed' ) {
+        // WITH NO ROOT RECORDS READ, NOTHING UNDER THEM WAS ASKED FOR: SAY THE ONE REASON, NOT "0 OBJECTS UNDER 0 RECORDS".
+        // A ROOT WHOSE WHOLE COUNT ALONE FAILED (#789) WAS READ BY THE WALK, AND THE OBJECTS UNDER IT ARE COUNTED
+        if ( rootCount?.status === 'failed' && !heatCounts.isEveryLinkedRecordCounted ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(
                 `${BRANCH_HEAT_REFUSAL_PREFIX}: ${heatCounts.rootObjectApiName} could not be read in ${orgLabel}: ${rootCount.failureReason}`));
             return;
@@ -271,19 +304,26 @@ export class RecipeCockpitBranchHeatRun {
         const sampleText = heatCounts.isRootSampled
             ? `the ${RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE} newest ${heatCounts.rootObjectApiName} records`
             : `${rootRecordCount} ${heatCounts.rootObjectApiName} ${rootRecordCount === 1 ? 'record' : 'records'}`;
-        const outcomeText = `Counted ${countedCount} ${countedCount === 1 ? 'object' : 'objects'} under ${sampleText} in ${orgLabel}.`;
+        const objectsText = `${countedCount} ${countedCount === 1 ? 'object' : 'objects'}`;
+        const outcomeText = heatCounts.isEveryLinkedRecordCounted
+            ? `Counted ${objectsText} in ${orgLabel}: every record linked up to ${heatCounts.rootObjectApiName}.`
+            : `Counted ${objectsText} under ${sampleText} in ${orgLabel}.`;
 
+        const underRootSampleCount = heatCounts.objectCounts.filter(objectCount => objectCount.status === 'counted' && objectCount.isUnderRootSample).length;
+        const underRootSampleText = underRootSampleCount > 0
+            ? ` ${underRootSampleCount} could not be followed up to ${heatCounts.rootObjectApiName} in one query and ${underRootSampleCount === 1 ? 'is' : 'are'} counted under its ${RECIPE_COCKPIT_BRANCH_HEAT_ROOT_SAMPLE_SIZE} newest records: shown with +.`
+            : '';
         const failedText = failedCount > 0 ? ` ${failedCount} could not be counted: the Branches tab shows the reason on each row.` : '';
         const rootValuesText = heatCounts.rootValuesFailureReason !== undefined
             ? ` No branch names a record type or picklist value: ${heatCounts.rootObjectApiName} could not be read with them in ${orgLabel}: ${heatCounts.rootValuesFailureReason}`
             : '';
 
         if ( failedText || rootValuesText ) {
-            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${failedText}${rootValuesText}`));
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${underRootSampleText}${failedText}${rootValuesText}`));
             return;
         }
 
-        VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(outcomeText));
+        VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(`${outcomeText}${underRootSampleText}`));
 
     }
 
@@ -297,6 +337,7 @@ export class RecipeCockpitBranchHeatRun {
             rootObjectApiName: heldCounts.heatCounts.rootObjectApiName,
             whereClause: heldCounts.heatCounts.whereClause,
             isRootSampled: heldCounts.heatCounts.isRootSampled,
+            ...( heldCounts.heatCounts.isEveryLinkedRecordCounted ? { isEveryLinkedRecordCounted: true } : {} ),
             objectCounts: heldCounts.heatCounts.objectCounts,
             sampledRootCount: heldCounts.heatCounts.sampledRootCount,
             rootValueFields: heldCounts.heatCounts.rootValueFields
@@ -304,7 +345,7 @@ export class RecipeCockpitBranchHeatRun {
 
     }
 
-    private static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
+    static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
         return JSON.stringify([panelState.workspaceRoot, drawnTree.folderName]);
     }
 

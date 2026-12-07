@@ -1,12 +1,14 @@
 import type { IBranchAffinity, IBranchAffinityCount } from '../../RecipeCockpitBranchAffinity';
 import type { IBranchSharedChoices, IBranchTreeObject, ITreeBranches } from '../../RecipeCockpitTreeBranches';
+import type { IMarkedField } from '../treecipe/fieldRows/FieldRowMarkers';
 
 // WHAT THIS TAB POSTS; THE HOST'S ROUTER CHECKS EACH FIELD AGAIN (RecipeCockpitBranchesHost.routePanelMessage)
 export type BranchesPanelMessage =
     | { command: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
     | { command: 'setBranchObjectShared'; treeKey: string; objectApiName: string; shared: boolean }
     | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
-    | { command: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number };
+    | { command: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number }
+    | { command: 'countBranchFieldValues'; treeKey: string; branchIndex: number };
 
 // WHAT THE HOST POSTS (IRecipeCockpitTreeBranchChoicesMessage), READ AS UNTRUSTED
 export interface ITreeBranchChoicesMessage {
@@ -24,14 +26,61 @@ export interface ITreeBranchHeatMessage {
     rootObjectApiName?: unknown;
     whereClause?: unknown;
     isRootSampled?: unknown;
+    isEveryLinkedRecordCounted?: unknown;
     objectCounts?: unknown;
     sampledRootCount?: unknown;
     rootValueFields?: unknown;
 }
 
+// WHAT THE HOST POSTS AFTER A FIELD COUNT (IRecipeCockpitTreeBranchFieldHeatMessage), READ AS UNTRUSTED BY readBranchFieldHeat
+export interface ITreeBranchFieldHeatMessage {
+    renderSequence: unknown;
+    treeKey: unknown;
+    orgLabel?: unknown;
+    objectCounts?: unknown;
+}
+
+// ONE FIELD'S COUNT (#769), AS RecipeCockpitBranchFieldHeatQuery ANSWERS IT
+export type BranchFieldCount =
+    | { status: 'counted'; filledCount: number }
+    | { status: 'notCounted'; reason: string }
+    | { status: 'notReadable'; reason: string };
+
+export type BranchFieldObjectHeat =
+    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; fieldCountsByApiName: Map<string, BranchFieldCount> }
+    | { status: 'failed'; failureReason: string };
+
+// A TREE'S FIELD COUNTS ON SCREEN (#769), BY OBJECT
+export interface IBranchFieldHeat {
+    orgLabel: string;
+    objectHeatsByApiName: Map<string, BranchFieldObjectHeat>;
+}
+
+// A FIELD AS THE CARD HOLDS IT: WHAT ITS ROW HEADER DRAWS
+export interface IBranchFieldRowField extends IMarkedField {
+    fieldType: string;
+    fieldTypeWithSize?: string;
+}
+
+// A CLICK ON "Count field values" (#769): THE BRANCH'S PLACE IN THE LIST
+export type CountBranchFieldValues = (branchIndex: number) => void;
+
+// WHAT A BRANCH'S FIELD COUNT IS DRAWN WITH: THE COUNTS, THE CARD'S FIELDS, AND THE OBJECTS WHOSE LIST THE READER OPENED
+export interface IBranchFieldHeatView {
+    fieldHeat: IBranchFieldHeat | null;
+    listFields(objectApiName: string): IBranchFieldRowField[];
+    openObjectApiNames: Set<string>;
+    // EACH OBJECT'S DISCLOSURE AS DRAWN, SO FOCUS RETURNS TO IT AFTER THE REDRAW IT CAUSES
+    toggleButtonsByObjectApiName: Map<string, HTMLButtonElement>;
+    // EVERY BRANCH'S "Count field values" AS DRAWN, SO A RUN STARTING OR ENDING REDRAWS THEM IN PLACE
+    countButtons: HTMLButtonElement[];
+    // null: NO RECORD COUNT IS HELD, SO THERE IS NOTHING TO COUNT FIELDS UNDER
+    countFieldValues: CountBranchFieldValues | null;
+}
+
 // ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT
 export type BranchHeatObjectCount =
-    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean }
+    | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; isUnderRootSample: boolean }
     | { status: 'failed'; failureReason: string }
     | { status: 'notUnderRoot' };
 
@@ -41,6 +90,8 @@ export interface IBranchHeat {
     rootObjectApiName: string;
     whereClause: string;
     isRootSampled: boolean;
+    // EVERY RECORD LINKED UP TO THE ROOT WAS COUNTED (#789): THE ROOT'S SAMPLE ONLY FEEDS THE BRANCH LINES
+    isEveryLinkedRecordCounted: boolean;
     countsByObjectApiName: Map<string, BranchHeatObjectCount>;
     // WHAT THE BRANCH LINES ARE WORKED OUT FROM (#767): THE ROOT RECORDS EACH OBJECT HOLDS DATA UNDER, AND THE ROOT'S VALUES
     affinityCount: IBranchAffinityCount;
@@ -83,11 +134,19 @@ export interface IBranchesTabState {
     branchAffinities: IBranchAffinity[];
     // THE OBJECT WHOSE BUTTON WAS CLICKED: ITS ROW MOVES, AND FOCUS FOLLOWS IT
     markedObjectApiName: string | null;
+    // THE FIELD COUNTS (#769), LET GO WITH THE RECORD COUNTS THEY WERE READ UNDER
+    fieldHeat: IBranchFieldHeat | null;
+    // THE OBJECTS WHOSE FIELD LIST THE READER OPENED, KEPT ACROSS A REDRAW
+    openFieldObjectApiNames: Set<string>;
+    fieldToggleButtonsByObjectApiName: Map<string, HTMLButtonElement>;
+    fieldHeatCountButtons: HTMLButtonElement[];
 }
 
 // THE PARTS OF A TREE CARD'S STATE THIS TAB READS AND WRITES; THE CARD BUILDS THE REST
 export interface IBranchesTreeState {
     tree: { treeKey: string; objects: IBranchTreeObject[] };
+    // THE CARD'S OBJECTS, WHOSE FIELDS A FIELD COUNT'S ROWS DRAW (#769)
+    objectStates?: readonly { object: { objectApiName: string; fields: IBranchFieldRowField[] } }[];
     branchesTab?: IBranchesTabState;
     isBranchChoicesWanted?: boolean;
 }

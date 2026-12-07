@@ -60,7 +60,8 @@ export interface IBranchHeatTreeObject {
 export type BranchHeatObjectCount =
     // isUnderPartialSet: AN OBJECT ABOVE IT HOLDS MORE RECORDS THAN ITS Ids WERE READ FOR, SO THIS COUNT IS A FLOOR
     // rootPositions: THE SAMPLED ROOT RECORDS IT HOLDS DATA UNDER, ASCENDING; isRootSetPartial: MORE MAY, SINCE NOT ALL ITS RECORDS WERE PLACED
-    | { objectApiName: string; status: 'counted'; recordCount: number; isUnderPartialSet: boolean; rootPositions: number[]; isRootSetPartial: boolean }
+    // isUnderRootSample (#789): COUNTED BY THE WALK ALONE WHILE THE OTHERS ARE WHOLE, UNDER A SAMPLE OF THE ROOT'S RECORDS, SO ALSO A FLOOR
+    | { objectApiName: string; status: 'counted'; recordCount: number; isUnderPartialSet: boolean; rootPositions: number[]; isRootSetPartial: boolean; isUnderRootSample?: boolean }
     | { objectApiName: string; status: 'failed'; failureReason: string }
     | { objectApiName: string; status: 'notUnderRoot' };
 
@@ -77,6 +78,19 @@ export interface IBranchHeatCounts {
     // ONE PER OBJECT OF THE TREE, IN INSERT ORDER
     objectCounts: BranchHeatObjectCount[];
     isCancelled: boolean;
+    // SET BY RecipeCockpitBranchLinkedCountQuery (#789): EACH COUNT IS EVERY RECORD LINKED UP TO THE ROOT, AND THE SAMPLE ONLY SAYS WHICH ROOT RECORDS HOLD DATA
+    isEveryLinkedRecordCounted?: boolean;
+    /*
+        The Ids each object was read as: the root's sample, and every object with objects below it
+        (#769: a field count reads the same records through them). HOST ONLY, never posted.
+    */
+    readRecordsByObjectApiName: Map<string, IBranchHeatReadRecords>;
+}
+
+// THE RECORDS OF ONE OBJECT A COUNT READ; isPartialSet: NOT EVERY RECORD UNDER THE SAMPLE IS AMONG THEM (THE Id CAP, ON IT OR ABOVE)
+export interface IBranchHeatReadRecords {
+    recordIds: string[];
+    isPartialSet: boolean;
 }
 
 export interface IBranchHeatOrgSource extends IRecipeCockpitQueryPageSource {
@@ -289,7 +303,12 @@ export class RecipeCockpitBranchHeatQuery {
                     ? countByObjectApiName.get(treeObject.objectApiName)
                     : { objectApiName: treeObject.objectApiName, status: 'notUnderRoot' })
                 .filter((objectCount): objectCount is BranchHeatObjectCount => objectCount !== undefined),
-            isCancelled: isCancelled
+            isCancelled: isCancelled,
+            readRecordsByObjectApiName: new Map([...countedByObjectApiName]
+                // AN OBJECT WITH NOTHING BELOW IT IS COUNTED, NOT READ: IT HAS NO Ids
+                .filter(([objectApiName]) => objectApiName === rootObjectApiName || countPlan.some(countStep => countStep.narrowingLookup?.parentObjectApiName === objectApiName))
+                .map(([objectApiName, countedObject]) => [objectApiName,
+                { recordIds: [...countedObject.rootPositionByRecordId.keys()], isPartialSet: countedObject.isPartialSet }]))
         };
 
     }

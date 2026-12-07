@@ -299,7 +299,7 @@ export class RecipeCockpitMetadataDeploy {
         return ( await this.readFieldReferences(fieldXml) )?.valueSetName;
     }
 
-    // A FIELD'S VALUE SET AND, FOR A LOOKUP OR MASTER-DETAIL, ITS <referenceTo> ('' FOR NONE); undefined FOR A FILE THAT IS NOT A <CustomField>
+    // A FIELD'S VALUE SET AND, FOR A LOOKUP, MASTER-DETAIL OR HIERARCHY (#763), ITS <referenceTo> ('' FOR NONE); undefined FOR A FILE THAT IS NOT A <CustomField>
     static async readFieldReferences(fieldXml: string): Promise<{ valueSetName: string; referenceTo: string } | undefined> {
 
         const customField = await this.readRootContent(fieldXml, 'CustomField');
@@ -313,7 +313,7 @@ export class RecipeCockpitMetadataDeploy {
 
         return {
             valueSetName: valueSetName,
-            referenceTo: fieldType === 'Lookup' || fieldType === 'MasterDetail' ? this.readText(customField.referenceTo) : ''
+            referenceTo: fieldType === 'Lookup' || fieldType === 'MasterDetail' || fieldType === 'Hierarchy' ? this.readText(customField.referenceTo) : ''
         };
 
     }

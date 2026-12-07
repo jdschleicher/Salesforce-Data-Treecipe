@@ -73,12 +73,12 @@ export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL = 'Count records…';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL = 'Counting…';
 
-export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = 'Counts each object’s records under a sample of the root object’s records. It only reads: nothing in the org is changed.';
+export const RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = 'Counts each object’s records that are linked up to the root object, or, with a WHERE, those under the root records it matches. It only reads: nothing in the org is changed.';
 
 // THE WHERE BOX IS NAMED THIS, THEN THE ROOT OBJECT
 export const RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL = 'WHERE, optional, for ';
 
-export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE = 'No records are counted yet. A count reads the 200 newest records of the first shared object, or those your WHERE matches, and every object under them.';
+export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE = 'No records are counted yet. A count reads every record linked up to the first shared object. With a WHERE, it reads the first 200 records the WHERE matches and every object under them.';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT = '200';
 
@@ -87,6 +87,15 @@ export const RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = 'Not counted: ';
 export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = 'Not under ';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = 'or more: an object above it holds more records than the 2,000 this count reads under';
+
+// WITH NO WHERE EVERY LINKED RECORD IS COUNTED (#789); AN OBJECT ONE QUERY CANNOT FOLLOW UP TO THE ROOT IS COUNTED UNDER THE SAMPLE, AND SAYS SO
+export const RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX = 'every record linked up to ';
+
+export const RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX = ' What travels together is read from the ';
+
+export const RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE = 'or more: one query cannot follow its lookups up to the root object, so it is counted under the 200 newest root records only';
+
+export const RECIPE_COCKPIT_BRANCH_AFFINITY_SAMPLED_TEXT = 'sampled ';
 
 /*
     What a count says about a branch (#767), under its header. The line is composed from these and
@@ -121,3 +130,39 @@ export const RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = 'Opens the Treecip
 // A BRANCH HEADER'S BUTTON (#768): THE CUSTOMIZE MODAL, OPENED WITH THE SHARED OBJECTS AND THIS BRANCH KEPT
 export const RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL = 'Customize from this branch';
 export const RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE = 'Opens Customize and create new recipe with the shared objects and this branch kept and every other object removed. Nothing is saved until you press Save as new Treecipe there.';
+
+/*
+    The field counts (#769): a branch header's button, an object row's disclosure, and what each
+    field row says beside its markers: "96 of 120 · 80%", or why it has no count.
+*/
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL = 'Count field values';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNTING_LABEL = 'Counting fields…';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_TITLE = 'Counts, for each field of this branch’s objects, how many of the records under the root records the record count read hold a value. It only reads: nothing in the org is changed.';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NEEDS_RECORDS_TITLE = 'Count records in the selected org first: the field counts read the same records.';
+
+// AN OBJECT ROW'S DISCLOSURE: "Fields: 14 of 38 empty"
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELDS_PREFIX = 'Fields: ';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_EMPTY_SUFFIX = ' empty';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL = 'Field values of ';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT = 'no records';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_NOTE = 'No records under the sample, so nothing is said about its fields, and Customize keeps every one.';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE = 'Counted under part of the records: an object above it holds more than the 2,000 a count reads under.';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX = 'not counted: ';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX = 'not readable: ';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX = 'Fields not counted: ';
+
+// THE CUSTOMIZE MODAL'S NOTE WHEN IT STARTS WITH EMPTY FIELDS REMOVED: THIS, THEN THE ORG
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX = 'Fields no record fills in ';
+
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX = ' start removed; locked and required fields and the lookups this branch needs stay. ↺ restores any of them.';

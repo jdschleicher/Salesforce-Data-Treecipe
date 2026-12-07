@@ -1228,13 +1228,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL = "Count records in ";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL = "Count records…";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL = "Counting…";
-  var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = "Counts each object’s records under a sample of the root object’s records. It only reads: nothing in the org is changed.";
+  var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = "Counts each object’s records that are linked up to the root object, or, with a WHERE, those under the root records it matches. It only reads: nothing in the org is changed.";
   var RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL = "WHERE, optional, for ";
-  var RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE = "No records are counted yet. A count reads the 200 newest records of the first shared object, or those your WHERE matches, and every object under them.";
+  var RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE = "No records are counted yet. A count reads every record linked up to the first shared object. With a WHERE, it reads the first 200 records the WHERE matches and every object under them.";
   var RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT = "200";
   var RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = "Not counted: ";
   var RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = "Not under ";
   var RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = "or more: an object above it holds more records than the 2,000 this count reads under";
+  var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX = "every record linked up to ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX = " What travels together is read from the ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE = "or more: one query cannot follow its lookups up to the root object, so it is counted under the 200 newest root records only";
+  var RECIPE_COCKPIT_BRANCH_AFFINITY_SAMPLED_TEXT = "sampled ";
   var RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL = "What the count says about branch";
   var RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX = "Data under ";
   var RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST = "at least ";
@@ -1249,6 +1253,21 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = "Opens the Treecipe Adapter on step 1 with this object as the parent and this value as its WHERE. Nothing is loaded until you press Load there.";
   var RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL = "Customize from this branch";
   var RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE = "Opens Customize and create new recipe with the shared objects and this branch kept and every other object removed. Nothing is saved until you press Save as new Treecipe there.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL = "Count field values";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNTING_LABEL = "Counting fields…";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_TITLE = "Counts, for each field of this branch’s objects, how many of the records under the root records the record count read hold a value. It only reads: nothing in the org is changed.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NEEDS_RECORDS_TITLE = "Count records in the selected org first: the field counts read the same records.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELDS_PREFIX = "Fields: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_EMPTY_SUFFIX = " empty";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL = "Field values of ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT = "no records";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_NOTE = "No records under the sample, so nothing is said about its fields, and Customize keeps every one.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE = "Counted under part of the records: an object above it holds more than the 2,000 a count reads under.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX = "not counted: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX = "not readable: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX = "Fields not counted: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX = "Fields no record fills in ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX = " start removed; locked and required fields and the lookups this branch needs stay. ↺ restores any of them.";
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitBranchAffinity.ts
   var RECIPE_COCKPIT_BRANCH_TRAVELS_TOGETHER_SHARE = 0.8;
@@ -1585,8 +1604,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeBranchStart.ts
   var NO_RECORD_ORG_LABEL_MAX_LENGTH = 200;
-  function readBranchStart(postedBranchStart, listedObjectApiNames) {
+  function readBranchStart(postedBranchStart, listedObjects) {
     const posted = postedBranchStart && typeof postedBranchStart === "object" ? postedBranchStart : {};
+    const listedObjectApiNames = listedObjects.map(function(listedObject) {
+      return listedObject.objectApiName;
+    });
     const readListedNames = function(postedNames) {
       const names = Array.isArray(postedNames) ? postedNames : [];
       return new Set(listedObjectApiNames.filter(function(objectApiName) {
@@ -1594,11 +1616,31 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }));
     };
     const noRecordOrgLabel = typeof posted.noRecordOrgLabel === "string" ? posted.noRecordOrgLabel.slice(0, NO_RECORD_ORG_LABEL_MAX_LENGTH) : "";
+    const emptyFieldOrgLabel = typeof posted.emptyFieldOrgLabel === "string" ? posted.emptyFieldOrgLabel.slice(0, NO_RECORD_ORG_LABEL_MAX_LENGTH) : "";
+    const removedObjects = readListedNames(posted.removedObjectApiNames);
     return {
-      removedObjects: readListedNames(posted.removedObjectApiNames),
+      removedObjects,
       noRecordObjects: noRecordOrgLabel ? readListedNames(posted.noRecordObjectApiNames) : /* @__PURE__ */ new Set(),
-      noRecordOrgLabel
+      noRecordOrgLabel,
+      removedFields: emptyFieldOrgLabel ? readListedFields(posted.removedFields, listedObjects, removedObjects) : /* @__PURE__ */ new Map(),
+      emptyFieldOrgLabel
     };
+  }
+  function readListedFields(postedFields, listedObjects, removedObjects) {
+    const removedFields = /* @__PURE__ */ new Map();
+    (Array.isArray(postedFields) ? postedFields : []).forEach(function(postedField) {
+      const field = postedField && typeof postedField === "object" ? postedField : {};
+      const listedObject = listedObjects.find(function(candidateObject) {
+        return candidateObject.objectApiName === field.objectApiName;
+      });
+      if (!listedObject || removedObjects.has(listedObject.objectApiName) || !listedObject.fields.some(function(listedField) {
+        return listedField.fieldApiName === field.fieldApiName;
+      })) {
+        return;
+      }
+      removedFields.set(listedObject.objectApiName, (removedFields.get(listedObject.objectApiName) || /* @__PURE__ */ new Set()).add(field.fieldApiName));
+    });
+    return removedFields;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeFieldRestore.ts
@@ -1807,6 +1849,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       isRootRemovalAsked: false,
       isEveryFieldRemovalAsked: false,
       restoredAlongNote: "",
+      branchStartNote: "",
       step: "edit",
       previewSequence: 0,
       preview: null,
@@ -2144,6 +2187,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     customTreecipeDialog.restoredAlongNote = "";
+    customTreecipeDialog.branchStartNote = "";
     applyChange(customTreecipeDialog);
     drawCustomTreecipeDialog();
     postCustomTreecipePreview();
@@ -2162,11 +2206,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     if (dialog.pendingBranchIndex !== null) {
-      const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects.map(function(dialogObject) {
-        return dialogObject.objectApiName;
-      }));
+      const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects);
       dialog.pendingBranchIndex = null;
       dialog.removedObjects = branchStart.removedObjects;
+      dialog.removedFields = branchStart.removedFields;
+      dialog.branchStartNote = branchStart.removedFields.size > 0 ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX + branchStart.emptyFieldOrgLabel + RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX : "";
       dialog.noRecordObjects = branchStart.noRecordObjects;
       dialog.noRecordOrgLabel = branchStart.noRecordOrgLabel;
       const firstKeptObject = dialog.objects.slice(1).find(function(dialogObject) {
@@ -2729,7 +2773,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       dialog.saveElement.classList.add("hidden");
     }
     dialog.saveElement.disabled = !hasRemovals(dialog) || isNothingLeft || !preview || !!preview.refusal;
-    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + " " : "") + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE : !hasRemovals(dialog) ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE : preview && preview.refusal ? preview.refusal : preview && preview.folderName ? "Ready to save as " + preview.folderName + "." : "");
+    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + " " : "") + (dialog.branchStartNote ? dialog.branchStartNote + " " : "") + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE : !hasRemovals(dialog) ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE : preview && preview.refusal ? preview.refusal : preview && preview.folderName ? "Ready to save as " + preview.folderName + "." : "");
     dialog.bodyElement.scrollTop = scrollTop;
     if (dialog.step === "save" && dialog.nameInputElement) {
       focusWithoutScrolling(dialog.nameInputElement);
@@ -2818,6 +2862,551 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     dataOrgPicker.dataOrgUnansweredListingCount = 0;
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRunLocks.ts
+  var runLocks = {
+    // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
+    insertRunningTreeKey: null,
+    insertRunningDatasetFolderName: null,
+    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
+    isWireLookupRunning: false,
+    // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
+    isScratchOrgRunning: false,
+    // THE LOGIN (#630) SHARES THE SCRATCH ORG RUN'S LOCK, AND ONLY ITS OWN BUTTON SAYS IT IS RUNNING
+    isOrgAuthorizeRunning: false,
+    // "Assign permission sets to me…" (#274, #302): HOLDS THE PICKER, EVERY INSERT AND EVERY ASSIGN BUTTON DISABLED
+    isPermissionSetAssignRunning: false,
+    // THE TROUBLESHOOTING TAB'S RETRIEVES (#326, #382) AND DEPLOYS (#346); THE KEY NAMES THE CARD AND THE KIND CLICKED
+    isMetadataRetrieveRunning: false,
+    metadataRetrieveRunningKey: null,
+    isMetadataDeployRunning: false,
+    metadataDeployRunningKey: null,
+    // THE QUERY TAB'S RUN (#367)
+    isTreeQueryRunning: false,
+    // THE BRANCHES TAB'S RECORD COUNT (#766)
+    isBranchHeatRunning: false,
+    // A BRANCH'S FIELD COUNT (#769): THE TREE IT RUNS FOR; IT SHARES THE RECORD COUNT'S ONE RUN PER WINDOW
+    branchFieldHeatRunningTreeKey: null,
+    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
+    updaterLoadRunningTreeKey: null,
+    updaterRunKind: "",
+    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
+    updaterNewRecordsObjectApiName: "",
+    // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
+    adapterChildPreparingKey: "",
+    // THE SNAPSHOT A RESTORE (#419) WAS ASKED FOR, SO ONLY ITS BUTTON SAYS "Restoring…"
+    updaterRestoringSnapshotName: "",
+    // "Open in browser" (#279)
+    isOrgOpenRunning: false
+  };
+
+  // src/treecipe/src/ObjectInfoWrapper/ReadOnlyFields.ts
+  var READ_ONLY_FIELD_REASONS = ["formula", "roll-up summary", "auto number", "set by Salesforce"];
+  var ReadOnlyFields = class {
+    // A <formula> MAKES ANY FIELD READ ONLY, WHATEVER ITS RESULT <type>; OTHERWISE THE <type> DECIDES
+    static resolveCustomFieldReason(fieldType, hasFormula) {
+      if (hasFormula) {
+        return "formula";
+      }
+      const fieldTypeKey = typeof fieldType === "string" ? fieldType.toLowerCase() : "";
+      return Object.prototype.hasOwnProperty.call(this.reasonByCustomFieldType, fieldTypeKey) ? this.reasonByCustomFieldType[fieldTypeKey] : void 0;
+    }
+    static isStandardReadOnlyField(objectApiName, fieldApiName) {
+      return Object.prototype.hasOwnProperty.call(this.standardReadOnlyObjectFields, \`\${objectApiName}.\${fieldApiName}\`);
+    }
+    static listStandardReadOnlyObjectFields() {
+      return Object.keys(this.standardReadOnlyObjectFields);
+    }
+    static formatRecipeValue(reason) {
+      return \`\${this.recipeValuePrefix}\${reason}\`;
+    }
+    // THE REASON A RECIPE VALUE formatRecipeValue WROTE NAMES, OR undefined FOR ANY OTHER VALUE
+    static readReason(recipeValue) {
+      if (typeof recipeValue !== "string" || !recipeValue.startsWith(this.recipeValuePrefix)) {
+        return void 0;
+      }
+      const reason = recipeValue.slice(this.recipeValuePrefix.length).trim();
+      return READ_ONLY_FIELD_REASONS.find((knownReason) => knownReason === reason);
+    }
+    static isReadOnlyRecipeValue(recipeValue) {
+      return this.readReason(recipeValue) !== void 0;
+    }
+  };
+  ReadOnlyFields.recipeValuePrefix = "READ ONLY -- ";
+  ReadOnlyFields.reasonByCustomFieldType = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+    "summary": "roll-up summary",
+    "autonumber": "auto number"
+  }));
+  ReadOnlyFields.standardReadOnlyObjectFields = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+    "Asset.RootAssetId": true,
+    "Campaign.AmountAllOpportunities": true,
+    "Campaign.AmountWonOpportunities": true,
+    "Campaign.NumberOfContacts": true,
+    "Campaign.NumberOfConvertedLeads": true,
+    "Campaign.NumberOfLeads": true,
+    "Campaign.NumberOfOpportunities": true,
+    "Campaign.NumberOfResponses": true,
+    "Campaign.NumberOfWonOpportunities": true,
+    "Campaign.HierarchyActualCost": true,
+    "Campaign.HierarchyAmountAllOpportunities": true,
+    "Campaign.HierarchyAmountWonOpportunities": true,
+    "Campaign.HierarchyBudgetedCost": true,
+    "Campaign.HierarchyExpectedRevenue": true,
+    "Campaign.HierarchyNumberOfContacts": true,
+    "Campaign.HierarchyNumberOfConvertedLeads": true,
+    "Campaign.HierarchyNumberOfLeads": true,
+    "Campaign.HierarchyNumberOfOpportunities": true,
+    "Campaign.HierarchyNumberOfResponses": true,
+    "Campaign.HierarchyNumberOfWonOpportunities": true,
+    "Campaign.HierarchyNumberSent": true,
+    "CampaignMember.LeadOrContactId": true,
+    "Case.CaseNumber": true,
+    "Case.IsClosed": true,
+    "Contract.ContractNumber": true,
+    "Contract.EndDate": true,
+    "Opportunity.ExpectedRevenue": true,
+    "Opportunity.Fiscal": true,
+    "Opportunity.FiscalQuarter": true,
+    "Opportunity.FiscalYear": true,
+    "Opportunity.ForecastCategory": true,
+    "Opportunity.HasOpportunityLineItem": true,
+    "Opportunity.IsClosed": true,
+    "Opportunity.IsWon": true
+  }));
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFieldRowsConstants.ts
+  var RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON = "parent excluded";
+  var RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL = "All fields";
+  var RECIPE_COCKPIT_STANDARD_FIELDS_LABEL = "Standard fields";
+  var RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX = "__c";
+  var RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE = "standard";
+  var RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL = "Hide unselected";
+  var RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE = "Every field of this object is ticked, so there is nothing to hide.";
+  var RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON = "object excluded";
+  var RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON = "unticked";
+  var RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON = "the record type is chosen by name";
+  var RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX = "depends on ";
+  var RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX = "set by Salesforce from ";
+  var RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL = "read only";
+  var RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX = ", so it is never inserted";
+  var RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX = "read only: ";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX = "formula: ";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH = 120;
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL = "Show formula";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL = "Hide formula";
+  var RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES = ["Lookup", "MasterDetail", "Hierarchy"];
+  var RECIPE_COCKPIT_EXPRESSION_OPENER = "\${{";
+  var RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL = "fixed";
+  var RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL = "edited";
+  var RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX = "org record · ";
+  var RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL = "Edit values";
+  var RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON = "an edit replaces it";
+  var RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL = "rule not applied";
+  var RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX = "↗ ";
+  var RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = "NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED";
+  var RECIPE_COCKPIT_RESET_SELECTION_LABEL = "Reset Selections";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = "Test the faker value of ";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = "Generate one example value from this expression";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = "Generating an example…";
+  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
+  var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
+  var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
+  var RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = " is required by layout: ";
+  var RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = "; also required by layout: ";
+  var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
+  var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
+  var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
+  var RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = "Required";
+  var RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = "VR";
+  var RECIPE_COCKPIT_FORMULA_FILTER_LABEL = "Formula";
+  var RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = " has no required field";
+  var RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = " has no field an active validation rule names";
+  var RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = " has no formula field";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
+  function readLayoutNames(field) {
+    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter((layoutName) => typeof layoutName === "string" && layoutName.length > 0) : [];
+  }
+  function describeAlsoRequiredByLayouts(layoutNames) {
+    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") : "";
+  }
+  function readValidationRuleNames(field) {
+    const validationRules = field.validationRules;
+    if (!validationRules) {
+      return [];
+    }
+    const appliedRuleNames = Array.isArray(validationRules.appliedRuleNames) ? validationRules.appliedRuleNames : [];
+    const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
+    return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
+  }
+  var FIELD_MARKER_RULE_BY_KIND = {
+    required: {
+      reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
+      resolve: (field) => {
+        const layoutNames = readLayoutNames(field);
+        if (field.requiredBy === "field") {
+          return { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+        }
+        if (field.requiredBy === "standard") {
+          return { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+        }
+        return field.requiredBy === "layout" && layoutNames.length > 0 ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") } : void 0;
+      }
+    },
+    validationRule: {
+      reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
+      resolve: (field) => {
+        const ruleNames = readValidationRuleNames(field);
+        return ruleNames.length === 0 ? void 0 : {
+          markerKind: "validationRule",
+          title: field.fieldApiName + RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX + (ruleNames.length === 1 ? "validation rule " : "validation rules ") + ruleNames.join(", ")
+        };
+      }
+    },
+    formula: {
+      reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
+      resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
+    }
+  };
+  var FIELD_MARKER_RULES = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
+  function readFieldMarkers(field) {
+    const fieldMarkers = [];
+    FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
+      const fieldMarker = fieldMarkerRule.resolve(field);
+      if (fieldMarker) {
+        fieldMarkers.push(fieldMarker);
+      }
+    });
+    return fieldMarkers;
+  }
+  function hasFieldMarker(field, filterKind) {
+    return FIELD_MARKER_RULES.some((fieldMarkerRule) => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== void 0);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowTrailing.ts
+  function buildFieldRowTrailing(field, fakerValueButtonElement, sourceLinkElement, fieldCountElement = null) {
+    const trailingElement = createElement("span", "treeFieldTrailing");
+    readFieldMarkers(field).forEach(function(fieldMarker) {
+      trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
+    });
+    if (fieldCountElement) {
+      trailingElement.appendChild(fieldCountElement);
+    }
+    if (fakerValueButtonElement) {
+      trailingElement.appendChild(fakerValueButtonElement);
+    }
+    if (sourceLinkElement) {
+      trailingElement.appendChild(sourceLinkElement);
+    }
+    return trailingElement.children.length > 0 ? trailingElement : null;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchAffinityLine.ts
+  var SAMPLED_ROOT_COUNT_MAX = 1e3;
+  var ROOT_VALUE_FIELD_MAX = 50;
+  var ROOT_VALUE_MAX = 1e3;
+  var ROOT_VALUE_TEXT_MAX_LENGTH = 255;
+  function readBranchAffinityCount(heatMessage) {
+    const sampledRootCount = typeof heatMessage.sampledRootCount === "number" && Number.isInteger(heatMessage.sampledRootCount) ? Math.min(Math.max(heatMessage.sampledRootCount, 0), SAMPLED_ROOT_COUNT_MAX) : 0;
+    const readRootPositions = function(postedPositions) {
+      return (Array.isArray(postedPositions) ? postedPositions.slice(0, SAMPLED_ROOT_COUNT_MAX) : []).filter(function(postedPosition) {
+        return typeof postedPosition === "number" && Number.isInteger(postedPosition) && postedPosition >= 0 && postedPosition < sampledRootCount;
+      });
+    };
+    const asRecord = function(postedValue) {
+      return typeof postedValue === "object" && postedValue !== null ? postedValue : {};
+    };
+    const objectRootSets = /* @__PURE__ */ new Map();
+    (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
+      const candidateCount = asRecord(postedCount);
+      if (typeof candidateCount.objectApiName !== "string" || candidateCount.status !== "counted") {
+        return;
+      }
+      objectRootSets.set(candidateCount.objectApiName, { rootPositions: readRootPositions(candidateCount.rootPositions), isPartial: candidateCount.isRootSetPartial === true });
+    });
+    const rootValueFields = (Array.isArray(heatMessage.rootValueFields) ? heatMessage.rootValueFields.slice(0, ROOT_VALUE_FIELD_MAX) : []).map(function(postedField) {
+      const candidateField = asRecord(postedField);
+      return {
+        kind: candidateField.kind === "recordType" ? "recordType" : "picklist",
+        fieldApiName: typeof candidateField.fieldApiName === "string" ? candidateField.fieldApiName.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH) : "",
+        // A VALUE KEEPS ITS PLACE TOO: ONE THAT IS NOT TEXT IS READ AS HELD BY NO RECORD, SO IT EXPLAINS NOTHING
+        values: (Array.isArray(candidateField.values) ? candidateField.values.slice(0, ROOT_VALUE_MAX) : []).map(function(postedValue) {
+          const candidateValue = asRecord(postedValue);
+          return typeof candidateValue.value === "string" ? { value: candidateValue.value.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH), rootPositions: readRootPositions(candidateValue.rootPositions) } : { value: "", rootPositions: [] };
+        })
+      };
+    });
+    return { sampledRootCount, rootValueFields, objectRootSets };
+  }
+  function buildBranchAffinityLine(heat, branchAffinity, useParentQuery) {
+    const lineElement = createElement("div", "treeBranchAffinity muted");
+    if (!heat || !branchAffinity) {
+      return lineElement;
+    }
+    lineElement.setAttribute("role", "group");
+    lineElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL + " " + branchAffinity.branchName);
+    lineElement.appendChild(createElement("span", "treeBranchAffinityUnder", RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX + (branchAffinity.isPartial ? RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST : "") + branchAffinity.rootRecordCount + " of " + heat.affinityCount.sampledRootCount + " " + (heat.isRootSampled ? RECIPE_COCKPIT_BRANCH_AFFINITY_SAMPLED_TEXT : "") + heat.rootObjectApiName + (heat.affinityCount.sampledRootCount === 1 ? " record." : " records.")));
+    if (branchAffinity.isTooFew) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityTooFew", RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE));
+      return lineElement;
+    }
+    if (branchAffinity.isPartial) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityPartial", RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE));
+      return lineElement;
+    }
+    if (branchAffinity.travelsWith.length > 0) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityTravels", RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX + branchAffinity.travelsWith.map(function(otherBranch) {
+        return otherBranch.branchName + " (" + otherBranch.sharedPercent + RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX + ")";
+      }).join(", ") + "."));
+    }
+    const explainingValue = branchAffinity.explainingValue;
+    if (!explainingValue) {
+      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE));
+    } else {
+      const valueFieldLabel = explainingValue.kind === "recordType" ? RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL : explainingValue.fieldApiName;
+      const valueText = valueFieldLabel + " = " + explainingValue.value;
+      const useButton = createButton("secondary", "treeBranchUseParentQuery", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL, "compact");
+      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", explainingValue.sharePercent + RECIPE_COCKPIT_BRANCH_AFFINITY_HAVE_VALUE_TEXT + valueText + "."));
+      useButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL + ": " + valueText);
+      useButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE);
+      useButton.addEventListener("click", function() {
+        useParentQuery(explainingValue.valueFieldIndex, explainingValue.valueIndex);
+      });
+      lineElement.appendChild(useButton);
+    }
+    return lineElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatCell.ts
+  var FAILURE_REASON_MAX_LENGTH = 300;
+  function readBranchHeat(heatMessage, countedOrgPickerLabel) {
+    const countsByObjectApiName = /* @__PURE__ */ new Map();
+    (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
+      const candidateCount = typeof postedCount === "object" && postedCount !== null ? postedCount : {};
+      const objectApiName = candidateCount.objectApiName;
+      if (typeof objectApiName !== "string") {
+        return;
+      }
+      if (candidateCount.status === "counted" && typeof candidateCount.recordCount === "number" && Number.isInteger(candidateCount.recordCount) && candidateCount.recordCount >= 0) {
+        countsByObjectApiName.set(objectApiName, {
+          status: "counted",
+          recordCount: candidateCount.recordCount,
+          isUnderPartialSet: candidateCount.isUnderPartialSet === true,
+          isUnderRootSample: candidateCount.isUnderRootSample === true
+        });
+      }
+      if (candidateCount.status === "failed") {
+        countsByObjectApiName.set(objectApiName, { status: "failed", failureReason: String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH) });
+      }
+      if (candidateCount.status === "notUnderRoot") {
+        countsByObjectApiName.set(objectApiName, { status: "notUnderRoot" });
+      }
+    });
+    return {
+      orgLabel: typeof heatMessage.orgLabel === "string" ? heatMessage.orgLabel : "",
+      rootObjectApiName: typeof heatMessage.rootObjectApiName === "string" ? heatMessage.rootObjectApiName : "",
+      whereClause: typeof heatMessage.whereClause === "string" ? heatMessage.whereClause : "",
+      isRootSampled: heatMessage.isRootSampled === true,
+      isEveryLinkedRecordCounted: heatMessage.isEveryLinkedRecordCounted === true,
+      countsByObjectApiName,
+      affinityCount: readBranchAffinityCount(heatMessage),
+      countedOrgPickerLabel
+    };
+  }
+  function findBranchHeatBucket(recordCount) {
+    return RECIPE_COCKPIT_BRANCH_HEAT_BUCKETS.filter(function(heatBucket) {
+      return recordCount >= heatBucket.atLeast;
+    }).slice(-1)[0];
+  }
+  function formatRecordCount(recordCount) {
+    return String(recordCount).replace(/\\B(?=(\\d{3})+$)/g, ",");
+  }
+  function buildBranchHeatCell(heat, objectApiName) {
+    const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
+    if (!heat || !objectCount) {
+      return createElement("td", "treeBranchHeat");
+    }
+    if (objectCount.status === "failed") {
+      return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + objectCount.failureReason);
+    }
+    if (objectCount.status === "notUnderRoot") {
+      return createElement("td", "treeBranchHeat muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX + heat.rootObjectApiName);
+    }
+    const heatBucket = findBranchHeatBucket(objectCount.recordCount);
+    const floorNote = objectCount.isUnderRootSample ? RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE : objectCount.isUnderPartialSet ? RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE : "";
+    const countText = formatRecordCount(objectCount.recordCount) + (floorNote ? "+" : "");
+    const cellElement = createElement("td", "treeBranchHeat treeBranchHeat-" + heatBucket.key, countText);
+    cellElement.setAttribute("title", floorNote ? formatRecordCount(objectCount.recordCount) + " " + floorNote : heatBucket.label);
+    return cellElement;
+  }
+  function describeBranchHeat(heat, objectApiNames) {
+    let recordTotal = 0;
+    let countedObjectCount = 0;
+    let emptyObjectCount = 0;
+    let isFloor = false;
+    objectApiNames.forEach(function(objectApiName) {
+      const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
+      if (!objectCount || objectCount.status !== "counted") {
+        return;
+      }
+      countedObjectCount++;
+      recordTotal += objectCount.recordCount;
+      emptyObjectCount += objectCount.recordCount === 0 ? 1 : 0;
+      isFloor = isFloor || objectCount.isUnderPartialSet || objectCount.isUnderRootSample;
+    });
+    if (countedObjectCount === 0) {
+      return "";
+    }
+    return formatRecordCount(recordTotal) + (isFloor ? "+" : "") + (recordTotal === 1 && !isFloor ? " record" : " records") + " · " + emptyObjectCount + " of " + objectApiNames.length + (objectApiNames.length === 1 ? " object empty" : " objects empty");
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchFieldHeat.ts
+  var REASON_MAX_LENGTH = 300;
+  function readBranchFieldHeat(fieldHeatMessage) {
+    const objectHeatsByApiName = /* @__PURE__ */ new Map();
+    const asRecord = function(posted) {
+      return typeof posted === "object" && posted !== null ? posted : {};
+    };
+    const isCount = function(posted) {
+      return typeof posted === "number" && Number.isSafeInteger(posted) && posted >= 0;
+    };
+    (Array.isArray(fieldHeatMessage.objectCounts) ? fieldHeatMessage.objectCounts : []).forEach(function(postedObjectCount) {
+      const objectCount = asRecord(postedObjectCount);
+      if (typeof objectCount.objectApiName !== "string") {
+        return;
+      }
+      if (objectCount.status === "failed") {
+        objectHeatsByApiName.set(objectCount.objectApiName, { status: "failed", failureReason: String(objectCount.failureReason || "").slice(0, REASON_MAX_LENGTH) });
+        return;
+      }
+      if (objectCount.status !== "counted" || !isCount(objectCount.recordCount)) {
+        return;
+      }
+      const fieldCountsByApiName = /* @__PURE__ */ new Map();
+      (Array.isArray(objectCount.fieldCounts) ? objectCount.fieldCounts : []).forEach(function(postedFieldCount) {
+        const fieldCount = asRecord(postedFieldCount);
+        if (typeof fieldCount.fieldApiName !== "string") {
+          return;
+        }
+        if (fieldCount.status === "counted" && isCount(fieldCount.filledCount)) {
+          fieldCountsByApiName.set(fieldCount.fieldApiName, { status: "counted", filledCount: fieldCount.filledCount });
+        }
+        if (fieldCount.status === "notCounted" || fieldCount.status === "notReadable") {
+          fieldCountsByApiName.set(fieldCount.fieldApiName, { status: fieldCount.status, reason: String(fieldCount.reason || "").slice(0, REASON_MAX_LENGTH) });
+        }
+      });
+      objectHeatsByApiName.set(objectCount.objectApiName, {
+        status: "counted",
+        recordCount: objectCount.recordCount,
+        isUnderPartialSet: objectCount.isUnderPartialSet === true,
+        fieldCountsByApiName
+      });
+    });
+    return { orgLabel: typeof fieldHeatMessage.orgLabel === "string" ? fieldHeatMessage.orgLabel : "", objectHeatsByApiName };
+  }
+  function buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView) {
+    const countButton = createButton("secondary", "treeBranchFieldHeatCount", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL, "compact");
+    const countFieldValues = fieldHeatView.countFieldValues;
+    countButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL + ": " + branch.branchName);
+    if (countFieldValues) {
+      countButton.addEventListener("click", function() {
+        if (!countButton.disabled) {
+          countFieldValues(branchIndex);
+        }
+      });
+    }
+    fieldHeatView.countButtons.push(countButton);
+    drawBranchFieldHeatButton(countButton, treeKey, countFieldValues !== null);
+    return countButton;
+  }
+  function drawBranchFieldHeatButton(countButton, treeKey, hasRecordCounts) {
+    countButton.textContent = runLocks.branchFieldHeatRunningTreeKey === treeKey ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNTING_LABEL : RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL;
+    countButton.setAttribute("title", hasRecordCounts ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_TITLE : RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NEEDS_RECORDS_TITLE);
+    countButton.disabled = !hasRecordCounts || runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null;
+  }
+  function buildObjectFieldHeatRow(objectApiName, columnCount, fieldHeatView, redraw) {
+    const objectHeat = fieldHeatView.fieldHeat ? fieldHeatView.fieldHeat.objectHeatsByApiName.get(objectApiName) : void 0;
+    if (!objectHeat) {
+      return null;
+    }
+    const rowElement = createElement("tr", "treeBranchFieldsRow");
+    const cellElement = createElement("td", "treeBranchFields");
+    cellElement.setAttribute("colspan", String(columnCount));
+    rowElement.appendChild(cellElement);
+    if (objectHeat.status === "failed") {
+      cellElement.appendChild(createElement("div", "treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX + objectHeat.failureReason));
+      return rowElement;
+    }
+    const fields = fieldHeatView.listFields(objectApiName);
+    const emptyFieldCount = fields.filter(function(field) {
+      const fieldCount = objectHeat.fieldCountsByApiName.get(field.fieldApiName);
+      return fieldCount !== void 0 && fieldCount.status === "counted" && fieldCount.filledCount === 0;
+    }).length;
+    const isOpen = fieldHeatView.openObjectApiNames.has(objectApiName);
+    const summaryText = RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELDS_PREFIX + (objectHeat.recordCount === 0 ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT : emptyFieldCount + " of " + fields.length + RECIPE_COCKPIT_BRANCH_FIELD_HEAT_EMPTY_SUFFIX);
+    const toggleButton = createButton("secondary", "treeBranchFieldsToggle", (isOpen ? "▾ " : "▸ ") + summaryText, "compact");
+    toggleButton.setAttribute("aria-expanded", String(isOpen));
+    toggleButton.setAttribute("aria-label", summaryText + " · " + objectApiName);
+    toggleButton.addEventListener("click", function() {
+      if (fieldHeatView.openObjectApiNames.has(objectApiName)) {
+        fieldHeatView.openObjectApiNames.delete(objectApiName);
+      } else {
+        fieldHeatView.openObjectApiNames.add(objectApiName);
+      }
+      redraw(objectApiName);
+    });
+    fieldHeatView.toggleButtonsByObjectApiName.set(objectApiName, toggleButton);
+    cellElement.appendChild(toggleButton);
+    if (!isOpen) {
+      return rowElement;
+    }
+    if (objectHeat.recordCount === 0) {
+      cellElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_NOTE));
+      return rowElement;
+    }
+    if (objectHeat.isUnderPartialSet) {
+      cellElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE));
+    }
+    const listElement = createElement("div", "treeFieldsBox treeBranchFieldList");
+    listElement.setAttribute("role", "group");
+    listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL + objectApiName);
+    fields.forEach(function(field) {
+      listElement.appendChild(buildFieldHeatRow(field, objectHeat.fieldCountsByApiName.get(field.fieldApiName), objectHeat.recordCount));
+    });
+    cellElement.appendChild(listElement);
+    return rowElement;
+  }
+  function buildFieldHeatRow(field, fieldCount, recordCount) {
+    const fieldRowElement = createElement("div", "treeField");
+    const fieldHeaderElement = createElement("div", "treeFieldHeader");
+    fieldHeaderElement.appendChild(createElement("span", "treeFieldName", field.fieldApiName));
+    if (field.fieldTypeWithSize || field.fieldType) {
+      fieldHeaderElement.appendChild(createElement("span", "fieldType", field.fieldTypeWithSize || field.fieldType));
+    }
+    const trailingElement = buildFieldRowTrailing(field, null, null, buildFieldCountElement(fieldCount, recordCount));
+    if (trailingElement) {
+      fieldHeaderElement.appendChild(trailingElement);
+    }
+    fieldRowElement.appendChild(fieldHeaderElement);
+    return fieldRowElement;
+  }
+  function buildFieldCountElement(fieldCount, recordCount) {
+    if (!fieldCount) {
+      return createElement("span", "treeBranchFieldCount muted", "");
+    }
+    if (fieldCount.status === "notCounted") {
+      return createElement("span", "treeBranchFieldCount muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX + fieldCount.reason);
+    }
+    if (fieldCount.status === "notReadable") {
+      return createElement("span", "treeBranchFieldCount treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX + fieldCount.reason);
+    }
+    const sharePercent = recordCount > 0 ? Math.floor(fieldCount.filledCount * 100 / recordCount) : 0;
+    const countText = formatRecordCount(fieldCount.filledCount) + " of " + formatRecordCount(recordCount) + " · " + sharePercent + "%";
+    return createElement("span", "treeBranchFieldCount" + (fieldCount.filledCount === 0 ? " treeBranchFieldEmpty" : ""), countText);
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelShared.ts
   function setTextShown(element, text) {
     if (element.textContent !== text) {
@@ -2883,158 +3472,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return Object.keys(stringSet).length > 0;
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchAffinityLine.ts
-  var SAMPLED_ROOT_COUNT_MAX = 1e3;
-  var ROOT_VALUE_FIELD_MAX = 50;
-  var ROOT_VALUE_MAX = 1e3;
-  var ROOT_VALUE_TEXT_MAX_LENGTH = 255;
-  function readBranchAffinityCount(heatMessage) {
-    const sampledRootCount = typeof heatMessage.sampledRootCount === "number" && Number.isInteger(heatMessage.sampledRootCount) ? Math.min(Math.max(heatMessage.sampledRootCount, 0), SAMPLED_ROOT_COUNT_MAX) : 0;
-    const readRootPositions = function(postedPositions) {
-      return (Array.isArray(postedPositions) ? postedPositions.slice(0, SAMPLED_ROOT_COUNT_MAX) : []).filter(function(postedPosition) {
-        return typeof postedPosition === "number" && Number.isInteger(postedPosition) && postedPosition >= 0 && postedPosition < sampledRootCount;
-      });
-    };
-    const asRecord = function(postedValue) {
-      return typeof postedValue === "object" && postedValue !== null ? postedValue : {};
-    };
-    const objectRootSets = /* @__PURE__ */ new Map();
-    (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
-      const candidateCount = asRecord(postedCount);
-      if (typeof candidateCount.objectApiName !== "string" || candidateCount.status !== "counted") {
-        return;
-      }
-      objectRootSets.set(candidateCount.objectApiName, { rootPositions: readRootPositions(candidateCount.rootPositions), isPartial: candidateCount.isRootSetPartial === true });
-    });
-    const rootValueFields = (Array.isArray(heatMessage.rootValueFields) ? heatMessage.rootValueFields.slice(0, ROOT_VALUE_FIELD_MAX) : []).map(function(postedField) {
-      const candidateField = asRecord(postedField);
-      return {
-        kind: candidateField.kind === "recordType" ? "recordType" : "picklist",
-        fieldApiName: typeof candidateField.fieldApiName === "string" ? candidateField.fieldApiName.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH) : "",
-        // A VALUE KEEPS ITS PLACE TOO: ONE THAT IS NOT TEXT IS READ AS HELD BY NO RECORD, SO IT EXPLAINS NOTHING
-        values: (Array.isArray(candidateField.values) ? candidateField.values.slice(0, ROOT_VALUE_MAX) : []).map(function(postedValue) {
-          const candidateValue = asRecord(postedValue);
-          return typeof candidateValue.value === "string" ? { value: candidateValue.value.slice(0, ROOT_VALUE_TEXT_MAX_LENGTH), rootPositions: readRootPositions(candidateValue.rootPositions) } : { value: "", rootPositions: [] };
-        })
-      };
-    });
-    return { sampledRootCount, rootValueFields, objectRootSets };
-  }
-  function buildBranchAffinityLine(heat, branchAffinity, useParentQuery) {
-    const lineElement = createElement("div", "treeBranchAffinity muted");
-    if (!heat || !branchAffinity) {
-      return lineElement;
-    }
-    lineElement.setAttribute("role", "group");
-    lineElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_GROUP_LABEL + " " + branchAffinity.branchName);
-    lineElement.appendChild(createElement("span", "treeBranchAffinityUnder", RECIPE_COCKPIT_BRANCH_AFFINITY_UNDER_PREFIX + (branchAffinity.isPartial ? RECIPE_COCKPIT_BRANCH_AFFINITY_AT_LEAST : "") + branchAffinity.rootRecordCount + " of " + heat.affinityCount.sampledRootCount + " " + heat.rootObjectApiName + (heat.affinityCount.sampledRootCount === 1 ? " record." : " records.")));
-    if (branchAffinity.isTooFew) {
-      lineElement.appendChild(createElement("span", "treeBranchAffinityTooFew", RECIPE_COCKPIT_BRANCH_AFFINITY_TOO_FEW_NOTE));
-      return lineElement;
-    }
-    if (branchAffinity.isPartial) {
-      lineElement.appendChild(createElement("span", "treeBranchAffinityPartial", RECIPE_COCKPIT_BRANCH_AFFINITY_PARTIAL_NOTE));
-      return lineElement;
-    }
-    if (branchAffinity.travelsWith.length > 0) {
-      lineElement.appendChild(createElement("span", "treeBranchAffinityTravels", RECIPE_COCKPIT_BRANCH_AFFINITY_TRAVELS_WITH_PREFIX + branchAffinity.travelsWith.map(function(otherBranch) {
-        return otherBranch.branchName + " (" + otherBranch.sharedPercent + RECIPE_COCKPIT_BRANCH_AFFINITY_SHARED_SUFFIX + ")";
-      }).join(", ") + "."));
-    }
-    const explainingValue = branchAffinity.explainingValue;
-    if (!explainingValue) {
-      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", RECIPE_COCKPIT_BRANCH_AFFINITY_NO_VALUE_NOTE));
-    } else {
-      const valueFieldLabel = explainingValue.kind === "recordType" ? RECIPE_COCKPIT_BRANCH_AFFINITY_RECORD_TYPE_LABEL : explainingValue.fieldApiName;
-      const valueText = valueFieldLabel + " = " + explainingValue.value;
-      const useButton = createButton("secondary", "treeBranchUseParentQuery", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL, "compact");
-      lineElement.appendChild(createElement("span", "treeBranchAffinityValue", explainingValue.sharePercent + RECIPE_COCKPIT_BRANCH_AFFINITY_HAVE_VALUE_TEXT + valueText + "."));
-      useButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_LABEL + ": " + valueText);
-      useButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE);
-      useButton.addEventListener("click", function() {
-        useParentQuery(explainingValue.valueFieldIndex, explainingValue.valueIndex);
-      });
-      lineElement.appendChild(useButton);
-    }
-    return lineElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatCell.ts
-  var FAILURE_REASON_MAX_LENGTH = 300;
-  function readBranchHeat(heatMessage, countedOrgPickerLabel) {
-    const countsByObjectApiName = /* @__PURE__ */ new Map();
-    (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
-      const candidateCount = typeof postedCount === "object" && postedCount !== null ? postedCount : {};
-      const objectApiName = candidateCount.objectApiName;
-      if (typeof objectApiName !== "string") {
-        return;
-      }
-      if (candidateCount.status === "counted" && typeof candidateCount.recordCount === "number" && Number.isInteger(candidateCount.recordCount) && candidateCount.recordCount >= 0) {
-        countsByObjectApiName.set(objectApiName, { status: "counted", recordCount: candidateCount.recordCount, isUnderPartialSet: candidateCount.isUnderPartialSet === true });
-      }
-      if (candidateCount.status === "failed") {
-        countsByObjectApiName.set(objectApiName, { status: "failed", failureReason: String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH) });
-      }
-      if (candidateCount.status === "notUnderRoot") {
-        countsByObjectApiName.set(objectApiName, { status: "notUnderRoot" });
-      }
-    });
-    return {
-      orgLabel: typeof heatMessage.orgLabel === "string" ? heatMessage.orgLabel : "",
-      rootObjectApiName: typeof heatMessage.rootObjectApiName === "string" ? heatMessage.rootObjectApiName : "",
-      whereClause: typeof heatMessage.whereClause === "string" ? heatMessage.whereClause : "",
-      isRootSampled: heatMessage.isRootSampled === true,
-      countsByObjectApiName,
-      affinityCount: readBranchAffinityCount(heatMessage),
-      countedOrgPickerLabel
-    };
-  }
-  function findBranchHeatBucket(recordCount) {
-    return RECIPE_COCKPIT_BRANCH_HEAT_BUCKETS.filter(function(heatBucket) {
-      return recordCount >= heatBucket.atLeast;
-    }).slice(-1)[0];
-  }
-  function formatRecordCount(recordCount) {
-    return String(recordCount).replace(/\\B(?=(\\d{3})+$)/g, ",");
-  }
-  function buildBranchHeatCell(heat, objectApiName) {
-    const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
-    if (!heat || !objectCount) {
-      return createElement("td", "treeBranchHeat");
-    }
-    if (objectCount.status === "failed") {
-      return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + objectCount.failureReason);
-    }
-    if (objectCount.status === "notUnderRoot") {
-      return createElement("td", "treeBranchHeat muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX + heat.rootObjectApiName);
-    }
-    const heatBucket = findBranchHeatBucket(objectCount.recordCount);
-    const countText = formatRecordCount(objectCount.recordCount) + (objectCount.isUnderPartialSet ? "+" : "");
-    const cellElement = createElement("td", "treeBranchHeat treeBranchHeat-" + heatBucket.key, countText);
-    cellElement.setAttribute("title", objectCount.isUnderPartialSet ? formatRecordCount(objectCount.recordCount) + " " + RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE : heatBucket.label);
-    return cellElement;
-  }
-  function describeBranchHeat(heat, objectApiNames) {
-    let recordTotal = 0;
-    let countedObjectCount = 0;
-    let emptyObjectCount = 0;
-    let isFloor = false;
-    objectApiNames.forEach(function(objectApiName) {
-      const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
-      if (!objectCount || objectCount.status !== "counted") {
-        return;
-      }
-      countedObjectCount++;
-      recordTotal += objectCount.recordCount;
-      emptyObjectCount += objectCount.recordCount === 0 ? 1 : 0;
-      isFloor = isFloor || objectCount.isUnderPartialSet;
-    });
-    if (countedObjectCount === 0) {
-      return "";
-    }
-    return formatRecordCount(recordTotal) + (isFloor ? "+" : "") + (recordTotal === 1 && !isFloor ? " record" : " records") + " · " + emptyObjectCount + " of " + objectApiNames.length + (objectApiNames.length === 1 ? " object empty" : " objects empty");
-  }
-
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchList.ts
   function buildBranchList() {
     const listElement = createElement("div", "treeBranchesList");
@@ -3042,7 +3479,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_LIST_HEADING);
     return listElement;
   }
-  function drawBranchList(listElement, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch) {
+  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw) {
     const markButtons = [];
     listElement.textContent = "";
     listElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_LIST_HEADING + " (" + treeBranches.branches.length + ")"));
@@ -3052,8 +3489,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     treeBranches.branches.forEach(function(branch, branchIndex) {
       const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-      const customizeButton = customizeFromBranch ? buildCustomizeButton(branch, branchIndex, customizeFromBranch) : null;
-      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons));
+      const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)].concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw));
     });
     return markButtons;
   }
@@ -3066,7 +3503,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return customizeButton;
   }
-  function buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons) {
+  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -3075,9 +3512,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     headerElement.appendChild(createElement("span", "treeBranchName", branch.branchName));
     headerElement.appendChild(createElement("span", "treeBranchCount muted", pluralize(branch.objectApiNames.length, "object", "objects")));
     headerElement.appendChild(createElement("span", "treeBranchRecords muted", describeBranchHeat(heat, branch.objectApiNames)));
-    if (customizeButton) {
-      headerElement.appendChild(customizeButton);
-    }
+    headerButtons.forEach(function(headerButton) {
+      headerElement.appendChild(headerButton);
+    });
     branch.objectApiNames.forEach(function(objectApiName) {
       const rowElement = createElement("tr", "");
       const actionCellElement = createElement("td", "");
@@ -3092,47 +3529,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
       rowElement.appendChild(actionCellElement);
       branchTable.bodyElement.appendChild(rowElement);
+      const fieldHeatRowElement = buildObjectFieldHeatRow(objectApiName, RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS.length, fieldHeatView, redraw);
+      if (fieldHeatRowElement) {
+        branchTable.bodyElement.appendChild(fieldHeatRowElement);
+      }
     });
     branchElement.appendChild(headerElement);
     branchElement.appendChild(affinityLineElement);
     branchElement.appendChild(branchTable.wrapElement);
     return branchElement;
   }
-
-  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRunLocks.ts
-  var runLocks = {
-    // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
-    insertRunningTreeKey: null,
-    insertRunningDatasetFolderName: null,
-    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
-    isWireLookupRunning: false,
-    // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
-    isScratchOrgRunning: false,
-    // THE LOGIN (#630) SHARES THE SCRATCH ORG RUN'S LOCK, AND ONLY ITS OWN BUTTON SAYS IT IS RUNNING
-    isOrgAuthorizeRunning: false,
-    // "Assign permission sets to me…" (#274, #302): HOLDS THE PICKER, EVERY INSERT AND EVERY ASSIGN BUTTON DISABLED
-    isPermissionSetAssignRunning: false,
-    // THE TROUBLESHOOTING TAB'S RETRIEVES (#326, #382) AND DEPLOYS (#346); THE KEY NAMES THE CARD AND THE KIND CLICKED
-    isMetadataRetrieveRunning: false,
-    metadataRetrieveRunningKey: null,
-    isMetadataDeployRunning: false,
-    metadataDeployRunningKey: null,
-    // THE QUERY TAB'S RUN (#367)
-    isTreeQueryRunning: false,
-    // THE BRANCHES TAB'S RECORD COUNT (#766)
-    isBranchHeatRunning: false,
-    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
-    updaterLoadRunningTreeKey: null,
-    updaterRunKind: "",
-    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
-    updaterNewRecordsObjectApiName: "",
-    // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
-    adapterChildPreparingKey: "",
-    // THE SNAPSHOT A RESTORE (#419) WAS ASKED FOR, SO ONLY ITS BUTTON SAYS "Restoring…"
-    updaterRestoringSnapshotName: "",
-    // "Open in browser" (#279)
-    isOrgOpenRunning: false
-  };
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatControls.ts
   function buildBranchHeatControls(countRecords) {
@@ -3160,10 +3566,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     heatControls.whereInputElement.setAttribute("placeholder", whereLabel);
     heatControls.whereInputElement.setAttribute("aria-label", whereLabel);
     heatControls.countButton.textContent = runLocks.isBranchHeatRunning ? RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL : orgPickerLabel ? RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL + orgPickerLabel : RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL;
-    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || rootObjectApiName === void 0;
+    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null || rootObjectApiName === void 0;
     heatControls.sampleElement.textContent = heat ? describeBranchHeatSample(heat) : RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE;
   }
   function describeBranchHeatSample(heat) {
+    if (heat.isEveryLinkedRecordCounted) {
+      return "Counted in " + heat.orgLabel + ": " + RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX + heat.rootObjectApiName + "." + (heat.isRootSampled ? RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + " newest " + heat.rootObjectApiName + " records." : "");
+    }
     const rootCount = heat.countsByObjectApiName.get(heat.rootObjectApiName);
     const rootRecordCount = rootCount && rootCount.status === "counted" ? rootCount.recordCount : 0;
     const whereText = heat.whereClause.trim() ? " matching WHERE " + heat.whereClause.trim() : "";
@@ -3230,7 +3639,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       treeBranches: null,
       heat: null,
       branchAffinities: [],
-      markedObjectApiName: null
+      markedObjectApiName: null,
+      fieldHeat: null,
+      openFieldObjectApiNames: /* @__PURE__ */ new Set(),
+      fieldToggleButtonsByObjectApiName: /* @__PURE__ */ new Map(),
+      fieldHeatCountButtons: []
     };
     drawBranchHeatControls(heatControls, void 0, findSelectedDataOrgLabel(), null);
   }
@@ -3258,6 +3671,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     branchesTab.markedObjectApiName = null;
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
       branchesTab.heat = null;
+      branchesTab.fieldHeat = null;
     }
     deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab).filter(function(markButton) {
@@ -3277,8 +3691,25 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     branchesTab.heat = heat;
+    branchesTab.fieldHeat = null;
     deriveBranchAffinities(branchesTab);
     drawBranchesTab(treeState, branchesTab);
+  }
+  function renderTreeBranchFieldHeat(fieldHeatMessage) {
+    const treeState = findDrawnTreeState(fieldHeatMessage);
+    const branchesTab = treeState ? treeState.branchesTab : void 0;
+    if (!treeState || !branchesTab || !branchesTab.heat) {
+      return;
+    }
+    const fieldHeat = readBranchFieldHeat(fieldHeatMessage);
+    if (fieldHeat.orgLabel !== branchesTab.heat.orgLabel) {
+      return;
+    }
+    branchesTab.fieldHeat = fieldHeat;
+    drawBranchesTab(treeState, branchesTab);
+  }
+  function drawBranchFieldHeatState() {
+    drawBranchHeat();
   }
   function drawBranchHeat() {
     const orgPickerLabel = findSelectedDataOrgLabel();
@@ -3289,11 +3720,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
         branchesTab.heat = null;
+        branchesTab.fieldHeat = null;
         deriveBranchAffinities(branchesTab);
         drawBranchesTab(treeState, branchesTab);
         return;
       }
       drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
+      drawFieldHeatCountButtons(treeState, branchesTab);
+    });
+  }
+  function drawFieldHeatCountButtons(treeState, branchesTab) {
+    branchesTab.fieldHeatCountButtons.forEach(function(countButton) {
+      drawBranchFieldHeatButton(countButton, treeState.tree.treeKey, branchesTab.heat !== null);
     });
   }
   function drawBranchesTab(treeState, branchesTab) {
@@ -3314,11 +3752,43 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
+    const fieldHeatView = {
+      fieldHeat: branchesTab.fieldHeat,
+      listFields: function(objectApiName) {
+        return listCardFields(treeState, objectApiName);
+      },
+      openObjectApiNames: branchesTab.openFieldObjectApiNames,
+      toggleButtonsByObjectApiName: /* @__PURE__ */ new Map(),
+      countButtons: [],
+      countFieldValues: branchesTab.heat ? function(branchIndex) {
+        if (branchesTab.markedObjectApiName !== null) {
+          return;
+        }
+        vscodeApi2.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
+      } : null
+    };
+    const redraw = function(toggledObjectApiName) {
+      drawBranchesTab(treeState, branchesTab);
+      focusElement(branchesTab.fieldToggleButtonsByObjectApiName.get(toggledObjectApiName) || null);
+    };
+    branchesTab.fieldToggleButtonsByObjectApiName = fieldHeatView.toggleButtonsByObjectApiName;
+    branchesTab.fieldHeatCountButtons = fieldHeatView.countButtons;
     drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
     if (!branchesTab.treeBranches) {
       return [];
     }
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery, customizeFromBranch));
+    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(
+      branchesTab.branchListElement,
+      treeKey,
+      branchesTab.treeBranches,
+      branchesTab.heat,
+      branchesTab.branchAffinities,
+      markObjectShared,
+      useParentQuery,
+      customizeFromBranch,
+      fieldHeatView,
+      redraw
+    ));
   }
   function deriveBranchAffinities(branchesTab) {
     branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount) : [];
@@ -3333,6 +3803,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return treeStates.find(function(candidateTreeState) {
       return candidateTreeState.tree.treeKey === hostMessage.treeKey;
     });
+  }
+  function listCardFields(treeState, objectApiName) {
+    const objectState = (treeState.objectStates || []).find(function(candidateState) {
+      return candidateState.object.objectApiName === objectApiName;
+    });
+    return objectState ? objectState.object.fields : [];
   }
   function readObjectApiNames(postedNames) {
     return Array.isArray(postedNames) ? postedNames.filter(function(postedName) {
@@ -4321,58 +4797,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE = '" for a ';
   var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX = " field.";
 
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFieldRowsConstants.ts
-  var RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON = "parent excluded";
-  var RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL = "All fields";
-  var RECIPE_COCKPIT_STANDARD_FIELDS_LABEL = "Standard fields";
-  var RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX = "__c";
-  var RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE = "standard";
-  var RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL = "Hide unselected";
-  var RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE = "Every field of this object is ticked, so there is nothing to hide.";
-  var RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON = "object excluded";
-  var RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON = "unticked";
-  var RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON = "the record type is chosen by name";
-  var RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX = "depends on ";
-  var RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX = "set by Salesforce from ";
-  var RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL = "read only";
-  var RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX = ", so it is never inserted";
-  var RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX = "read only: ";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX = "formula: ";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH = 120;
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL = "Show formula";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL = "Hide formula";
-  var RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES = ["Lookup", "MasterDetail", "Hierarchy"];
-  var RECIPE_COCKPIT_EXPRESSION_OPENER = "\${{";
-  var RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL = "fixed";
-  var RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL = "edited";
-  var RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX = "org record · ";
-  var RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL = "Edit values";
-  var RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON = "an edit replaces it";
-  var RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL = "rule not applied";
-  var RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX = "↗ ";
-  var RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = "NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED";
-  var RECIPE_COCKPIT_RESET_SELECTION_LABEL = "Reset Selections";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = "Test the faker value of ";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = "Generate one example value from this expression";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = "Generating an example…";
-  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
-  var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
-  var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
-  var RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = " is required by layout: ";
-  var RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = "; also required by layout: ";
-  var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
-  var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
-  var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
-  var RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = "Required";
-  var RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = "VR";
-  var RECIPE_COCKPIT_FORMULA_FILTER_LABEL = "Formula";
-  var RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = " has no required field";
-  var RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = " has no field an active validation rule names";
-  var RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = " has no formula field";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
-
   // src/treecipe/src/ObjectInfoWrapper/StandardDerivedFields.ts
   var StandardDerivedFields = class {
     static resolveDerivedField(objectApiName, fieldApiName) {
@@ -4421,80 +4845,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
   StandardDerivedFields.derivedFieldByObjectField = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
     "Quote.AccountId": Object.freeze({ throughFieldApiName: "OpportunityId", sourceObjectApiName: "Opportunity", sourceFieldApiName: "AccountId" })
-  }));
-
-  // src/treecipe/src/ObjectInfoWrapper/ReadOnlyFields.ts
-  var READ_ONLY_FIELD_REASONS = ["formula", "roll-up summary", "auto number", "set by Salesforce"];
-  var ReadOnlyFields = class {
-    // A <formula> MAKES ANY FIELD READ ONLY, WHATEVER ITS RESULT <type>; OTHERWISE THE <type> DECIDES
-    static resolveCustomFieldReason(fieldType, hasFormula) {
-      if (hasFormula) {
-        return "formula";
-      }
-      const fieldTypeKey = typeof fieldType === "string" ? fieldType.toLowerCase() : "";
-      return Object.prototype.hasOwnProperty.call(this.reasonByCustomFieldType, fieldTypeKey) ? this.reasonByCustomFieldType[fieldTypeKey] : void 0;
-    }
-    static isStandardReadOnlyField(objectApiName, fieldApiName) {
-      return Object.prototype.hasOwnProperty.call(this.standardReadOnlyObjectFields, \`\${objectApiName}.\${fieldApiName}\`);
-    }
-    static listStandardReadOnlyObjectFields() {
-      return Object.keys(this.standardReadOnlyObjectFields);
-    }
-    static formatRecipeValue(reason) {
-      return \`\${this.recipeValuePrefix}\${reason}\`;
-    }
-    // THE REASON A RECIPE VALUE formatRecipeValue WROTE NAMES, OR undefined FOR ANY OTHER VALUE
-    static readReason(recipeValue) {
-      if (typeof recipeValue !== "string" || !recipeValue.startsWith(this.recipeValuePrefix)) {
-        return void 0;
-      }
-      const reason = recipeValue.slice(this.recipeValuePrefix.length).trim();
-      return READ_ONLY_FIELD_REASONS.find((knownReason) => knownReason === reason);
-    }
-    static isReadOnlyRecipeValue(recipeValue) {
-      return this.readReason(recipeValue) !== void 0;
-    }
-  };
-  ReadOnlyFields.recipeValuePrefix = "READ ONLY -- ";
-  ReadOnlyFields.reasonByCustomFieldType = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
-    "summary": "roll-up summary",
-    "autonumber": "auto number"
-  }));
-  ReadOnlyFields.standardReadOnlyObjectFields = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
-    "Asset.RootAssetId": true,
-    "Campaign.AmountAllOpportunities": true,
-    "Campaign.AmountWonOpportunities": true,
-    "Campaign.NumberOfContacts": true,
-    "Campaign.NumberOfConvertedLeads": true,
-    "Campaign.NumberOfLeads": true,
-    "Campaign.NumberOfOpportunities": true,
-    "Campaign.NumberOfResponses": true,
-    "Campaign.NumberOfWonOpportunities": true,
-    "Campaign.HierarchyActualCost": true,
-    "Campaign.HierarchyAmountAllOpportunities": true,
-    "Campaign.HierarchyAmountWonOpportunities": true,
-    "Campaign.HierarchyBudgetedCost": true,
-    "Campaign.HierarchyExpectedRevenue": true,
-    "Campaign.HierarchyNumberOfContacts": true,
-    "Campaign.HierarchyNumberOfConvertedLeads": true,
-    "Campaign.HierarchyNumberOfLeads": true,
-    "Campaign.HierarchyNumberOfOpportunities": true,
-    "Campaign.HierarchyNumberOfResponses": true,
-    "Campaign.HierarchyNumberOfWonOpportunities": true,
-    "Campaign.HierarchyNumberSent": true,
-    "CampaignMember.LeadOrContactId": true,
-    "Case.CaseNumber": true,
-    "Case.IsClosed": true,
-    "Contract.ContractNumber": true,
-    "Contract.EndDate": true,
-    "Opportunity.ExpectedRevenue": true,
-    "Opportunity.Fiscal": true,
-    "Opportunity.FiscalQuarter": true,
-    "Opportunity.FiscalYear": true,
-    "Opportunity.ForecastCategory": true,
-    "Opportunity.HasOpportunityLineItem": true,
-    "Opportunity.IsClosed": true,
-    "Opportunity.IsWon": true
   }));
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/LookupWiring.ts
@@ -5308,66 +5658,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function fileNameOf(filePath) {
     const pathParts = String(filePath || "").split(/[\\\\/]/);
     return pathParts[pathParts.length - 1];
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
-  function readLayoutNames(field) {
-    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter((layoutName) => typeof layoutName === "string" && layoutName.length > 0) : [];
-  }
-  function describeAlsoRequiredByLayouts(layoutNames) {
-    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") : "";
-  }
-  function readValidationRuleNames(field) {
-    const validationRules = field.validationRules;
-    if (!validationRules) {
-      return [];
-    }
-    const appliedRuleNames = Array.isArray(validationRules.appliedRuleNames) ? validationRules.appliedRuleNames : [];
-    const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
-    return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
-  }
-  var FIELD_MARKER_RULE_BY_KIND = {
-    required: {
-      reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
-      resolve: (field) => {
-        const layoutNames = readLayoutNames(field);
-        if (field.requiredBy === "field") {
-          return { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
-        }
-        if (field.requiredBy === "standard") {
-          return { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
-        }
-        return field.requiredBy === "layout" && layoutNames.length > 0 ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") } : void 0;
-      }
-    },
-    validationRule: {
-      reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
-      resolve: (field) => {
-        const ruleNames = readValidationRuleNames(field);
-        return ruleNames.length === 0 ? void 0 : {
-          markerKind: "validationRule",
-          title: field.fieldApiName + RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX + (ruleNames.length === 1 ? "validation rule " : "validation rules ") + ruleNames.join(", ")
-        };
-      }
-    },
-    formula: {
-      reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
-      resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
-    }
-  };
-  var FIELD_MARKER_RULES = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
-  function readFieldMarkers(field) {
-    const fieldMarkers = [];
-    FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
-      const fieldMarker = fieldMarkerRule.resolve(field);
-      if (fieldMarker) {
-        fieldMarkers.push(fieldMarker);
-      }
-    });
-    return fieldMarkers;
-  }
-  function hasFieldMarker(field, filterKind) {
-    return FIELD_MARKER_RULES.some((fieldMarkerRule) => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== void 0);
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldMarkerFilters.ts
@@ -8539,21 +8829,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowTrailing.ts
-  function buildFieldRowTrailing(field, fakerValueButtonElement, sourceLinkElement) {
-    const trailingElement = createElement("span", "treeFieldTrailing");
-    readFieldMarkers(field).forEach(function(fieldMarker) {
-      trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
-    });
-    if (fakerValueButtonElement) {
-      trailingElement.appendChild(fakerValueButtonElement);
-    }
-    if (sourceLinkElement) {
-      trailingElement.appendChild(sourceLinkElement);
-    }
-    return trailingElement.children.length > 0 ? trailingElement : null;
-  }
-
   // src/treecipe/src/RecipeFakerCatalog/RecipeFakerCatalog.ts
   var SHORT_TEXT_TYPES = ["Text", "TextArea", "LongTextArea"];
   var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
@@ -9032,8 +9307,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
         "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
-        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared: its 200 newest records, or those a WHERE you type matches. Each object under them is then counted, and its row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many, because an object above it held more than 2,000 records. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
-        "After a count, when the tree has a shared object, each branch also says how many of the counted root records it holds data under. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed."
+        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. With no WHERE, each object's count is every record the org holds that is linked up to that first object through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
+        "After a count, when the tree has a shared object, each branch also says how many of the root records read it holds data under: the 200 newest, or the first 200 a WHERE matches, named as sampled when the org holds more. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed.",
+        "Count field values, at the end of a branch, reads the records under the root records the last record count read (the 200 newest, or the first 200 a WHERE matches), in the same org, and writes nothing. With no WHERE it counts under those 200 even though the record count covers every linked record. For each object of the branch that holds records there, each field shows how many of them hold a value, and its share: 96 of 120 · 80%. Open an object's Fields line to see them. Long text, rich text, encrypted, address and location fields cannot be counted by the org, so they say not counted and why. A field you cannot read says not readable; the others still fill. An object with no records says so, and Customize keeps all its fields; so do the shared objects, which are not counted. Press Count records first: the button waits for it. After a field count, Customize from this branch also starts with each field that no counted record fills removed. Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any removed field back. The field counts are not saved, and are cleared with the record counts."
       ]
     },
     {
@@ -16795,6 +17071,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "treeBranchHeat") {
       renderTreeBranchHeat(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "treeBranchFieldHeatState") {
+      runLocks.branchFieldHeatRunningTreeKey = hostMessage.isRunning && typeof hostMessage.treeKey === "string" ? hostMessage.treeKey : null;
+      drawBranchFieldHeatState();
+      return;
+    }
+    if (hostMessage.command === "treeBranchFieldHeat") {
+      renderTreeBranchFieldHeat(hostMessage);
       return;
     }
     if (hostMessage.command === "branchParentQuery") {
