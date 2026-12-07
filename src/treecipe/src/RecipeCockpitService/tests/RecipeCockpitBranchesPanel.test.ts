@@ -553,6 +553,134 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        describe('"Count from here" (#797)', () => {
+
+            const countFromButtons = (tabPanelElement: any, panel: any) => panel.findAll(tabPanelElement, 'treeBranchCountFrom');
+            const countFromButton = (tabPanelElement: any, panel: any, objectApiName: string) => countFromButtons(tabPanelElement, panel)
+                .find((buttonElement: any) => buttonElement.attributes['aria-label'] === 'Count from here: ' + objectApiName);
+
+            test('every object row has it, after its mark button, named for its object', () => {
+
+                const { panel, tabPanel, postChoices } = openCountedTab();
+
+                postChoices();
+
+                expect(countFromButtons(tabPanel(), panel).map((buttonElement: any) => buttonElement.attributes['aria-label'])).toEqual([
+                    'Count from here: Account', 'Count from here: Opportunity', 'Count from here: OpportunityLineItem', 'Count from here: Claim__c', 'Count from here: Case'
+                ]);
+
+            });
+
+            test('a click posts the tree key and the object name, and nothing else', () => {
+
+                const { panel, tabPanel, postChoices, posted, whereInput } = openCountedTab();
+
+                postChoices();
+                whereInput().value = "Industry = 'Energy'";
+                countFromButton(tabPanel(), panel, 'Opportunity').dispatch('click');
+
+                expect(posted('countBranchRecordsFrom')).toEqual([{ command: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' }]);
+                expect(posted('countBranchRecords')).toEqual([]);
+
+            });
+
+            test('the host\'s chosen root names the WHERE box, and counts under it draw; the marks do not move it', () => {
+
+                const { postChoices, postHeat, heatCells, whereInput } = openCountedTab();
+                const OPPORTUNITY_COUNTS = [{ objectApiName: 'Account', status: 'notUnderRoot' }, COUNTED('Opportunity', 3), COUNTED('OpportunityLineItem', 7), { objectApiName: 'Claim__c', status: 'notUnderRoot' }, { objectApiName: 'Case', status: 'notUnderRoot' }];
+
+                postChoices([], [], { chosenCountRootObjectApiName: 'Opportunity' });
+                postHeat(OPPORTUNITY_COUNTS, { rootObjectApiName: 'Opportunity' });
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Opportunity');
+                expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toContain('Not under Opportunity');
+
+                postChoices(['Case'], [], { chosenCountRootObjectApiName: 'Opportunity' });
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Opportunity');
+                expect(heatCells().some((heatCell: { text: string }) => heatCell.text !== '')).toBeTrue();
+
+                // WITH NO CHOSEN ROOT THE MARKS PICK IT AGAIN, AND COUNTS UNDER Opportunity ARE NOT ITS COUNTS
+                postChoices(['Case'], []);
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+                expect(heatCells().every((heatCell: { text: string }) => heatCell.text === '')).toBeTrue();
+
+            });
+
+            test('a chosen root that is no object of the tree, or no name, is not the root', () => {
+
+                const { postChoices, whereInput } = openCountedTab();
+
+                postChoices([], [], { chosenCountRootObjectApiName: 'Lead' });
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+
+                postChoices([], [], { chosenCountRootObjectApiName: { toString: () => 'Opportunity' } });
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+
+            });
+
+            test('a WHERE typed for the root before is cleared when the root moves, and kept when it does not', () => {
+
+                const { postChoices, whereInput } = openCountedTab();
+
+                postChoices();
+                whereInput().value = "Industry = 'Energy'";
+                postChoices(['Case']);
+                expect(whereInput().value).toBe("Industry = 'Energy'");
+
+                postChoices(['Case'], [], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe('');
+
+                whereInput().value = "StageName = 'Closed Won'";
+                postChoices([], ['Account'], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe("StageName = 'Closed Won'");
+
+            });
+
+            test('a keyboard reader stays on the Count from here they pressed when the rows are drawn again', () => {
+
+                const { panel, tabPanel, postChoices, postHeat } = openCountedTab();
+
+                postChoices();
+                countFromButton(tabPanel(), panel, 'Opportunity').focus();
+                countFromButton(tabPanel(), panel, 'Opportunity').dispatch('click');
+                postChoices([], [], { chosenCountRootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+                postHeat([COUNTED('Opportunity', 3)], { rootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+            });
+
+            test('disabled while a record count or a field count runs, as the main button is', () => {
+
+                const { panel, tabPanel, postChoices } = openCountedTab();
+                const everyDisabled = () => countFromButtons(tabPanel(), panel).every((buttonElement: any) => buttonElement.disabled);
+                const noneDisabled = () => countFromButtons(tabPanel(), panel).every((buttonElement: any) => !buttonElement.disabled);
+
+                postChoices();
+                expect(noneDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchHeatState', isRunning: true, treeKey: SHARED_TREE_KEY });
+                expect(everyDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchHeatState', isRunning: false, treeKey: SHARED_TREE_KEY });
+                expect(noneDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchFieldHeatState', isRunning: true, treeKey: SHARED_TREE_KEY });
+                expect(everyDisabled()).toBeTrue();
+
+                // A REDRAW WHILE IT RUNS DRAWS THEM DISABLED TOO
+                postChoices(['Case']);
+                expect(everyDisabled()).toBeTrue();
+
+            });
+
+        });
+
         test('selecting another org in Target Org Manager lets the counts go', () => {
 
             const { postChoices, postHeat, selectOrg, heatCells, textsOf } = openCountedTab();

@@ -1227,6 +1227,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_GROUP_LABEL = "Record counts";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL = "Count records in ";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL = "Count records…";
+  var RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL = "Count from here";
+  var RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE = "Counts in the selected org every record linked up to this object, with this object as the root: objects above it say Not under it. The WHERE box then narrows this object’s records. It only reads: nothing in the org is changed.";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL = "Counting…";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = "Counts each object’s records that are linked up to the root object, or, with a WHERE, those under the root records it matches. It only reads: nothing in the org is changed.";
   var RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL = "WHERE, optional, for ";
@@ -1423,16 +1425,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return { markedSharedObjectApiNames: this.sortNames(markedShared), markedNotSharedObjectApiNames: this.sortNames(markedNotShared) };
     }
     /*
-        The object a record count starts from (#766): the first shared object in insert order, or
-        the tree's first object when none is shared. One rule, so the panel names the root the host
-        counts under. Undefined for a tree with no object.
+        The object a record count starts from (#766): the object the reader chose with "Count from
+        here" (#797) while the tree still lists it, otherwise the first shared object in insert
+        order, or the tree's first object when none is shared. One rule, so the panel names the root
+        the host counts under. Undefined for a tree with no object.
     */
-    static findCountRootObjectApiName(treeObjects, sharedChoices = NO_BRANCH_SHARED_CHOICES) {
-      return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices));
+    static findCountRootObjectApiName(treeObjects, sharedChoices = NO_BRANCH_SHARED_CHOICES, chosenRootObjectApiName) {
+      return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices), chosenRootObjectApiName);
     }
     // THE SAME ROOT, FOR A CALLER THAT ALREADY HOLDS THE BRANCHES
-    static findCountRootOfBranches(treeBranches) {
-      return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
+    static findCountRootOfBranches(treeBranches, chosenRootObjectApiName) {
+      const isChosenRootListed = chosenRootObjectApiName !== void 0 && (treeBranches.sharedObjects.some((sharedObject) => sharedObject.objectApiName === chosenRootObjectApiName) || treeBranches.branches.some((branch) => branch.objectApiNames.includes(chosenRootObjectApiName)));
+      return isChosenRootListed ? chosenRootObjectApiName : treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
     /*
             What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
@@ -3588,6 +3592,22 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return Object.keys(stringSet).length > 0;
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchCountRootButton.ts
+  function buildCountRootButton(objectApiName, countRootView) {
+    const countButton = createButton("secondary", "treeBranchCountFrom", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL, "compact");
+    countButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL + ": " + objectApiName);
+    countButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE);
+    countButton.addEventListener("click", function() {
+      countRootView.countFromHere(objectApiName);
+    });
+    countRootView.buttonsByObjectApiName.set(objectApiName, countButton);
+    drawCountRootButton(countButton);
+    return countButton;
+  }
+  function drawCountRootButton(countButton) {
+    countButton.disabled = runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null;
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchList.ts
   function buildBranchList() {
     const listElement = createElement("div", "treeBranchesList");
@@ -3595,7 +3615,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_LIST_HEADING);
     return listElement;
   }
-  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, findPermissionSet) {
+  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, countRootView, findPermissionSet) {
     const markButtons = [];
     listElement.textContent = "";
     listElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_LIST_HEADING + " (" + treeBranches.branches.length + ")"));
@@ -3606,7 +3626,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeBranches.branches.forEach(function(branch, branchIndex) {
       const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
       const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)].concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
-      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, findPermissionSet));
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView, findPermissionSet));
     });
     return markButtons;
   }
@@ -3619,7 +3639,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return customizeButton;
   }
-  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, findPermissionSet) {
+  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView, findPermissionSet) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -3641,6 +3661,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         markObjectShared(objectApiName, true);
       });
       actionCellElement.appendChild(markButton);
+      actionCellElement.appendChild(buildCountRootButton(objectApiName, countRootView));
       rowElement.appendChild(createElement("td", "treeBranchesObject", objectApiName));
       rowElement.appendChild(buildBranchHeatCell(heat, objectApiName, findPermissionSet));
       rowElement.appendChild(actionCellElement);
@@ -3703,7 +3724,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     sectionElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING);
     return sectionElement;
   }
-  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared, findPermissionSet) {
+  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared, countRootView, findPermissionSet) {
     const markButtons = [];
     sectionElement.textContent = "";
     sectionElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + " (" + treeBranches.sharedObjects.length + ")"));
@@ -3723,6 +3744,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         markObjectShared(sharedObject.objectApiName, false);
       });
       actionCellElement.appendChild(markButton);
+      actionCellElement.appendChild(buildCountRootButton(sharedObject.objectApiName, countRootView));
       rowElement.appendChild(createElement("td", "treeBranchesObject", sharedObject.objectApiName));
       rowElement.appendChild(createElement("td", "", RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
       rowElement.appendChild(createElement("td", "", String(sharedObject.branchCount)));
@@ -3752,6 +3774,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       branchListElement,
       heatControls,
       sharedChoices: null,
+      chosenCountRootObjectApiName: null,
+      countRootButtonsByObjectApiName: /* @__PURE__ */ new Map(),
       treeBranches: null,
       heat: null,
       branchAffinities: [],
@@ -3782,9 +3806,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
     };
     const markedObjectApiName = branchesTab.markedObjectApiName;
+    const countRootBefore = findCountRootObjectApiName(branchesTab);
     branchesTab.sharedChoices = sharedChoices;
+    branchesTab.chosenCountRootObjectApiName = typeof choicesMessage.chosenCountRootObjectApiName === "string" ? choicesMessage.chosenCountRootObjectApiName : null;
     branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
     branchesTab.markedObjectApiName = null;
+    if (countRootBefore !== void 0 && countRootBefore !== findCountRootObjectApiName(branchesTab)) {
+      branchesTab.heatControls.whereInputElement.value = "";
+    }
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
       branchesTab.heat = null;
       branchesTab.fieldHeat = null;
@@ -3843,6 +3872,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
       drawFieldHeatCountButtons(treeState, branchesTab);
+      branchesTab.countRootButtonsByObjectApiName.forEach(drawCountRootButton);
     });
   }
   function drawFieldHeatCountButtons(treeState, branchesTab) {
@@ -3871,6 +3901,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
+    const focusedCountRootObjectApiName = [...branchesTab.countRootButtonsByObjectApiName].filter(function([, countButton]) {
+      return countButton === document.activeElement;
+    }).map(function([objectApiName]) {
+      return objectApiName;
+    })[0];
+    const countRootView = {
+      countFromHere: function(objectApiName) {
+        vscodeApi2.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
+      },
+      buttonsByObjectApiName: /* @__PURE__ */ new Map()
+    };
+    branchesTab.countRootButtonsByObjectApiName = countRootView.buttonsByObjectApiName;
     const fieldHeatView = {
       fieldHeat: branchesTab.fieldHeat,
       listFields: function(objectApiName) {
@@ -3896,7 +3938,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!branchesTab.treeBranches) {
       return [];
     }
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, findPermissionSet).concat(drawBranchList(
+    const markButtons = drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, countRootView, findPermissionSet).concat(drawBranchList(
       branchesTab.branchListElement,
       treeKey,
       branchesTab.treeBranches,
@@ -3907,14 +3949,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       customizeFromBranch,
       fieldHeatView,
       redraw,
+      countRootView,
       findPermissionSet
     ));
+    if (focusedCountRootObjectApiName !== void 0) {
+      focusElement(countRootView.buttonsByObjectApiName.get(focusedCountRootObjectApiName) || null);
+    }
+    return markButtons;
   }
   function deriveBranchAffinities(branchesTab) {
     branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount) : [];
   }
   function findCountRootObjectApiName(branchesTab) {
-    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : void 0;
+    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches, branchesTab.chosenCountRootObjectApiName ?? void 0) : void 0;
   }
   function findDrawnTreeState(hostMessage) {
     if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {
@@ -9427,7 +9474,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
         "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
-        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. With no WHERE, each object's count is every record the org holds that is linked up to that first object through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
+        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. Count from here, on any object's row, starts a count from that object instead, with no WHERE: the objects above it and in other branches say Not under it, and the WHERE box and Count records then use it until you press Count from here on the first shared object again. The WHERE box is cleared whenever the root moves. With no WHERE, each object's count is every record the org holds that is linked up to the object it starts from through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
         "After a count, when the tree has a shared object, each branch also says how many of the root records read it holds data under: the 200 newest, or the first 200 a WHERE matches, named as sampled when the org holds more. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed.",
         "When an object could not be counted, its Records cell says why. A count that timed out says so: type a WHERE to narrow the root records, and count again. A count the org refused to read (you cannot read the object, or a lookup the count follows to it) says Not readable and has Find permission set…. When the org named the field it hides, the cell names it too (Not readable: Order.OpportunityId), and the search looks for Read on that field. It searches this project's own permission set source, in the package directories of sfdx-project.json, for the sets that grant Read on that object and on those lookups, and says what it found in one notification. Assign to me… opens Assign permission sets to me with those sets already ticked; its sandbox rule and confirmation stand, and it is not offered in production. When no set grants the read, Generate permission set… writes one for the tree. A permission set file that cannot be read is skipped and named. Nothing counts again on its own: press Count records once the set is assigned. Any other failure shows the org's reason.",
         "Count field values, at the end of a branch, reads the records under the root records the last record count read (the 200 newest, or the first 200 a WHERE matches), in the same org, and writes nothing. With no WHERE it counts under those 200 even though the record count covers every linked record. For each object of the branch that holds records there, each field shows how many of them hold a value, and its share: 96 of 120 · 80%. Open an object's Fields line to see them. Long text, rich text, encrypted, address and location fields cannot be counted by the org, so they say not counted and why. A field you cannot read says not readable: probably hidden from you by field-level security when the org says it has no such column, with the org's own words in its tooltip. The others still fill. An object with no records says so, and Customize keeps all its fields; so do the shared objects, which are not counted. Press Count records first: the button waits for it. After a field count, Customize from this branch also starts with each field that no counted record fills removed. Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any removed field back. The field counts are not saved, and are cleared with the record counts."

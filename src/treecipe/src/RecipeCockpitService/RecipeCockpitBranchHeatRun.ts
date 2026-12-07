@@ -16,6 +16,7 @@ import { RecipeCockpitBranchLinkedCountQuery } from './RecipeCockpitBranchLinked
 // TYPES ONLY: THE BRANCHES HOST CALLS THIS RUN, AND A RUN NEVER LOADS THE HUB'S CODE
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type { IBranchRootValueField } from './RecipeCockpitBranchAffinity';
+import { ITreeBranches, RecipeCockpitTreeBranches } from './RecipeCockpitTreeBranches';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import type { IRecipeCockpitPanelState, RecipeCockpitHostMessage } from './RecipeCockpitViewModel';
 
@@ -91,6 +92,9 @@ export class RecipeCockpitBranchHeatRun {
     // BY WORKSPACE ROOT AND TREE FOLDER: THE ONE IDENTITY A TREE KEEPS ACROSS RUNS. A Map, SO A FOLDER NAMED __proto__ IS A KEY LIKE ANY OTHER
     private static heldCountsByTreeFolder = new Map<string, IHeldBranchHeatCounts>();
 
+    // THE ROOT THE READER CHOSE WITH "Count from here" (#797), BY THE SAME KEY. KEPT WHEN ITS COUNTS ARE LET GO: IT IS THE READER'S CHOICE, NOT THE ORG'S ANSWER
+    private static chosenCountRootByTreeFolder = new Map<string, string>();
+
     // ONE ORG RUN OF THE TAB PER WINDOW: A RECORD COUNT OR A FIELD COUNT (#769), WHICH CLAIMS IT HERE
     static tryClaimCountRun(): boolean {
 
@@ -103,12 +107,39 @@ export class RecipeCockpitBranchHeatRun {
 
     }
 
+    static isCountRunning(): boolean {
+        return this.isCountInFlight;
+    }
+
     static releaseCountRun() {
         this.isCountInFlight = false;
     }
 
     static clearHeldCounts() {
         this.heldCountsByTreeFolder.clear();
+        this.chosenCountRootByTreeFolder.clear();
+    }
+
+    static findChosenCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string | undefined {
+        return this.chosenCountRootByTreeFolder.get(this.buildTreeFolderKey(panelState, drawnTree));
+    }
+
+    // CHOOSING THE ROOT THE MARKS WOULD PICK ANYWAY STORES NOTHING, SO THE ROOT FOLLOWS THE MARKS AGAIN
+    static chooseCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree, treeBranches: ITreeBranches, rootObjectApiName: string) {
+
+        const treeFolderKey = this.buildTreeFolderKey(panelState, drawnTree);
+
+        if ( RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches) === rootObjectApiName ) {
+            this.chosenCountRootByTreeFolder.delete(treeFolderKey);
+        } else {
+            this.chosenCountRootByTreeFolder.set(treeFolderKey, rootObjectApiName);
+        }
+
+    }
+
+    // THE ROOT A COUNT OF THIS TREE STARTS FROM NOW: THE READER'S CHOICE WHILE THE TREE LISTS IT, OTHERWISE THE MARKS'
+    static findCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree, treeBranches: ITreeBranches): string | undefined {
+        return RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches, this.findChosenCountRoot(panelState, drawnTree));
     }
 
     static adoptRunState(panelState: IRecipeCockpitPanelState) {

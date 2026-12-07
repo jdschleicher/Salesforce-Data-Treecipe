@@ -164,6 +164,22 @@ describe('RecipeCockpitBranchFieldHeatRun (#769)', () => {
 
     });
 
+    test('after "Count from here", counts under the chosen root: the record counts held under it are the ones read (#797)', async () => {
+
+        const panelState = buildDrawnPanelState();
+        const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+        connectOrg();
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' });
+        postedMessages.length = 0;
+        (vscode.window.showWarningMessage as jest.Mock).mockClear();
+
+        await countFieldValues(hub, cockpitPanel);
+
+        expect(warnings()).toEqual([]);
+        expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchFieldHeatState', 'treeBranchFieldHeat', 'treeBranchFieldHeatState']);
+
+    });
+
     test('a field the org refuses is a warning that names how many, and the rest still post', async () => {
 
         const { hub, cockpitPanel, postedMessages } = await countedSetup();
