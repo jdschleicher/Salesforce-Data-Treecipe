@@ -19,6 +19,12 @@ const RECORDED_FAILURE_REASONS = {
     hiddenStandardLookup: "INVALID_FIELD: \nSELECT COUNT() FROM Case WHERE Account.Id != null\nERROR at Row:1:Column:32\nDidn't understand relationship 'Account' in field path.",
     hiddenOtherField: "INVALID_FIELD: \nSELECT Id, Region__c FROM Gadget__c\nERROR at Row:1:Column:12\nNo such column 'Region__c' on entity 'Gadget__c'.",
     parentNotCounted: 'Account, above it, was not counted.',
+    invalidFieldUnnamed: 'INVALID_FIELD: \nSELECT COUNT(Quantity) FROM OpportunityLineItem',
+    // AS jsforce'S MESSAGE CARRIES THEM: NO ERROR CODE BEFORE THE TEXT (#798'S COMMENT)
+    standardLookupNoSuchColumn: "No such column 'OpportunityId' on entity 'Order'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name.",
+    standardLookupRelationship: "Didn't understand relationship 'Opportunity' in field path. If you are attempting to use a custom relationship, be sure to append the '__r' after the custom relationship name.",
+    customLookupNoSuchColumn: "No such column 'Opportunity__c' on entity 'Order'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name.",
+    customLookupRelationship: "Didn't understand relationship 'Opportunity__r' in field path. If you are attempting to use a custom relationship, be sure to append the '__r' after the custom relationship name.",
     malformedQuery: "MALFORMED_QUERY: unexpected token: 'WHERE'"
 };
 
@@ -50,6 +56,48 @@ describe('RecipeCockpitBranchCountFailureKind.classify', () => {
     it('takes an INVALID_FIELD that names no column as other, and matches a lookup with no __c or Id ending by its own name', () => {
         expect(RecipeCockpitBranchCountFailureKind.classify('INVALID_FIELD: something went wrong', ['Account__c'])).toBe('other');
         expect(RecipeCockpitBranchCountFailureKind.classify("INVALID_FIELD: No such column 'Owner' on entity 'Case'.", ['Owner'])).toBe('permission');
+    });
+
+    describe('a hidden lookup, named in the org\'s own words with no error code (#798)', () => {
+
+        it.each([
+            ['standardLookupNoSuchColumn', ['AccountId', 'OpportunityId'], 'OpportunityId'],
+            ['standardLookupRelationship', ['AccountId', 'OpportunityId'], 'OpportunityId'],
+            ['customLookupNoSuchColumn', ['Account__c', 'Opportunity__c'], 'Opportunity__c'],
+            ['customLookupRelationship', ['Account__c', 'Opportunity__c'], 'Opportunity__c']
+        ] as const)('the recorded %s text is a permission failure that names %s as %s', (recordedName, followedLookupFieldApiNames, expectedFieldApiName) => {
+            expect(RecipeCockpitBranchCountFailureKind.classify(RECORDED_FAILURE_REASONS[recordedName], followedLookupFieldApiNames)).toBe('permission');
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField(RECORDED_FAILURE_REASONS[recordedName], followedLookupFieldApiNames)).toBe(expectedFieldApiName);
+        });
+
+        it('names the field as the caller spells it, from the first part of a path, matched case-insensitively', () => {
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField("Didn't understand relationship 'opportunity__R.Account' in field path.", ['Opportunity__c'])).toBe('Opportunity__c');
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField(RECORDED_FAILURE_REASONS.hiddenLookup, ['account__c'])).toBe('account__c');
+        });
+
+        it('names nothing for a column the count does not follow, or a text that names no column', () => {
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField(RECORDED_FAILURE_REASONS.standardLookupRelationship, ['AccountId'])).toBeUndefined();
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField(RECORDED_FAILURE_REASONS.customLookupNoSuchColumn, ['OpportunityId'])).toBeUndefined();
+            expect(RecipeCockpitBranchCountFailureKind.findNamedField(RECORDED_FAILURE_REASONS.insufficientAccess, ['AccountId'])).toBeUndefined();
+            expect(RecipeCockpitBranchCountFailureKind.classify(RECORDED_FAILURE_REASONS.standardLookupRelationship, ['AccountId'])).toBe('other');
+        });
+
+    });
+
+    describe('isFieldHidden: a field counted alone and refused (#798)', () => {
+
+        it.each([
+            ['standardLookupNoSuchColumn', 'OpportunityId', true],
+            ['customLookupNoSuchColumn', 'Opportunity__c', true],
+            ['customLookupRelationship', 'Opportunity__c', true],
+            ['hiddenOtherField', 'Quantity', true],
+            ['malformedQuery', 'Quantity', false],
+            ['invalidFieldUnnamed', 'Quantity', true],
+            ['customLookupNoSuchColumn', 'Quantity', false]
+        ] as const)('the recorded %s text, counting %s, is hidden: %s', (recordedName, fieldApiName, isHidden) => {
+            expect(RecipeCockpitBranchCountFailureKind.isFieldHidden(RECORDED_FAILURE_REASONS[recordedName], fieldApiName)).toBe(isHidden);
+        });
+
     });
 
     it('says a timeout first, though the timed-out query names a lookup', () => {

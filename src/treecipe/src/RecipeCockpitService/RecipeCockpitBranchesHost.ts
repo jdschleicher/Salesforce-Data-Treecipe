@@ -290,7 +290,8 @@ export class RecipeCockpitBranchesHost {
             return;
         }
 
-        await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, drawnTree.treeKey, objectApiName, followedLookupFieldApiNames, {
+        const hiddenFieldApiName = RecipeCockpitBranchCountFailureKind.findNamedField(objectCount.failureReason, followedLookupFieldApiNames);
+        await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, drawnTree.treeKey, objectApiName, followedLookupFieldApiNames, hiddenFieldApiName, {
             orgUsername: heldCounts.orgUsername,
             orgLabel: heldCounts.orgLabel,
             isSandbox: panelState.dataOrgSelection?.orgTypeDetail?.isSandbox

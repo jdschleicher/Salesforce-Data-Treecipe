@@ -158,7 +158,27 @@ describe('A branch\'s field counts, panel half (#769)', () => {
         toggleOf('OpportunityLineItem').dispatch('click');
 
         expect(panel.findAll(tabPanel(), 'treeBranchesNote').map((noteElement: any) => noteElement.textContent)).toContain(RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE);
-        expect(fieldRows().slice(2).map(row => row.count)).toEqual(["not readable: No such column 'Quantity'", 'not counted: SOQL cannot count a Long Text Area field.']);
+        expect(fieldRows().slice(2).map(row => row.count)).toEqual(['not readable: probably hidden from you by field-level security', 'not counted: SOQL cannot count a Long Text Area field.']);
+
+    });
+
+    test('a field hidden by field-level security says so, with the org\'s text in the title; any other refusal shows the org\'s text (#798)', () => {
+
+        const { panel, tabPanel, postHeat, postFieldHeat, toggleOf, fieldRows } = openBranchesTab();
+        const hiddenReason = "No such column 'Quantity' on entity 'OpportunityLineItem'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name.";
+        postHeat();
+        postFieldHeat([{ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 42, isUnderPartialSet: false, fieldCounts: [
+            { fieldApiName: 'Quantity', status: 'notReadable', reason: hiddenReason },
+            { fieldApiName: 'OpportunityId', status: 'notReadable', reason: "MALFORMED_QUERY: unexpected token: 'WHERE'" }
+        ] }]);
+
+        toggleOf('OpportunityLineItem').dispatch('click');
+
+        expect(fieldRows().map(row => row.count)).toEqual([
+            'not readable: probably hidden from you by field-level security',
+            "not readable: MALFORMED_QUERY: unexpected token: 'WHERE'"
+        ]);
+        expect(panel.findAll(tabPanel(), 'treeBranchFieldCount')[0].attributes.title).toBe(hiddenReason);
 
     });
 

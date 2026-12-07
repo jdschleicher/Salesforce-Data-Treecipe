@@ -473,7 +473,9 @@ describe('The Branches tab, panel half (#765)', () => {
 
                 const buttons = findButtons(tab);
                 expect(buttons.map((buttonElement: any) => buttonElement.attributes['aria-label']))
-                    .toEqual([RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Opportunity', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Case']);
+                    .toEqual([RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Opportunity', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Case.AccountId']);
+                expect(tab.panel.findAll(tab.tabPanel(), 'treeBranchHeatFailed').map((cellElement: any) => cellElement.children[0]?.textContent))
+                    .toEqual(['Not readable: Opportunity ', undefined, 'Not readable: Case.AccountId ']);
                 expect(buttons.every((buttonElement: any) => buttonElement.textContent === RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL && buttonElement.classList.contains('sdtButton-secondary'))).toBe(true);
                 expect(tab.textsOf('treeBranchHeatFailed')).toContain("Not counted: INVALID_FIELD: No such column 'Region__c' on entity 'Claim__c'.");
 

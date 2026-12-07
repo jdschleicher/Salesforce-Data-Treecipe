@@ -70,11 +70,11 @@ const buildHub = (panelState: IRecipeCockpitPanelState, isSandbox = true) => {
     return { hub, cockpitPanel };
 };
 
-const connectOrg = () => {
+const connectOrg = (caseRefusal = "INVALID_TYPE: sObject type 'Case' is not supported.") => {
     const connection = {
         query: jest.fn().mockImplementation(async (soql: string) => {
             const objectApiName = /\bFROM (\w+)/.exec(soql)?.[1] ?? '';
-            if ( objectApiName === 'Case' ) { throw new Error("INVALID_TYPE: sObject type 'Case' is not supported."); }
+            if ( objectApiName === 'Case' ) { throw new Error(caseRefusal); }
             if ( objectApiName === 'Opportunity' ) { throw new Error('QUERY_TIMEOUT: Your query request was running for too long.'); }
             const records = objectApiName === 'Account' ? [{ Id: '001000000000001' }] : [];
             return { totalSize: records.length, done: true, records: records };
@@ -121,7 +121,23 @@ describe('RecipeCockpitBranchesHost: Find permission set… (#798)', () => {
         await findPermissionSet(hub, cockpitPanel, 'Case');
 
         expect(searchSpy).toHaveBeenCalledTimes(1);
-        expect(searchSpy.mock.calls[0].slice(2)).toEqual([SHARED_TREE_KEY, 'Case', ['AccountId'], { orgUsername: 'qa@acme.example', orgLabel: 'qa · qa@acme.example', isSandbox: true }]);
+        expect(searchSpy.mock.calls[0].slice(2)).toEqual([SHARED_TREE_KEY, 'Case', ['AccountId'], undefined, { orgUsername: 'qa@acme.example', orgLabel: 'qa · qa@acme.example', isSandbox: true }]);
+
+    });
+
+    test.each([
+        ["No such column 'AccountId' on entity 'Case'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name."],
+        ["Didn't understand relationship 'Account' in field path. If you are attempting to use a custom relationship, be sure to append the '__r' after the custom relationship name."]
+    ])('a whole count refused with the org\'s words for a hidden lookup hands the search that field: %s', async (caseRefusal) => {
+
+        connectOrg(caseRefusal);
+        const searchSpy = jest.spyOn(RecipeCockpitBranchPermissionSetSearch, 'searchFromPanel').mockResolvedValue();
+        const { hub, cockpitPanel } = buildHub(buildDrawnPanelState());
+
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: '' });
+        await findPermissionSet(hub, cockpitPanel, 'Case');
+
+        expect(searchSpy.mock.calls[0].slice(3, 6)).toEqual(['Case', ['AccountId'], 'AccountId']);
 
     });
 
@@ -134,7 +150,7 @@ describe('RecipeCockpitBranchesHost: Find permission set… (#798)', () => {
         await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecords', treeKey: SHARED_TREE_KEY, rootWhereClause: '' });
         await findPermissionSet(hub, cockpitPanel, 'Case');
 
-        expect(searchSpy.mock.calls[0][5]).toMatchObject({ isSandbox: false });
+        expect(searchSpy.mock.calls[0][6]).toMatchObject({ isSandbox: false });
 
     });
 

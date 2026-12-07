@@ -174,6 +174,7 @@ export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE = 'Counted under part of
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX = 'not counted: ';
 
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX = 'not readable: ';
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT = 'not readable: probably hidden from you by field-level security';
 
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX = 'Fields not counted: ';
 

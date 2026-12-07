@@ -55,7 +55,8 @@ export class RecipeCockpitBranchPermissionSetSearch {
 
     // ONE SEARCH PER WINDOW: A SECOND CLICK WHILE ONE READS THE PROJECT IS LET GO
     static async searchFromPanel(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string,
-                                    objectApiName: string, followedLookupFieldApiNames: readonly string[], countedOrg: IBranchPermissionSetCountedOrg) {
+                                    objectApiName: string, followedLookupFieldApiNames: readonly string[], hiddenFieldApiName: string | undefined,
+                                    countedOrg: IBranchPermissionSetCountedOrg) {
 
         if ( this.isSearchInFlight ) {
             return;
@@ -64,7 +65,7 @@ export class RecipeCockpitBranchPermissionSetSearch {
         this.isSearchInFlight = true;
 
         try {
-            await this.performSearch(hub, cockpitPanel, treeKey, objectApiName, followedLookupFieldApiNames, countedOrg);
+            await this.performSearch(hub, cockpitPanel, treeKey, objectApiName, followedLookupFieldApiNames, hiddenFieldApiName, countedOrg);
         } finally {
             this.isSearchInFlight = false;
         }
@@ -72,7 +73,8 @@ export class RecipeCockpitBranchPermissionSetSearch {
     }
 
     private static async performSearch(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string,
-                                        objectApiName: string, followedLookupFieldApiNames: readonly string[], countedOrg: IBranchPermissionSetCountedOrg) {
+                                        objectApiName: string, followedLookupFieldApiNames: readonly string[], hiddenFieldApiName: string | undefined,
+                                    countedOrg: IBranchPermissionSetCountedOrg) {
 
         const panelState = hub.recipeCockpitPanelState;
         const workspaceRoot = panelState.workspaceRoot;
@@ -87,14 +89,16 @@ export class RecipeCockpitBranchPermissionSetSearch {
         }
 
         const objectFields = panelState.recipeDataMessage?.recipe.objects.find(recipeObject => recipeObject.objectApiName === objectApiName)?.fields ?? [];
-        const lookupFieldApiNames = this.listLookupsNeedingRead(followedLookupFieldApiNames, objectFields);
+        // THE ORG NAMED THE FIELD IT HIDES: READ ON THAT ONE IS WHAT THE COUNT LACKS
+        const lookupFieldApiNames = hiddenFieldApiName !== undefined ? [hiddenFieldApiName] : this.listLookupsNeedingRead(followedLookupFieldApiNames, objectFields);
         const discovery = await RecipeCockpitPermissionSetAssign.discoverPermissionSets([objectApiName], workspaceRoot, packageDirectoryPaths);
         const outcome = this.buildOutcome(
             objectApiName,
             lookupFieldApiNames,
             this.listGrantingPermissionSets(discovery.permissionSets, objectApiName, lookupFieldApiNames),
             [...discovery.unparseableFilePaths, ...discovery.notApiNameFilePaths],
-            countedOrg
+            countedOrg,
+            hiddenFieldApiName
         );
 
         this.showOutcome(hub, cockpitPanel, treeKey, outcome);
@@ -131,9 +135,9 @@ export class RecipeCockpitBranchPermissionSetSearch {
     }
 
     static buildOutcome(objectApiName: string, lookupFieldApiNames: readonly string[], grantingPermissionSets: readonly IPermissionSetCandidate[],
-                        skippedFilePaths: readonly string[], countedOrg: IBranchPermissionSetCountedOrg): IBranchPermissionSetOutcome {
+                        skippedFilePaths: readonly string[], countedOrg: IBranchPermissionSetCountedOrg, hiddenFieldApiName?: string): IBranchPermissionSetOutcome {
 
-        const readText = `Read on ${objectApiName}${lookupFieldApiNames.length > 0 ? ` and ${lookupFieldApiNames.length === 1 ? 'its lookup' : 'its lookups'} ${lookupFieldApiNames.join(', ')}` : ''}`;
+        const readText = hiddenFieldApiName !== undefined ? `Read on ${objectApiName}.${hiddenFieldApiName}` : `Read on ${objectApiName}${lookupFieldApiNames.length > 0 ? ` and ${lookupFieldApiNames.length === 1 ? 'its lookup' : 'its lookups'} ${lookupFieldApiNames.join(', ')}` : ''}`;
         const shownSkips = skippedFilePaths.slice(0, PERMISSION_SET_NOTIFICATION_SKIPS_SHOWN);
         const hiddenSkipCount = skippedFilePaths.length - shownSkips.length;
         const skippedText = skippedFilePaths.length > 0

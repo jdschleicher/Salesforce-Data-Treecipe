@@ -46,7 +46,7 @@ export interface ITreeBranchFieldHeatMessage {
 export type BranchFieldCount =
     | { status: 'counted'; filledCount: number }
     | { status: 'notCounted'; reason: string }
-    | { status: 'notReadable'; reason: string };
+    | { status: 'notReadable'; reason: string; isHiddenField: boolean };
 
 export type BranchFieldObjectHeat =
     | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; fieldCountsByApiName: Map<string, BranchFieldCount> }
@@ -83,7 +83,7 @@ export interface IBranchFieldHeatView {
 // ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT; A FAILURE'S KIND IS WORKED OUT ONCE, WHEN THE COUNT ARRIVES (#798)
 export type BranchHeatObjectCount =
     | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; isUnderRootSample: boolean }
-    | { status: 'failed'; failureReason: string; failureKind: BranchCountFailureKind }
+    | { status: 'failed'; failureReason: string; failureKind: BranchCountFailureKind; hiddenFieldApiName: string | undefined }
     | { status: 'notUnderRoot' };
 
 // A TREE'S COUNTS ON SCREEN (#766)

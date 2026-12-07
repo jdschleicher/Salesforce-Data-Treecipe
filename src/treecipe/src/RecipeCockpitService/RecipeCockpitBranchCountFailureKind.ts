@@ -14,16 +14,21 @@ interface IBranchCountFailureRule {
     isMatch(failureReason: string, followedLookupFieldApiNames: readonly string[]): boolean;
 }
 
-// THE COLUMN AN INVALID_FIELD NAMES: "No such column 'Gadget__c' on entity …" OR "Didn't understand relationship 'Gadget__r' in field path"
-const INVALID_FIELD_NAMED_PATTERN = /(?:No such column|Didn't understand relationship)\s+'([^']+)'/i;
+/*
+    The column an org says it cannot read: "No such column 'OpportunityId' on entity 'Order'" or
+    "Didn't understand relationship 'Opportunity' in field path". A field the user cannot see reads
+    exactly as one that does not exist, and jsforce keeps the INVALID_FIELD code out of the
+    message, so the text is what is matched.
+*/
+const NAMED_COLUMN_PATTERN = /(?:No such column|Didn't understand relationship)\s+'([^']+)'/i;
 
-// IN ORDER: A TIMEOUT IS SAID FIRST, SINCE A TIMED-OUT QUERY ECHOES THE SAME LOOKUPS A REFUSED ONE WOULD
+// IN ORDER: A TIMEOUT IS SAID FIRST, SINCE A TIMED-OUT QUERY ECHOES THE SAME LOOKUPS A REFUSED ONE WOULD. A CODE IS MATCHED, OR THE MESSAGE jsforce GIVES WITHOUT IT
 export const BRANCH_COUNT_FAILURE_RULES: readonly IBranchCountFailureRule[] = Object.freeze([
     {
         name: 'queryTimeout',
         kind: 'timeout',
         reason: 'the org stopped the query: it ran too long',
-        isMatch: (failureReason: string) => /\bQUERY_TIMEOUT\b/.test(failureReason)
+        isMatch: (failureReason: string) => /\bQUERY_TIMEOUT\b|query request was running for too long/i.test(failureReason)
     },
     {
         name: 'requestTimeout',
@@ -35,7 +40,7 @@ export const BRANCH_COUNT_FAILURE_RULES: readonly IBranchCountFailureRule[] = Ob
         name: 'insufficientAccess',
         kind: 'permission',
         reason: 'the user the org is authorized as may not read the object',
-        isMatch: (failureReason: string) => /\bINSUFFICIENT_ACCESS/.test(failureReason)
+        isMatch: (failureReason: string) => /\bINSUFFICIENT_ACCESS|insufficient access rights/i.test(failureReason)
     },
     {
         name: 'objectNotReadable',
@@ -46,18 +51,14 @@ export const BRANCH_COUNT_FAILURE_RULES: readonly IBranchCountFailureRule[] = Ob
     {
         name: 'followedLookupNotReadable',
         kind: 'permission',
-        reason: 'a lookup the count follows to reach the object is hidden from this user',
-        isMatch: (failureReason: string, followedLookupFieldApiNames: readonly string[]) => {
-            if ( !/\bINVALID_FIELD\b/.test(failureReason) ) { return false; }
-            const namedColumn = INVALID_FIELD_NAMED_PATTERN.exec(failureReason);
-            const lowerNamed = namedColumn ? namedColumn[1].split('.').map(namePart => namePart.toLowerCase()) : [];
-            return followedLookupFieldApiNames.some(fieldApiName => listLookupSpellings(fieldApiName).some(spelling => lowerNamed.includes(spelling)));
-        }
+        reason: 'a lookup the count follows to reach the object is hidden from this user, most often by field-level security',
+        isMatch: (failureReason: string, followedLookupFieldApiNames: readonly string[]) =>
+            RecipeCockpitBranchCountFailureKind.findNamedField(failureReason, followedLookupFieldApiNames) !== undefined
     }
 ]);
 
-// A LOOKUP AS A QUERY CAN NAME IT: ITS FIELD (Gadget__c, AccountId) OR ITS RELATIONSHIP (Gadget__r, Account)
-function listLookupSpellings(fieldApiName: string): string[] {
+// A LOOKUP AS A QUERY CAN NAME IT: ITS FIELD (Opportunity__c, OpportunityId) OR ITS RELATIONSHIP (Opportunity__r, Opportunity)
+function listFieldSpellings(fieldApiName: string): string[] {
     const lowerName = fieldApiName.toLowerCase();
     const relationshipName = lowerName.endsWith('__c') ? lowerName.slice(0, -3) + '__r'
         : lowerName.endsWith('id') && lowerName.length > 2 ? lowerName.slice(0, -2)
@@ -73,6 +74,26 @@ export class RecipeCockpitBranchCountFailureKind {
 
     static classify(failureReason: string, followedLookupFieldApiNames: readonly string[]): BranchCountFailureKind {
         return this.findRule(failureReason, followedLookupFieldApiNames)?.kind ?? 'other';
+    }
+
+    /*
+        The field the org refused to read, as the caller spells it, when the column it names is one
+        of the candidates: by field (OpportunityId, Opportunity__c) or by relationship (Opportunity,
+        Opportunity__r), the first part of a path. Undefined for any other text.
+    */
+    static findNamedField(failureReason: string, candidateFieldApiNames: readonly string[]): string | undefined {
+
+        const namedColumn = NAMED_COLUMN_PATTERN.exec(String(failureReason));
+        if ( !namedColumn ) { return undefined; }
+
+        const lowerNamed = namedColumn[1].split('.')[0].toLowerCase();
+        return candidateFieldApiNames.find(fieldApiName => listFieldSpellings(fieldApiName).includes(lowerNamed));
+
+    }
+
+    // A FIELD COUNTED ALONE AND REFUSED: THE ORG NAMES IT AS A COLUMN IT DOES NOT HAVE, OR GIVES INVALID_FIELD WITHOUT A NAME
+    static isFieldHidden(failureReason: string, fieldApiName: string): boolean {
+        return this.findNamedField(failureReason, [fieldApiName]) !== undefined || /\bINVALID_FIELD\b/.test(String(failureReason));
     }
 
 }

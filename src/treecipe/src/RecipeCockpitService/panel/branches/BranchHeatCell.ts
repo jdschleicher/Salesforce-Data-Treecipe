@@ -51,7 +51,9 @@ export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPi
                 .slice(0, FOLLOWED_LOOKUPS_MAX_COUNT)
                 .filter(function (fieldApiName: unknown): fieldApiName is string { return typeof fieldApiName === 'string'; });
             countsByObjectApiName.set(objectApiName, {
-                status: 'failed', failureReason: failureReason, failureKind: RecipeCockpitBranchCountFailureKind.classify(failureReason, followedLookupFieldApiNames)
+                status: 'failed', failureReason: failureReason,
+                failureKind: RecipeCockpitBranchCountFailureKind.classify(failureReason, followedLookupFieldApiNames),
+                hiddenFieldApiName: RecipeCockpitBranchCountFailureKind.findNamedField(failureReason, followedLookupFieldApiNames)
             });
         }
         if (candidateCount.status === 'notUnderRoot') {
@@ -117,11 +119,12 @@ function buildFailedCell(failedCount: Extract<BranchHeatObjectCount, { status: '
     }
 
     if (failedCount.failureKind === 'permission') {
+        const notReadableName = objectApiName + ( failedCount.hiddenFieldApiName ? '.' + failedCount.hiddenFieldApiName : '' );
         const notReadableCell = createElement('td', 'treeBranchHeat treeBranchHeatFailed');
         const findButton = createButton('secondary', 'treeBranchFindPermissionSet', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL, 'compact');
-        notReadableCell.appendChild(createElement('span', '', RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX + objectApiName + ' '));
+        notReadableCell.appendChild(createElement('span', '', RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX + notReadableName + ' '));
         notReadableCell.setAttribute('title', failedCount.failureReason);
-        findButton.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': ' + objectApiName);
+        findButton.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': ' + notReadableName);
         findButton.setAttribute('title', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE);
         findButton.addEventListener('click', function () { findPermissionSet(objectApiName); });
         notReadableCell.appendChild(findButton);

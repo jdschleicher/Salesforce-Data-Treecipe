@@ -110,7 +110,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             const { hub, cockpitPanel, routedMessages, ranActions } = buildHub(buildPanelState(), assignAction);
             showInformationMessage.mockResolvedValue(RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL);
 
-            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c', 'Widget__c'], SANDBOX_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c', 'Widget__c'], undefined, SANDBOX_ORG);
             await settle();
 
             expect(showInformationMessage).toHaveBeenCalledTimes(1);
@@ -124,11 +124,25 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
 
         });
 
+        test('a field the org named as hidden is the one Read asked for, object and field together', async () => {
+
+            const assignAction: RecipeCockpitPanelAction = { kind: 'assignTreePermissionSets', treeKey: 'Gadgets', isSelectedOrg: true };
+            const { hub, cockpitPanel } = buildHub(buildPanelState(), assignAction);
+
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c', 'Widget__c'], 'Account__c', SANDBOX_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c', 'Widget__c'], 'Widget__c', SANDBOX_ORG);
+            await settle();
+
+            expect(showInformationMessage.mock.calls[0][0]).toStartWith('Read on Gadget__c.Account__c is granted by the permission set Gadget_Reader.');
+            expect(showWarningMessage.mock.calls.map(call => call[0])).toEqual([expect.stringMatching(/^No permission set in this project grants Read on Gadget__c\.Widget__c\. /)]);
+
+        });
+
         test('in production it says assigning is not offered there, and offers no button', async () => {
 
             const { hub, cockpitPanel, ranActions } = buildHub();
 
-            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], PRODUCTION_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, PRODUCTION_ORG);
             await settle();
 
             expect(showInformationMessage.mock.calls[0]).toHaveLength(1);
@@ -143,7 +157,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             const { hub, cockpitPanel, routedMessages, ranActions } = buildHub(buildPanelState(), generateAction);
             showWarningMessage.mockResolvedValue(RECIPE_COCKPIT_BRANCH_PERMISSION_SET_GENERATE_LABEL);
 
-            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Widget__c', [], SANDBOX_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Widget__c', [], undefined, SANDBOX_ORG);
             await settle();
 
             expect(showWarningMessage.mock.calls[0][0]).toContain('No permission set in this project grants Read on Widget__c.');
@@ -161,7 +175,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             const { hub, cockpitPanel } = buildHub(buildPanelState(workspaceRoot));
 
             try {
-                await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', [], SANDBOX_ORG);
+                await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', [], undefined, SANDBOX_ORG);
             } finally {
                 fs.rmSync(workspaceRoot, { recursive: true, force: true });
             }
@@ -177,7 +191,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             const { hub, cockpitPanel, ranActions } = buildHub(buildPanelState(), { kind: 'assignTreePermissionSets', treeKey: 'Gadgets', isSelectedOrg: true });
             showInformationMessage.mockResolvedValue(RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL);
 
-            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel({ ...hub, recipeCockpitPanel: undefined }, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], SANDBOX_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel({ ...hub, recipeCockpitPanel: undefined }, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, SANDBOX_ORG);
             await settle();
 
             expect(ranActions).toEqual([]);
@@ -190,8 +204,8 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             showInformationMessage.mockResolvedValue(RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL);
 
             await Promise.all([
-                RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], SANDBOX_ORG),
-                RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], SANDBOX_ORG)
+                RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, SANDBOX_ORG),
+                RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, SANDBOX_ORG)
             ]);
             await settle();
 
@@ -206,7 +220,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
             const { hub, cockpitPanel, ranActions } = buildHub(buildPanelState(), refusal);
             showInformationMessage.mockResolvedValue(RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL);
 
-            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], SANDBOX_ORG);
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, SANDBOX_ORG);
             await settle();
 
             expect(ranActions).toEqual([refusal]);
