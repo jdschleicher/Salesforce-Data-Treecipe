@@ -63,6 +63,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState, resolvedOrg: unknown = P
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: resolveSelectedReadOrg,
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: { get: () => undefined, update: async () => undefined }
     };
     return { hub, cockpitPanel, postedMessages, resolveSelectedReadOrg };
@@ -260,8 +262,8 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         // ONCE WITH THE ROOT'S PICKLIST, ONCE WITHOUT
         expect(sentQueries()).toEqual(['SELECT Id, Type FROM Account ORDER BY CreatedDate DESC LIMIT 201', 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201']);
         expect(heatMessage.objectCounts.slice(0, 2)).toEqual([
-            { objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS: Account' },
-            { objectApiName: 'Opportunity', status: 'failed', failureReason: 'Account, above it, was not counted.' }
+            { objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS: Account', followedLookupFieldApiNames: [] },
+            { objectApiName: 'Opportunity', status: 'failed', failureReason: 'Account, above it, was not counted.', followedLookupFieldApiNames: ['AccountId'] }
         ]);
         expect(warnings()).toEqual(['The records were not counted: Account could not be read in prod · admin@acme.example: INSUFFICIENT_ACCESS: Account']);
 
@@ -294,7 +296,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         await countRecords(hub, cockpitPanel);
 
         const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-        expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: "sObject type 'Case' is not supported." });
+        expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: "sObject type 'Case' is not supported.", followedLookupFieldApiNames: ['AccountId'] });
         expect(heatMessage.objectCounts[3]).toMatchObject({ objectApiName: 'Claim__c', status: 'counted' });
         expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 
@@ -398,7 +400,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
             await countRecords(hub, cockpitPanel);
 
             const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-            expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: 'QUERY_TIMEOUT: Your query request was running for too long.' });
+            expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: 'QUERY_TIMEOUT: Your query request was running for too long.', followedLookupFieldApiNames: ['AccountId'] });
             expect(heatMessage.objectCounts[2]).toMatchObject({ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 31000 });
             expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 
@@ -427,7 +429,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
             await countRecords(hub, cockpitPanel);
 
             const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-            expect(heatMessage.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'QUERY_TIMEOUT' });
+            expect(heatMessage.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'QUERY_TIMEOUT', followedLookupFieldApiNames: [] });
             expect(heatMessage.objectCounts[1]).toMatchObject({ objectApiName: 'Opportunity', status: 'counted', recordCount: 9100 });
             expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 

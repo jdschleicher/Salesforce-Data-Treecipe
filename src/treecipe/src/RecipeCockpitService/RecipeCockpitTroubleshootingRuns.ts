@@ -195,7 +195,8 @@ export class RecipeCockpitTroubleshootingRuns {
         the assigned picks cover are dropped either way, and an assignment that landed on the
         selection re-checks the cards listing them.
     */
-    static async assignTreePermissionSetsFromPanel(hub: IRecipeCockpitHubForTroubleshootingTab, cockpitPanel: vscode.WebviewPanel, treeKey: string, isSelectedOrg: boolean) {
+    static async assignTreePermissionSetsFromPanel(hub: IRecipeCockpitHubForTroubleshootingTab, cockpitPanel: vscode.WebviewPanel, treeKey: string, isSelectedOrg: boolean,
+                                                    preselectedPermissionSetNames: readonly string[] = []) {
 
         const panelState = hub.recipeCockpitPanelState;
         const tree = panelState.recipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey);
@@ -224,7 +225,8 @@ export class RecipeCockpitTroubleshootingRuns {
                 assignSelection ? async () => assignSelection.orgDetail : async () => this.promptForPermissionSetOrg(hub),
                 (orgDetail, coveredObjectApiNames) => { assignStartedFor = { orgDetail: orgDetail, objectApiNames: coveredObjectApiNames }; },
                 { restartMessage: { command: 'assignTreePermissionSets', treeKey: treeKey, orgIndex: null }, isSandboxOnly: true },
-                panelState.recipeDataMessage ? hub.resolveTreeRunArtifactsLocation(panelState.workspaceRoot, panelState.recipeDataMessage.recipe, tree) : undefined
+                panelState.recipeDataMessage ? hub.resolveTreeRunArtifactsLocation(panelState.workspaceRoot, panelState.recipeDataMessage.recipe, tree) : undefined,
+                preselectedPermissionSetNames
             );
 
         } finally {
@@ -1353,14 +1355,16 @@ export class RecipeCockpitTroubleshootingRuns {
 
     }
 
-    // THE READER'S PICK, IN THE ORDER OFFERED; undefined WHEN THE PICK WAS DISMISSED OR LEFT EMPTY
-    private static async promptForPermissionSets(permissionSets: IPermissionSetCandidate[], treeObjectCount: number): Promise<IPermissionSetCandidate[] | undefined> {
+    // THE READER'S PICK, IN THE ORDER OFFERED, THE PRESELECTED NAMES TICKED (#798); undefined WHEN THE PICK WAS DISMISSED OR LEFT EMPTY
+    private static async promptForPermissionSets(permissionSets: IPermissionSetCandidate[], treeObjectCount: number, preselectedPermissionSetNames: readonly string[] = []): Promise<IPermissionSetCandidate[] | undefined> {
 
+        const lowerPreselectedNames = new Set(preselectedPermissionSetNames.map(permissionSetName => permissionSetName.toLowerCase()));
         const pickedItems = await vscode.window.showQuickPick(
             permissionSets.map(permissionSet => ({
                 label: permissionSet.name,
                 description: RecipeCockpitPermissionSetAssign.describeCoverage(permissionSet, treeObjectCount),
                 detail: permissionSet.relativeFilePath,
+                picked: lowerPreselectedNames.has(permissionSet.name.toLowerCase()),
                 permissionSet: permissionSet
             })),
             { canPickMany: true, ignoreFocusOut: true, matchOnDescription: true, placeHolder: RECIPE_COCKPIT_PERMISSION_SET_PICK_PLACEHOLDER }
@@ -1385,7 +1389,8 @@ export class RecipeCockpitTroubleshootingRuns {
                                                     resolveOrgDetail: () => Promise<IAuthenticatedOrgDetail | undefined>,
                                                     onAssignStarted: (orgDetail: IAuthenticatedOrgDetail, coveredObjectApiNames: string[]) => void,
                                                     changeOrg?: IRecipeCockpitConfirmChangeOrg,
-                                                    runArtifactsLocation?: IRecipeCockpitRunArtifactsLocation): Promise<IRecipeCockpitPermissionSetClosingState> {
+                                                    runArtifactsLocation?: IRecipeCockpitRunArtifactsLocation,
+                                                    preselectedPermissionSetNames: readonly string[] = []): Promise<IRecipeCockpitPermissionSetClosingState> {
 
         const refuse = (refusalText: string, closingState: IRecipeCockpitPermissionSetClosingState = {}): IRecipeCockpitPermissionSetClosingState => {
             this.showPermissionSetNotification(hub, refusalText, undefined, workspaceRoot);
@@ -1416,7 +1421,7 @@ export class RecipeCockpitTroubleshootingRuns {
             return refuse(`No permission set in this workspace's source grants access to any object of ${treeLabel}, so nothing was assigned.`);
         }
 
-        const pickedPermissionSets = await this.promptForPermissionSets(discovery.permissionSets, objectApiNames.length);
+        const pickedPermissionSets = await this.promptForPermissionSets(discovery.permissionSets, objectApiNames.length, preselectedPermissionSetNames);
         if ( !pickedPermissionSets ) {
             return {};
         }

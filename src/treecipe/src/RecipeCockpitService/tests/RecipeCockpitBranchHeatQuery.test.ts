@@ -73,6 +73,20 @@ const countsOf = (heatCounts: IBranchHeatCounts | { refusal: string }) => {
 
 describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
+    describe('listFollowedLookups (#798)', () => {
+
+        test('lists an object\'s own lookups to parents counted under the root, never a self-lookup', () => {
+
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'OpportunityLineItem')).toEqual([{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'Account')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Opportunity', 'Case')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'Gadget__c')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Unlisted__c', 'Case')).toEqual([]);
+
+        });
+
+    });
+
     test('imports no vscode and no org service', () => {
         const source = fs.readFileSync(path.join(__dirname, '..', 'RecipeCockpitBranchHeatQuery.ts'), 'utf8');
         expect(source).not.toMatch(/from 'vscode'|SalesforceOrgService|SalesforceCli|child_process/);

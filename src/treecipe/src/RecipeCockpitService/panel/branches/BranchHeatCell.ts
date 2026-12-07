@@ -1,22 +1,31 @@
-import { createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
+import { createButton, createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
+import { RecipeCockpitBranchCountFailureKind } from '../../RecipeCockpitBranchCountFailureKind';
 import {
     BranchHeatBucketKey,
     RECIPE_COCKPIT_BRANCH_HEAT_BUCKETS,
     RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX,
     RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE,
+    RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX,
     RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX,
-    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE
+    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX,
+    RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL,
+    RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE
 } from '../../RecipeCockpitBranchesConstants';
 import { readBranchAffinityCount } from './BranchAffinityLine';
-import type { BranchHeatObjectCount, IBranchHeat, ITreeBranchHeatMessage } from './BranchesTypes';
+import type { BranchHeatObjectCount, FindBranchPermissionSet, IBranchHeat, ITreeBranchHeatMessage } from './BranchesTypes';
 
 /*
     A record count on the Branches tab (#766): the host's counts read as untrusted, the bucket a
     count falls in, the Records cell of an object's row, and a branch's total. A row with no count
-    yet has an empty cell.
+    yet has an empty cell. A failed count's cell says why by its kind (#798).
 */
 
 const FAILURE_REASON_MAX_LENGTH = 300;
+
+// THE LOOKUPS A FAILED COUNT NAMES, HELD TO WHAT ONE OBJECT CAN HAVE
+const FOLLOWED_LOOKUPS_MAX_COUNT = 100;
 
 // WHAT THE HOST POSTED, FIELD BY FIELD: ANYTHING THAT IS NOT A COUNT OF A NAMED OBJECT IS LEFT OUT. A Map, SO AN OBJECT NAMED __proto__ IS A KEY LIKE ANY OTHER
 export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPickerLabel: string): IBranchHeat {
@@ -37,7 +46,13 @@ export function readBranchHeat(heatMessage: ITreeBranchHeatMessage, countedOrgPi
             });
         }
         if (candidateCount.status === 'failed') {
-            countsByObjectApiName.set(objectApiName, { status: 'failed', failureReason: String(candidateCount.failureReason || '').slice(0, FAILURE_REASON_MAX_LENGTH) });
+            const failureReason = String(candidateCount.failureReason || '').slice(0, FAILURE_REASON_MAX_LENGTH);
+            const followedLookupFieldApiNames = ( Array.isArray(candidateCount.followedLookupFieldApiNames) ? candidateCount.followedLookupFieldApiNames : [] )
+                .slice(0, FOLLOWED_LOOKUPS_MAX_COUNT)
+                .filter(function (fieldApiName: unknown): fieldApiName is string { return typeof fieldApiName === 'string'; });
+            countsByObjectApiName.set(objectApiName, {
+                status: 'failed', failureReason: failureReason, failureKind: RecipeCockpitBranchCountFailureKind.classify(failureReason, followedLookupFieldApiNames)
+            });
         }
         if (candidateCount.status === 'notUnderRoot') {
             countsByObjectApiName.set(objectApiName, { status: 'notUnderRoot' });
@@ -67,14 +82,14 @@ export function formatRecordCount(recordCount: number): string {
     return String(recordCount).replace(/\B(?=(\d{3})+$)/g, ',');
 }
 
-export function buildBranchHeatCell(heat: IBranchHeat | null, objectApiName: string): HTMLTableCellElement {
+export function buildBranchHeatCell(heat: IBranchHeat | null, objectApiName: string, findPermissionSet: FindBranchPermissionSet): HTMLTableCellElement {
 
     const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : undefined;
 
     if (!heat || !objectCount) { return createElement('td', 'treeBranchHeat'); }
 
     if (objectCount.status === 'failed') {
-        return createElement('td', 'treeBranchHeat treeBranchHeatFailed', RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + objectCount.failureReason);
+        return buildFailedCell(objectCount, heat.rootObjectApiName, objectApiName, findPermissionSet);
     }
 
     if (objectCount.status === 'notUnderRoot') {
@@ -88,6 +103,32 @@ export function buildBranchHeatCell(heat: IBranchHeat | null, objectApiName: str
 
     cellElement.setAttribute('title', floorNote ? formatRecordCount(objectCount.recordCount) + ' ' + floorNote : heatBucket.label);
     return cellElement;
+
+}
+
+// THE ORG'S OWN REASON STAYS IN THE TITLE OF A TIMEOUT OR A REFUSED READ, WHOSE CELL SAYS WHAT TO DO INSTEAD
+function buildFailedCell(failedCount: Extract<BranchHeatObjectCount, { status: 'failed' }>, rootObjectApiName: string, objectApiName: string,
+                         findPermissionSet: FindBranchPermissionSet): HTMLTableCellElement {
+
+    if (failedCount.failureKind === 'timeout') {
+        const timedOutCell = createElement('td', 'treeBranchHeat treeBranchHeatFailed', RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX + rootObjectApiName + RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX);
+        timedOutCell.setAttribute('title', failedCount.failureReason);
+        return timedOutCell;
+    }
+
+    if (failedCount.failureKind === 'permission') {
+        const notReadableCell = createElement('td', 'treeBranchHeat treeBranchHeatFailed');
+        const findButton = createButton('secondary', 'treeBranchFindPermissionSet', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL, 'compact');
+        notReadableCell.appendChild(createElement('span', '', RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX + objectApiName + ' '));
+        notReadableCell.setAttribute('title', failedCount.failureReason);
+        findButton.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': ' + objectApiName);
+        findButton.setAttribute('title', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE);
+        findButton.addEventListener('click', function () { findPermissionSet(objectApiName); });
+        notReadableCell.appendChild(findButton);
+        return notReadableCell;
+    }
+
+    return createElement('td', 'treeBranchHeat treeBranchHeatFailed', RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + failedCount.failureReason);
 
 }
 

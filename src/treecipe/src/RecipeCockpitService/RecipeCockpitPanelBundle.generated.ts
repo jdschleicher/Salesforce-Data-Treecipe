@@ -1234,6 +1234,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT = "200";
   var RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = "Not counted: ";
   var RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = "Not under ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX = "Timed out. Add a WHERE above to narrow the ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX = " records it counts under.";
+  var RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX = "Not readable: ";
+  var RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL = "Find permission set…";
+  var RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE = "Searches this project’s permission set source for one that grants Read on this object and the lookups the count follows to it. It only reads: nothing is assigned or written until you choose to in the notification.";
   var RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = "or more: an object above it holds more records than the 2,000 this count reads under";
   var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX = "every record linked up to ";
   var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX = " What travels together is read from the ";
@@ -3103,6 +3108,61 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return trailingElement.children.length > 0 ? trailingElement : null;
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitBranchCountFailureKind.ts
+  var INVALID_FIELD_NAMED_PATTERN = /(?:No such column|Didn't understand relationship)\\s+'([^']+)'/i;
+  var BRANCH_COUNT_FAILURE_RULES = Object.freeze([
+    {
+      name: "queryTimeout",
+      kind: "timeout",
+      reason: "the org stopped the query: it ran too long",
+      isMatch: (failureReason) => /\\bQUERY_TIMEOUT\\b/.test(failureReason)
+    },
+    {
+      name: "requestTimeout",
+      kind: "timeout",
+      reason: "the socket or request timed out, or the run hit its own time limit",
+      isMatch: (failureReason) => /\\b(?:ETIMEDOUT|ESOCKETTIMEDOUT)\\b|\\btimed\\s+out\\b|\\btimeout\\b/i.test(failureReason)
+    },
+    {
+      name: "insufficientAccess",
+      kind: "permission",
+      reason: "the user the org is authorized as may not read the object",
+      isMatch: (failureReason) => /\\bINSUFFICIENT_ACCESS/.test(failureReason)
+    },
+    {
+      name: "objectNotReadable",
+      kind: "permission",
+      reason: "the org does not offer the object to this user: it is missing, or not readable",
+      isMatch: (failureReason) => /\\bINVALID_TYPE\\b|sObject type '[^']*' is not supported/i.test(failureReason)
+    },
+    {
+      name: "followedLookupNotReadable",
+      kind: "permission",
+      reason: "a lookup the count follows to reach the object is hidden from this user",
+      isMatch: (failureReason, followedLookupFieldApiNames) => {
+        if (!/\\bINVALID_FIELD\\b/.test(failureReason)) {
+          return false;
+        }
+        const namedColumn = INVALID_FIELD_NAMED_PATTERN.exec(failureReason);
+        const lowerNamed = namedColumn ? namedColumn[1].split(".").map((namePart) => namePart.toLowerCase()) : [];
+        return followedLookupFieldApiNames.some((fieldApiName) => listLookupSpellings(fieldApiName).some((spelling) => lowerNamed.includes(spelling)));
+      }
+    }
+  ]);
+  function listLookupSpellings(fieldApiName) {
+    const lowerName = fieldApiName.toLowerCase();
+    const relationshipName = lowerName.endsWith("__c") ? lowerName.slice(0, -3) + "__r" : lowerName.endsWith("id") && lowerName.length > 2 ? lowerName.slice(0, -2) : lowerName;
+    return [lowerName, relationshipName];
+  }
+  var RecipeCockpitBranchCountFailureKind = class {
+    static findRule(failureReason, followedLookupFieldApiNames) {
+      return BRANCH_COUNT_FAILURE_RULES.find((failureRule) => failureRule.isMatch(String(failureReason), followedLookupFieldApiNames));
+    }
+    static classify(failureReason, followedLookupFieldApiNames) {
+      return this.findRule(failureReason, followedLookupFieldApiNames)?.kind ?? "other";
+    }
+  };
+
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchAffinityLine.ts
   var SAMPLED_ROOT_COUNT_MAX = 1e3;
   var ROOT_VALUE_FIELD_MAX = 50;
@@ -3181,6 +3241,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatCell.ts
   var FAILURE_REASON_MAX_LENGTH = 300;
+  var FOLLOWED_LOOKUPS_MAX_COUNT = 100;
   function readBranchHeat(heatMessage, countedOrgPickerLabel) {
     const countsByObjectApiName = /* @__PURE__ */ new Map();
     (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
@@ -3198,7 +3259,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         });
       }
       if (candidateCount.status === "failed") {
-        countsByObjectApiName.set(objectApiName, { status: "failed", failureReason: String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH) });
+        const failureReason = String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH);
+        const followedLookupFieldApiNames = (Array.isArray(candidateCount.followedLookupFieldApiNames) ? candidateCount.followedLookupFieldApiNames : []).slice(0, FOLLOWED_LOOKUPS_MAX_COUNT).filter(function(fieldApiName) {
+          return typeof fieldApiName === "string";
+        });
+        countsByObjectApiName.set(objectApiName, {
+          status: "failed",
+          failureReason,
+          failureKind: RecipeCockpitBranchCountFailureKind.classify(failureReason, followedLookupFieldApiNames)
+        });
       }
       if (candidateCount.status === "notUnderRoot") {
         countsByObjectApiName.set(objectApiName, { status: "notUnderRoot" });
@@ -3223,13 +3292,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function formatRecordCount(recordCount) {
     return String(recordCount).replace(/\\B(?=(\\d{3})+$)/g, ",");
   }
-  function buildBranchHeatCell(heat, objectApiName) {
+  function buildBranchHeatCell(heat, objectApiName, findPermissionSet) {
     const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
     if (!heat || !objectCount) {
       return createElement("td", "treeBranchHeat");
     }
     if (objectCount.status === "failed") {
-      return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + objectCount.failureReason);
+      return buildFailedCell(objectCount, heat.rootObjectApiName, objectApiName, findPermissionSet);
     }
     if (objectCount.status === "notUnderRoot") {
       return createElement("td", "treeBranchHeat muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX + heat.rootObjectApiName);
@@ -3240,6 +3309,27 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const cellElement = createElement("td", "treeBranchHeat treeBranchHeat-" + heatBucket.key, countText);
     cellElement.setAttribute("title", floorNote ? formatRecordCount(objectCount.recordCount) + " " + floorNote : heatBucket.label);
     return cellElement;
+  }
+  function buildFailedCell(failedCount, rootObjectApiName, objectApiName, findPermissionSet) {
+    if (failedCount.failureKind === "timeout") {
+      const timedOutCell = createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX + rootObjectApiName + RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX);
+      timedOutCell.setAttribute("title", failedCount.failureReason);
+      return timedOutCell;
+    }
+    if (failedCount.failureKind === "permission") {
+      const notReadableCell = createElement("td", "treeBranchHeat treeBranchHeatFailed");
+      const findButton = createButton("secondary", "treeBranchFindPermissionSet", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL, "compact");
+      notReadableCell.appendChild(createElement("span", "", RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX + objectApiName + " "));
+      notReadableCell.setAttribute("title", failedCount.failureReason);
+      findButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ": " + objectApiName);
+      findButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE);
+      findButton.addEventListener("click", function() {
+        findPermissionSet(objectApiName);
+      });
+      notReadableCell.appendChild(findButton);
+      return notReadableCell;
+    }
+    return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + failedCount.failureReason);
   }
   function describeBranchHeat(heat, objectApiNames) {
     let recordTotal = 0;
@@ -3479,7 +3569,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_LIST_HEADING);
     return listElement;
   }
-  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw) {
+  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, findPermissionSet) {
     const markButtons = [];
     listElement.textContent = "";
     listElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_LIST_HEADING + " (" + treeBranches.branches.length + ")"));
@@ -3490,7 +3580,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     treeBranches.branches.forEach(function(branch, branchIndex) {
       const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
       const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)].concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
-      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw));
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, findPermissionSet));
     });
     return markButtons;
   }
@@ -3503,7 +3593,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return customizeButton;
   }
-  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw) {
+  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, findPermissionSet) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -3526,7 +3616,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       });
       actionCellElement.appendChild(markButton);
       rowElement.appendChild(createElement("td", "treeBranchesObject", objectApiName));
-      rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
+      rowElement.appendChild(buildBranchHeatCell(heat, objectApiName, findPermissionSet));
       rowElement.appendChild(actionCellElement);
       branchTable.bodyElement.appendChild(rowElement);
       const fieldHeatRowElement = buildObjectFieldHeatRow(objectApiName, RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS.length, fieldHeatView, redraw);
@@ -3587,7 +3677,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     sectionElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING);
     return sectionElement;
   }
-  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared) {
+  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared, findPermissionSet) {
     const markButtons = [];
     sectionElement.textContent = "";
     sectionElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + " (" + treeBranches.sharedObjects.length + ")"));
@@ -3610,7 +3700,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       rowElement.appendChild(createElement("td", "treeBranchesObject", sharedObject.objectApiName));
       rowElement.appendChild(createElement("td", "", RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
       rowElement.appendChild(createElement("td", "", String(sharedObject.branchCount)));
-      rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName));
+      rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName, findPermissionSet));
       rowElement.appendChild(actionCellElement);
       sharedTable.bodyElement.appendChild(rowElement);
     });
@@ -3740,6 +3830,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       branchesTab.markedObjectApiName = objectApiName;
       vscodeApi2.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
     };
+    const findPermissionSet = function(objectApiName) {
+      vscodeApi2.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
+    };
     const useParentQuery = function(valueFieldIndex, valueIndex) {
       vscodeApi2.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
     };
@@ -3777,7 +3870,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!branchesTab.treeBranches) {
       return [];
     }
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(
+    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, findPermissionSet).concat(drawBranchList(
       branchesTab.branchListElement,
       treeKey,
       branchesTab.treeBranches,
@@ -3787,7 +3880,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       useParentQuery,
       customizeFromBranch,
       fieldHeatView,
-      redraw
+      redraw,
+      findPermissionSet
     ));
   }
   function deriveBranchAffinities(branchesTab) {
@@ -9309,6 +9403,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
         "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. With no WHERE, each object's count is every record the org holds that is linked up to that first object through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
         "After a count, when the tree has a shared object, each branch also says how many of the root records read it holds data under: the 200 newest, or the first 200 a WHERE matches, named as sampled when the org holds more. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed.",
+        "When an object could not be counted, its Records cell says why. A count that timed out says so: type a WHERE to narrow the root records, and count again. A count the org refused to read (you cannot read the object, or a lookup the count follows to it) says Not readable and has Find permission set…. It searches this project's own permission set source, in the package directories of sfdx-project.json, for the sets that grant Read on that object and on those lookups, and says what it found in one notification. Assign to me… opens Assign permission sets to me with those sets already ticked; its sandbox rule and confirmation stand, and it is not offered in production. When no set grants the read, Generate permission set… writes one for the tree. A permission set file that cannot be read is skipped and named. Nothing counts again on its own: press Count records once the set is assigned. Any other failure shows the org's reason.",
         "Count field values, at the end of a branch, reads the records under the root records the last record count read (the 200 newest, or the first 200 a WHERE matches), in the same org, and writes nothing. With no WHERE it counts under those 200 even though the record count covers every linked record. For each object of the branch that holds records there, each field shows how many of them hold a value, and its share: 96 of 120 · 80%. Open an object's Fields line to see them. Long text, rich text, encrypted, address and location fields cannot be counted by the org, so they say not counted and why. A field you cannot read says not readable; the others still fill. An object with no records says so, and Customize keeps all its fields; so do the shared objects, which are not counted. Press Count records first: the button waits for it. After a field count, Customize from this branch also starts with each field that no counted record fills removed. Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any removed field back. The field counts are not saved, and are cleared with the record counts."
       ]
     },

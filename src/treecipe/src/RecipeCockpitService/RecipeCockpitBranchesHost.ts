@@ -4,6 +4,7 @@ import { RecipeYamlScalar } from '../RecipeYamlScalar/RecipeYamlScalar';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { VSCodeWorkspaceService } from '../VSCodeWorkspace/VSCodeWorkspaceService';
 import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from './RecipeCockpitAdapterConstants';
+import { RecipeCockpitBranchCountFailureKind } from './RecipeCockpitBranchCountFailureKind';
 import { RecipeCockpitBranchFieldHeatRun } from './RecipeCockpitBranchFieldHeatRun';
 import { RecipeCockpitBranchHeatQuery } from './RecipeCockpitBranchHeatQuery';
 import {
@@ -11,6 +12,10 @@ import {
     RecipeCockpitBranchHeatRun
 } from './RecipeCockpitBranchHeatRun';
 import { RecipeCockpitBranchParentQuery } from './RecipeCockpitBranchParentQuery';
+import {
+    IRecipeCockpitHubForBranchPermissionSetSearch,
+    RecipeCockpitBranchPermissionSetSearch
+} from './RecipeCockpitBranchPermissionSetSearch';
 // TYPES ONLY: THE HUB IMPORTS THIS HOST, AND A HOST NEVER LOADS THE HUB'S CODE; IT CALLS IT THROUGH IRecipeCockpitHubForBranchesTab
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import {
@@ -34,7 +39,8 @@ import type {
     back. It reads no file, and no org but through the count it hands to
     RecipeCockpitBranchHeatRun (#766) and a branch's field count it hands to
     RecipeCockpitBranchFieldHeatRun (#769), and hands a branch's explaining value to
-    RecipeCockpitBranchParentQuery (#767).
+    RecipeCockpitBranchParentQuery (#767) and a count the org refused to read to
+    RecipeCockpitBranchPermissionSetSearch (#798).
 */
 
 /*
@@ -61,19 +67,20 @@ export type IRecipeCockpitHubForBranchesTab = Readonly<Pick<typeof RecipeCockpit
     'postToPanel' |
     'recipeCockpitPanel' |
     'recipeCockpitPanelState' |
-    'recipeCockpitWorkspaceState'>> & IRecipeCockpitHubForBranchHeat;
+    'recipeCockpitWorkspaceState'>> & IRecipeCockpitHubForBranchHeat & IRecipeCockpitHubForBranchPermissionSetSearch;
 
 // THE PANEL COMMANDS AND ACTION KINDS THIS HOST OWNS: THE HUB HANDS EACH ONE HERE, AND NO OTHER FILE HAS A case FOR IT
-export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery', 'countBranchFieldValues'] as const;
+export const RECIPE_COCKPIT_BRANCHES_COMMANDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery', 'countBranchFieldValues', 'findBranchPermissionSet'] as const;
 
-export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery', 'countBranchFieldValues'] as const;
+export const RECIPE_COCKPIT_BRANCHES_ACTION_KINDS = ['loadTreeBranchChoices', 'setBranchObjectShared', 'countBranchRecords', 'useBranchParentQuery', 'countBranchFieldValues', 'findBranchPermissionSet'] as const;
 
 export type RecipeCockpitBranchesPanelAction =
     | { kind: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
     | { kind: 'setBranchObjectShared'; treeKey: string; objectApiName: string; isShared: boolean }
     | { kind: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
     | { kind: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number }
-    | { kind: 'countBranchFieldValues'; treeKey: string; branchIndex: number };
+    | { kind: 'countBranchFieldValues'; treeKey: string; branchIndex: number }
+    | { kind: 'findBranchPermissionSet'; treeKey: string; objectApiName: string };
 
 export class RecipeCockpitBranchesHost {
 
@@ -159,6 +166,17 @@ export class RecipeCockpitBranchesHost {
 
             }
 
+            // AN OBJECT'S NAME, ONE THE CARD LISTS; THE EXECUTOR TAKES IT ONLY IF THE COUNT HELD FOR IT WAS REFUSED AS A PERMISSION FAILURE (#798)
+            case 'findBranchPermissionSet': {
+
+                const { objectApiName } = panelMessage;
+
+                return SalesforceApiName.isApiName(objectApiName) && drawnTree.objects.some(treeObject => treeObject.objectApiName === objectApiName)
+                    ? { kind: 'findBranchPermissionSet', treeKey: treeKey, objectApiName: objectApiName }
+                    : undefined;
+
+            }
+
         }
 
         return undefined;
@@ -195,6 +213,11 @@ export class RecipeCockpitBranchesHost {
                 await RecipeCockpitBranchFieldHeatRun.countFromPanel(hub, cockpitPanel, drawnTree, RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches), branch,
                     RecipeCockpitBranchFieldHeatRun.listBranchFieldHeatObjects(branch, hub.recipeCockpitPanelState.recipeDataMessage?.recipe.objects ?? []));
             }
+            return;
+        }
+
+        if ( panelAction.kind === 'findBranchPermissionSet' ) {
+            await this.findPermissionSet(hub, cockpitPanel, drawnTree, RecipeCockpitTreeBranches.findCountRootObjectApiName(drawnTree.objects, sharedChoices), panelAction.objectApiName);
             return;
         }
 
@@ -243,6 +266,36 @@ export class RecipeCockpitBranchesHost {
 
     static buildReplayMessages(panelState: IRecipeCockpitPanelState): RecipeCockpitHostMessage[] {
         return [...RecipeCockpitBranchHeatRun.buildReplayMessages(panelState), ...RecipeCockpitBranchFieldHeatRun.buildReplayMessages(panelState)];
+    }
+
+    /*
+        The count held for this tree in the selected org must name the object as failed, and the
+        same rule the panel drew its button by must call that failure a permission one; anything
+        else is let go quietly, as a forged or stale click.
+    */
+    private static async findPermissionSet(hub: IRecipeCockpitHubForBranchesTab, cockpitPanel: vscode.WebviewPanel, drawnTree: IRecipeCockpitTreeViewModel,
+                                            rootObjectApiName: string | undefined, objectApiName: string) {
+
+        const panelState = hub.recipeCockpitPanelState;
+        const heldCounts = RecipeCockpitBranchHeatRun.findHeldCounts(panelState, drawnTree, rootObjectApiName);
+        const objectCount = heldCounts?.heatCounts.objectCounts.find(candidateCount => candidateCount.objectApiName === objectApiName);
+
+        if ( !heldCounts || rootObjectApiName === undefined || objectCount?.status !== 'failed' ) {
+            return;
+        }
+
+        const followedLookupFieldApiNames = RecipeCockpitBranchHeatQuery.listFollowedLookups(drawnTree.objects, rootObjectApiName, objectApiName).map(followedLookup => followedLookup.fieldApiName);
+
+        if ( RecipeCockpitBranchCountFailureKind.classify(objectCount.failureReason, followedLookupFieldApiNames) !== 'permission' ) {
+            return;
+        }
+
+        await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, drawnTree.treeKey, objectApiName, followedLookupFieldApiNames, {
+            orgUsername: heldCounts.orgUsername,
+            orgLabel: heldCounts.orgLabel,
+            isSandbox: panelState.dataOrgSelection?.orgTypeDetail?.isSandbox
+        });
+
     }
 
     // A CARD WITH A FOLDER THE PANEL CONFIRMED DRAWING: THE ONLY CARD THAT HAS A BRANCHES TAB

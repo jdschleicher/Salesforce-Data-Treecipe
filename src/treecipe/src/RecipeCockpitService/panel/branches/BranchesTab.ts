@@ -194,6 +194,11 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         vscodeApi.postMessage({ command: 'setBranchObjectShared', treeKey: treeKey, objectApiName: objectApiName, shared: isShared });
     };
 
+    // THE OBJECT'S NAME ONLY: THE HOST FINDS ITS LOOKUPS, ITS FAILURE AND THE ORG IN THE COUNT IT HOLDS (#798)
+    const findPermissionSet = function (objectApiName: string) {
+        vscodeApi.postMessage({ command: 'findBranchPermissionSet', treeKey: treeKey, objectApiName: objectApiName });
+    };
+
     const useParentQuery = function (valueFieldIndex: number, valueIndex: number) {
         vscodeApi.postMessage({ command: 'useBranchParentQuery', treeKey: treeKey, valueFieldIndex: valueFieldIndex, valueIndex: valueIndex });
     };
@@ -230,9 +235,9 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
 
     if (!branchesTab.treeBranches) { return []; }
 
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared)
+    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, findPermissionSet)
         .concat(drawBranchList(branchesTab.branchListElement, treeKey, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities,
-            markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw));
+            markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, findPermissionSet));
 
 }
 

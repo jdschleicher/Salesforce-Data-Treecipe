@@ -57,6 +57,14 @@ export interface IPermissionSetCandidate {
     coveredObjectApiNames: string[];
     // EVERY OBJECT IT GRANTS ANYTHING ON, THE TREE'S OR NOT, AS ITS XML SPELLS THEM: WHAT AN ASSIGNMENT CAN CHANGE A DESCRIBE OF
     grantedObjectApiNames: string[];
+    // WHAT IT LETS ITS USER READ, AS ITS XML SPELLS THEM (#798); SET BY discoverPermissionSets
+    grantedReads?: IPermissionSetGrantedReads;
+}
+
+export interface IPermissionSetGrantedReads {
+    readableObjectApiNames: string[];
+    // "Object.Field"
+    readableFieldApiNames: string[];
 }
 
 export interface IPermissionSetDiscovery {
@@ -169,6 +177,43 @@ export class RecipeCockpitPermissionSetAssign {
     */
     static async readGrantedObjectApiNames(permissionSetXml: string): Promise<string[] | undefined> {
 
+        const permissionSet = await this.parsePermissionSet(permissionSetXml);
+        if ( !permissionSet ) {
+            return undefined;
+        }
+
+        return this.listGrantedObjectApiNames(permissionSet);
+
+    }
+
+    private static listGrantedObjectApiNames(permissionSet: Record<string, unknown>): string[] {
+
+        return [
+            ...this.readElementTexts(permissionSet.objectPermissions, 'object'),
+            ...this.readElementTexts(permissionSet.fieldPermissions, 'field').map(fieldName => fieldName.split('.')[0])
+        ].filter(objectApiName => objectApiName !== '');
+
+    }
+
+    /*
+        What a permission set lets its user READ (#798): each object whose objectPermissions say
+        allowRead true, and each "Object.Field" whose fieldPermissions say readable true. Undefined
+        when the text is not a <PermissionSet>, as readGrantedObjectApiNames answers.
+    */
+    static async readGrantedReads(permissionSetXml: string): Promise<IPermissionSetGrantedReads | undefined> {
+
+        const permissionSet = await this.parsePermissionSet(permissionSetXml);
+        if ( !permissionSet ) {
+            return undefined;
+        }
+
+        return this.listGrantedReads(permissionSet);
+
+    }
+
+    // A <PermissionSet>'S CHILD ELEMENTS; AN EMPTY ONE IS AN EMPTY RECORD, ANY OTHER TEXT undefined
+    private static async parsePermissionSet(permissionSetXml: string): Promise<Record<string, unknown> | undefined> {
+
         let parsedXml: unknown;
         try {
             parsedXml = await xml2js.parseStringPromise(permissionSetXml);
@@ -179,13 +224,19 @@ export class RecipeCockpitPermissionSetAssign {
         const permissionSet = ( parsedXml as Record<string, unknown> | null )?.PermissionSet;
         // AN EMPTY <PermissionSet></PermissionSet> PARSES AS TEXT: IT GRANTS NOTHING, AND IS STILL A PERMISSION SET
         if ( typeof permissionSet === 'string' ) {
-            return [];
+            return {};
         }
         if ( !permissionSet || typeof permissionSet !== 'object' ) {
             return undefined;
         }
 
-        const readTexts = (entries: unknown, elementName: string): string[] => ( Array.isArray(entries) ? entries : [] )
+        return permissionSet as Record<string, unknown>;
+
+    }
+
+    private static readElementTexts(entries: unknown, elementName: string): string[] {
+
+        return ( Array.isArray(entries) ? entries : [] )
             .flatMap(entry => {
                 const values = entry !== null && typeof entry === 'object' ? ( entry as Record<string, unknown> )[elementName] : undefined;
                 return Array.isArray(values) ? values : [];
@@ -193,12 +244,23 @@ export class RecipeCockpitPermissionSetAssign {
             .filter((value): value is string => typeof value === 'string')
             .map(value => value.trim());
 
-        const permissionSetRecord = permissionSet as Record<string, unknown>;
+    }
 
-        return [
-            ...readTexts(permissionSetRecord.objectPermissions, 'object'),
-            ...readTexts(permissionSetRecord.fieldPermissions, 'field').map(fieldName => fieldName.split('.')[0])
-        ].filter(objectApiName => objectApiName !== '');
+    // ONE ENTRY GRANTS READ ONLY WHEN ITS OWN FLAG SAYS true: A NAME WITH NO FLAG, OR TWO, GRANTS NOTHING
+    private static listGrantedReads(permissionSet: Record<string, unknown>): IPermissionSetGrantedReads {
+
+        const listGrantedNames = (entries: unknown, nameElement: string, flagElement: string): string[] => ( Array.isArray(entries) ? entries : [] )
+            .filter(entry => {
+                const flagTexts = this.readElementTexts([entry], flagElement);
+                return flagTexts.length === 1 && flagTexts[0] === 'true';
+            })
+            .flatMap(entry => this.readElementTexts([entry], nameElement))
+            .filter(grantedName => grantedName !== '');
+
+        return {
+            readableObjectApiNames: [...new Set(listGrantedNames(permissionSet.objectPermissions, 'object', 'allowRead'))],
+            readableFieldApiNames: [...new Set(listGrantedNames(permissionSet.fieldPermissions, 'field', 'readable'))]
+        };
 
     }
 
@@ -244,11 +306,12 @@ export class RecipeCockpitPermissionSetAssign {
                 continue;
             }
 
-            const grantedObjectApiNames = await this.readGrantedObjectApiNames(permissionSetXml);
-            if ( !grantedObjectApiNames ) {
+            const permissionSet = await this.parsePermissionSet(permissionSetXml);
+            if ( !permissionSet ) {
                 discovery.unparseableFilePaths.push(relativeFilePath);
                 continue;
             }
+            const grantedObjectApiNames = this.listGrantedObjectApiNames(permissionSet);
 
             const coveredLowerNames = new Set(grantedObjectApiNames
                 .map(objectApiName => objectApiName.toLowerCase())
@@ -263,7 +326,8 @@ export class RecipeCockpitPermissionSetAssign {
                 name: permissionSetName,
                 relativeFilePath: relativeFilePath,
                 coveredObjectApiNames: treeObjectOrder.filter(objectApiName => coveredLowerNames.has(objectApiName.toLowerCase())),
-                grantedObjectApiNames: [...new Set(grantedObjectApiNames)]
+                grantedObjectApiNames: [...new Set(grantedObjectApiNames)],
+                grantedReads: this.listGrantedReads(permissionSet)
             });
 
         }

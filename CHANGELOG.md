@@ -1,5 +1,21 @@
 # Change Log
 
+## [3.242.0] - Recipe Cockpit: a failed count on the Branches tab says whether it timed out or was refused, and finds a local permission set that grants the read (#798)
+
+Part of epic #764.
+
+### Recipe Cockpit: Branches tab
+
+- **A count that timed out says so.** Its Records cell reads "Timed out. Add a WHERE above to narrow the Account records it counts under.", with the org's own text in its tooltip.
+- **A count the org refused to read says Not readable, with Find permission set….** That covers `INSUFFICIENT_ACCESS`, an unsupported sObject type, and an `INVALID_FIELD` on a lookup the count follows to reach the object. The button searches this project's own permission set source (the package directories of `sfdx-project.json`, files inside the workspace, api names only) for the sets that grant Read on the object and Read on those lookups. A set that grants only Create, or the object but not its lookup, is not offered.
+- **One notification gives the outcome.** It names the sets found, or says that none grants Read on the object. A permission set file that cannot be read is skipped and named, and a project with no package directories says so.
+- **Assign to me…** opens Assign permission sets to me (#274) with the sets found already ticked. Its sandbox and scratch-org rule and its confirmation are unchanged, and it is not offered when the counted org is production. **Generate permission set…** (#306) is offered when no set is found. Nothing counts again on its own: press Count records once the set is assigned.
+- **Any other failure** shows the org's reason as before, with no button.
+
+### What does not change
+
+- Generated recipes, data sets and every other count are the same. No permission set is deployed, and neither profiles nor the org's own permission sets are searched.
+
 ## [3.241.0] - faker-js 10.6.0 clears the helpers.fake code execution alert, and "Faker?" offers 20 more functions, Checkbox included (#784)
 
 Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot alert (GHSA-qxc2-j82w-r537): a `helpers.fake` pattern could reach `Function` and run code. 10.5.0 fixed it.

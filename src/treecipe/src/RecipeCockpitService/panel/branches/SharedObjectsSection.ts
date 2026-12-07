@@ -10,7 +10,7 @@ import {
 } from '../../RecipeCockpitBranchesConstants';
 import type { ITreeBranches } from '../../RecipeCockpitTreeBranches';
 import { buildRowTable } from '../RecipeCockpitPanelBuilders';
-import type { IBranchHeat, IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
+import type { FindBranchPermissionSet, IBranchHeat, IBranchMarkButton, MarkBranchObjectShared } from './BranchesTypes';
 import { buildBranchHeatCell } from './BranchHeatCell';
 
 /*
@@ -26,7 +26,8 @@ export function buildSharedObjectsSection(): HTMLElement {
 
 }
 
-export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared): IBranchMarkButton[] {
+export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITreeBranches, heat: IBranchHeat | null, markObjectShared: MarkBranchObjectShared,
+                                  findPermissionSet: FindBranchPermissionSet): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -57,7 +58,7 @@ export function drawSharedObjects(sectionElement: HTMLElement, treeBranches: ITr
         rowElement.appendChild(createElement('td', 'treeBranchesObject', sharedObject.objectApiName));
         rowElement.appendChild(createElement('td', '', RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
         rowElement.appendChild(createElement('td', '', String(sharedObject.branchCount)));
-        rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName));
+        rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName, findPermissionSet));
         rowElement.appendChild(actionCellElement);
         sharedTable.bodyElement.appendChild(rowElement);
 

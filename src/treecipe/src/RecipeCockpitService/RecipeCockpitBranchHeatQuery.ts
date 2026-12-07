@@ -124,6 +124,24 @@ export class RecipeCockpitBranchHeatQuery {
     }
 
     /*
+        The lookups a count follows to reach an object (#798): its own lookups to a parent counted
+        under the same root, never a self-lookup. The walk narrows by one of them, and a linked
+        count's paths up to the root each start with one, so a read refused on any of them is a
+        read refused on the object.
+    */
+    static listFollowedLookups(treeObjects: readonly IBranchHeatTreeObject[], rootObjectApiName: string, objectApiName: string): { fieldApiName: string; parentObjectApiName: string }[] {
+
+        const heatTreeObjects = this.listTreeObjects(treeObjects);
+        const countedObjectApiNames = new Set(( RecipeCockpitTreeUpdaterQuery.planLoad(heatTreeObjects, rootObjectApiName) ?? [] ).map(countStep => countStep.objectApiName));
+        const heatTreeObject = heatTreeObjects.find(treeObject => treeObject.objectApiName === objectApiName);
+
+        return ( heatTreeObject?.treeLookups ?? [] )
+            .filter(treeLookup => treeLookup.parentObjectApiName !== objectApiName && countedObjectApiNames.has(treeLookup.parentObjectApiName))
+            .map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName }));
+
+    }
+
+    /*
         What is read with the root's sample (#767): its record type, when the tree lists two or
         more, and its single-select picklists in the tree. A multi-select holds several values
         in one field, so no one value of it goes with a record.
