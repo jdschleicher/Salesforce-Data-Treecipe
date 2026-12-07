@@ -37,12 +37,7 @@ export interface IRecipeCockpitBranchCustomizeStart {
     */
     removedFields?: IRecipeCockpitBranchCustomizeField[];
     emptyFieldOrgLabel?: string;
-    /*
-        Set only on a start made from the records a Treecipe Adapter load holds (#803): the modal
-        then says the fields no LOADED record fills start removed, and, when the load stopped at
-        its cap, that the start was made from a sample of sampledRecordCount records.
-    */
-    startSource?: 'loadedRecords';
+    // SET ONLY ON A START FROM A TREECIPE ADAPTER LOAD THAT STOPPED AT ITS CAP (#803): THE MODAL SAYS IT WAS MADE FROM A SAMPLE OF THIS MANY RECORDS
     sampledRecordCount?: number;
 }
 

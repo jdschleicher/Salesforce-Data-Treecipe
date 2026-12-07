@@ -131,7 +131,7 @@ describe('"Create Treecipe from loaded records" (#803), panel half', () => {
 
             answerStart(panel, {
                 removedObjectApiNames: ['Contact'], noRecordObjectApiNames: ['Contact'], noRecordOrgLabel: 'qa · qa@acme.example',
-                removedFields: [{ objectApiName: 'Account', fieldApiName: 'Name' }], emptyFieldOrgLabel: 'qa · qa@acme.example', startSource: 'loadedRecords'
+                removedFields: [{ objectApiName: 'Account', fieldApiName: 'Name' }], emptyFieldOrgLabel: 'qa · qa@acme.example'
             });
 
             expect(dialogText(panel, 'customTreecipeReadingBranch')).toEqual([]);
@@ -149,7 +149,7 @@ describe('"Create Treecipe from loaded records" (#803), panel half', () => {
 
             const { panel } = openFromLoad();
 
-            answerStart(panel, { removedObjectApiNames: ['Contact'], noRecordObjectApiNames: [], sampledRecordCount: 2000, startSource: 'loadedRecords' });
+            answerStart(panel, { removedObjectApiNames: ['Contact'], noRecordObjectApiNames: [], sampledRecordCount: 2000 });
 
             expect(dialogText(panel, 'customTreecipeSource')[0]).toContain('Started from a sample of 2000 loaded records: the load stopped at its cap.');
 
@@ -169,7 +169,7 @@ describe('"Create Treecipe from loaded records" (#803), panel half', () => {
         it('posts fromLoadedRecords with the save, so the host writes the load\'s counts', () => {
 
             const { panel } = openFromLoad();
-            answerStart(panel, { removedObjectApiNames: ['Contact'], noRecordObjectApiNames: [], startSource: 'loadedRecords' });
+            answerStart(panel, { removedObjectApiNames: ['Contact'], noRecordObjectApiNames: [] });
 
             panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeSave')[0].dispatch('click');
             const lastPreview = [...panel.postedHostMessages].reverse().find((hostMessage: any) => hostMessage.command === 'previewCustomTreecipe' || hostMessage.command === 'previewCustomTreecipeFromLoadedRecords');

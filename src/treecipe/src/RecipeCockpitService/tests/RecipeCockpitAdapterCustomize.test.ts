@@ -246,8 +246,7 @@ describe('"Create Treecipe from loaded records" (#803), host half', () => {
                 noRecordOrgLabel: ORG_LABEL,
                 // Account.Name IS REQUIRED AND FILLED; Claim__c.Account__c IS THE LOOKUP TO ITS KEPT PARENT; Id IS NO RECIPE FIELD
                 removedFields: [{ objectApiName: 'Account', fieldApiName: 'Type' }, { objectApiName: 'Claim__c', fieldApiName: 'Summary__c' }],
-                emptyFieldOrgLabel: ORG_LABEL,
-                startSource: 'loadedRecords'
+                emptyFieldOrgLabel: ORG_LABEL
             });
             const excludedFields = Object.fromEntries(preview.fieldSelection.objects.map((objectFieldSelection: any) => [objectFieldSelection.objectApiName, objectFieldSelection.excludedFieldApiNames]));
             expect(excludedFields).toMatchObject({ Account: ['Type'], Claim__c: ['Summary__c'] });
@@ -464,6 +463,42 @@ describe('"Create Treecipe from loaded records" (#803), host half', () => {
 
             // OpportunityLineItem'S COUNT PARENT, Opportunity, HAD NONE LOADED: IT KEEPS THE CARD'S
             expect('objectCounts' in plan && plan.objectCounts).toEqual([{ objectApiName: 'Account', count: 2 }]);
+
+        });
+
+        it('compares the load with the card\'s changed count, not the recipe\'s count: line, so a save never keeps a count the load did not give', async () => {
+
+            makeFakerJsRun();
+            const recipeDataMessage = await openAndDraw();
+            holdLoad(recipeDataMessage.renderSequence, {
+                recordsByObjectApiName: new Map<string, Record<string, unknown>[]>([['Account', accountRecords()], ['Opportunity', []], ['Claim__c', claimRecords().slice(0, 2)], ['OpportunityLineItem', [{ Id: '00k1' }]]])
+            });
+            const tree = recipeDataMessage.recipe.trees.find((candidateTree: any) => candidateTree.treeKey === TREE_KEY);
+
+            // THE CARD SAYS 9 ACCOUNTS AND THE LOAD READ 2: THE LOAD'S 2 IS LISTED, SO THE MERGE REPLACES THE 9
+            tree.objectCounts = [{ objectApiName: 'Account', count: 9 }];
+            const changedCardPlan = RecipeCockpitAdapterCustomize.planStart(RecipeCockpitService.recipeCockpitPanelState, tree);
+            expect('objectCounts' in changedCardPlan && changedCardPlan.objectCounts).toEqual([{ objectApiName: 'Account', count: 2 }]);
+            expect(RecipeCockpitCustomTreecipeHost.mergeObjectCounts(tree.objectCounts, 'objectCounts' in changedCardPlan ? changedCardPlan.objectCounts : []))
+                .toEqual([{ objectApiName: 'Account', count: 2 }]);
+
+            // THE CARD ALREADY SAYS 2: NOTHING TO LIST
+            tree.objectCounts = [{ objectApiName: 'Account', count: 2 }];
+            const sameCountPlan = RecipeCockpitAdapterCustomize.planStart(RecipeCockpitService.recipeCockpitPanelState, tree);
+            expect('objectCounts' in sameCountPlan && sameCountPlan.objectCounts).toEqual([]);
+
+        });
+
+        it('mergeObjectCounts replaces only the same occurrence, nickname included', () => {
+
+            const cardObjectCounts = [{ objectApiName: 'Contact', nickname: 'Contact_child_A', count: 4 }, { objectApiName: 'Contact', nickname: 'Contact_child_B', count: 6 }, { objectApiName: 'Account', count: 3 }];
+            const loadedObjectCounts = [{ objectApiName: 'Contact', nickname: 'Contact_child_B', count: 2 }];
+
+            expect(RecipeCockpitCustomTreecipeHost.mergeObjectCounts(cardObjectCounts, loadedObjectCounts)).toEqual([
+                { objectApiName: 'Contact', nickname: 'Contact_child_A', count: 4 },
+                { objectApiName: 'Account', count: 3 },
+                { objectApiName: 'Contact', nickname: 'Contact_child_B', count: 2 }
+            ]);
 
         });
 

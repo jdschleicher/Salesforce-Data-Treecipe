@@ -80,7 +80,6 @@ export class RecipeCockpitAdapterCustomize {
                 noRecordOrgLabel: orgLabel,
                 removedFields: RecipeCockpitBranchCustomize.leaveOutKeptEmptyFields(panelState, tree, emptyObjectApiNames, emptyFieldApiNamesByObject),
                 emptyFieldOrgLabel: orgLabel,
-                startSource: 'loadedRecords',
                 ...( heldLoad.isTruncated ? { sampledRecordCount: RecipeCockpitAdapterState.readHeldUpdaterRecordCount() } : {} )
             },
             objectCounts: this.listLoadedObjectCounts(panelState, tree, heldLoad)
@@ -152,11 +151,14 @@ export class RecipeCockpitAdapterCustomize {
             }
 
             const count = Math.ceil(objectRecordCount / parentRecordCount);
-            if ( count === objectViewModel.recordCount ) {
+            const nickname = RecipeCockpitTreeSelectionStore.readOccurrenceNickname(objectViewModel);
+            // THE CARD'S CHANGED COUNT, NOT THE RECIPE'S count: LINE, IS WHAT A SAVE WOULD OTHERWISE WRITE
+            const cardCount = tree.objectCounts?.find(objectCount => objectCount.objectApiName === treeObject.objectApiName && objectCount.nickname === nickname)?.count
+                ?? objectViewModel.recordCount;
+            if ( count === cardCount ) {
                 return;
             }
 
-            const nickname = RecipeCockpitTreeSelectionStore.readOccurrenceNickname(objectViewModel);
             objectCounts.push({ objectApiName: treeObject.objectApiName, ...( nickname !== undefined ? { nickname: nickname } : {} ), count: count });
 
         });
