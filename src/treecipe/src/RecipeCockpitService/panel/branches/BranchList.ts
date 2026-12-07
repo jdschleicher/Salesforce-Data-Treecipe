@@ -15,7 +15,16 @@ import { pluralize } from '../RecipeCockpitPanelShared';
 import { buildBranchAffinityLine } from './BranchAffinityLine';
 import { buildBranchFieldHeatButton, buildObjectFieldHeatRow } from './BranchFieldHeat';
 import { buildCountRootButton } from './BranchCountRootButton';
-import type { CustomizeFromBranch, IBranchCountRootView, IBranchFieldHeatView, IBranchHeat, IBranchMarkButton, MarkBranchObjectShared, UseBranchParentQuery } from './BranchesTypes';
+import type {
+    CustomizeFromBranch,
+    FindBranchPermissionSet,
+    IBranchCountRootView,
+    IBranchFieldHeatView,
+    IBranchHeat,
+    IBranchMarkButton,
+    MarkBranchObjectShared,
+    UseBranchParentQuery
+} from './BranchesTypes';
 import { buildBranchHeatCell, describeBranchHeat } from './BranchHeatCell';
 
 /*
@@ -39,7 +48,7 @@ export function buildBranchList(): HTMLElement {
 // branchAffinities: ONE PER BRANCH IN THE BRANCHES' ORDER, OR NONE WHEN NO COUNT SAYS ANYTHING ABOUT THEM. customizeFromBranch: NULL ON A CARD NO COPY CAN BE BUILT FROM
 export function drawBranchList(listElement: HTMLElement, treeKey: string, treeBranches: ITreeBranches, heat: IBranchHeat | null, branchAffinities: readonly IBranchAffinity[],
                                markObjectShared: MarkBranchObjectShared, useParentQuery: UseBranchParentQuery, customizeFromBranch: CustomizeFromBranch | null,
-                               fieldHeatView: IBranchFieldHeatView, redraw: (toggledObjectApiName: string) => void, countRootView: IBranchCountRootView): IBranchMarkButton[] {
+                               fieldHeatView: IBranchFieldHeatView, redraw: (toggledObjectApiName: string) => void, countRootView: IBranchCountRootView, findPermissionSet: FindBranchPermissionSet): IBranchMarkButton[] {
 
     const markButtons: IBranchMarkButton[] = [];
 
@@ -55,7 +64,7 @@ export function drawBranchList(listElement: HTMLElement, treeKey: string, treeBr
         const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
         const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)]
             .concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
-        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView));
+        listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView, findPermissionSet));
     });
     return markButtons;
 
@@ -74,7 +83,7 @@ function buildCustomizeButton(branch: ITreeBranch, branchIndex: number, customiz
 
 function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLineElement: HTMLElement, headerButtons: HTMLButtonElement[],
                      markObjectShared: MarkBranchObjectShared, markButtons: IBranchMarkButton[], fieldHeatView: IBranchFieldHeatView, redraw: (toggledObjectApiName: string) => void,
-                     countRootView: IBranchCountRootView): HTMLElement {
+                     countRootView: IBranchCountRootView, findPermissionSet: FindBranchPermissionSet): HTMLElement {
 
     const branchElement = createElement('div', 'treeBranch');
     const headerElement = createElement('div', 'treeBranchHeader');
@@ -101,7 +110,7 @@ function buildBranch(branch: ITreeBranch, heat: IBranchHeat | null, affinityLine
         actionCellElement.appendChild(buildCountRootButton(objectApiName, countRootView));
 
         rowElement.appendChild(createElement('td', 'treeBranchesObject', objectApiName));
-        rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
+        rowElement.appendChild(buildBranchHeatCell(heat, objectApiName, findPermissionSet));
         rowElement.appendChild(actionCellElement);
         branchTable.bodyElement.appendChild(rowElement);
 

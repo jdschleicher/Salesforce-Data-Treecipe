@@ -1,4 +1,5 @@
 import type { IBranchAffinity, IBranchAffinityCount } from '../../RecipeCockpitBranchAffinity';
+import type { BranchCountFailureKind } from '../../RecipeCockpitBranchCountFailureKind';
 import type { IBranchSharedChoices, IBranchTreeObject, ITreeBranches } from '../../RecipeCockpitTreeBranches';
 import type { IMarkedField } from '../treecipe/fieldRows/FieldRowMarkers';
 
@@ -9,7 +10,8 @@ export type BranchesPanelMessage =
     | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
     | { command: 'countBranchRecordsFrom'; treeKey: string; objectApiName: string }
     | { command: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number }
-    | { command: 'countBranchFieldValues'; treeKey: string; branchIndex: number };
+    | { command: 'countBranchFieldValues'; treeKey: string; branchIndex: number }
+    | { command: 'findBranchPermissionSet'; treeKey: string; objectApiName: string };
 
 // WHAT THE HOST POSTS (IRecipeCockpitTreeBranchChoicesMessage), READ AS UNTRUSTED
 export interface ITreeBranchChoicesMessage {
@@ -46,7 +48,7 @@ export interface ITreeBranchFieldHeatMessage {
 export type BranchFieldCount =
     | { status: 'counted'; filledCount: number }
     | { status: 'notCounted'; reason: string }
-    | { status: 'notReadable'; reason: string };
+    | { status: 'notReadable'; reason: string; isHiddenField: boolean };
 
 export type BranchFieldObjectHeat =
     | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; fieldCountsByApiName: Map<string, BranchFieldCount> }
@@ -80,10 +82,10 @@ export interface IBranchFieldHeatView {
     countFieldValues: CountBranchFieldValues | null;
 }
 
-// ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT
+// ONE OBJECT'S COUNT, AS RecipeCockpitBranchHeatQuery ANSWERS IT; A FAILURE'S KIND IS WORKED OUT ONCE, WHEN THE COUNT ARRIVES (#798)
 export type BranchHeatObjectCount =
     | { status: 'counted'; recordCount: number; isUnderPartialSet: boolean; isUnderRootSample: boolean }
-    | { status: 'failed'; failureReason: string }
+    | { status: 'failed'; failureReason: string; failureKind: BranchCountFailureKind; hiddenFieldApiName: string | undefined }
     | { status: 'notUnderRoot' };
 
 // A TREE'S COUNTS ON SCREEN (#766)
@@ -119,6 +121,9 @@ export interface IBranchCountRootView {
 
 // A CLICK ON "Use as the Adapter's parent query": WHERE THE VALUE IS IN THE COUNT, NEVER THE VALUE
 export type UseBranchParentQuery = (valueFieldIndex: number, valueIndex: number) => void;
+
+// A CLICK ON "Find permission set…" (#798): THE OBJECT WHOSE READ WAS REFUSED, NEVER ITS LOOKUPS OR THE ORG
+export type FindBranchPermissionSet = (objectApiName: string) => void;
 
 // A CLICK ON "Customize from this branch" (#768): THE BRANCH'S PLACE IN THE LIST, AND THE BUTTON FOCUS RETURNS TO
 export type CustomizeFromBranch = (branchIndex: number, openerElement: HTMLElement) => void;

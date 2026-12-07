@@ -57,6 +57,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState, storedValues = new Map<s
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: jest.fn(),
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: {
             get: <T>(stateKey: string) => storedValues.get(stateKey) as T | undefined,
             update: async (stateKey: string, stateValue: unknown) => { storedValues.set(stateKey, JSON.parse(JSON.stringify(stateValue))); }

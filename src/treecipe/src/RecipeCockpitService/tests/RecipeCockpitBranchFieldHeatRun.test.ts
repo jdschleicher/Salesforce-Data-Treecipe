@@ -58,6 +58,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState) => {
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: jest.fn().mockImplementation(async () => { selectOrg(panelState); return QA_ORG; }),
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: { get: () => undefined, update: async () => undefined }
     };
     return { hub, cockpitPanel, postedMessages };

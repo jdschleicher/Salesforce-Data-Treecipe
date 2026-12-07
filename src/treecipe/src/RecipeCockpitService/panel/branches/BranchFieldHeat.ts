@@ -12,8 +12,10 @@ import {
     RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT,
     RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX,
     RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX,
+    RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT,
     RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE
 } from '../../RecipeCockpitBranchesConstants';
+import { RecipeCockpitBranchCountFailureKind } from '../../RecipeCockpitBranchCountFailureKind';
 import { runLocks } from '../RecipeCockpitRunLocks';
 import { buildFieldRowTrailing } from '../treecipe/fieldRows/FieldRowTrailing';
 import type { ITreeBranch } from '../../RecipeCockpitTreeBranches';
@@ -62,8 +64,14 @@ export function readBranchFieldHeat(fieldHeatMessage: ITreeBranchFieldHeatMessag
             if (fieldCount.status === 'counted' && isCount(fieldCount.filledCount)) {
                 fieldCountsByApiName.set(fieldCount.fieldApiName, { status: 'counted', filledCount: fieldCount.filledCount });
             }
-            if (fieldCount.status === 'notCounted' || fieldCount.status === 'notReadable') {
-                fieldCountsByApiName.set(fieldCount.fieldApiName, { status: fieldCount.status, reason: String(fieldCount.reason || '').slice(0, REASON_MAX_LENGTH) });
+            const reason = String(fieldCount.reason || '').slice(0, REASON_MAX_LENGTH);
+            if (fieldCount.status === 'notCounted') {
+                fieldCountsByApiName.set(fieldCount.fieldApiName, { status: 'notCounted', reason: reason });
+            }
+            if (fieldCount.status === 'notReadable') {
+                fieldCountsByApiName.set(fieldCount.fieldApiName, {
+                    status: 'notReadable', reason: reason, isHiddenField: RecipeCockpitBranchCountFailureKind.isFieldHidden(reason, fieldCount.fieldApiName)
+                });
             }
         });
 
@@ -195,6 +203,13 @@ function buildFieldCountElement(fieldCount: BranchFieldCount | undefined, record
 
     if (fieldCount.status === 'notCounted') {
         return createElement('span', 'treeBranchFieldCount muted', RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX + fieldCount.reason);
+    }
+
+    // A HIDDEN FIELD SAYS WHY IN WORDS A READER CAN ACT ON; THE ORG'S OWN TEXT STAYS IN THE TITLE
+    if (fieldCount.status === 'notReadable' && fieldCount.isHiddenField) {
+        const hiddenElement = createElement('span', 'treeBranchFieldCount treeBranchHeatFailed', RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT);
+        hiddenElement.setAttribute('title', fieldCount.reason);
+        return hiddenElement;
     }
 
     if (fieldCount.status === 'notReadable') {

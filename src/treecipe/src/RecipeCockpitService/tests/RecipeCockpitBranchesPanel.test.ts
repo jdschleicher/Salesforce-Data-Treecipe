@@ -27,7 +27,10 @@ import {
     RECIPE_COCKPIT_BRANCHES_READING_NOTE,
     RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS,
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL,
-    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE
+    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX,
+    RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL
 } from '../RecipeCockpitBranchesConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX, RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE } from '../RecipeCockpitCustomTreecipeConstants';
@@ -420,7 +423,7 @@ describe('The Branches tab, panel half (#765)', () => {
             postChoices();
             postHeat([
                 COUNTED('Account', 2),
-                { objectApiName: 'Opportunity', status: 'failed', failureReason: "sObject type 'Opportunity' is not supported." },
+                { objectApiName: 'Opportunity', status: 'failed', failureReason: "MALFORMED_QUERY: unexpected token: 'WHERE'" },
                 { objectApiName: 'OpportunityLineItem', status: 'failed', failureReason: 'Opportunity, above it, was not counted.' },
                 { objectApiName: 'Claim__c', status: 'notUnderRoot' },
                 COUNTED('Case', 5)
@@ -428,11 +431,69 @@ describe('The Branches tab, panel half (#765)', () => {
 
             expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual([
                 '2',
-                "Not counted: sObject type 'Opportunity' is not supported.",
+                "Not counted: MALFORMED_QUERY: unexpected token: 'WHERE'",
                 'Not counted: Opportunity, above it, was not counted.',
                 'Not under Account',
                 '5'
             ]);
+
+        });
+
+        describe('a failed count by its kind (#798)', () => {
+
+            const FAILED = (objectApiName: string, failureReason: string, followedLookupFieldApiNames: unknown = ['AccountId']) =>
+                ({ objectApiName, status: 'failed', failureReason, followedLookupFieldApiNames });
+            const findButtons = (tab: ReturnType<typeof openCountedTab>) => tab.panel.findAll(tab.tabPanel(), 'treeBranchFindPermissionSet');
+
+            test('a timeout says to narrow the root with a WHERE, with the org\'s reason in its title and no button', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([COUNTED('Account', 2), FAILED('Opportunity', 'QUERY_TIMEOUT: Your query request was running for too long.')]);
+
+                const failedCell = tab.panel.findAll(tab.tabPanel(), 'treeBranchHeatFailed')[0];
+                expect(failedCell.textContent).toBe(RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX + 'Account' + RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX);
+                expect(failedCell.attributes.title).toBe('QUERY_TIMEOUT: Your query request was running for too long.');
+                expect(findButtons(tab)).toEqual([]);
+
+            });
+
+            test('a refused read names the object and draws "Find permission set…", which posts only the tree key and the object', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([
+                    COUNTED('Account', 2),
+                    FAILED('Opportunity', "INVALID_TYPE: sObject type 'Opportunity' is not supported."),
+                    FAILED('Case', "INVALID_FIELD: No such column 'AccountId' on entity 'Case'."),
+                    FAILED('Claim__c', "INVALID_FIELD: No such column 'Region__c' on entity 'Claim__c'.", ['Account__c'])
+                ]);
+
+                const buttons = findButtons(tab);
+                expect(buttons.map((buttonElement: any) => buttonElement.attributes['aria-label']))
+                    .toEqual([RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Opportunity', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Case.AccountId']);
+                expect(tab.panel.findAll(tab.tabPanel(), 'treeBranchHeatFailed').map((cellElement: any) => cellElement.children[0]?.textContent))
+                    .toEqual(['Not readable: Opportunity ', undefined, 'Not readable: Case.AccountId ']);
+                expect(buttons.every((buttonElement: any) => buttonElement.textContent === RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL && buttonElement.classList.contains('sdtButton-secondary'))).toBe(true);
+                expect(tab.textsOf('treeBranchHeatFailed')).toContain("Not counted: INVALID_FIELD: No such column 'Region__c' on entity 'Claim__c'.");
+
+                buttons[1].dispatch('click');
+                expect(tab.posted('findBranchPermissionSet')).toEqual([{ command: 'findBranchPermissionSet', treeKey: SHARED_TREE_KEY, objectApiName: 'Case' }]);
+
+            });
+
+            test('reads the followed lookups as untrusted: anything but a list of names leaves an INVALID_FIELD as other', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([COUNTED('Account', 2), FAILED('Case', "INVALID_FIELD: No such column 'AccountId' on entity 'Case'.", 'AccountId')]);
+
+                expect(findButtons(tab)).toEqual([]);
+
+            });
 
         });
 

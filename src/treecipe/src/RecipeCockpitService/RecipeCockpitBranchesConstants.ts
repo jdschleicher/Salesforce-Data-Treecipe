@@ -91,6 +91,21 @@ export const RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = 'Not counted: ';
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = 'Not under ';
 
+/*
+    A failed count's cell by RecipeCockpitBranchCountFailureKind (#798): a timeout says how to
+    narrow the count ("Timed out. Add a WHERE above to narrow the Account records it counts
+    under."), a refused read offers "Find permission set…", anything else keeps the org's reason.
+*/
+export const RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX = 'Timed out. Add a WHERE above to narrow the ';
+
+export const RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX = ' records it counts under.';
+
+export const RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX = 'Not readable: ';
+
+export const RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL = 'Find permission set…';
+
+export const RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE = 'Searches this project’s permission set source for one that grants Read on this object and the lookups the count follows to it. It only reads: nothing is assigned or written until you choose to in the notification.';
+
 export const RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = 'or more: an object above it holds more records than the 2,000 this count reads under';
 
 // WITH NO WHERE EVERY LINKED RECORD IS COUNTED (#789); AN OBJECT ONE QUERY CANNOT FOLLOW UP TO THE ROOT IS COUNTED UNDER THE SAMPLE, AND SAYS SO
@@ -164,6 +179,7 @@ export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE = 'Counted under part of
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX = 'not counted: ';
 
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX = 'not readable: ';
+export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT = 'not readable: probably hidden from you by field-level security';
 
 export const RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX = 'Fields not counted: ';
 
