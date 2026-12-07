@@ -60,6 +60,7 @@ export class RecipeFakerCatalog {
 
         RecipeFakerCatalog.defineEntry('person.firstName', 'First name', 'Person', 'faker.person.firstName()', 'fake.first_name', SHORT_TEXT_TYPES, ['first', 'firstname', 'given', 'forename', 'nickname']),
         RecipeFakerCatalog.defineEntry('person.lastName', 'Last name', 'Person', 'faker.person.lastName()', 'fake.last_name', SHORT_TEXT_TYPES, ['last', 'lastname', 'surname', 'family']),
+        RecipeFakerCatalog.defineEntry('person.middleName', 'Middle name', 'Person', 'faker.person.middleName()', 'fake.first_name', SHORT_TEXT_TYPES, ['middle', 'middlename', 'middle name']),
         RecipeFakerCatalog.defineEntry('person.fullName', 'Full name', 'Person', 'faker.person.fullName()', 'fake.name', SHORT_TEXT_TYPES, ['name', 'fullname', 'contact', 'person', 'owner', 'manager', 'representative', 'rep', 'assignee', 'author', 'signer']),
         RecipeFakerCatalog.defineEntry('person.jobTitle', 'Job title', 'Person', 'faker.person.jobTitle()', 'fake.job', SHORT_TEXT_TYPES, ['title', 'job', 'position', 'role', 'occupation', 'designation']),
         RecipeFakerCatalog.defineEntry('person.prefix', 'Name prefix (Mr., Dr.)', 'Person', 'faker.person.prefix()', 'fake.prefix', SHORT_TEXT_TYPES, ['salutation', 'prefix', 'honorific']),
@@ -70,6 +71,8 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('company.buzzPhrase', 'Buzz phrase', 'Company', 'faker.company.buzzPhrase()', 'fake.bs', SHORT_TEXT_TYPES, ['initiative', 'strategy', 'objective', 'goal', 'mission', 'campaign']),
 
         RecipeFakerCatalog.defineEntry('location.streetAddress', 'Street address', 'Location', 'faker.location.streetAddress()', 'fake.street_address', SHORT_TEXT_TYPES, ['street', 'address', 'line1', 'address1']),
+        RecipeFakerCatalog.defineEntry('location.street', 'Street name', 'Location', 'faker.location.street()', 'fake.street_name', SHORT_TEXT_TYPES, ['street', 'street name', 'road']),
+        RecipeFakerCatalog.defineEntry('location.buildingNumber', 'Building number', 'Location', 'faker.location.buildingNumber()', 'fake.building_number', SHORT_TEXT_TYPES, ['building', 'house number', 'street number']),
         RecipeFakerCatalog.defineEntry('location.secondaryAddress', 'Suite or apartment', 'Location', 'faker.location.secondaryAddress()', 'fake.secondary_address', SHORT_TEXT_TYPES, ['suite', 'apartment', 'apt', 'unit', 'floor', 'line2', 'address2']),
         RecipeFakerCatalog.defineEntry('location.city', 'City', 'Location', 'faker.location.city()', 'fake.city', SHORT_TEXT_TYPES, ['city', 'town', 'municipality', 'locality']),
         RecipeFakerCatalog.defineEntry('location.state', 'State', 'Location', 'faker.location.state()', 'fake.state', SHORT_TEXT_TYPES, ['state', 'province', 'region', 'territory']),
@@ -77,8 +80,10 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('location.zipCode', 'Zip code', 'Location', 'faker.location.zipCode()', 'fake.zipcode', SHORT_TEXT_TYPES, ['zip', 'zipcode', 'postal', 'postcode']),
         RecipeFakerCatalog.defineEntry('location.country', 'Country', 'Location', 'faker.location.country()', 'fake.country', SHORT_TEXT_TYPES, ['country', 'nation', 'nationality']),
         RecipeFakerCatalog.defineEntry('location.countryCode', 'Country code (US)', 'Location', 'faker.location.countryCode()', 'fake.country_code', SHORT_TEXT_TYPES, ['country code', 'countrycode', 'iso']),
+        RecipeFakerCatalog.defineEntry('location.countryCode.alpha3', 'Country code, 3 letters (BRA)', 'Location', "faker.location.countryCode('alpha-3')", "fake.country_code(representation='alpha-3')", SHORT_TEXT_TYPES, ['alpha3', 'alpha 3', 'iso3', 'country iso3', 'country code alpha 3']),
         RecipeFakerCatalog.defineEntry('location.timeZone', 'Time zone', 'Location', 'faker.location.timeZone()', 'fake.timezone', SHORT_TEXT_TYPES, ['timezone', 'tz', 'zone']),
         RecipeFakerCatalog.defineEntry('location.language', 'Language', 'Location', 'faker.location.language().name', 'fake.language_name', SHORT_TEXT_TYPES, ['language', 'lang', 'locale', 'tongue']),
+        RecipeFakerCatalog.defineEntry('location.postalAddress', 'Full mailing address, on several lines', 'Location', 'faker.location.postalAddress()', 'fake.address', ['TextArea', 'LongTextArea'], ['address', 'mailing address', 'postal address', 'shipping address', 'billing address', 'full address']),
 
         RecipeFakerCatalog.defineEntry('internet.email', 'Email address', 'Internet', 'faker.internet.email()', 'fake.email', ['Email', ...SHORT_TEXT_TYPES], ['email', 'mail', 'e mail']),
         RecipeFakerCatalog.defineEntry('internet.exampleEmail', 'Example email (example.com)', 'Internet', 'faker.internet.exampleEmail()', 'fake.safe_email', ['Email', ...SHORT_TEXT_TYPES], ['test', 'sample', 'example', 'safe']),
@@ -90,6 +95,7 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('internet.ipv6', 'IPv6 address', 'Internet', 'faker.internet.ipv6()', 'fake.ipv6', SHORT_TEXT_TYPES, ['ipv6']),
         RecipeFakerCatalog.defineEntry('internet.mac', 'MAC address', 'Internet', 'faker.internet.mac()', 'fake.mac_address', SHORT_TEXT_TYPES, ['mac', 'device', 'hardware']),
         RecipeFakerCatalog.defineEntry('internet.userAgent', 'Browser user agent', 'Internet', 'faker.internet.userAgent()', 'fake.user_agent', SHORT_TEXT_TYPES, ['useragent', 'user agent', 'browser', 'agent']),
+        RecipeFakerCatalog.defineEntry('internet.port', 'Network port', 'Internet', 'faker.internet.port()', 'fake.port_number', ['Number', ...SHORT_TEXT_TYPES], ['port']),
         RecipeFakerCatalog.defineEntry('color.rgb', 'Colour hex code (#a1b2c3)', 'Colour', 'faker.color.rgb()', 'fake.hex_color', SHORT_TEXT_TYPES, ['color', 'colour', 'hex']),
         RecipeFakerCatalog.defineEntry('color.human', 'Colour name', 'Colour', 'faker.color.human()', 'fake.color_name', SHORT_TEXT_TYPES, ['color', 'colour', 'shade']),
 
@@ -104,10 +110,15 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('lorem.slug', 'URL slug', 'Text', 'faker.lorem.slug()', 'fake.slug', SHORT_TEXT_TYPES, ['slug', 'path', 'permalink']),
 
         RecipeFakerCatalog.defineEntry('finance.iban', 'IBAN', 'Finance', 'faker.finance.iban()', 'fake.iban', SHORT_TEXT_TYPES, ['iban', 'bank']),
-        RecipeFakerCatalog.defineEntry('finance.bic', 'SWIFT / BIC code', 'Finance', 'faker.finance.bic()', 'fake.swift', SHORT_TEXT_TYPES, ['swift', 'bic', 'routing']),
+        RecipeFakerCatalog.defineEntry('finance.bic', 'SWIFT / BIC code', 'Finance', 'faker.finance.bic()', 'fake.swift', SHORT_TEXT_TYPES, ['swift', 'bic']),
+        RecipeFakerCatalog.defineEntry('finance.routingNumber', 'ABA routing number', 'Finance', 'faker.finance.routingNumber()', 'fake.aba', SHORT_TEXT_TYPES, ['routing', 'routing number', 'aba', 'transit']),
         RecipeFakerCatalog.defineEntry('finance.accountNumber', 'Bank account number', 'Finance', 'faker.finance.accountNumber()', "fake.numerify('########')", SHORT_TEXT_TYPES, ['account number', 'accountnumber', 'bank account', 'acct']),
         RecipeFakerCatalog.defineEntry('finance.creditCardNumber', 'Credit card number', 'Finance', 'faker.finance.creditCardNumber()', 'fake.credit_card_number', SHORT_TEXT_TYPES, ['credit card', 'creditcard', 'card number', 'pan']),
+        RecipeFakerCatalog.defineEntry('finance.creditCardCVV', 'Card security code (3 or 4 digits)', 'Finance', 'faker.finance.creditCardCVV()', 'fake.credit_card_security_code', SHORT_TEXT_TYPES, ['cvv', 'cvc', 'security code', 'card code']),
+        RecipeFakerCatalog.defineEntry('finance.creditCardIssuer', 'Card brand', 'Finance', "faker.helpers.arrayElement(['Visa', 'Mastercard', 'American Express', 'Discover'])", 'random_choice("Visa", "Mastercard", "American Express", "Discover")', SHORT_TEXT_TYPES, ['card brand', 'card type', 'issuer']),
+        RecipeFakerCatalog.defineEntry('finance.pin', 'PIN, 4 digits', 'Finance', 'faker.finance.pin()', "fake.numerify('####')", SHORT_TEXT_TYPES, ['pin', 'passcode']),
         RecipeFakerCatalog.defineEntry('finance.currencyCode', 'Currency code (USD)', 'Finance', 'faker.finance.currencyCode()', 'fake.currency_code', SHORT_TEXT_TYPES, ['currency', 'currencycode', 'iso code']),
+        RecipeFakerCatalog.defineEntry('finance.currencyName', 'Currency name', 'Finance', 'faker.finance.currencyName()', 'fake.currency_name', SHORT_TEXT_TYPES, ['currency', 'currency name']),
         RecipeFakerCatalog.defineEntry('finance.amount.small', 'Amount, up to 1,000', 'Finance', 'faker.finance.amount({ min: 1, max: 1000, dec: 2 })', 'fake.pydecimal(min_value=1, max_value=1000, right_digits=2)', ['Currency'], ['amount', 'price', 'cost', 'fee', 'total', 'charge', 'payment', 'balance', 'tax', 'discount']),
         RecipeFakerCatalog.defineEntry('finance.amount.large', 'Amount, 1,000 to 1,000,000', 'Finance', 'faker.finance.amount({ min: 1000, max: 1000000, dec: 2 })', 'fake.pydecimal(min_value=1000, max_value=1000000, right_digits=2)', ['Currency'], ['revenue', 'budget', 'salary', 'income', 'sales', 'value', 'worth', 'contract', 'deal', 'arr', 'mrr']),
 
@@ -118,14 +129,24 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('number.int.employees', 'Whole number, 1 to 10,000', 'Number', 'faker.number.int({ min: 1, max: 10000 })', 'fake.random_int(min=1, max=10000)', ['Number'], ['employees', 'headcount', 'size', 'population', 'members', 'visits', 'views']),
         RecipeFakerCatalog.defineEntry('number.int.percent', 'Whole percent, 0 to 100', 'Number', 'faker.number.int({ min: 0, max: 100 })', 'fake.random_int(min=0, max=100)', ['Percent', 'Number'], ['percent', 'percentage', 'pct', 'rate', 'probability', 'discount', 'completion', 'progress', 'share']),
 
+        RecipeFakerCatalog.defineEntry('datatype.boolean', 'True or false', 'Checkbox', 'faker.datatype.boolean()', 'random_choice("true", "false")', ['Checkbox'], ['flag', 'checkbox', 'has', 'opt in', 'consent', 'allow']),
+        RecipeFakerCatalog.defineEntry('datatype.boolean.mostlyTrue', 'Mostly true (80%)', 'Checkbox', 'faker.datatype.boolean({ probability: 0.8 })', 'random_choice("true", "true", "true", "true", "false")', ['Checkbox'], ['active', 'enabled', 'verified', 'approved', 'subscribed']),
+        RecipeFakerCatalog.defineEntry('datatype.boolean.mostlyFalse', 'Mostly false (20%)', 'Checkbox', 'faker.datatype.boolean({ probability: 0.2 })', 'random_choice("true", "false", "false", "false", "false")', ['Checkbox'], ['do not', 'opt out', 'inactive', 'deleted', 'archived', 'disabled', 'blocked', 'exempt', 'primary']),
+
         RecipeFakerCatalog.defineEntry('string.uuid', 'UUID', 'Identifier', 'faker.string.uuid()', 'fake.uuid4', SHORT_TEXT_TYPES, ['uuid', 'guid', 'external id', 'externalid', 'key', 'token']),
         RecipeFakerCatalog.defineEntry('string.referenceCode', 'Reference code (AB-12345)', 'Identifier', "faker.string.alpha({ length: 2, casing: 'upper' }) + '-' + faker.string.numeric(5)", "fake.bothify(text='??-#####', letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ')", SHORT_TEXT_TYPES, ['code', 'sku', 'reference', 'ref', 'serial', 'invoice', 'order number', 'ticket', 'tracking', 'confirmation', 'case number']),
         RecipeFakerCatalog.defineEntry('commerce.isbn', 'ISBN-13', 'Identifier', 'faker.commerce.isbn(13)', 'fake.isbn13', SHORT_TEXT_TYPES, ['isbn', 'book']),
+        RecipeFakerCatalog.defineEntry('commerce.upc', 'UPC barcode (12 digits)', 'Identifier', 'faker.commerce.upc()', 'fake.upc_a', SHORT_TEXT_TYPES, ['upc', 'barcode', 'gtin', 'ean']),
+        RecipeFakerCatalog.defineEntry('vehicle.vin', 'Vehicle VIN', 'Identifier', 'faker.vehicle.vin()', 'fake.vin', SHORT_TEXT_TYPES, ['vin', 'chassis', 'vehicle identification']),
+        RecipeFakerCatalog.defineEntry('vehicle.vrm', 'License plate', 'Identifier', 'faker.vehicle.vrm()', 'fake.license_plate', SHORT_TEXT_TYPES, ['plate', 'license plate', 'number plate', 'registration number']),
+        RecipeFakerCatalog.defineEntry('system.semver', 'Version (1.2.3)', 'Identifier', 'faker.system.semver()', "fake.numerify('%.#.#')", SHORT_TEXT_TYPES, ['version', 'release', 'firmware']),
         RecipeFakerCatalog.defineEntry('system.fileName', 'File name', 'Identifier', 'faker.system.fileName()', 'fake.file_name', SHORT_TEXT_TYPES, ['file', 'filename', 'attachment', 'document']),
+        RecipeFakerCatalog.defineEntry('system.fileExt', 'File extension', 'Identifier', 'faker.system.fileExt()', 'fake.file_extension', SHORT_TEXT_TYPES, ['file extension', 'file ext', 'file type']),
         RecipeFakerCatalog.defineEntry('system.mimeType', 'MIME type', 'Identifier', 'faker.system.mimeType()', 'fake.mime_type', SHORT_TEXT_TYPES, ['mime', 'content type', 'contenttype', 'format']),
 
         RecipeFakerCatalog.defineEntry('date.past', 'Date in the past year', 'Date', "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ['Date'], ['created', 'start', 'opened', 'signed', 'joined', 'hired', 'purchase', 'purchased', 'since', 'past', 'effective', 'order']),
         RecipeFakerCatalog.defineEntry('date.recent', 'Date in the past 30 days', 'Date', "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ['Date'], ['recent', 'last', 'contacted', 'activity', 'modified', 'updated', 'visit', 'visited']),
+        RecipeFakerCatalog.defineEntry('date.soon', 'Date in the next 30 days', 'Date', "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ['Date'], ['upcoming', 'soon', 'reminder']),
         RecipeFakerCatalog.defineEntry('date.future', 'Date in the next year', 'Date', "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ['Date'], ['due', 'end', 'close', 'expiry', 'expiration', 'expires', 'renewal', 'deadline', 'next', 'followup', 'follow up', 'future', 'target', 'planned']),
         RecipeFakerCatalog.defineEntry('date.birthdate', 'Birth date, age 18 to 80', 'Date', "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", 'fake.date_of_birth(minimum_age=18, maximum_age=80)', ['Date'], ['birth', 'birthday', 'birthdate', 'dob', 'born']),
         RecipeFakerCatalog.defineEntry('date.month', 'Month name', 'Date', 'faker.date.month()', 'fake.month_name', SHORT_TEXT_TYPES, ['month']),

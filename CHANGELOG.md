@@ -1,5 +1,37 @@
 # Change Log
 
+## [3.241.0] - faker-js 10.6.0 clears the helpers.fake code execution alert, and "Faker?" offers 20 more functions, Checkbox included (#784)
+
+Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot alert (GHSA-qxc2-j82w-r537): a `helpers.fake` pattern could reach `Function` and run code. 10.5.0 fixed it.
+
+### Security
+
+- **`@faker-js/faker` is 10.6.0.** A test runs the advisory's payload through `helpers.fake` and checks no code ran. Run against 9.7.0, the same payload runs.
+- A recipe's `${{ … }}` is still run as JavaScript by the faker-js backend, as before; the advisory was about faker's own patterns.
+
+### Recipe Cockpit: "Faker?"
+
+- **A Checkbox field now has a list**: True or false, Mostly true (80%) and Mostly false (20%). `IsActive__c` suggests Mostly true, `Do_Not_Call__c` Mostly false.
+- **Two functions new in faker 10**: UPC barcode (12 digits), and Full mailing address, on several lines (Text Area and Long Text Area).
+- **Fifteen more**: Middle name, Street name, Building number, Country code with 3 letters, Network port (Number and Text), ABA routing number, Card security code (3 or 4 digits), Card brand (Visa, Mastercard, American Express or Discover, the same four in both backends), PIN, Currency name, Vehicle VIN, License plate, Version (1.2.3), File extension, and Date in the next 30 days.
+- Each has a faker-js and a snowfakery expression, run by the catalog's contract test in both. Python Faker has no middle name, so snowfakery's Middle name is a first name.
+- **"routing" now suggests the ABA routing number** instead of the SWIFT / BIC code.
+- **A keyword suggests an entry only for a field it describes**: Phone_Extension__c does not suggest File extension, Vehicle_Type__c not a VIN, Registration_Status__c not a license plate; Currency_Name__c, Street_Name__c and Country_ISO3__c suggest their own entry first.
+
+### What does not change
+
+- **Generated recipes are the same.** faker 10 removed only functions this extension never wrote (`internet.userName`, `finance.maskedNumber`, `image.urlPlaceholder`, `image.avatarLegacy`, `internet.color`), and every golden recipe file is unchanged.
+- **A data set made by Run Faker holds different values for the same seed**, since faker 10's word lists and number draws differ: the eleven faker-js golden data sets were regenerated (in UTC, as CI runs), each value for value, with the same fields and shapes. snowfakery's are unchanged.
+- **The 66 entries already in the list** keep their ids, expressions and keywords, apart from the BIC entry's "routing".
+
+### snowfakery: a long number stays the digits snowfakery wrote
+
+- snowfakery writes a value made only of digits as a JSON number, and reading it rounded a whole number longer than 15 or 16 digits: the existing Credit card number entry's 19-digit `4039704463096417384` was sent as `4039704463096417300`. Run Faker, the cockpit's examples and the Adapter's values now keep such a number as the digits written, as text. A shorter number, a decimal and every text value read as before.
+
+### Development
+
+- faker 10 ships only ES modules. esbuild already bundles it into `out/extension.js`; Jest runs CommonJS, so `jestSetup/EsmPackageTransform.js` turns faker's files into CommonJS with esbuild for tests only, and `jest.config.js` applies it to `@faker-js/faker` and nothing else, with either path separator so it also runs on Windows.
+
 ## [3.240.0] - A custom Hierarchy field is written as a lookup to User in both backends, and the Recipe Cockpit treats it as one (#763)
 
 A Hierarchy field became a lookup only when the #400 map named it (`Account.ParentId`). A custom one, such as `User.Approver__c`, was written as "FieldType Not Handled".

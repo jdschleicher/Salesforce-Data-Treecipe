@@ -1,6 +1,6 @@
 # Recipe faker catalog — design notes
 
-`RecipeFakerCatalog` is the list the Recipe Cockpit's **Faker?** button offers for a field (#734): about sixty fixed faker expressions, each written for both backends, the Salesforce `<type>` values it can fill, and the words in a field's name it suits. It imports nothing, so it sits at layer 0 and the panel bundles it.
+`RecipeFakerCatalog` is the list the Recipe Cockpit's **Faker?** button offers for a field (#734): about eighty-five fixed faker expressions, each written for both backends, the Salesforce `<type>` values it can fill, and the words in a field's name it suits. It imports nothing, so it sits at layer 0 and the panel bundles it.
 
 ## Why every entry has both backends
 
@@ -11,6 +11,12 @@ snowfakery reads `fake.city` (no parentheses) as a call. The test's `fake` does 
 ## Why the panel posts only an id
 
 The expression a pick puts in ✎'s box goes through **Save** and the writer's checks like a typed one, so the panel never needs to post an expression. For an example it posts the entry's id and the field's names; the host finds the entry here (`findEntry` takes only a string that names one, never a prototype key) and runs the catalog's expression, never one the panel chose.
+
+## Why Checkbox has entries (#784)
+
+#734 left a Checkbox field with no entry. #784 added True or false and two weighted ones. faker-js writes `faker.datatype.boolean(…)` as the backend's default does. snowfakery's `random_choice` picks one of its arguments with equal chance, so 80% is four `"true"` and one `"false"`. The contract test's Jinja environment defines `random_choice` the same way.
+
+An entry stands in for a function only one backend has only when the other's value is the same kind: Python Faker has no middle name, so snowfakery's Middle name is `fake.first_name`.
 
 ## Ranking
 

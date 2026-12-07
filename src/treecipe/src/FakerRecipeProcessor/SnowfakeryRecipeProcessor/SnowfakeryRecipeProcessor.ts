@@ -110,7 +110,7 @@ export class SnowfakeryRecipeProcessor implements IFakerRecipeProcessor {
 
         const objectApiToGeneratedRecords = new Map<string, CollectionsApiJsonStructure>();
 
-        const snowfakeryRecords = JSON.parse(fakerContent);
+        const snowfakeryRecords = JSON.parse(SnowfakeryRecipeProcessor.quoteWholeNumbersBeyondJavaScriptPrecision(fakerContent));
 
         snowfakeryRecords.forEach(record => {
 
@@ -158,6 +158,22 @@ export class SnowfakeryRecipeProcessor implements IFakerRecipeProcessor {
         return objectApiToGeneratedRecords;
 
     
+    }
+
+    /*
+        snowfakery writes a value made only of digits as a JSON number, and JSON.parse rounds a whole
+        number past 2^53: a 19 digit card number 4039704463096417384 became 4039704463096417300 (#784).
+        Such a number is quoted so it stays the digits snowfakery wrote. A string is matched first and
+        kept whole, so digits inside one are never touched; a decimal or exponent is left alone.
+    */
+    static quoteWholeNumbersBeyondJavaScriptPrecision(snowfakeryCliJson: string): string {
+
+        const jsonStringOrWholeNumber = /"(?:[^"\\]|\\.)*"|(?<![\d.eE+-])-?\d+(?![\d.eE])/g;
+
+        return snowfakeryCliJson.replace(jsonStringOrWholeNumber, token =>
+            token.startsWith('"') || Number.isSafeInteger(Number(token)) ? token : `"${token}"`
+        );
+
     }
 
     createCombinedNickNameReferenceForRecord(objectApiName:string, recordDetail: any):string {
