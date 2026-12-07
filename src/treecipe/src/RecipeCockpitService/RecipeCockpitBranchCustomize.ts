@@ -104,7 +104,7 @@ export class RecipeCockpitBranchCustomize {
         }
 
         const heldCounts = isCountRead
-            ? RecipeCockpitBranchHeatRun.findHeldCounts(panelState, tree, RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches))
+            ? RecipeCockpitBranchHeatRun.findHeldCounts(panelState, tree, RecipeCockpitBranchHeatRun.findCountRoot(panelState, tree, treeBranches))
             : undefined;
 
         if ( !heldCounts ) {

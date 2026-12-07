@@ -7,6 +7,7 @@ export type BranchesPanelMessage =
     | { command: 'loadTreeBranchChoices'; treeKey: string; renderSequence: number }
     | { command: 'setBranchObjectShared'; treeKey: string; objectApiName: string; shared: boolean }
     | { command: 'countBranchRecords'; treeKey: string; rootWhereClause: string }
+    | { command: 'countBranchRecordsFrom'; treeKey: string; objectApiName: string }
     | { command: 'useBranchParentQuery'; treeKey: string; valueFieldIndex: number; valueIndex: number }
     | { command: 'countBranchFieldValues'; treeKey: string; branchIndex: number };
 
@@ -16,6 +17,7 @@ export interface ITreeBranchChoicesMessage {
     treeKey: unknown;
     markedSharedObjectApiNames?: unknown;
     markedNotSharedObjectApiNames?: unknown;
+    chosenCountRootObjectApiName?: unknown;
 }
 
 // WHAT THE HOST POSTS AFTER A COUNT (IRecipeCockpitTreeBranchHeatMessage), READ AS UNTRUSTED BY readBranchHeat
@@ -109,6 +111,12 @@ export interface IBranchHeatControls {
 // A CLICK ON "Mark shared" OR "Mark not shared": THE SECTIONS DRAW THE BUTTON, THE TAB POSTS IT
 export type MarkBranchObjectShared = (objectApiName: string, isShared: boolean) => void;
 
+// "Count from here" (#797): WHAT A CLICK POSTS, AND EVERY BUTTON AS DRAWN, SO A RUN STARTING OR ENDING REDRAWS THEM IN PLACE
+export interface IBranchCountRootView {
+    countFromHere: (objectApiName: string) => void;
+    buttons: HTMLButtonElement[];
+}
+
 // A CLICK ON "Use as the Adapter's parent query": WHERE THE VALUE IS IN THE COUNT, NEVER THE VALUE
 export type UseBranchParentQuery = (valueFieldIndex: number, valueIndex: number) => void;
 
@@ -127,6 +135,9 @@ export interface IBranchesTabState {
     heatControls: IBranchHeatControls;
     // SET BY A HOST ANSWER; UNTIL THEN THE TAB SAYS IT IS READING
     sharedChoices: IBranchSharedChoices | null;
+    // THE ROOT THE READER CHOSE WITH "Count from here" (#797), AS THE HOST LAST ANSWERED; NULL WHILE THE MARKS PICK IT
+    chosenCountRootObjectApiName: string | null;
+    countRootButtons: HTMLButtonElement[];
     // THE BRANCHES OF THE LAST ANSWER, KEPT SO A COUNT REDRAWS THEM WITHOUT WORKING THEM OUT AGAIN
     treeBranches: ITreeBranches | null;
     heat: IBranchHeat | null;

@@ -1,5 +1,22 @@
 # Change Log
 
+## [3.242.0] - Recipe Cockpit: "Count from here" counts the Branches tab's records from any object row (#797)
+
+Part of epic #764. A Branches count always started from the first shared object. To count a branch from its own top object, you had to mark and unmark objects until it became the root, which also redrew the branches.
+
+### Recipe Cockpit: the Branches tab
+
+- **Every object row has a Count from here button**, after Mark shared or Mark not shared, in Shared objects and in each branch. It counts in the org chosen in Target Org Manager with that object as the root and no WHERE: every record linked up to it. The objects above it and in other branches say **Not under** it.
+- **The chosen root stays the root.** The WHERE box names it, and **Count records in <org>** counts under it, with the WHERE typed. Pressing Count from here on the first shared object goes back to the root the marks pick.
+- **Marks no longer drop counts under a chosen root.** Before, marking an object shared or not shared could move the root and clear the counts.
+- **A tab opened again in the same window shows the last root counted** and its counts. Field counts, "Use as the Adapter's parent query" and "Customize from this branch" read under it.
+- Count from here is disabled while a record count or a field count runs, as the main button is. The host takes only an object the drawn tree lists.
+
+### What does not change
+
+- **With no root chosen, Count records counts from the first shared object**, as before.
+- The choice is held in memory for the window, like the counts, and written nowhere. No recipe, data set or file changes.
+
 ## [3.241.0] - faker-js 10.6.0 clears the helpers.fake code execution alert, and "Faker?" offers 20 more functions, Checkbox included (#784)
 
 Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot alert (GHSA-qxc2-j82w-r537): a `helpers.fake` pattern could reach `Function` and run code. 10.5.0 fixed it.
