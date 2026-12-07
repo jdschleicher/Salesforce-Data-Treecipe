@@ -3,6 +3,7 @@ import * as path from 'path';
 
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
+import { RecipeCockpitLoadCache } from './RecipeCockpitLoadCache';
 
 /*
     The fields a page layout makes required (#746), read from the project's layout files when the
@@ -71,10 +72,9 @@ export class RecipeCockpitPageLayouts {
                 if ( !SfdxProjectService.isPathContainedInWorkspace(path.resolve(layoutFile.filePath), resolvedWorkspaceRoot) ) {
                     return;
                 }
-                const layoutXml = remainingBytes > 0 ? this.readLayoutFile(layoutFile.filePath) : undefined;
-                remainingBytes -= layoutXml === undefined ? 0 : Buffer.byteLength(layoutXml, 'utf8');
-                const requiredFieldApiNames = layoutXml === undefined ? undefined : this.readRequiredFieldApiNames(layoutXml);
-                ( requiredFieldApiNames ?? [] ).forEach(fieldApiName => {
+                const layoutRead = remainingBytes > 0 ? this.readLayoutRequiredFieldApiNames(layoutFile.filePath) : undefined;
+                remainingBytes -= layoutRead?.byteLength ?? 0;
+                ( layoutRead?.requiredFieldApiNames ?? [] ).forEach(fieldApiName => {
                     const layoutNames = Object.prototype.hasOwnProperty.call(layoutNamesByFieldApiName, fieldApiName) ? layoutNamesByFieldApiName[fieldApiName] : [];
                     if ( !layoutNames.includes(layoutFile.layoutName) ) {
                         layoutNames.push(layoutFile.layoutName);
@@ -92,6 +92,18 @@ export class RecipeCockpitPageLayouts {
         });
 
         return requiredFieldsByObject;
+
+    }
+
+    // ONE LAYOUT FILE'S REQUIRED FIELDS AND THE BYTES READ FOR THEM, KEPT BETWEEN LOADS WHILE THE FILE IS UNCHANGED (#802); undefined FOR A FILE THAT CANNOT BE READ
+    static readLayoutRequiredFieldApiNames(layoutFilePath: string): { byteLength: number; requiredFieldApiNames: readonly string[] | undefined } | undefined {
+
+        return RecipeCockpitLoadCache.readThroughFile('layoutRequiredFields', layoutFilePath, () => {
+            const layoutXml = this.readLayoutFile(layoutFilePath);
+            return layoutXml === undefined
+                ? undefined
+                : { byteLength: Buffer.byteLength(layoutXml, 'utf8'), requiredFieldApiNames: this.readRequiredFieldApiNames(layoutXml) };
+        });
 
     }
 
