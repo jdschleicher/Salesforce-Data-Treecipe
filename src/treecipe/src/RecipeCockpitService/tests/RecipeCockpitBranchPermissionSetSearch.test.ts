@@ -48,6 +48,7 @@ const buildPanelState = (workspaceRoot = WORKSPACE_ROOT): IRecipeCockpitPanelSta
             { fieldApiName: 'Owner__c', fieldType: 'Lookup', requiredBy: 'field' }
         ] }] }
     } as unknown as IRecipeCockpitPanelState['recipeDataMessage'];
+    panelState.dataOrgSelection = { orgIndex: 0, orgDetail: { username: SANDBOX_ORG.orgUsername }, requestSequence: 1 } as IRecipeCockpitPanelState['dataOrgSelection'];
     return panelState;
 };
 
@@ -119,7 +120,7 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
                 RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL
             ]);
             expect(showInformationMessage.mock.calls[0][0]).toContain('Broken.permissionset-meta.xml');
-            expect(routedMessages).toEqual([{ command: 'assignTreePermissionSets', treeKey: 'Gadgets' }]);
+            expect(routedMessages).toEqual([{ command: 'assignTreePermissionSets', treeKey: 'Gadgets', orgIndex: 0 }]);
             expect(ranActions).toEqual([{ ...assignAction, preselectedPermissionSetNames: ['Gadget_Reader'] }]);
 
         });
@@ -211,6 +212,25 @@ describe('RecipeCockpitBranchPermissionSetSearch (#798)', () => {
 
             expect(showInformationMessage).toHaveBeenCalledTimes(1);
             expect(ranActions).toEqual([]);
+
+        });
+
+        test('Assign clicked after Target Org Manager moved to another org assigns nothing, and says which org was counted', async () => {
+
+            const assignAction: RecipeCockpitPanelAction = { kind: 'assignTreePermissionSets', treeKey: 'Gadgets', isSelectedOrg: true };
+            const panelState = buildPanelState();
+            const { hub, cockpitPanel, routedMessages, ranActions } = buildHub(panelState, assignAction);
+            showInformationMessage.mockImplementation(async () => {
+                panelState.dataOrgSelection = { orgIndex: 1, orgDetail: { username: 'prod@acme.example' }, requestSequence: 2 } as IRecipeCockpitPanelState['dataOrgSelection'];
+                return RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL;
+            });
+
+            await RecipeCockpitBranchPermissionSetSearch.searchFromPanel(hub, cockpitPanel, 'Gadgets', 'Gadget__c', ['Account__c'], undefined, SANDBOX_ORG);
+            await settle();
+
+            expect(routedMessages).toEqual([]);
+            expect(ranActions).toEqual([]);
+            expect(showWarningMessage.mock.calls.map(call => call[0])).toEqual([expect.stringContaining(`no longer has ${SANDBOX_ORG.orgLabel} selected`)]);
 
         });
 

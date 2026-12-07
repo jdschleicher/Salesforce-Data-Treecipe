@@ -101,7 +101,7 @@ export class RecipeCockpitBranchPermissionSetSearch {
             hiddenFieldApiName
         );
 
-        this.showOutcome(hub, cockpitPanel, treeKey, outcome);
+        this.showOutcome(hub, cockpitPanel, treeKey, outcome, countedOrg);
 
     }
 
@@ -176,7 +176,8 @@ export class RecipeCockpitBranchPermissionSetSearch {
     }
 
     // NOT AWAITED: THE BUTTON ACTS WHENEVER THE READER CLICKS, AND ONLY ON THE PANEL THE SEARCH STARTED FROM
-    private static showOutcome(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string, outcome: IBranchPermissionSetOutcome) {
+    private static showOutcome(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string, outcome: IBranchPermissionSetOutcome,
+                                countedOrg: IBranchPermissionSetCountedOrg) {
 
         const showMessage = outcome.severity === 'information' ? vscode.window.showInformationMessage : vscode.window.showWarningMessage;
         const notificationText = RecipeYamlScalar.escapeForNotification(outcome.notificationText);
@@ -188,7 +189,7 @@ export class RecipeCockpitBranchPermissionSetSearch {
                     return;
                 }
 
-                await this.handOff(hub, cockpitPanel, treeKey, outcome);
+                await this.handOff(hub, cockpitPanel, treeKey, outcome, countedOrg);
 
             })
             .catch(() => undefined);
@@ -196,7 +197,16 @@ export class RecipeCockpitBranchPermissionSetSearch {
     }
 
     // THROUGH THE HUB'S ROUTER, AS IF THE READER HAD CLICKED THE TROUBLESHOOTING TAB'S BUTTON: ITS GUARDS, ITS CONFIRMATION AND ITS SANDBOX RULE ALL STAND
-    static async handOff(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string, outcome: IBranchPermissionSetOutcome) {
+    static async handOff(hub: IRecipeCockpitHubForBranchPermissionSetSearch, cockpitPanel: vscode.WebviewPanel, treeKey: string, outcome: IBranchPermissionSetOutcome,
+                            countedOrg: IBranchPermissionSetCountedOrg) {
+
+        // ASSIGN WAS OFFERED FOR THE ORG COUNTED: ANOTHER ORG SELECTED SINCE COULD LACK THE SETS, OR NOT BE A SANDBOX
+        const selectedOrgUsername = hub.recipeCockpitPanelState.dataOrgSelection?.orgDetail?.username;
+        if ( outcome.actionLabel === RECIPE_COCKPIT_BRANCH_PERMISSION_SET_ASSIGN_LABEL && selectedOrgUsername !== countedOrg.orgUsername ) {
+            vscode.window.showWarningMessage(RecipeYamlScalar.escapeForNotification(
+                `Nothing was assigned: Target Org Manager no longer has ${countedOrg.orgLabel} selected, the org the records were counted in. Select it again and press Find permission set…, or count in the org now selected.`));
+            return;
+        }
 
         const handOffAction = RecipeCockpitTroubleshootingHost.routePermissionSetHandOff(
             (panelMessage, panelState) => hub.routePanelMessage(panelMessage, panelState),
