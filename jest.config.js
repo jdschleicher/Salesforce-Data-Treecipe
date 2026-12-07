@@ -12,6 +12,8 @@ module.exports = {
         "<rootDir>/out/",
         ".*MockObjectsService\\.test\\.ts$"
     ],
+    // CI RUNS IN UTC; A LOCAL RUN IN ANOTHER TIME ZONE FAILED THE GOLDEN DATA SETS AND DATE TESTS (jestSetup/DESIGN.md)
+    globalSetup: '<rootDir>/jestSetup/globalSetupUtc.ts',
     /*
         restoreMocks covers jest.spyOn and nothing else, and a NODE CORE module is shared by every
         suite in a worker rather than rebuilt with the module registry -- so a function written onto

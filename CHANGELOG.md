@@ -1,5 +1,16 @@
 # Change Log
 
+## [3.239.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
+
+### F5 (Run Extension)
+
+- **The "npm: watch" task's esbuild problem matcher is accepted again.** VS Code drops a problem pattern that has no line group and no `"kind": "file"`, and then never sees the watch's background markers, so the preLaunchTask waited forever and the Extension Development Host never opened. The pattern now says `"kind": "file"`.
+- `.github/workflowScripts/tests/vscodeTasks.test.js` checks every problem pattern in `.vscode/tasks.json` the way VS Code does, and that the background markers match esbuild's own watch lines.
+
+### Tests
+
+- **Every Jest run is in UTC** (`jestSetup/globalSetupUtc.ts`, Jest's `globalSetup`). CI runs in UTC; on a machine set to another time zone the golden data sets and date tests failed locally while CI passed. `jestSetup/tests/globalSetupUtc.test.ts` fails if a worker sees another zone.
+
 ## [3.237.0] - Recipe Cockpit: with no WHERE, the Branches tab counts every record linked up to the first shared object, not those under its 200 newest records (#789)
 
 Slice F of epic #764. With no WHERE, a count read only under the 200 newest records of the first shared object, so the heat showed a slice of the org and a branch whose data sat under older records looked empty.
