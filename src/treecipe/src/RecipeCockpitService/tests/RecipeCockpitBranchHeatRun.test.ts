@@ -722,6 +722,23 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
         });
 
+        test('a cancelled count from here keeps no count, and the root stays the one chosen: counting again needs one click (#797)', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            connectOrg(FILLED_ORG);
+            cancellationToken.isCancellationRequested = true;
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+            postedMessages.length = 0;
+            await loadChoices(hub, cockpitPanel);
+
+            expect(warnings()).toEqual(['Counting records in prod · admin@acme.example was cancelled, so no count was kept.']);
+            expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices']);
+            expect(postedMessages[0].chosenCountRootObjectApiName).toBe('Opportunity');
+
+        });
+
         test('a click while a count runs chooses nothing, and is told the run\'s state', async () => {
 
             const panelState = buildDrawnPanelState();

@@ -114,7 +114,7 @@ export type MarkBranchObjectShared = (objectApiName: string, isShared: boolean) 
 // "Count from here" (#797): WHAT A CLICK POSTS, AND EVERY BUTTON AS DRAWN, SO A RUN STARTING OR ENDING REDRAWS THEM IN PLACE
 export interface IBranchCountRootView {
     countFromHere: (objectApiName: string) => void;
-    buttons: HTMLButtonElement[];
+    buttonsByObjectApiName: Map<string, HTMLButtonElement>;
 }
 
 // A CLICK ON "Use as the Adapter's parent query": WHERE THE VALUE IS IN THE COUNT, NEVER THE VALUE
@@ -137,7 +137,7 @@ export interface IBranchesTabState {
     sharedChoices: IBranchSharedChoices | null;
     // THE ROOT THE READER CHOSE WITH "Count from here" (#797), AS THE HOST LAST ANSWERED; NULL WHILE THE MARKS PICK IT
     chosenCountRootObjectApiName: string | null;
-    countRootButtons: HTMLButtonElement[];
+    countRootButtonsByObjectApiName: Map<string, HTMLButtonElement>;
     // THE BRANCHES OF THE LAST ANSWER, KEPT SO A COUNT REDRAWS THEM WITHOUT WORKING THEM OUT AGAIN
     treeBranches: ITreeBranches | null;
     heat: IBranchHeat | null;

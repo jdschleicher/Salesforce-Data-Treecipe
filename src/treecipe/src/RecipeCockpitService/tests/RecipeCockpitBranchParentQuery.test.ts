@@ -175,6 +175,21 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
 
     });
 
+    test('after "Count from here", the counts held under the chosen root are the ones read, not refused as let go (#797)', async () => {
+
+        const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' });
+        (vscode.window.showWarningMessage as jest.Mock).mockClear();
+
+        await useParentQuery(hub, cockpitPanel);
+
+        // Opportunity IS READ WITH NO VALUE FIELD IN THIS FIXTURE: THE COUNTS ARE FOUND, AND HOLD NO SUCH VALUE
+        expect(parentQueryMessages(postedMessages)).toEqual([]);
+        expect(warnings()).toEqual(['The parent query was not handed to the Treecipe Adapter: the count holds no such value. Count records again on the Branches tab.']);
+
+    });
+
     test('counts of another org than the one selected now are not used', async () => {
 
         const panelState = buildDrawnPanelState();

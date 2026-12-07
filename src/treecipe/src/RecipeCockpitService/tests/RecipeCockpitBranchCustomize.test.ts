@@ -256,6 +256,18 @@ describe('"Customize from this branch" (#768), host half', () => {
 
         });
 
+        it('asks for the counts under the root the reader chose with "Count from here", not the marks\' root (#797)', async () => {
+
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findChosenCountRoot').mockReturnValue('Opportunity');
+            const findHeldCounts = jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(undefined);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(findHeldCounts.mock.calls.at(-1)?.[2]).toBe('Opportunity');
+
+        });
+
     });
 
     describe('with field counts (#769)', () => {

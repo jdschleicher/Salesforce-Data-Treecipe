@@ -559,6 +559,41 @@ describe('The Branches tab, panel half (#765)', () => {
 
             });
 
+            test('a WHERE typed for the root before is cleared when the root moves, and kept when it does not', () => {
+
+                const { postChoices, whereInput } = openCountedTab();
+
+                postChoices();
+                whereInput().value = "Industry = 'Energy'";
+                postChoices(['Case']);
+                expect(whereInput().value).toBe("Industry = 'Energy'");
+
+                postChoices(['Case'], [], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe('');
+
+                whereInput().value = "StageName = 'Closed Won'";
+                postChoices([], ['Account'], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe("StageName = 'Closed Won'");
+
+            });
+
+            test('a keyboard reader stays on the Count from here they pressed when the rows are drawn again', () => {
+
+                const { panel, tabPanel, postChoices, postHeat } = openCountedTab();
+
+                postChoices();
+                countFromButton(tabPanel(), panel, 'Opportunity').focus();
+                countFromButton(tabPanel(), panel, 'Opportunity').dispatch('click');
+                postChoices([], [], { chosenCountRootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+                postHeat([COUNTED('Opportunity', 3)], { rootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+            });
+
             test('disabled while a record count or a field count runs, as the main button is', () => {
 
                 const { panel, tabPanel, postChoices } = openCountedTab();

@@ -19,7 +19,7 @@ export function buildCountRootButton(objectApiName: string, countRootView: IBran
     countButton.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL + ': ' + objectApiName);
     countButton.setAttribute('title', RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE);
     countButton.addEventListener('click', function () { countRootView.countFromHere(objectApiName); });
-    countRootView.buttons.push(countButton);
+    countRootView.buttonsByObjectApiName.set(objectApiName, countButton);
     drawCountRootButton(countButton);
     return countButton;
 

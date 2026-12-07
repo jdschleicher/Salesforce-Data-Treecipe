@@ -191,10 +191,11 @@ export class RecipeCockpitBranchesHost {
         const panelState = hub.recipeCockpitPanelState;
         const choicesByFolderName = this.readBranchChoices(hub.recipeCockpitWorkspaceState);
         let sharedChoices = choicesByFolderName.get(drawnTree.folderName) ?? NO_BRANCH_SHARED_CHOICES;
-        const treeBranches = RecipeCockpitTreeBranches.findBranches(drawnTree.objects, sharedChoices);
+        // WORKED OUT WHERE AN ACTION READS THEM: A MARK'S ANSWER NEEDS NONE, AND A MARK CHANGES WHAT THEY ARE WORKED OUT FROM
+        const findTreeBranches = () => RecipeCockpitTreeBranches.findBranches(drawnTree.objects, sharedChoices);
 
         if ( panelAction.kind === 'countBranchRecords' ) {
-            const rootObjectApiName = RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, treeBranches);
+            const rootObjectApiName = RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, findTreeBranches());
             if ( rootObjectApiName !== undefined ) {
                 await this.countUnderRoot(hub, cockpitPanel, drawnTree, rootObjectApiName, panelAction.rootWhereClause);
             }
@@ -204,7 +205,7 @@ export class RecipeCockpitBranchesHost {
         // THE CHOSEN ROOT IS POSTED BEFORE THE COUNT STARTS, SO THE TAB NAMES IT WHILE THE ORG IS ASKED. NOT WHILE A COUNT RUNS: ITS ANSWER IS UNDER THE ROOT IT WAS ASKED FOR
         if ( panelAction.kind === 'countBranchRecordsFrom' ) {
             if ( !RecipeCockpitBranchHeatRun.isCountRunning() ) {
-                RecipeCockpitBranchHeatRun.chooseCountRoot(panelState, drawnTree, treeBranches, panelAction.objectApiName);
+                RecipeCockpitBranchHeatRun.chooseCountRoot(panelState, drawnTree, findTreeBranches(), panelAction.objectApiName);
                 this.postBranchChoices(hub, cockpitPanel, drawnTree, sharedChoices, renderSequence);
             }
             await this.countUnderRoot(hub, cockpitPanel, drawnTree, panelAction.objectApiName, '');
@@ -212,6 +213,7 @@ export class RecipeCockpitBranchesHost {
         }
 
         if ( panelAction.kind === 'countBranchFieldValues' ) {
+            const treeBranches = findTreeBranches();
             const branch = treeBranches.branches[panelAction.branchIndex];
             if ( branch ) {
                 await RecipeCockpitBranchFieldHeatRun.countFromPanel(hub, cockpitPanel, drawnTree, RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, treeBranches), branch,
@@ -221,6 +223,7 @@ export class RecipeCockpitBranchesHost {
         }
 
         if ( panelAction.kind === 'useBranchParentQuery' ) {
+            const treeBranches = findTreeBranches();
             RecipeCockpitBranchParentQuery.useFromPanel(hub, cockpitPanel, drawnTree, treeBranches,
                 RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, treeBranches), panelAction.valueFieldIndex, panelAction.valueIndex, renderSequence);
             return;
@@ -240,7 +243,7 @@ export class RecipeCockpitBranchesHost {
 
         // A TAB OPENED AGAIN IS SENT THE COUNTS HELD FOR ITS TREE (#766). NOT AFTER A MARK: THE PANEL KEEPS ITS COUNTS, AND A SECOND REDRAW WOULD TAKE FOCUS OFF THE MARKED ROW
         if ( this.postBranchChoices(hub, cockpitPanel, drawnTree, sharedChoices, renderSequence) && panelAction.kind === 'loadTreeBranchChoices' ) {
-            const rootObjectApiName = RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, treeBranches);
+            const rootObjectApiName = RecipeCockpitBranchHeatRun.findCountRoot(panelState, drawnTree, findTreeBranches());
             RecipeCockpitBranchHeatRun.postHeldCounts(hub, cockpitPanel, drawnTree, rootObjectApiName, renderSequence);
             RecipeCockpitBranchFieldHeatRun.postHeldFieldCounts(hub, cockpitPanel, drawnTree, rootObjectApiName, renderSequence);
         }

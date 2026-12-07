@@ -61,7 +61,7 @@ export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HT
         heatControls: heatControls,
         sharedChoices: null,
         chosenCountRootObjectApiName: null,
-        countRootButtons: [],
+        countRootButtonsByObjectApiName: new Map(),
         treeBranches: null,
         heat: null,
         branchAffinities: [],
@@ -100,11 +100,17 @@ export function renderTreeBranchChoices(choicesMessage: ITreeBranchChoicesMessag
         markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
     };
     const markedObjectApiName = branchesTab.markedObjectApiName;
+    const countRootBefore = findCountRootObjectApiName(branchesTab);
 
     branchesTab.sharedChoices = sharedChoices;
     branchesTab.chosenCountRootObjectApiName = typeof choicesMessage.chosenCountRootObjectApiName === 'string' ? choicesMessage.chosenCountRootObjectApiName : null;
     branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
     branchesTab.markedObjectApiName = null;
+
+    // A WHERE TYPED FOR THE ROOT BEFORE WOULD BE SENT UNDER THE NEW ONE, WHICH SELDOM HAS ITS FIELDS (#797)
+    if (countRootBefore !== undefined && countRootBefore !== findCountRootObjectApiName(branchesTab)) {
+        branchesTab.heatControls.whereInputElement.value = '';
+    }
 
     // COUNTS UNDER A ROOT THE MARKS OR "Count from here" MOVED ARE NOT COUNTS OF THIS VIEW (#766, #797)
     if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
@@ -184,7 +190,7 @@ export function drawBranchHeat(): void {
 
         drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
         drawFieldHeatCountButtons(treeState, branchesTab);
-        branchesTab.countRootButtons.forEach(drawCountRootButton);
+        branchesTab.countRootButtonsByObjectApiName.forEach(drawCountRootButton);
 
     });
 
@@ -214,13 +220,17 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
         openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
     } : null;
 
+    // EVERY ROW IS DRAWN AGAIN: A KEYBOARD READER ON A "Count from here" STAYS ON ITS OBJECT'S NEW BUTTON (#797)
+    const focusedCountRootObjectApiName = [...branchesTab.countRootButtonsByObjectApiName]
+        .filter(function ([, countButton]) { return countButton === document.activeElement; })
+        .map(function ([objectApiName]) { return objectApiName; })[0];
     const countRootView: IBranchCountRootView = {
         countFromHere: function (objectApiName: string) {
             vscodeApi.postMessage({ command: 'countBranchRecordsFrom', treeKey: treeKey, objectApiName: objectApiName });
         },
-        buttons: []
+        buttonsByObjectApiName: new Map()
     };
-    branchesTab.countRootButtons = countRootView.buttons;
+    branchesTab.countRootButtonsByObjectApiName = countRootView.buttonsByObjectApiName;
 
     // A BRANCH'S INDEX, AS "Customize from this branch" POSTS IT; NOT WHILE A MARK AWAITS ITS ANSWER, FOR THE SAME REASON
     const fieldHeatView: IBranchFieldHeatView = {
@@ -246,9 +256,14 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
 
     if (!branchesTab.treeBranches) { return []; }
 
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, countRootView)
+    const markButtons = drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, countRootView)
         .concat(drawBranchList(branchesTab.branchListElement, treeKey, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities,
             markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, countRootView));
+
+    if (focusedCountRootObjectApiName !== undefined) {
+        focusElement(countRootView.buttonsByObjectApiName.get(focusedCountRootObjectApiName) || null);
+    }
+    return markButtons;
 
 }
 

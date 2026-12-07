@@ -9,8 +9,9 @@ Part of epic #764. A Branches count always started from the first shared object.
 - **Every object row has a Count from here button**, after Mark shared or Mark not shared, in Shared objects and in each branch. It counts in the org chosen in Target Org Manager with that object as the root and no WHERE: every record linked up to it. The objects above it and in other branches say **Not under** it.
 - **The chosen root stays the root.** The WHERE box names it, and **Count records in <org>** counts under it, with the WHERE typed. Pressing Count from here on the first shared object goes back to the root the marks pick.
 - **Marks no longer drop counts under a chosen root.** Before, marking an object shared or not shared could move the root and clear the counts.
-- **A tab opened again in the same window shows the last root counted** and its counts. Field counts, "Use as the Adapter's parent query" and "Customize from this branch" read under it.
-- Count from here is disabled while a record count or a field count runs, as the main button is. The host takes only an object the drawn tree lists.
+- **A tab opened again in the same window shows the root you last chose** and its counts. A count from here that is cancelled or refused still moves the root, with no counts: press Count records to count it, or Count from here on the first shared object to go back. Field counts, "Use as the Adapter's parent query" and "Customize from this branch" read under it.
+- **The WHERE box is cleared when the root moves**, by Count from here or by a mark, so a WHERE typed for one object is not sent under another.
+- Count from here is disabled while a record count or a field count runs, as the main button is. A keyboard reader stays on the button they pressed when the rows are drawn again. The host takes only an object the drawn tree lists.
 
 ### What does not change
 
