@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.244.0] - Treecipe Adapter: "Create Treecipe from loaded records" opens Customize with the objects and fields the load found empty already removed (#803)
+## [3.245.0] - Treecipe Adapter: "Create Treecipe from loaded records" opens Customize with the objects and fields the load found empty already removed (#803)
 
 Part of epic #442. Before, a load showed which objects and fields real records use, but nothing turned that into a recipe.
 
@@ -17,6 +17,21 @@ Part of epic #442. Before, a load showed which objects and fields real records u
 ### What does not change
 
 - Customize and create new recipe opened from a card or from a branch, generated recipes and data sets are the same.
+
+## [3.244.0] - Recipe Cockpit: a recipe saved from "Customize and create new recipe" appears at once, and reopening the cockpit on a large project is about twice as fast (#802)
+
+On a project with many objects, every load of the cockpit read and parsed the run's whole objects wrapper again (about 110 MB on 1,000 objects of 150 fields), along with every validation rule and page layout. That included the reload "Save as new Treecipe" ends in.
+
+### Recipe Cockpit: loading a run
+
+- **The reload after Save as new Treecipe reads only the custom recipe it wrote.** On a 1,000-object project the custom recipe is selected under its run in about 0.15 s instead of 0.9 s.
+- **Reopening the cockpit in the same window is about twice as fast** (1.0 to 1.2 s instead of 2.1 to 2.2 s on that project). Opening it the first time in a window is a little faster (2.0 to 2.1 s instead of 2.3 s), because each recipe is now scanned once per load instead of five times.
+- **An edited file shows on the next load, as before.** What a load read is kept only while its file is unchanged. A regenerated run, a validation rule or page layout edited by hand, and a recipe edited by hand or by the cockpit all show their new content. A recipe is compared by its text, so an edit that keeps the file's size and timestamp still shows.
+- **A custom recipe folder deleted by hand before the reload leaves no card behind.** The run's own trees are drawn, as before.
+
+### What does not change
+
+- Generated recipes, data sets and what the panel draws are the same. A small project loads as before.
 
 ## [3.243.0] - Recipe Cockpit: a failed count on the Branches tab says whether it timed out or was refused, and finds a local permission set that grants the read (#798)
 

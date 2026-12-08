@@ -18,6 +18,7 @@ import {
     IRecipeRecordTypeBlocks,
     IRemovedTodoComment,
     IScannedObject,
+    IScannedRecipe,
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import { RelationshipService } from '../RelationshipService/RelationshipService';
@@ -25,6 +26,7 @@ import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { XMLFieldDetail } from '../XMLProcessingService/XMLFieldDetail';
 import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
+import { RecipeCockpitLoadCache } from './RecipeCockpitLoadCache';
 import { RecipeCockpitPageLayouts } from './RecipeCockpitPageLayouts';
 import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON } from './RecipeCockpitAdapterConstants';
 import {
@@ -220,12 +222,12 @@ export class RecipeCockpitModelBuild {
     static listTreeAddableParents(recipeFilePath: string,
                                     tree: IRecipeCockpitTreeViewModel,
                                     objectLevelsByApiName: Map<string, number> | undefined,
-                                    alreadyReadRecipeText?: string): IRecipeCockpitAddableParentViewModel[] {
+                                    alreadyReadRecipe?: string | IScannedRecipe): IRecipeCockpitAddableParentViewModel[] {
 
-        let recipeText = alreadyReadRecipeText;
-        if ( recipeText === undefined ) {
+        let recipe = alreadyReadRecipe;
+        if ( recipe === undefined ) {
             try {
-                recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
+                recipe = fs.readFileSync(recipeFilePath, 'utf-8');
             } catch {
                 return [];
             }
@@ -233,7 +235,7 @@ export class RecipeCockpitModelBuild {
 
         const templateObjectApiNames = new Set(Object.keys(this.getParentObjectTemplates('faker-js')));
 
-        return RecipeCockpitRecipeWriter.listAddableParentObjects(recipeText, this.buildLookupWiringContext(tree, objectLevelsByApiName), templateObjectApiNames)
+        return RecipeCockpitRecipeWriter.listAddableParentObjects(recipe, this.buildLookupWiringContext(tree, objectLevelsByApiName), templateObjectApiNames)
             .map(addition => ({ ...addition }));
 
     }
@@ -246,12 +248,12 @@ export class RecipeCockpitModelBuild {
     static listTreeEmptyLookups(recipeFilePath: string,
                                 tree: IRecipeCockpitTreeViewModel,
                                 objectLevelsByApiName: Map<string, number> | undefined,
-                                alreadyReadRecipeText?: string): IRecipeCockpitEmptyLookupViewModel[] {
+                                alreadyReadRecipe?: string | IScannedRecipe): IRecipeCockpitEmptyLookupViewModel[] {
 
-        let recipeText = alreadyReadRecipeText;
-        if ( recipeText === undefined ) {
+        let recipe = alreadyReadRecipe;
+        if ( recipe === undefined ) {
             try {
-                recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
+                recipe = fs.readFileSync(recipeFilePath, 'utf-8');
             } catch {
                 return [];
             }
@@ -259,7 +261,7 @@ export class RecipeCockpitModelBuild {
 
         const templateObjectApiNames = new Set(Object.keys(this.getParentObjectTemplates('faker-js')));
 
-        return RecipeCockpitRecipeWriter.listEmptyLookups(recipeText, this.buildLookupWiringContext(tree, objectLevelsByApiName), templateObjectApiNames)
+        return RecipeCockpitRecipeWriter.listEmptyLookups(recipe, this.buildLookupWiringContext(tree, objectLevelsByApiName), templateObjectApiNames)
             .map(emptyLookup => ({ ...emptyLookup }));
 
     }
@@ -286,18 +288,18 @@ export class RecipeCockpitModelBuild {
     static listTreeLookupWirings(recipeFilePath: string,
                                     tree: IRecipeCockpitTreeViewModel,
                                     objectLevelsByApiName: Map<string, number> | undefined,
-                                    alreadyReadRecipeText?: string): IRecipeCockpitLookupWiringViewModel[] {
+                                    alreadyReadRecipe?: string | IScannedRecipe): IRecipeCockpitLookupWiringViewModel[] {
 
-        let recipeText = alreadyReadRecipeText;
-        if ( recipeText === undefined ) {
+        let recipe = alreadyReadRecipe;
+        if ( recipe === undefined ) {
             try {
-                recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
+                recipe = fs.readFileSync(recipeFilePath, 'utf-8');
             } catch {
                 return [];
             }
         }
 
-        return RecipeCockpitRecipeWriter.listLookupWirings(recipeText, this.buildLookupWiringContext(tree, objectLevelsByApiName))
+        return RecipeCockpitRecipeWriter.listLookupWirings(recipe, this.buildLookupWiringContext(tree, objectLevelsByApiName))
             .map(wiring => ({
                 objectApiName: wiring.objectApiName,
                 ...( wiring.objectNickname !== undefined ? { objectNickname: wiring.objectNickname } : {} ),
@@ -605,10 +607,12 @@ export class RecipeCockpitModelBuild {
             emptyStateMessage: ''
         };
 
-        let parsedObjectsWrapper: unknown;
+        let normalizedObjectsWrapper: IRecipeCockpitNormalizedObjectsWrapper;
 
+        // KEPT BETWEEN LOADS WHILE THE FILE IS UNCHANGED (#802): SHARED, SO ONLY A COPY OF ITS OBJECTS IS HANDED ON BELOW
         try {
-            parsedObjectsWrapper = JSON.parse(fs.readFileSync(selectedRun.objectsWrapperFilePath, 'utf-8'));
+            normalizedObjectsWrapper = RecipeCockpitLoadCache.readThroughFile('objectsWrapper', selectedRun.objectsWrapperFilePath,
+                () => this.normalizeObjectsWrapper(JSON.parse(fs.readFileSync(selectedRun.objectsWrapperFilePath, 'utf-8'))));
         } catch (readError) {
             recipeViewModel.emptyStateMessage = `The objects wrapper "${path.basename(selectedRun.objectsWrapperFilePath)}" for this run could not be read: ${readError?.message ?? readError}. Choose another run, or run "Generate Treecipe" again.`;
             return {
@@ -618,7 +622,6 @@ export class RecipeCockpitModelBuild {
             };
         }
 
-        const normalizedObjectsWrapper = this.normalizeObjectsWrapper(parsedObjectsWrapper);
         const recipeSourceRead = this.readRecipeSourceFiles(selectedRun.runFolderPath, workspaceRoot, selectedCustomTreeFolderName);
 
         /*
@@ -627,9 +630,12 @@ export class RecipeCockpitModelBuild {
             is kept only if a recipe file actually carries it.
         */
         // A CUSTOM TREE (#677) DRAWS ONLY WHAT ITS RECIPE HOLDS: EVERY OTHER OBJECT OF THE RUN BELONGS TO THE RUN'S OWN TREES
-        recipeViewModel.objects = this.attachRecipeSources(normalizedObjectsWrapper.objects, recipeSourceRead.recipeSourceFiles)
-            .filter(objectViewModel => ( !normalizedObjectsWrapper.fieldlessObjectApiNames.has(objectViewModel.objectApiName) || !!objectViewModel.recipeFilePath )
-                                        && ( !selectedCustomTreeFolderName || !!objectViewModel.recipeFilePath ));
+        // KEPT OBJECTS ONLY ARE COPIED (#802): A CUSTOM TREE'S FIVE OBJECTS, NOT THE RUN'S THOUSAND
+        const isInRecipeFile = (objectApiName: string) => recipeSourceRead.recipeSourceFiles.some(recipeSourceFile => recipeSourceFile.objectEntries.has(objectApiName));
+        const keptWrapperObjects = normalizedObjectsWrapper.objects
+            .filter(objectViewModel => ( !normalizedObjectsWrapper.fieldlessObjectApiNames.has(objectViewModel.objectApiName) || isInRecipeFile(objectViewModel.objectApiName) )
+                                        && ( !selectedCustomTreeFolderName || isInRecipeFile(objectViewModel.objectApiName) ));
+        recipeViewModel.objects = this.attachRecipeSources(structuredClone(keptWrapperObjects), recipeSourceRead.recipeSourceFiles);
         this.applyGeneratedRecordTypes(recipeViewModel.objects, recipeSourceRead.recordTypeBlocks);
         this.attachValidationRuleSources(recipeViewModel.objects, workspaceRoot);
         this.attachLayoutRequirements(recipeViewModel.objects, workspaceRoot);
@@ -666,15 +672,17 @@ export class RecipeCockpitModelBuild {
             const runFakerRecipeFilePath = treeHistoryBuild.targets.runFakerRecipeFilePathsByTreeKey.get(tree.treeKey);
             if ( runFakerRecipeFilePath ) {
                 tree.runFakerRecipeFileName = path.basename(runFakerRecipeFilePath);
-                const lookupWirings = this.listTreeLookupWirings(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath));
+                // THE SCAN parseRecipeSource MADE (#802): EACH LIST BELOW READS IT RATHER THAN SCANNING THE RECIPE AGAIN
+                const scannedRecipe = recipeSourceRead.scannedRecipesByFilePath.get(runFakerRecipeFilePath);
+                const lookupWirings = this.listTreeLookupWirings(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, scannedRecipe);
                 if ( lookupWirings.length > 0 ) {
                     tree.lookupWirings = lookupWirings;
                 }
-                const addableParents = this.listTreeAddableParents(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath));
+                const addableParents = this.listTreeAddableParents(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, scannedRecipe);
                 if ( addableParents.length > 0 ) {
                     tree.addableParents = addableParents;
                 }
-                const emptyLookups = this.listTreeEmptyLookups(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath));
+                const emptyLookups = this.listTreeEmptyLookups(runFakerRecipeFilePath, tree, normalizedObjectsWrapper.objectLevelsByApiName, scannedRecipe);
                 if ( emptyLookups.length > 0 ) {
                     tree.emptyLookups = emptyLookups;
                 }
@@ -687,9 +695,8 @@ export class RecipeCockpitModelBuild {
                     pinnedFixedValuesByFolderName.set(tree.folderName, pinnedFixedValues.valuesByObject);
                 }
                 // "Set up self-reference" (#733) ON A CARD WITH A FOLDER; THE RUN'S FOLDER SAYS WHICH BACKEND ITS RECIPES ARE FOR
-                const selfReferenceRecipeText = recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath);
-                if ( tree.folderName && selfReferenceRecipeText !== undefined ) {
-                    RecipeCockpitSelfReferenceModel.attachTreeSelfReferences(tree, objectsByApiName, runFakerRecipeFilePath, selfReferenceRecipeText,
+                if ( tree.folderName && scannedRecipe !== undefined ) {
+                    RecipeCockpitSelfReferenceModel.attachTreeSelfReferences(tree, objectsByApiName, runFakerRecipeFilePath, scannedRecipe,
                         RecipeCockpitSelfReferenceModel.layoutOf(this.readRunFakerService(selectedRun.runFolderName)));
                 }
                 const removedTodos = this.readRemovedTodos(runFakerRecipeFilePath, workspaceRoot, recipeSourceRead.recipeTextsByFilePath.get(runFakerRecipeFilePath));
@@ -1397,11 +1404,12 @@ export class RecipeCockpitModelBuild {
         links and a notice, not the panel.
     */
     // recipeTextsByFilePath IS EACH FILE'S TEXT AS IT WAS READ HERE, SO THE TREE CARDS' TODO LOOKUPS ARE LISTED WITHOUT READING IT AGAIN (#151)
-    static readRecipeSourceFiles(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): { recipeSourceFiles: IRecipeSourceFile[]; notices: string[]; recipeTextsByFilePath: Map<string, string>; recordTypeBlocks: IRecipeRecordTypeBlocks } {
+    static readRecipeSourceFiles(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): { recipeSourceFiles: IRecipeSourceFile[]; notices: string[]; recipeTextsByFilePath: Map<string, string>; scannedRecipesByFilePath: Map<string, IScannedRecipe>; recordTypeBlocks: IRecipeRecordTypeBlocks } {
 
         const recipeSourceFiles: IRecipeSourceFile[] = [];
         const notices: string[] = [];
         const recipeTextsByFilePath = new Map<string, string>();
+        const scannedRecipesByFilePath = new Map<string, IScannedRecipe>();
         const recordTypeBlocks = RecipeCockpitRecipeWriter.buildEmptyRecordTypeBlocks();
 
         this.collectRecipeFilePaths(runFolderPath, onlyCustomTreeFolderName)
@@ -1410,18 +1418,38 @@ export class RecipeCockpitModelBuild {
 
                 try {
                     const recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
+                    // THE SCAN AND PARSE OF THE SAME TEXT ARE KEPT BETWEEN LOADS (#802); NOTHING BELOW WRITES TO THEM
+                    const parsedRecipe = RecipeCockpitLoadCache.deriveFromText('recipeSource', recipeFilePath, recipeText, () => {
+                        const scannedRecipe = RecipeCockpitRecipeWriter.toScannedRecipe(recipeText);
+                        const fileRecordTypeBlocks = RecipeCockpitRecipeWriter.buildEmptyRecordTypeBlocks();
+                        return { scannedRecipe: scannedRecipe, objectEntries: this.parseRecipeSource(scannedRecipe, fileRecordTypeBlocks), recordTypeBlocks: fileRecordTypeBlocks };
+                    });
                     recipeSourceFiles.push({
                         filePath: recipeFilePath,
-                        objectEntries: this.parseRecipeSource(recipeText, recordTypeBlocks)
+                        objectEntries: parsedRecipe.objectEntries
                     });
+                    this.mergeRecordTypeBlocks(recordTypeBlocks, parsedRecipe.recordTypeBlocks);
                     recipeTextsByFilePath.set(recipeFilePath, recipeText);
+                    scannedRecipesByFilePath.set(recipeFilePath, parsedRecipe.scannedRecipe);
                 } catch (readError) {
                     notices.push(`The recipe file "${path.basename(recipeFilePath)}" could not be read (${readError?.message ?? readError}), so its objects and fields cannot be opened from here.`);
                 }
 
             });
 
-        return { recipeSourceFiles: recipeSourceFiles, notices: notices, recipeTextsByFilePath: recipeTextsByFilePath, recordTypeBlocks: recordTypeBlocks };
+        return { recipeSourceFiles: recipeSourceFiles, notices: notices, recipeTextsByFilePath: recipeTextsByFilePath, scannedRecipesByFilePath: scannedRecipesByFilePath, recordTypeBlocks: recordTypeBlocks };
+
+    }
+
+    // ONE FILE'S RECORD TYPE BLOCKS ADDED IN FILE ORDER, AS collectRecordTypeBlocks WOULD HAVE ADDED THEM READING THE FILES IN TURN
+    static mergeRecordTypeBlocks(recordTypeBlocks: IRecipeRecordTypeBlocks, fileRecordTypeBlocks: IRecipeRecordTypeBlocks): void {
+
+        fileRecordTypeBlocks.developerNamesByObjectApiName.forEach((fileDeveloperNames, objectApiName) => {
+            const developerNames = recordTypeBlocks.developerNamesByObjectApiName.get(objectApiName) ?? [];
+            fileDeveloperNames.filter(developerName => !developerNames.includes(developerName)).forEach(developerName => developerNames.push(developerName));
+            recordTypeBlocks.developerNamesByObjectApiName.set(objectApiName, developerNames);
+        });
+        fileRecordTypeBlocks.defaultWrittenObjectApiNames.forEach(objectApiName => recordTypeBlocks.defaultWrittenObjectApiNames.add(objectApiName));
 
     }
 
@@ -1485,11 +1513,10 @@ export class RecipeCockpitModelBuild {
         only when NICKNAMES tell the two apart: then it is kept on the first as an iteration, with
         its own lines, and the map stays keyed by api name for everything that asks about an object.
     */
-    static parseRecipeSource(recipeContent: string, recordTypeBlocks?: IRecipeRecordTypeBlocks): Map<string, IRecipeSourceObjectEntry> {
+    static parseRecipeSource(recipe: string | IScannedRecipe, recordTypeBlocks?: IRecipeRecordTypeBlocks): Map<string, IRecipeSourceObjectEntry> {
 
         const objectEntries = new Map<string, IRecipeSourceObjectEntry>();
-        const { lines } = RecipeCockpitRecipeWriter.splitRecipeLines(recipeContent);
-        const scannedObjects = RecipeCockpitRecipeWriter.scanRecipeObjects(lines);
+        const { recipeLines: { lines }, scannedObjects } = RecipeCockpitRecipeWriter.toScannedRecipe(recipe);
         if ( recordTypeBlocks ) {
             RecipeCockpitRecipeWriter.collectRecordTypeBlocks(lines, scannedObjects, recordTypeBlocks);
         }

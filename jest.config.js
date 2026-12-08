@@ -23,6 +23,6 @@ module.exports = {
         it. setupCoreModuleIsolation puts those back. See jestSetup/CoreModuleIsolation.ts for the
         CI heap failure that behaviour produced.
     */
-    setupFilesAfterEnv: ['jest-extended/all', '<rootDir>/jestSetup/setupCoreModuleIsolation.ts']
+    setupFilesAfterEnv: ['jest-extended/all', '<rootDir>/jestSetup/setupCoreModuleIsolation.ts', '<rootDir>/jestSetup/setupRecipeCockpitLoadCacheIsolation.ts']
 
 };

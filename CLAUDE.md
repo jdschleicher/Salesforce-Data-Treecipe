@@ -114,6 +114,7 @@ docs/RECIPE-COCKPIT-GUIDE.md                 # The guide the cockpit's "Open the
 jestSetup/                                   # Jest harness only — outside tsconfig rootDir, never packaged
 ├── CoreModuleIsolation.ts                   # Restores fs / fs.promises functions a test replaced
 ├── setupCoreModuleIsolation.ts              # setupFilesAfterEnv entry that registers the afterEach
+├── setupRecipeCockpitLoadCacheIsolation.ts  # Empties the Recipe Cockpit's load cache after every test (#802)
 └── tests/
 src/
 ├── extension.ts                             # Extension entry point, command registration
@@ -257,6 +258,7 @@ src/
     │   ├── RecipeCockpitCustomTreecipeHost.ts # "Customize and create new recipe" (#677): the modal's preview and Save as new Treecipe; RecipeCockpitCustomTreecipe.ts (no vscode) holds the custom- folder and customTreecipe.json rules the hub's run loading reads too
     │   ├── RecipeCockpitValidationRuleList.ts # Validation Rules sub-tab list (#327); no vscode
     │   ├── RecipeCockpitPageLayouts.ts       # The fields the project's page layouts mark Required (#746), read for the objects on cards when the model is built; no vscode
+    │   ├── RecipeCockpitLoadCache.ts         # What a load read from a file, kept while the file is unchanged (#802): the objects wrapper, layouts and rule names by lstat, a recipe's scan by its text; no vscode
     │   ├── RecipeCockpitMetadataRetrieve.ts  # Troubleshooting retrieves (#326, #382): org listing, package.xml, CLI answer; no vscode
     │   ├── RecipeCockpitMetadataRetrievePackage.ts # Retrieves without the CLI (#506): jsforce retrieve, zip read, source-format write; no vscode
     │   ├── RecipeCockpitRecordTypeRecipe.ts  # The record types ticked at Generate fake data and insert (#623): the in-memory recipe built for them and where a card's settings land in it
