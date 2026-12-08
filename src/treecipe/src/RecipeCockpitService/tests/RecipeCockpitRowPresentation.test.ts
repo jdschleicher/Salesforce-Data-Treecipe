@@ -223,8 +223,12 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
             fieldsBox.children.forEach((fieldElement: any) => {
                 expect(fieldElement.className.split(' ')).toContain('treeField');
                 const [headerElement] = fieldElement.children;
-                expect(headerElement.children.map((childElement: any) => childElement.className.split(' ')[0])).toEqual(['treeFieldName', 'fieldType', 'treeFieldTrailing']);
-                expect(headerElement.children[2].children.at(-1).className.split(' ')).toContain('treeBranchFieldCount');
+                // ✎ AND "Faker?" (#808) COME FIRST, AS ON THE TREECIPE TAB'S ROW
+                const headerClassNames = headerElement.children.map((childElement: any) => childElement.className.split(' '));
+                const editButtonCount = headerClassNames.findIndex((classNames: string[]) => !classNames.includes('sdtButton'));
+                expect(headerClassNames.slice(editButtonCount).map((classNames: string[]) => classNames[0])).toEqual(['treeFieldName', 'fieldType', 'treeFieldTrailing']);
+                expect(headerClassNames.slice(0, editButtonCount).every((classNames: string[]) => classNames.includes('treeFieldFixedValue') || classNames.includes('treeFieldFakerPicker'))).toBe(true);
+                expect(headerElement.children.at(-1).children.at(-1).className.split(' ')).toContain('treeBranchFieldCount');
             });
 
         });

@@ -73,6 +73,8 @@ export type CountBranchFieldValues = (branchIndex: number) => void;
 export interface IBranchFieldHeatView {
     fieldHeat: IBranchFieldHeat | null;
     listFields(objectApiName: string): IBranchFieldRowField[];
+    // ✎ AND "Faker?" FOR A FIELD ROW (#808), NONE WHERE THE TREECIPE TAB'S ROW HAS NONE
+    buildFieldEditButtons(objectApiName: string, fieldApiName: string, rowElement: HTMLElement): HTMLButtonElement[];
     openObjectApiNames: Set<string>;
     // EACH OBJECT'S DISCLOSURE AS DRAWN, SO FOCUS RETURNS TO IT AFTER THE REDRAW IT CAUSES
     toggleButtonsByObjectApiName: Map<string, HTMLButtonElement>;

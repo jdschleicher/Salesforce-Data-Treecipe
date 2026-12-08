@@ -4,7 +4,8 @@ import {
     RECIPE_COCKPIT_FIXED_VALUE_NUMBER_FIELD_TYPES,
     RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES,
     RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT,
-    RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER
+    RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER,
+    RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT
 } from '../../../RecipeCockpitTreecipeFieldEditorConstants';
 import type { FieldEditorPanelMessage, IFieldEditResultMessage, ISetFieldFixedValueMessage, ITreeFieldState, ITreeObjectState, ITreeState, ITreecipeField, ITreecipeObject, ITreecipeTree } from './FieldEditorTypes';
 import { renderPicklistChoiceResult } from './PicklistTiles';
@@ -12,6 +13,9 @@ import { drawFieldRowFixedValue, findEditorStartValue, findFixedValue, isExpress
 import { occurrenceNicknameOf } from '../fieldRows/SelectionCascade';
 import { findTreeState, renderedSequence } from '../../shell/PanelRender';
 import { vscodeApi as cockpitVscodeApi } from '../../RecipeCockpitPanelConnection';
+import { canOfferFakerPicker } from '../fakerPicker/TreecipeFakerPicker';
+import { buildFieldValueSourceChoice } from './FieldValueSourceChoice';
+import type { IFieldValueSourceChoice } from './FieldValueSourceChoice';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
 const vscodeApi: { postMessage(message: FieldEditorPanelMessage): void } = cockpitVscodeApi;
@@ -42,6 +46,8 @@ export function closeFieldEditor(fieldState: ITreeFieldState): void {
     if (!fieldState.editorElement || !fieldState.editorEdit) { return; }
 
     const openerElement = fieldState.fixedValueButtonElement;
+    if (fieldState.editorValueSourceChoice) { fieldState.editorValueSourceChoice.close(); }
+    fieldState.editorValueSourceChoice = null;
     fieldState.editorElement.textContent = '';
     fieldState.editorElement.classList.add('hidden');
     fieldState.editorEdit = '';
@@ -126,9 +132,11 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
         return isClearing ? '' : isLookup || isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
     };
 
+    let valueSourceChoice: IFieldValueSourceChoice | null = null;
     // THE HINT SAYS WHICH OF THE TWO SAVE WRITES, AS THE READER TYPES
     const describeEdit = function (): string {
         if (isLookup) { return RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT; }
+        if (valueSourceChoice && valueSourceChoice.readSource() === 'faker' && String(valueElement.value).trim() === '') { return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT; }
         return ( isExpressionValue(String(valueElement.value).trim())
             ? 'Saved as a faker expression: one ${{ ... }} on one line. Change its arguments, or call another faker method.'
             : 'Saved as a fixed value. ' + describeFixedValueForm(field) + ' Start with ${{ to save a faker expression instead.' )
@@ -136,6 +144,18 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
     };
     const hintElement = createElement('div', 'fieldEditorHint muted', describeEdit());
     valueElement.addEventListener('input', function () { hintElement.textContent = describeEdit(); });
+    // A LOOKUP TAKES A RECORD'S Id, NEITHER A FAKER FUNCTION NOR AN EXPRESSION, SO IT HAS NO CHOICE TO MAKE
+    const fakerService = tree.fakerService;
+    valueSourceChoice = isLookup ? null : buildFieldValueSourceChoice({
+        fieldDisplayName: fieldLabel,
+        fieldType: String(field.fieldType || ''),
+        fakerList: fakerService && canOfferFakerPicker(treeObjectState, fieldState)
+            ? { pickerField: { treeKey: tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel }, backend: fakerService }
+            : null,
+        valueElement: valueElement,
+        onSourceChange: function () { hintElement.textContent = describeEdit(); }
+    });
+    hintElement.textContent = describeEdit();
     const refusalElement = createElement('div', 'fieldEditorRefusal hidden');
     refusalElement.setAttribute('role', 'alert');
 
@@ -172,6 +192,7 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
     });
 
     editorElement.textContent = '';
+    if (valueSourceChoice) { editorElement.appendChild(valueSourceChoice.element); }
     editorElement.appendChild(inputsElement);
     editorElement.appendChild(hintElement);
     editorElement.appendChild(refusalElement);
@@ -179,9 +200,21 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
     editorElement.classList.remove('hidden');
     fieldState.editorEdit = edit;
     fieldState.editorRefusalElement = refusalElement;
+    fieldState.editorValueSourceChoice = valueSourceChoice;
 
-    if (typeof valueElement.focus === 'function') { valueElement.focus(); }
+    if (valueSourceChoice) { valueSourceChoice.start(); } else if (typeof valueElement.focus === 'function') { valueElement.focus(); }
 
+}
+
+/*
+    The Branches tab's field rows (#808) open this same editor on a field state of their own, for
+    the card's object: an answer to their Save is found here as the card's own rows' is. Replaced
+    on every draw of that tab, so a row no longer drawn is never answered.
+*/
+const fieldEditorsOutsideCardByTreeKey = new Map<string, Array<{ treeObjectState: ITreeObjectState; fieldState: ITreeFieldState }>>();
+
+export function setFieldEditorsOutsideCard(treeKey: string, fieldEditors: Array<{ treeObjectState: ITreeObjectState; fieldState: ITreeFieldState }>): void {
+    fieldEditorsOutsideCardByTreeKey.set(treeKey, fieldEditors);
 }
 
 // HOW AN INLINE EDIT ENDED (#337), FOR THE MODEL ON SCREEN: A REFUSAL UNDER THE BOXES, OR THE EDITOR CLOSED
@@ -193,17 +226,19 @@ export function renderFieldEditResult(fieldEditResultMessage: IFieldEditResultMe
     const treeState = findTreeState(fieldEditResultMessage.treeKey);
     if (!treeState) { return; }
 
-    treeState.objectStates.forEach(function (treeObjectState) {
+    const fieldEditors: Array<{ treeObjectState: ITreeObjectState; fieldState: ITreeFieldState }> = treeState.objectStates.flatMap(function (treeObjectState: ITreeObjectState) {
+        return treeObjectState.fieldStates.map(function (fieldState) { return { treeObjectState: treeObjectState, fieldState: fieldState }; });
+    }).concat(fieldEditorsOutsideCardByTreeKey.get(treeState.tree.treeKey) || []);
+
+    fieldEditors.forEach(function ({ treeObjectState, fieldState }) {
         if (treeObjectState.object.objectApiName !== fieldEditResultMessage.objectApiName) { return; }
-        treeObjectState.fieldStates.forEach(function (fieldState) {
-            if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || fieldState.editorEdit !== fieldEditResultMessage.edit) { return; }
-            if (typeof fieldEditResultMessage.refusal === 'string' && fieldState.editorRefusalElement) {
-                fieldState.editorRefusalElement.textContent = fieldEditResultMessage.refusal;
-                fieldState.editorRefusalElement.classList.remove('hidden');
-                return;
-            }
-            toggleFieldEditor(treeObjectState, fieldState, fieldState.editorEdit);
-        });
+        if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || fieldState.editorEdit !== fieldEditResultMessage.edit) { return; }
+        if (typeof fieldEditResultMessage.refusal === 'string' && fieldState.editorRefusalElement) {
+            fieldState.editorRefusalElement.textContent = fieldEditResultMessage.refusal;
+            fieldState.editorRefusalElement.classList.remove('hidden');
+            return;
+        }
+        toggleFieldEditor(treeObjectState, fieldState, fieldState.editorEdit);
     });
 
 }
@@ -234,6 +269,7 @@ export function buildTreeFieldState(field: ITreecipeField): ITreeFieldState {
         editorElement: null,
         editorEdit: '',
         editorRefusalElement: null,
+        editorValueSourceChoice: null,
         setPicklistExpanded: null,
         picklistRefusalElement: null,
         endPicklistSave: null

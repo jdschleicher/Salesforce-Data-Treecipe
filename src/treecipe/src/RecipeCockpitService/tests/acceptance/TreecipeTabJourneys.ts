@@ -312,6 +312,36 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
     },
 
     {
+        name: '✎ asks Hard-coded value or Faker function (#808): Faker function lists inside the editor, a pick is fine-tuned in the box, and Save writes the tuned expression',
+        run: async journey => {
+
+            await journey.click('button', 'Show or hide the fields of Account');
+            await journey.click('button', 'Region__c: Edit the faker expression, or give the field a fixed value');
+
+            await journey.step('the editor opens on Faker function, its box holding the recipe\'s expression, with no list yet', () => {
+                const screen = journey.screen();
+                const choice = screen.get('group', 'Value source for Account.Region__c');
+                expectEqual(screen.lines(choice), ['group "Value source for Account.Region__c"', '  button "Hard-coded value"', '  button "Faker function" [pressed, collapsed]'], 'The two choices');
+                expectEqual(screen.findAll('group', 'Faker functions for Account.Region__c').length, 0, 'An open list');
+            });
+
+            await journey.click('button', 'Faker function', { role: 'group', name: 'Value source for Account.Region__c' });
+            await journey.type('Search faker functions for Account.Region__c', 'city');
+            await journey.click('button', 'Use City (${{faker.location.city()}}) for Account.Region__c');
+            await journey.type('Value or faker expression for Account.Region__c', '${{faker.location.city().toUpperCase()}}');
+            await journey.click('button', 'Save', { role: 'group', name: 'Edit Account.Region__c' });
+            await journey.waitForConfirmation();
+            await journey.answerConfirmation('Write to recipe');
+
+            await journey.step('the recipe\'s Region__c line is the tuned expression, and the row reads edited', () => {
+                expectEqual(recipeLinesOf(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), 'Region__c'), ['Region__c: "${{faker.location.city().toUpperCase()}}"'], 'Region__c lines in the recipe');
+                journey.screen().get('button', 'Region__c: Edited expression — click to change or clear it');
+            });
+
+        }
+    },
+
+    {
         name: 'see which fields are required and filter by it (#747): Name carries the outlined R, Required and TODOs only combine, and an empty result is said',
         run: async journey => {
 

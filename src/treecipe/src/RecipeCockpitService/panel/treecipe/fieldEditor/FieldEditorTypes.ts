@@ -1,3 +1,4 @@
+import type { IFieldValueSourceChoice } from './FieldValueSourceChoice';
 import type { RecipeCockpitCreateParentRefusalReason } from '../../../RecipeCockpitTreecipeFieldEditorConstants';
 import type { IFieldRowTreeObject, ISelectionTree } from '../fieldRows/FieldRowTypes';
 
@@ -95,6 +96,8 @@ export interface ITreeFieldState {
     editorElement: HTMLElement | null;
     editorEdit: string;
     editorRefusalElement: HTMLElement | null;
+    // THE OPEN EDITOR'S "Hard-coded value / Faker function" (#808), WHOSE LIST CLOSES WITH IT
+    editorValueSourceChoice: IFieldValueSourceChoice | null;
     setPicklistExpanded: ((isExpanded: boolean) => void) | null;
     picklistRefusalElement: HTMLElement | null;
     endPicklistSave: (() => void) | null;

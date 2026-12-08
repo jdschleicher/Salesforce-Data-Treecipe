@@ -9,6 +9,7 @@ import { findSelectedDataOrgLabel } from '../treecipe/dataOrg/DataOrgPickerState
 import { drawBranchFieldHeatButton, readBranchFieldHeat } from './BranchFieldHeat';
 import { buildBranchList, drawBranchList } from './BranchList';
 import { drawCountRootButton } from './BranchCountRootButton';
+import { buildBranchFieldEdit } from './BranchFieldEdit';
 import type {
     BranchesPanelMessage,
     IBranchesTabState,
@@ -67,7 +68,7 @@ export function buildBranchesTab(treeState: IBranchesTreeState, panelElement: HT
         branchAffinities: [],
         markedObjectApiName: null,
         fieldHeat: null,
-        openFieldObjectApiNames: new Set(),
+        openFieldObjectApiNames: findOpenFieldObjectApiNames(treeState.tree.treeKey),
         fieldToggleButtonsByObjectApiName: new Map(),
         fieldHeatCountButtons: []
     };
@@ -241,6 +242,7 @@ function drawBranchesTab(treeState: IBranchesTreeState, branchesTab: IBranchesTa
     const fieldHeatView: IBranchFieldHeatView = {
         fieldHeat: branchesTab.fieldHeat,
         listFields: function (objectApiName) { return listCardFields(treeState, objectApiName); },
+        buildFieldEditButtons: buildBranchFieldEdit(treeKey).buildEditButtons,
         openObjectApiNames: branchesTab.openFieldObjectApiNames,
         toggleButtonsByObjectApiName: new Map(),
         countButtons: [],
@@ -293,6 +295,19 @@ function findDrawnTreeState(hostMessage: { renderSequence: unknown; treeKey: unk
 
     return treeStates.find(function (candidateTreeState: IBranchesTreeState) { return candidateTreeState.tree.treeKey === hostMessage.treeKey; });
 
+}
+
+/*
+    The objects whose field rows the reader opened, per tree: kept when a new model redraws the
+    tab, as a Save in a field row's ✎ does (#808), so the rows stay open while the held counts are
+    posted again.
+*/
+const openFieldObjectApiNamesByTreeKey = new Map<string, Set<string>>();
+
+function findOpenFieldObjectApiNames(treeKey: string): Set<string> {
+    const openFieldObjectApiNames = openFieldObjectApiNamesByTreeKey.get(treeKey) || new Set<string>();
+    openFieldObjectApiNamesByTreeKey.set(treeKey, openFieldObjectApiNames);
+    return openFieldObjectApiNames;
 }
 
 // THE FIELDS THE CARD DRAWS FOR AN OBJECT, IN THE CARD'S ORDER: THE FIELD ROWS OF A FIELD COUNT

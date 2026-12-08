@@ -1,6 +1,9 @@
 import { createButton, createElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT } from '../../RecipeCockpitAdapterConstants';
-import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH } from '../../RecipeCockpitTreecipeFieldEditorConstants';
+import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT } from '../../RecipeCockpitTreecipeFieldEditorConstants';
+import { buildFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
+import type { IFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
+import { canOfferAdapterFakerPicker } from './AdapterFakerPicker';
 import { createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { buildFieldEditorInput, describeFixedValueForm } from '../treecipe/fieldEditor/FieldEditor';
 import type { IAdapterField, IAdapterObjectName, IAdapterTreeKey, IUpdaterFieldObjectState, IUpdaterFieldRowState, IUpdaterFieldTreeState } from './AdapterTypes';
@@ -89,7 +92,9 @@ function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObject
     editorElement.setAttribute('aria-label', 'New value for ' + fieldLabel);
     inputsElement.appendChild(valueElement);
 
+    let valueSourceChoice: IFieldValueSourceChoice | null = null;
     const describeEdit = function (): string {
+        if (valueSourceChoice && valueSourceChoice.readSource() === 'faker' && String(valueElement.value).trim() === '') { return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT; }
         return ( isExpressionValue(String(valueElement.value).trim())
             ? 'Generated from this faker expression for every new record.'
             : 'This fixed value for every new record. ' + describeFixedValueForm(field) + ' Start with ${{ to generate from a faker expression instead.' )
@@ -97,6 +102,18 @@ function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObject
     };
     const hintElement = createElement('div', 'fieldEditorHint muted', describeEdit());
     valueElement.addEventListener('input', function () { hintElement.textContent = describeEdit(); });
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ''), fieldLabel: field.fieldLabel };
+    const fakerService = treeState.tree.fakerService;
+    valueSourceChoice = buildFieldValueSourceChoice({
+        fieldDisplayName: fieldLabel,
+        fieldType: pickerField.fieldType,
+        fakerList: fakerService && canOfferAdapterFakerPicker(treeState.tree, pickerField)
+            ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: 'adapter' }
+            : null,
+        valueElement: valueElement,
+        onSourceChange: function () { hintElement.textContent = describeEdit(); }
+    });
+    hintElement.textContent = describeEdit();
 
     const save = function (): void {
         const typedValue = String(valueElement.value);
@@ -131,13 +148,15 @@ function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObject
     actionsElement.appendChild(clearElement);
     actionsElement.appendChild(cancelElement);
 
+    editorElement.appendChild(valueSourceChoice.element);
     editorElement.appendChild(inputsElement);
     editorElement.appendChild(hintElement);
     editorElement.appendChild(actionsElement);
     editorElement.classList.remove('hidden');
     fieldState.isEditorOpen = true;
+    fieldState.editorValueSourceChoice = valueSourceChoice;
     if (fieldState.editButtonElement) { fieldState.editButtonElement.setAttribute('aria-expanded', 'true'); }
-    if (typeof valueElement.focus === 'function') { valueElement.focus(); }
+    valueSourceChoice.start();
 
 }
 
@@ -145,6 +164,8 @@ function closeUpdaterFieldEditor(fieldState: IUpdaterFieldRowState): void {
 
     if (!fieldState.editorElement || !fieldState.isEditorOpen) { return; }
 
+    if (fieldState.editorValueSourceChoice) { fieldState.editorValueSourceChoice.close(); }
+    fieldState.editorValueSourceChoice = null;
     fieldState.editorElement.textContent = '';
     fieldState.editorElement.classList.add('hidden');
     fieldState.isEditorOpen = false;
