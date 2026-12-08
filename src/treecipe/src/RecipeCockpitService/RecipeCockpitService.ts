@@ -202,7 +202,7 @@ export const RECIPE_COCKPIT_EXTENSION_VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Z
 export const RECIPE_COCKPIT_VALIDATION_RULE_RETRIEVE_GENERATE_LABEL = 'Generate Treecipe';
 
 export const RECIPE_COCKPIT_ADAPTER_APPLY_RUNNING_REFUSAL = 'Nothing was started: the Treecipe Adapter is applying retrieved files to this project. Try again when it ends.';
-export const RECIPE_COCKPIT_OBJECT_REFRESH_APPLY_RUNNING_REFUSAL = 'Nothing was started: Get latest detail is applying retrieved files to this project. Try again when it ends.';
+export const RECIPE_COCKPIT_OBJECT_REFRESH_APPLY_RUNNING_REFUSAL = 'Nothing was started: retrieved object metadata is being applied to this project. Try again when it ends.';
 
 // THE HEADING OF A CONFIRMATION'S CALLOUT (#457), ALWAYS ON SCREEN ABOVE ITS FOLDED SECTIONS
 export const RECIPE_COCKPIT_CONFIRM_WARNINGS_LABEL = COCKPIT_CONFIRM_WARNINGS_LABEL;
@@ -1193,7 +1193,7 @@ export class RecipeCockpitService {
         panelState.adapterMetadataChangesMessage = undefined;
         panelState.adapterRetrieveStagingFolderPath = undefined;
         panelState.adapterOrgOnlyFields = undefined;
-        // AN OPEN "Get latest object detail" DIALOG (#612) WAS FOR THE OLD MODEL; ONE STILL RETRIEVING OR APPLYING ENDS ITSELF
+        // AN OPEN METADATA ACTION DIALOG (#612, #806) WAS FOR THE OLD MODEL; ONE STILL RETRIEVING OR APPLYING ENDS ITSELF
         const objectRefreshStep = panelState.objectRefreshSession?.stateMessage.step;
         if ( objectRefreshStep === 'choose' || objectRefreshStep === 'review' || objectRefreshStep === 'confirming' ) {
             this.discardObjectRefreshStaging(panelState);

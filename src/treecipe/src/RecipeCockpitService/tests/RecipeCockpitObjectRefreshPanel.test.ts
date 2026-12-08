@@ -46,10 +46,10 @@ import {
     RecipeCockpitService
 } from '../RecipeCockpitService';
 import {
-    RECIPE_COCKPIT_OBJECT_REFRESH_LABEL,
-    RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH
+    OBJECT_REFRESH_MODE_LABELS,
+    RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT
 } from '../RecipeCockpitObjectRefreshConstants';
-import { RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../RecipeCockpitPanelConstants';
+import { COCKPIT_GLYPHS, COCKPIT_GLYPH_VIEW_BOX } from '../../CockpitKit/CockpitGlyphs';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { IRecipeCockpitPanelState } from '../RecipeCockpitViewModel';
 import {
@@ -84,7 +84,7 @@ beforeEach(() => {
 
 answerInPanelConfirmationsThroughWarningMock();
 
-describe('RecipeCockpitService, Get latest object detail from target org (#612)', () => {
+describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)', () => {
 
     describe('routePanelMessage', () => {
 
@@ -97,7 +97,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
         const openSession = (panelState: IRecipeCockpitPanelState, step: 'choose' | 'retrieving' | 'review' | 'applying' = 'choose', itemCount = 0) => {
             panelState.objectRefreshSession = {
-                stateMessage: { command: 'objectRefreshState', refreshId: 'refresh-1', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', step: step, kinds: [...OBJECT_REFRESH_KINDS] },
+                stateMessage: { command: 'objectRefreshState', refreshId: 'refresh-1', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', mode: 'deltas', step: step, kinds: [...OBJECT_REFRESH_KINDS] },
                 cancellation: { isRequested: false },
                 plannedItems: Array.from({ length: itemCount }, () => ({} as any))
             } as any;
@@ -107,8 +107,21 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             const panelState = buildPanelState();
 
-            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, panelState))
-                .toEqual({ kind: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' });
+            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, panelState))
+                .toEqual({ kind: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account', mode: 'deltas' });
+            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', mode: 'existing', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, panelState))
+                .toMatchObject({ kind: 'openObjectRefresh', mode: 'existing' });
+
+        });
+
+        it('starts "existing" with fields alone, whatever other kind the panel posts (#806)', () => {
+
+            const panelState = buildPanelState();
+            openSession(panelState);
+            panelState.objectRefreshSession!.stateMessage.mode = 'existing';
+
+            expect(RecipeCockpitService.routePanelMessage({ command: 'startObjectRefresh', refreshId: 'refresh-1', kinds: ['fields'] }, panelState)).toEqual({ kind: 'startObjectRefresh', refreshId: 'refresh-1', kinds: ['fields'] });
+            expect(RecipeCockpitService.routePanelMessage({ command: 'startObjectRefresh', refreshId: 'refresh-1', kinds: ['fields', 'validationRules'] }, panelState)).toBeUndefined();
 
         });
 
@@ -117,12 +130,15 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             ['an object the card does not draw', { objectApiName: 'Opportunity' }],
             ['a card not on screen', { treeKey: 'Lead-ONLY-missing' }],
             ['an object name that is not text', { objectApiName: ['Account'] }],
+            ['an action that is not one of the two (#806)', { mode: 'everything' }],
+            ['no action named (#806)', { mode: undefined }],
+            ['an action named by a prototype key (#806)', { mode: 'constructor' }],
             ['a nickname that is not one of the object\'s occurrences', { nickname: 'Someone_Else' }]
         ])('opens nothing for %s', (_caseName, overrides) => {
 
             const panelState = buildPanelState();
 
-            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account', ...overrides }, panelState)).toBeUndefined();
+            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account', ...overrides }, panelState)).toBeUndefined();
 
         });
 
@@ -130,11 +146,11 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             const panelState = buildPanelState();
             panelState.treeHistoryAllowLists.nameableTreeKeys = new Set();
-            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, panelState)).toBeUndefined();
+            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, panelState)).toBeUndefined();
 
             const busyState = buildPanelState();
             openSession(busyState, 'retrieving');
-            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, busyState))
+            expect(RecipeCockpitService.routePanelMessage({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }, busyState))
                 .toMatchObject({ kind: 'refuseObjectRefresh', refusalText: RECIPE_COCKPIT_OBJECT_REFRESH_BUSY_REFUSAL, hostMessage: { step: 'retrieving' } });
 
         });
@@ -222,6 +238,9 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
         let cliCalls: string[][];
         let cliAnswer: (cliArguments: string[]) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
         let confirmAnswer: string | undefined;
+        let sourceMemberRecords: Array<{ MemberType: string; MemberName: string }>;
+        let sourceMemberQueries: string[];
+        let describedFieldApiNames: string[];
 
         const lastRenderSequence = () => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === 'recipeData')?.renderSequence;
         const refreshStates = () => postedPanelMessages.filter(hostMessage => hostMessage.command === 'objectRefreshState');
@@ -256,7 +275,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
         const openAndRetrieve = async (kinds: string[] = [...OBJECT_REFRESH_KINDS]) => {
             await openCockpit();
             selectOrg();
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: kinds });
         };
 
@@ -283,6 +302,10 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             postedPanelMessages = [];
             cliCalls = [];
             cliAnswer = succeedWithStagedFiles;
+            // WHAT THE ORG'S SOURCE TRACKING NAMES (#806): THE OBJECT ITSELF, WHICH BRINGS ITS CHILDREN, AND THE VALUE SET ITS FIELDS USE
+            sourceMemberRecords = [{ MemberType: 'CustomObject', MemberName: 'Account' }, { MemberType: 'GlobalValueSet', MemberName: 'Regions' }];
+            sourceMemberQueries = [];
+            describedFieldApiNames = [];
             confirmAnswer = RECIPE_COCKPIT_OBJECT_REFRESH_CONFIRM_LABEL;
             const storedWorkspaceState = new Map<string, unknown>();
             workspaceState = {
@@ -312,6 +335,11 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             jest.spyOn(VSCodeWorkspaceService, 'createStatusBarPhaseItem').mockImplementation(() => ({ text: '', dispose: jest.fn() }) as any);
             jest.spyOn(VSCodeWorkspaceService, 'showWarningMessage').mockImplementation((warningText: string) => { vscode.window.showWarningMessage(warningText); });
+            jest.spyOn(SalesforceOrgService, 'getConnection').mockImplementation(async () => ({
+                tooling: { query: async (soql: string) => { sourceMemberQueries.push(soql); return { records: sourceMemberRecords }; } },
+                describe: async (objectApiName: string) => ({ name: objectApiName, label: objectApiName, fields: describedFieldApiNames.map(fieldApiName => ({ name: fieldApiName, label: fieldApiName, type: 'string' })) })
+            }) as any);
+            SalesforceOrgService.clearDescribeCache();
             jest.spyOn(SalesforceCli, 'runSalesforceCli').mockImplementation(async (cliArguments: string[]) => {
                 cliCalls.push(cliArguments);
                 return cliAnswer(cliArguments);
@@ -329,7 +357,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
         it('opens on step 1 with every kind ticked, under a fresh id', async () => {
 
             await openCockpit();
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
 
             expect(lastRefreshState()).toMatchObject({ step: 'choose', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', kinds: [...OBJECT_REFRESH_KINDS], renderSequence: lastRenderSequence() });
             expect(lastRefreshState().refreshId).toMatch(/^[0-9a-f-]{36}$/);
@@ -429,6 +457,23 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
         });
 
+        it('says it was cancelled, and retrieves nothing, when the reader cancels while source tracking is read (#806)', async () => {
+
+            jest.spyOn(SalesforceOrgService, 'getConnection').mockImplementation(async () => ({
+                tooling: { query: async () => {
+                    await receivedMessageHandler({ command: 'cancelObjectRefresh', refreshId: lastRefreshState().refreshId });
+                    return { records: sourceMemberRecords };
+                } }
+            }) as any);
+
+            await openAndRetrieve();
+
+            expect(cliCalls).toEqual([]);
+            expect(warnings()).toEqual(['Getting the metadata of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
+            expect(lastRefreshState().step).toBe('closed');
+
+        });
+
         it('changes nothing, and leaves no staging folder, when the reader cancels while it retrieves', async () => {
 
             const recipeBefore = recipeText();
@@ -440,7 +485,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             await openAndRetrieve();
 
-            expect(warnings()).toEqual(['Getting the latest detail of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
+            expect(warnings()).toEqual(['Getting the metadata of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
             expect(lastRefreshState().step).toBe('closed');
             expect(objectRefreshFolders()).toEqual([]);
             expect(recipeText()).toBe(recipeBefore);
@@ -466,7 +511,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             await openAndRetrieve();
 
-            expect(warnings()).toEqual(['The latest detail of Account could not be retrieved from qa · qa@example.com.qa: INVALID_SESSION_ID: Session expired']);
+            expect(warnings()).toEqual(['The metadata of Account could not be retrieved from qa · qa@example.com.qa: INVALID_SESSION_ID: Session expired']);
             expect(lastRefreshState().step).toBe('closed');
             expect(objectRefreshFolders()).toEqual([]);
 
@@ -499,11 +544,207 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             await openCockpit();
             jest.spyOn(RecipeCockpitService as any, 'resolveSelectedReadOrg').mockResolvedValue(undefined);
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
 
             expect(refreshStates().map(state => state.step)).toEqual(['choose', 'retrieving', 'choose']);
             expect(cliCalls).toEqual([]);
+
+        });
+
+        describe('Get latest metadata deltas (#806)', () => {
+
+            it('reads source tracking for the object alone, and retrieves only the members it names of the ticked kinds, a standard field included', async () => {
+
+                sourceMemberRecords = [
+                    { MemberType: 'CustomField', MemberName: 'Account.Industry' },
+                    { MemberType: 'CustomField', MemberName: 'Account.Is_Priority__c' },
+                    { MemberType: 'ValidationRule', MemberName: 'Account.Score_Max' },
+                    { MemberType: 'CustomField', MemberName: 'Contact.Phone' },
+                    { MemberType: 'GlobalValueSet', MemberName: 'Regions' }
+                ];
+                cliAnswer = async (cliArguments: string[]) => {
+                    const stagedFieldsFolder = path.join(workspaceRoot, cliArguments[cliArguments.indexOf('--output-dir') + 1], 'main', 'default', 'objects', 'Account', 'fields');
+                    fs.mkdirSync(stagedFieldsFolder, { recursive: true });
+                    fs.writeFileSync(path.join(stagedFieldsFolder, 'Industry.field-meta.xml'), '<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Industry</fullName><trackFeedHistory>false</trackFeedHistory><type>Picklist</type></CustomField>');
+                    fs.cpSync(path.join(OBJECT_REFRESH_MOCKS, 'staged', 'main', 'default', 'objects', 'Account', 'fields', 'Is_Priority__c.field-meta.xml'), path.join(stagedFieldsFolder, 'Is_Priority__c.field-meta.xml'));
+                    return { stdout: JSON.stringify({ status: 0, result: { success: true, files: [] } }), stderr: '', exitCode: 0 };
+                };
+
+                await openAndRetrieve(['fields', 'globalValueSets']);
+
+                expect(sourceMemberQueries).toEqual([expect.stringContaining('FROM SourceMember WHERE IsNameObsolete = false')]);
+                expect(sourceMemberQueries[0]).toContain("MemberName LIKE 'Account.%'");
+                const manifestPath = cliCalls[0][cliCalls[0].indexOf('--manifest') + 1];
+                expect(fs.readFileSync(path.join(workspaceRoot, manifestPath), 'utf-8')).toBe([
+                    '<?xml version="1.0" encoding="UTF-8"?>',
+                    '<Package xmlns="http://soap.sforce.com/2006/04/metadata">',
+                    '    <types>',
+                    '        <members>Account.Industry</members>',
+                    '        <members>Account.Is_Priority__c</members>',
+                    '        <name>CustomField</name>',
+                    '    </types>',
+                    '    <types>',
+                    '        <members>Regions</members>',
+                    '        <name>GlobalValueSet</name>',
+                    '    </types>',
+                    '    <version>62.0</version>',
+                    '</Package>',
+                    ''
+                ].join('\n'));
+                expect(lastRefreshState()).toMatchObject({ step: 'review', mode: 'deltas' });
+                expect(lastRefreshState().groups[0].items.map((item: any) => `${item.status} ${item.name}`)).toEqual(['new Industry', 'new Is_Priority__c']);
+
+            });
+
+            it.each([
+                ['does not track source', { errorCode: 'INVALID_TYPE', message: 'sObject type \'SourceMember\' is not supported.' }, 'Nothing was retrieved for Account: qa · qa@example.com.qa does not track source, so it has no deltas to read. Use "Get existing metadata detail from org" to read its fields from the org\'s describe instead.'],
+                ['refuses the read', { errorCode: 'INSUFFICIENT_ACCESS', message: '[secret](command:evil)' }, 'Nothing was retrieved for Account: source tracking could not be read from qa · qa@example.com.qa, error code INSUFFICIENT_ACCESS. Use "Get existing metadata detail from org" to read its fields from the org\'s describe instead.']
+            ])('retrieves nothing from an org that %s, and points at the other action in one warning', async (_caseName, queryError, expectedWarning) => {
+
+                jest.spyOn(SalesforceOrgService, 'getConnection').mockImplementation(async () => ({ tooling: { query: async () => { throw queryError; } } }) as any);
+
+                await openAndRetrieve();
+
+                expect(cliCalls).toEqual([]);
+                expect(warnings()).toEqual([expectedWarning]);
+                expect(lastRefreshState().step).toBe('closed');
+                expect(objectRefreshFolders()).toEqual([]);
+
+            });
+
+            it('retrieves nothing, and says so once, when source tracking names no change to the object', async () => {
+
+                sourceMemberRecords = [{ MemberType: 'CustomField', MemberName: 'Contact.Phone' }];
+
+                await openAndRetrieve(['fields', 'validationRules']);
+
+                expect(cliCalls).toEqual([]);
+                expect(warnings()).toEqual([]);
+                expect(informations()).toEqual(['Nothing was retrieved for Account: source tracking in qa · qa@example.com.qa names no change to its fields, validation rules.']);
+                expect(lastRefreshState().step).toBe('closed');
+
+            });
+
+        });
+
+        describe('Get existing metadata detail from org (#806)', () => {
+
+            const openAndRetrieveExisting = async () => {
+                await openCockpit();
+                selectOrg();
+                await send({ command: 'openObjectRefresh', mode: 'existing', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+                await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
+            };
+
+            // THE ORG RETURNS A FILE FOR Industry AND Phone, AND NONE FOR Id OR A PART OF A COMPOUND FIELD
+            const succeedWithStandardFields = async (cliArguments: string[]) => {
+                const stagedFieldsFolder = path.join(workspaceRoot, cliArguments[cliArguments.indexOf('--output-dir') + 1], 'main', 'default', 'objects', 'Account', 'fields');
+                fs.mkdirSync(stagedFieldsFolder, { recursive: true });
+                fs.writeFileSync(path.join(stagedFieldsFolder, 'Industry.field-meta.xml'), '<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Industry</fullName><trackFeedHistory>false</trackFeedHistory><type>Picklist</type></CustomField>');
+                fs.writeFileSync(path.join(stagedFieldsFolder, 'Phone.field-meta.xml'), '<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Phone</fullName><trackFeedHistory>false</trackFeedHistory></CustomField>');
+                return { stdout: JSON.stringify({ status: 0, result: { success: true, files: [] } }), stderr: '', exitCode: 0 };
+            };
+
+            beforeEach(() => {
+                describedFieldApiNames = ['Id', 'BillingStreet', 'Industry', 'Phone', 'Rating__c', 'legacy_code__c', 'Annual_Budget__c', 'Regions__c'];
+                cliAnswer = succeedWithStandardFields;
+            });
+
+            it('opens with fields as the only kind, and reads no source tracking', async () => {
+
+                await openAndRetrieveExisting();
+
+                expect(refreshStates()[0]).toMatchObject({ step: 'choose', mode: 'existing', kinds: ['fields'] });
+                expect(sourceMemberQueries).toEqual([]);
+
+            });
+
+            it('names every described field the project has no file for in the retrieve, and lists what came back unticked, the rest by name', async () => {
+
+                await openAndRetrieveExisting();
+
+                const manifestPath = cliCalls[0][cliCalls[0].indexOf('--manifest') + 1];
+                expect(fs.readFileSync(path.join(workspaceRoot, manifestPath), 'utf-8')).toContain([
+                    '    <types>',
+                    '        <members>Account.BillingStreet</members>',
+                    '        <members>Account.Id</members>',
+                    '        <members>Account.Industry</members>',
+                    '        <members>Account.Phone</members>',
+                    '        <name>CustomField</name>',
+                    '    </types>'
+                ].join('\n'));
+
+                const reviewState = lastRefreshState();
+                expect(reviewState).toMatchObject({ step: 'review', mode: 'existing' });
+                expect(reviewState.tickedItemIndexes).toBeUndefined();
+                expect(reviewState.groups).toEqual([expect.objectContaining({ kind: 'fields', unretrievedNames: ['BillingStreet', 'Id'] })]);
+                expect(reviewState.groups[0].items.map((item: any) => [item.status, item.name, item.recipeNote])).toEqual([
+                    ['new', 'Industry', 'Adds one line to the recipe.'],
+                    ['new', 'Phone', 'Adds one line to the recipe: a TODO or READ ONLY note, as Generate Treecipe writes for a field with no generated value.']
+                ]);
+
+            });
+
+            it('copies the ticked standard fields into the project and adds their lines, every other recipe line byte-identical', async () => {
+
+                const recipeBefore = recipeText();
+                await openAndRetrieveExisting();
+
+                await send({ command: 'applyObjectRefresh', refreshId: lastRefreshState().refreshId, itemIndexes: itemIndexesNamed('Industry', 'Phone') });
+
+                expect(fs.existsSync(projectFile('objects', 'Account', 'fields', 'Industry.field-meta.xml'))).toBe(true);
+                expect(fs.existsSync(projectFile('objects', 'Account', 'fields', 'Phone.field-meta.xml'))).toBe(true);
+                const recipeLinesBefore = recipeBefore.split('\n');
+                const addedLines = recipeText().split('\n').filter(recipeLine => !recipeLinesBefore.includes(recipeLine));
+                expect(addedLines).toEqual([
+                    expect.stringMatching(/^ {4}Industry: \$\{\{ random_choice\('Agriculture', /),
+                    '    Phone: ### TODO -- REVIEW THIS LINE TO DETERMINE IF IT SHOULD BE REMOVED - IN THE FIELD FILE THERE IS NO TYPE DEFINITION IN XML MARKUP - THIS FIELD\'S VALUE MAY BE AUTO GENERATED BY SALESFORCE'
+                ]);
+                expect(recipeText().split('\n').filter(recipeLine => !addedLines.includes(recipeLine)).join('\n')).toBe(recipeBefore);
+                expect(informations()).toEqual(['Account: copied 2 files from qa · qa@example.com.qa into the project and wrote 2 recipe lines.']);
+
+            });
+
+            it('says the project holds every retrievable field, and warns of nothing, when the org returns no file for the fields that are left', async () => {
+
+                describedFieldApiNames = ['Id', 'BillingStreet', 'Rating__c', 'Legacy_Code__c'];
+                cliAnswer = async () => ({ stdout: JSON.stringify({ status: 0, result: { success: true, files: [] } }), stderr: '', exitCode: 0 });
+
+                await openAndRetrieveExisting();
+
+                expect(warnings()).toEqual([]);
+                expect(informations()).toEqual(['Nothing was listed for Account: qa · qa@example.com.qa returned no file for the 2 fields it describes that this project has no file for. '
+                    + 'System fields and the parts of a compound field have no file of their own, so the project already has every field that can be retrieved.']);
+                expect(lastRefreshState().step).toBe('closed');
+                expect(objectRefreshFolders()).toEqual([]);
+
+            });
+
+            it('retrieves nothing, and says so once, when the project already has a file for every described field', async () => {
+
+                describedFieldApiNames = ['Rating__c', 'Legacy_Code__c'];
+
+                await openAndRetrieveExisting();
+
+                expect(cliCalls).toEqual([]);
+                expect(warnings()).toEqual([]);
+                expect(informations()).toEqual(['Nothing was retrieved for Account: this project already has a file for every field qa · qa@example.com.qa describes on it.']);
+                expect(lastRefreshState().step).toBe('closed');
+
+            });
+
+            it('retrieves nothing when the org cannot describe the object', async () => {
+
+                jest.spyOn(SalesforceOrgService, 'getConnection').mockRejectedValue(new Error('[expired](command:evil)'));
+
+                await openAndRetrieveExisting();
+
+                expect(cliCalls).toEqual([]);
+                expect(warnings()).toEqual(['Nothing was retrieved for Account: qa · qa@example.com.qa could not describe it. Check that the object exists in that org and that the org can be connected to.']);
+                expect(lastRefreshState().step).toBe('closed');
+
+            });
 
         });
 
@@ -513,18 +754,18 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             selectOrg();
             const { RecipeCockpitOrgChangeDetection } = await import('../RecipeCockpitOrgChangeDetection');
             jest.spyOn(RecipeCockpitOrgChangeDetection, 'buildStagingFolderPath').mockReturnValueOnce(undefined);
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
 
             const { RecipeCockpitObjectRefresh } = await import('../RecipeCockpitObjectRefresh');
-            jest.spyOn(RecipeCockpitObjectRefresh, 'buildRetrieveComponents').mockImplementationOnce(() => { throw new Error('"Account" is not an object api name, so nothing was retrieved.'); });
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            jest.spyOn(RecipeCockpitObjectRefresh, 'buildPackageXml').mockImplementationOnce(() => { throw new Error('No component was named, so nothing was retrieved.'); });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
 
             expect(cliCalls).toEqual([]);
             expect(warnings()).toEqual([
                 'Nothing was retrieved for Account: the staging folder could not be made under the tree\'s RunArtifacts folder in this workspace.',
-                'Nothing was retrieved for Account: "Account" is not an object api name, so nothing was retrieved.'
+                'Nothing was retrieved for Account: No component was named, so nothing was retrieved.'
             ]);
             expect(lastRefreshState().step).toBe('closed');
 
@@ -538,12 +779,12 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
                 return answer;
             };
             await openAndRetrieve(['fields']);
-            expect(warnings()).toEqual(['The latest detail of Account was retrieved, but the run on screen changed meanwhile, so nothing was listed. Get it again.']);
+            expect(warnings()).toEqual(['The metadata of Account was retrieved, but the run on screen changed meanwhile, so nothing was listed. Get it again.']);
             expect(objectRefreshFolders()).toEqual([]);
 
             (vscode.window.showWarningMessage as jest.Mock).mockClear();
             cliAnswer = async () => ({ stdout: JSON.stringify({ status: 0, result: { success: true, files: [] } }), stderr: '', exitCode: 0 });
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
             expect(warnings()).toEqual(['qa · qa@example.com.qa returned nothing for Account, so nothing was listed. Check that the object exists in that org.']);
             expect(lastRefreshState().step).toBe('closed');
@@ -575,7 +816,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             const tree = panelState().recipeDataMessage.recipe.trees.find(recipeTree => recipeTree.treeKey === ACCOUNT_TREE_KEY)!;
             tree.fixedValues = [{ objectApiName: 'Account', fieldApiName: 'Legacy_Code__c', value: 'X', kind: 'text' } as any];
             selectOrg();
-            await send({ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
+            await send({ command: 'openObjectRefresh', mode: 'deltas', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'Account' });
             await send({ command: 'startObjectRefresh', refreshId: lastRefreshState().refreshId, kinds: ['fields'] });
             const legacyCode = lastRefreshState().groups[0].items.find((item: any) => item.name === 'Legacy_Code__c');
             expect(legacyCode.recipeNote).toBe('Pinned to a fixed value: its recipe line is not changed.');
@@ -601,7 +842,7 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
 
             await openAndRetrieve(['fields']);
 
-            expect(warnings()).toEqual(['Getting the latest detail of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
+            expect(warnings()).toEqual(['Getting the metadata of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
             expect(refreshStates().map(state => state.step)).not.toContain('review');
             expect(objectRefreshFolders()).toEqual([]);
 
@@ -652,10 +893,12 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             panel.expandAllTrees();
             return panel;
         };
-        const refreshButtons = (panel: Panel) => panel.findAll(panel.cockpitBodyElement, 'treeObjectRefresh');
+        const cogButtons = (panel: Panel) => panel.findAll(panel.cockpitBodyElement, 'treeObjectActions');
+        const accountRowOf = (panel: Panel) => panel.objectElements().find(objectElement => panel.objectNameOf(objectElement) === 'Account');
+        const menuItemsOf = (panel: Panel) => panel.findAll(accountRowOf(panel).children[0], 'treeNicknameMenuItem');
         const dialogOf = (panel: Panel) => panel.findAll(panel.cockpitDialogHostElement, 'objectRefreshDialog')[0];
         const postedNamed = (panel: Panel, command: string) => panel.postedHostMessages.filter(hostMessage => hostMessage.command === command);
-        const stateMessage = (step: string, extra: Record<string, unknown> = {}) => ({ command: 'objectRefreshState', refreshId: 'refresh-1', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', step: step, kinds: [...OBJECT_REFRESH_KINDS], ...extra });
+        const stateMessage = (step: string, extra: Record<string, unknown> = {}) => ({ command: 'objectRefreshState', refreshId: 'refresh-1', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', mode: 'deltas', step: step, kinds: [...OBJECT_REFRESH_KINDS], ...extra });
         const reviewGroups = [
             { kind: 'fields', label: 'Fields', unchangedCount: 3, unreadableCount: 1, items: [
                 { kind: 'fields', name: 'Is_Priority__c', status: 'new', detail: 'Checkbox', differences: [], recipeNote: 'Adds one line to the recipe.' },
@@ -667,25 +910,127 @@ describe('RecipeCockpitService, Get latest object detail from target org (#612)'
             ] }
         ];
 
-        it('ends each object row of a card with a folder with the button, which posts only the row it is on', () => {
+        it('ends each object row of a card with a folder with the cog, named for its row, which posts nothing by itself (#806)', () => {
 
             const panel = drawTreecipe();
-            const accountRow = panel.objectElements().find(objectElement => panel.objectNameOf(objectElement) === 'Account');
-            const accountHeader = accountRow.children[0];
+            const accountHeader = accountRowOf(panel).children[0];
             // #611's "no fields selected" message follows the header details, hidden while a field is ticked
             const visibleHeaderChildren = accountHeader.children.filter(headerChild => !headerChild.classList.contains('hidden'));
-            const accountButton = visibleHeaderChildren[visibleHeaderChildren.length - 1];
+            const cogElement = visibleHeaderChildren[visibleHeaderChildren.length - 1];
 
-            expect(accountButton.classList.contains('treeObjectRefresh')).toBe(true);
-            expect(panel.findAll(accountButton, 'objectRefreshButtonLabel').map(labelElement => labelElement.textContent)).toEqual([RECIPE_COCKPIT_OBJECT_REFRESH_LABEL]);
-            // THE RED REFRESH ARROW COMES FIRST AND IS HIDDEN FROM A SCREEN READER: THE aria-label NAMES THE BUTTON
-            expect(accountButton.children[0].attributes).toEqual({ 'class': 'objectRefreshGlyph', 'viewBox': RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX, 'aria-hidden': 'true', 'focusable': 'false' });
-            expect(accountButton.children[0].children[0].attributes).toEqual({ 'd': RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH });
-            expect(refreshButtons(panel).length).toBe(panel.objectElements().filter(objectElement => panel.findAll(objectElement.children[0], 'treeObjectIncludeSpacer').length === 0).length);
+            expect(cogElement.className).toBe('sdtButton sdtButton-secondary sdtButton-compact cockpitActionsMenuButton treeObjectActions');
+            expect(cogElement.textContent).toBe('');
+            expect(cogElement.attributes).toMatchObject({ 'aria-label': 'Metadata actions for Account', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
+            expect(cogElement.attributes.title).toBe('Metadata actions for Account: Get latest metadata deltas, or Get existing metadata detail from org');
+            // THE COG IS HIDDEN FROM A SCREEN READER: THE aria-label NAMES THE BUTTON
+            expect(cogElement.children[0].attributes).toEqual({ 'class': 'cockpitGlyph cockpitGlyph-actionsMenu', 'viewBox': COCKPIT_GLYPH_VIEW_BOX, 'aria-hidden': 'true', 'focusable': 'false' });
+            expect(cogElement.children[0].children.map((pathElement: any) => pathElement.attributes.d)).toEqual(COCKPIT_GLYPHS.actionsMenu.paths.map(glyphPath => glyphPath.d));
+            expect(cogButtons(panel).length).toBe(panel.objectElements().filter(objectElement => panel.findAll(objectElement.children[0], 'treeObjectIncludeSpacer').length === 0).length);
 
-            accountButton.dispatch('click');
+            cogElement.dispatch('click');
 
-            expect(postedNamed(panel, 'openObjectRefresh')).toEqual([{ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account' }]);
+            expect(postedNamed(panel, 'openObjectRefresh')).toEqual([]);
+            expect(cogElement.attributes['aria-expanded']).toBe('true');
+
+        });
+
+        it('opens a menu of exactly the two actions under the row, and closes it on a second click or Escape (#806)', () => {
+
+            const panel = drawTreecipe();
+            const cogElement = cogButtons(panel)[0];
+
+            expect(menuItemsOf(panel)).toEqual([]);
+            cogElement.dispatch('click');
+
+            expect(panel.findAll(accountRowOf(panel).children[0], 'treeNicknameMenuHint').map(hintElement => hintElement.textContent)).toEqual([RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT]);
+            expect(menuItemsOf(panel).map(itemElement => [itemElement.attributes.role, itemElement.textContent])).toEqual([
+                ['menuitem', OBJECT_REFRESH_MODE_LABELS.deltas],
+                ['menuitem', OBJECT_REFRESH_MODE_LABELS.existing]
+            ]);
+
+            cogElement.dispatch('click');
+            expect(menuItemsOf(panel)).toEqual([]);
+            expect(cogElement.attributes['aria-expanded']).toBe('false');
+
+            cogElement.dispatch('click');
+            menuItemsOf(panel)[0].dispatch('keydown', { key: 'Escape' });
+            expect(menuItemsOf(panel)).toEqual([]);
+            expect(cogElement.attributes['aria-expanded']).toBe('false');
+            expect(postedNamed(panel, 'openObjectRefresh')).toEqual([]);
+
+        });
+
+        it.each([
+            [0, 'deltas'],
+            [1, 'existing']
+        ])('posts only the row and the action chosen for menu entry %i, and closes the menu (#806)', (entryIndex, mode) => {
+
+            const panel = drawTreecipe();
+            cogButtons(panel)[0].dispatch('click');
+            menuItemsOf(panel)[entryIndex].dispatch('click');
+
+            expect(postedNamed(panel, 'openObjectRefresh')).toEqual([{ command: 'openObjectRefresh', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3, objectApiName: 'Account', mode: mode }]);
+            expect(menuItemsOf(panel)).toEqual([]);
+
+        });
+
+        it('titles the dialog with the action, and for "existing" offers the org alone: no kind to tick, Next posting fields (#806)', () => {
+
+            const panel = drawTreecipe();
+            panel.postToPanel(stateMessage('choose'));
+            expect(panel.findAll(dialogOf(panel), 'confirmTitle')[0].textContent).toBe('Get latest metadata deltas: Account');
+
+            panel.postToPanel(stateMessage('choose', { mode: 'existing', kinds: ['fields'] }));
+            const dialogElement = dialogOf(panel);
+            expect(panel.findAll(dialogElement, 'confirmTitle')[0].textContent).toBe('Get existing metadata detail from org: Account');
+            expect(panel.findAll(dialogElement, 'confirmSummary')[0].textContent).toBe('Choose the org to read Account from. Every field the org has on it that this project has no file for is retrieved, standard fields included. Nothing is written until you apply what you tick.');
+            expect(panel.findAll(dialogElement, 'dataOrgView')).toHaveLength(1);
+            expect(panel.findAll(dialogElement, 'objectRefreshKindCheck')).toEqual([]);
+
+            panel.findAll(dialogElement, 'objectRefreshNext')[0].dispatch('click');
+            expect(postedNamed(panel, 'startObjectRefresh')).toEqual([{ command: 'startObjectRefresh', refreshId: 'refresh-1', kinds: ['fields'] }]);
+
+        });
+
+        it('draws no dialog for a mode that is not one of the two (#806)', () => {
+
+            const panel = drawTreecipe();
+            panel.postToPanel(stateMessage('choose', { mode: 'everything' }));
+            panel.postToPanel(stateMessage('choose', { mode: undefined }));
+
+            expect(dialogOf(panel)).toBeUndefined();
+
+        });
+
+        it('names only the first few fields the org returned no file for, and counts the rest (#806)', () => {
+
+            const panel = drawTreecipe();
+            const systemFieldNames = Array.from({ length: 15 }, (_unused, fieldIndex) => `System${fieldIndex + 1}`);
+            panel.postToPanel(stateMessage('review', { mode: 'existing', kinds: ['fields'], orgLabel: 'qa', groups: [
+                { kind: 'fields', label: 'Fields', unchangedCount: 0, unreadableCount: 0, unretrievedNames: systemFieldNames, items: [] }
+            ] }));
+            const dialogElement = dialogOf(panel);
+
+            panel.findAll(dialogElement, 'objectRefreshGroupToggle')[0].dispatch('click');
+            expect(panel.findAll(dialogElement, 'objectRefreshGroupNote').map(noteElement => noteElement.textContent))
+                .toEqual([`15 not retrievable, so they are not listed: ${systemFieldNames.slice(0, 12).join(', ')} and 3 more.`]);
+
+        });
+
+        it('names the fields the org returned no file for under the group, never as a row to tick (#806)', () => {
+
+            const panel = drawTreecipe();
+            panel.postToPanel(stateMessage('review', { mode: 'existing', kinds: ['fields'], orgLabel: 'qa', groups: [
+                { kind: 'fields', label: 'Fields', unchangedCount: 0, unreadableCount: 0, unretrievedNames: ['BillingStreet', 'Id', 7], items: [
+                    { kind: 'fields', name: 'Industry', status: 'new', detail: 'Picklist', differences: [], recipeNote: 'Adds one line to the recipe.' }
+                ] }
+            ] }));
+            const dialogElement = dialogOf(panel);
+
+            expect(panel.findAll(dialogElement, 'confirmSummary')[0].textContent).toBe('The fields qa has that this project has no file for. Tick what to apply: only those files are copied, and only their recipe lines are written.');
+            panel.findAll(dialogElement, 'objectRefreshGroupToggle')[0].dispatch('click');
+            expect(panel.findAll(dialogElement, 'objectRefreshGroupNote').map(noteElement => noteElement.textContent)).toEqual(['2 not retrievable, so they are not listed: BillingStreet, Id.']);
+            expect(panel.findAll(dialogElement, 'objectRefreshItemCheck')).toHaveLength(1);
 
         });
 

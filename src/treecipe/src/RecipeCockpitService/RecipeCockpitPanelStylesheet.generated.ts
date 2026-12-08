@@ -502,6 +502,10 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     [aria-pressed="true"] > .cockpitGlyph-pencil path { fill: var(--sdt-accent); }
     .sdtButton:disabled > .cockpitGlyph-pencil path { fill: none; stroke: var(--sdt-disabled-text); stroke-dasharray: 2 2.5; }
     .cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }
+    .cockpitActionsMenuButton { display: inline-flex; align-items: center; justify-content: center; }
+    .cockpitGlyph-actionsMenu path { fill: none; stroke: var(--sdt-accent); stroke-width: 1.75; stroke-linejoin: round; }
+    [aria-expanded="true"] > .cockpitGlyph-actionsMenu path { stroke-width: 2.5; }
+    .sdtButton:disabled > .cockpitGlyph-actionsMenu path { stroke: var(--sdt-disabled-text); }
     .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
     .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-accent); }
     .cockpitGlyph-fakerSample .cockpitGlyphPlay { fill: var(--sdt-surface); stroke: var(--sdt-text); stroke-width: 1.5; stroke-linejoin: round; }
@@ -1272,9 +1276,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .confirmModeRadio:disabled, .confirmModeRadio:disabled + .confirmModeLabel { cursor: not-allowed; }
     .confirmModeReason { flex-basis: 100%; padding-left: 1.6rem; color: var(--sdt-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
     .confirmActions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1rem; }
-    .treeObjectRefresh { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-    .objectRefreshGlyph { width: 1rem; height: 1rem; flex: none; }
-    .objectRefreshGlyph path { fill: none; stroke: var(--sdt-removed); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .treeObjectActions { margin-left: auto; }
     .objectRefreshOrg { margin: 0.5rem 0; }
     .objectRefreshKinds { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.5rem 0; }
     .objectRefreshKind { display: flex; align-items: center; gap: 0.45rem; }

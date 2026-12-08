@@ -123,7 +123,7 @@ src/
     │   └── ServiceLayers.test.ts            # SERVICE_LAYERS, the one layer table (#570); fails on any upward import or cycle, and on a panel/ module importing beyond panel/ and host-free files (#637, #638, #639)
     ├── CockpitKit/                          # What every cockpit shares (#524): palette, button kinds, org picker CSS, in-panel confirmation; imports only crypto
     │   ├── CockpitKitStylesheet.ts          # The kit's .css files in cascade order and the values they read, written into :root (#644)
-    │   ├── CockpitGlyphs.ts                 # The action icons (#738): the pencil (edit or type a value) and the faker sample die, their sizes; the field markers R, VR and F (#747), never on a button; imports nothing. DESIGN.md's Icons is their style guide
+    │   ├── CockpitGlyphs.ts                 # The action icons (#738): the pencil (edit or type a value), the faker sample die and the actions cog (#806), their sizes; the field markers R, VR and F (#747), never on a button; imports nothing. DESIGN.md's Icons is their style guide
     │   ├── panel/                           # Checked panel modules a cockpit bundles: the confirmation (#637); elements, createButton and motion (#638); the kit's .css files (#644)
     │   └── tests/                           # Every kit piece appears verbatim and once in the Recipe Cockpit's document, so its suites cover the kit
     ├── CollectionsApiService/
@@ -200,7 +200,7 @@ src/
     │   │   ├── treecipe/fieldRows/           # The Treecipe tab's field rows and the object/field selection cascade drawn from the host's answer (#655); FieldRowMarkers (one rule list for R, VR, F), FieldMarkerFilters (Required, VR, Formula, #747) and FieldRowTrailing (markers, die, ↗ yml), shared with the Adapter's Generate new records (#748)
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656); SearchScopes.ts is the search box's Field, Object and Faker boxes (#762)
-    │   │   ├── treecipe/objectRefresh/       # "Get latest object detail"'s row button and host-driven dialog (#612, #657)
+    │   │   ├── treecipe/objectRefresh/       # An object row's cog and its two metadata actions (ObjectActionsMenu.ts, #806) and their host-driven dialog (#612, #657)
     │   │   ├── treecipe/selfReference/       # "Set up self-reference" (#733): the object row's button after the count box and its modal (same structure or chosen friends, Save, Remove)
     │   │   ├── treecipe/recordTypes/         # The Treecipe tab's Record types section, "Record type fields only" and "TODOs only" (#652)
     │   │   └── troubleshooting/              # The Troubleshooting tab, its TODO's, Validation Rules and History sub-tabs (#639)
@@ -216,7 +216,7 @@ src/
     │   ├── RecipeCockpitQueryTabConstants.ts # The Query tab's intro and query length limit (#640, #657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitHelpConstants.ts     # The help section's words (#332, #657); imports nothing, re-exported by the service
     │   ├── RecipeCockpitShellConstants.ts    # The frame's words: sections, run picker, tabs, the place's version and shape, CHANGELOG button (#657); imports nothing, re-exported by the service
-    │   ├── RecipeCockpitObjectRefreshConstants.ts # "Get latest detail"'s label, glyph and kinds (#612, #657); imports nothing, re-exported by the service
+    │   ├── RecipeCockpitObjectRefreshConstants.ts # The cog's and its two metadata actions' words, modes and kinds (#612, #657, #806); imports nothing, re-exported by the service
     │   ├── RecipeCockpitSelfReferenceConstants.ts # "Set up self-reference"'s button, modal and confirmation words (#733); imports nothing
     │   ├── RecipeCockpitRecordTypesConstants.ts # The Record types section's and the Treecipe tab toggles' words (#652); imports nothing, re-exported by the service
     │   ├── RecipeCockpitTroubleshootingConstants.ts # The Troubleshooting tab's labels, notes and kinds (#639); types only from files that import nothing, re-exported by the service
@@ -228,7 +228,7 @@ src/
     │   ├── RecipeCockpitMetadataDeployPackage.ts # Deploys without the CLI (#505): Metadata API zip and jsforce deploy; no vscode
     │   ├── RecipeCockpitTreeUpdaterQuery.ts  # Treecipe Adapter load (#416, #444): the plan and one SELECT per object; no vscode
     │   ├── RecipeCockpitOrgChangeDetection.ts # Treecipe Adapter's Retrieve latest metadata (#445, #447): staging folder and field comparison
-    │   ├── RecipeCockpitObjectRefresh.ts     # Get latest object detail from target org (#612): one object compared kind by kind, ticked items applied; no vscode
+    │   ├── RecipeCockpitObjectRefresh.ts     # An object row's metadata actions (#612, #806): one object's retrieved files compared kind by kind, each field's recipe line, ticked items applied; no vscode; RecipeCockpitObjectRefreshMembers.ts (no vscode) is what each action names: source-tracked members, or the described fields the project lacks
     │   ├── RecipeCockpitAdaptedDataset.ts    # What a landed Adapter update leaves (#448): adapted data set and recipe; no vscode
     │   ├── RecipeCockpitDatasetJourney.ts    # A data set row's insert journey (#471)
     │   ├── RecipeCockpitRunHistory.ts        # Troubleshooting History (#485): step summaries written and listed
@@ -249,7 +249,7 @@ src/
     │   ├── RecipeCockpitDatasetsHost.ts      # The Previously Used Data Sets tab's host half (#667): router cases, actions, a row's insert, counts, journey, names and favourites
     │   ├── RecipeCockpitAdapterHost.ts       # The Treecipe Adapter tab's host half (#668): router cases and actions; RecipeCockpitAdapterMetadata.ts (retrieve, apply, add child), RecipeCockpitAdapterRecords.ts (load, update, restore), RecipeCockpitAdapterNewRecords.ts (Generate new records under the loaded parents, #722), RecipeCockpitAdapterNewRecordsInsert.ts (Insert records and its rollback, #725), RecipeCockpitAdapterEdits.ts (the marks and new values of the loaded table, #721) and RecipeCockpitAdapterState.ts are the rest of it; RecipeCockpitAdapterCustomize.ts (no vscode) is "Create Treecipe from loaded records" (#803): the held load to the Customize modal's start and the counts its save writes
     │   ├── RecipeCockpitTreecipeOrgHost.ts   # Target Org Manager and the tree insert's host half (#669 part a): router cases and actions; RecipeCockpitTreecipeInsert.ts (the insert) and RecipeCockpitTreecipeDataOrgs.ts (org list, selection, scratch org, authorize, open, readiness, notification; loads no other host) are the rest of it
-    │   ├── RecipeCockpitTreecipeHost.ts      # The Treecipe tab's recipe edits, host half (#688): router cases and actions, rename and favourite; RecipeCockpitTreecipeSelection.ts (objects, fields, counts, fixed values, picklist choices, rule toggles, reset), RecipeCockpitTreecipeObjectRefresh.ts (Get latest object detail) and RecipeCockpitTreecipeRecipeEdits.ts (friends, lookups, parents, TODOs, the shared recipe and sidecar writes; loads no other host) are the rest of it
+    │   ├── RecipeCockpitTreecipeHost.ts      # The Treecipe tab's recipe edits, host half (#688): router cases and actions, rename and favourite; RecipeCockpitTreecipeSelection.ts (objects, fields, counts, fixed values, picklist choices, rule toggles, reset), RecipeCockpitTreecipeObjectRefresh.ts (an object row's metadata actions) and RecipeCockpitTreecipeRecipeEdits.ts (friends, lookups, parents, TODOs, the shared recipe and sidecar writes; loads no other host) are the rest of it
     │   ├── RecipeCockpitTreecipeSelfReference.ts # "Set up self-reference"'s host run (#733): save and remove through RecipeSelfReferenceWriter, planned from the files on disk before and after the confirmation; RecipeCockpitSelfReferenceModel.ts (no vscode) is what a row offers, which the model build reads too
     │   ├── RecipeCockpitRecordLinks.ts       # A preview row's record links (#556), shared by the Query and Adapter hosts; RecipeCockpitRecordLinksHost.ts opens a row's record
     │   ├── RecipeCockpitFakerValueGeneration.ts # A one-object recipe run in a temporary folder outside the workspace (#417, #718): the Adapter's values and a field row's "Test faker value"
@@ -433,7 +433,7 @@ The rules below hold for a change in ANY area. Each service's design notes, with
 - **Confirmations are asked in the panel (`confirmInPanel`), and the host plans and checks every guard again after the answer.** The palette commands keep VS Code's modal.
 - **A run's outcome is one notification**, its file the notification's button, never a line in the panel. Run locks are per window and replayed to a reopened panel.
 - **A recipe is written by patching lines (`RecipeCockpitRecipeWriter`, imports nothing), never by a YAML round trip**; every untouched line stays byte-identical.
-- **Every colour comes from the one `--sdt-*` palette; every button from `createButton(kind, …)`; every edit from `createPencilButton` and every faker sample from `createFakerSampleButton` (`CockpitKit/DESIGN.md`, Icons); every list row from one of the three row types (`/cockpit-row-style`)**; a new text/background pair goes into the contrast test.
+- **Every colour comes from the one `--sdt-*` palette; every button from `createButton(kind, …)`; every edit from `createPencilButton`, every faker sample from `createFakerSampleButton` and every menu of actions from `createActionsMenuButton` (`CockpitKit/DESIGN.md`, Icons); every list row from one of the three row types (`/cockpit-row-style`)**; a new text/background pair goes into the contrast test.
 - **One section of the screen is one panel module, one run is one host file, and a rule the panel and the host both hold is one host-free file** (`/cockpit-section-modules`). A file that would gain a second section, a second run or about 150 lines gets a new module instead; a redraw derives what it needs once.
 - **The ? help and `docs/RECIPE-COCKPIT-GUIDE.md` say the same thing** (`/cockpit-help-sync`).
 

@@ -153,9 +153,9 @@ export class RecipeCockpitMetadataRetrievePackage {
 
         const membersByType = new Map<string, Set<string>>();
         components.forEach(component => {
-            // THE ADAPTER RETRIEVES A STANDARD OBJECT TOO, WHICH A DEPLOY NEVER NAMES
-            const isNameable = component.type === 'CustomObject'
-                ? SalesforceApiName.isApiName(component.member)
+            // THE ADAPTER RETRIEVES A STANDARD OBJECT TOO, AND A METADATA ACTION A STANDARD FIELD (#806), WHICH A DEPLOY NEVER NAMES
+            const isNameable = component.type === 'CustomObject' ? SalesforceApiName.isApiName(component.member)
+                : component.type === 'CustomField' ? /^[^.]+\.[^.]+$/.test(component.member) && component.member.split('.').every(namePart => SalesforceApiName.isApiName(namePart))
                 : RecipeCockpitMetadataDeploy.isDeployableMember(component.type, component.member);
             if ( !isNameable ) {
                 throw new Error(`${component.type} ${component.member} is not a member one retrieve can name, so nothing was retrieved.`);

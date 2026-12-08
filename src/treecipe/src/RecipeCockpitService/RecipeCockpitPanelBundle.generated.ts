@@ -1111,6 +1111,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         { className: "cockpitGlyphPip", d: [dot(6.5, 6.5, 1.4), dot(17.5, 6.5, 1.4), dot(6.5, 17.5, 1.4), dot(17.5, 17.5, 1.4)].join(" ") },
         { className: "cockpitGlyphPlay", d: "M9.5 7.5 L17 12 L9.5 16.5 Z" }
       ])
+    }),
+    // AN EIGHT-TOOTH COG ROUND (12, 12): TEETH OUT TO 9.6, ROOTS AT 7.2, A HUB OF RADIUS 3
+    actionsMenu: Object.freeze({
+      action: "Open a row's menu of actions: an object row's metadata actions",
+      paths: Object.freeze([
+        { className: "cockpitGlyphStroke", d: "M9.89 5.11 L10.5 2.52 L13.5 2.52 L14.11 5.11 L15.38 5.64 L17.64 4.23 L19.77 6.36 L18.36 8.62 L18.89 9.89 L21.48 10.5 L21.48 13.5 L18.89 14.11 L18.36 15.38 L19.77 17.64 L17.64 19.77 L15.38 18.36 L14.11 18.89 L13.5 21.48 L10.5 21.48 L9.89 18.89 L8.62 18.36 L6.36 19.77 L4.23 17.64 L5.64 15.38 L5.11 14.11 L2.52 13.5 L2.52 10.5 L5.11 9.89 L5.64 8.62 L4.23 6.36 L6.36 4.23 L8.62 5.64 Z " + dot(12, 12, 3) }
+      ])
     })
   });
   var COCKPIT_GLYPH_SIZES = Object.freeze({
@@ -1148,6 +1155,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function createFakerSampleButton(className) {
     const buttonElement = createButton("icon", "cockpitFakerSampleButton " + className);
     buttonElement.appendChild(buildCockpitGlyph("fakerSample"));
+    return buttonElement;
+  }
+  function createActionsMenuButton(className) {
+    const buttonElement = createButton("secondary", "cockpitActionsMenuButton " + className, void 0, "compact");
+    buttonElement.appendChild(buildCockpitGlyph("actionsMenu"));
     return buttonElement;
   }
   function buildCockpitFieldMarker(markerKind, title) {
@@ -7173,8 +7185,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitObjectRefreshConstants.ts
-  var RECIPE_COCKPIT_OBJECT_REFRESH_LABEL = "Get latest detail";
-  var RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH = "M19 12 A7 7 0 1 1 16.95 7.05 M16.95 3.55 V7.05 H13.45";
+  var RECIPE_COCKPIT_OBJECT_ACTIONS_LABEL = "Metadata actions";
+  var RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT = "Get this object's metadata from an org:";
   var OBJECT_REFRESH_KINDS = Object.freeze(["fields", "validationRules", "recordTypes", "globalValueSets"]);
   var OBJECT_REFRESH_KIND_LABELS = Object.freeze({
     fields: "Fields",
@@ -7182,42 +7194,40 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     recordTypes: "Record types",
     globalValueSets: "Global value sets"
   });
+  var OBJECT_REFRESH_MODES = Object.freeze(["deltas", "existing"]);
+  var OBJECT_REFRESH_MODE_LABELS = Object.freeze({
+    deltas: "Get latest metadata deltas",
+    existing: "Get existing metadata detail from org"
+  });
+  var OBJECT_REFRESH_MODE_KINDS = Object.freeze({
+    deltas: OBJECT_REFRESH_KINDS,
+    existing: Object.freeze(["fields"])
+  });
+  var OBJECT_REFRESH_MODE_INTROS = Object.freeze({
+    deltas: "then what to compare with this project and the recipe. Only what the org's source tracking names as changed is retrieved.",
+    existing: "Every field the org has on it that this project has no file for is retrieved, standard fields included."
+  });
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/objectRefresh/ObjectRefreshDialog.ts
+  var UNRETRIEVED_NAMES_SHOWN = 12;
   var objectRefreshDialog = null;
   var objectRefreshOpenerElement = null;
-  function buildObjectRefreshButton(treeKey, object) {
-    const buttonElement = createButton("secondary", "treeObjectRefresh", "", "compact");
-    const glyphElement = document.createElementNS(SVG_NAMESPACE, "svg");
-    const pathElement = document.createElementNS(SVG_NAMESPACE, "path");
-    glyphElement.setAttribute("class", "objectRefreshGlyph");
-    glyphElement.setAttribute("viewBox", RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX);
-    glyphElement.setAttribute("aria-hidden", "true");
-    glyphElement.setAttribute("focusable", "false");
-    pathElement.setAttribute("d", RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH);
-    glyphElement.appendChild(pathElement);
-    buttonElement.appendChild(glyphElement);
-    buttonElement.appendChild(createElement("span", "objectRefreshButtonLabel", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL));
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + " for " + object.objectApiName + (object.nickname ? " · " + object.nickname : ""));
-    buttonElement.setAttribute("title", "Retrieve " + object.objectApiName + "'s fields, validation rules, record types and global value sets from an org, see what is new or changed, and apply only what you tick");
-    buttonElement.addEventListener("click", function() {
-      if (renderedSequence === null) {
-        return;
-      }
-      objectRefreshOpenerElement = buttonElement;
-      const openMessage = { command: "openObjectRefresh", treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName };
-      if (object.nickname) {
-        openMessage.nickname = object.nickname;
-      }
-      vscodeApi.postMessage(openMessage);
-    });
-    return buttonElement;
+  function openObjectRefreshFrom(openerElement, treeKey, object, mode) {
+    if (renderedSequence === null) {
+      return;
+    }
+    objectRefreshOpenerElement = openerElement;
+    const openMessage = { command: "openObjectRefresh", treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName, mode };
+    if (object.nickname) {
+      openMessage.nickname = object.nickname;
+    }
+    vscodeApi.postMessage(openMessage);
   }
   function renderObjectRefreshState(hostMessage) {
     if (typeof hostMessage.refreshId !== "string" || !hostMessage.refreshId || hostMessage.renderSequence !== renderedSequence) {
       return;
     }
-    if (typeof hostMessage.objectApiName !== "string" || !Array.isArray(hostMessage.kinds)) {
+    if (typeof hostMessage.objectApiName !== "string" || !Array.isArray(hostMessage.kinds) || OBJECT_REFRESH_MODES.indexOf(hostMessage.mode) === -1) {
       return;
     }
     if (hostMessage.step === "closed" || hostMessage.step === "confirming") {
@@ -7236,7 +7246,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const overlayElement = createElement("div", "confirmOverlay objectRefreshOverlay");
     const dialogElement = createElement("div", "confirmDialog objectRefreshDialog");
     const objectLabel = refreshState.objectApiName + (typeof refreshState.nickname === "string" && refreshState.nickname ? " · " + refreshState.nickname : "");
-    const titleElement = createElement("h2", "confirmTitle", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + ": " + objectLabel);
+    const titleElement = createElement("h2", "confirmTitle", OBJECT_REFRESH_MODE_LABELS[refreshState.mode] + ": " + objectLabel);
     const bodyElement = createElement("div", "confirmBody");
     const actionsElement = createElement("div", "confirmActions");
     titleElement.setAttribute("id", "objectRefreshTitle");
@@ -7309,7 +7319,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   function drawObjectRefreshChoose(hostMessage, bodyElement, actionsElement) {
     const dialog = objectRefreshDialog;
-    bodyElement.appendChild(createElement("div", "confirmSummary", "Choose the org to read " + hostMessage.objectApiName + " from, then what to compare with this project and the recipe. Nothing is written until you apply what you tick."));
+    const offeredKinds = OBJECT_REFRESH_MODE_KINDS[hostMessage.mode];
+    bodyElement.appendChild(createElement("div", "confirmSummary", "Choose the org to read " + hostMessage.objectApiName + " from" + (offeredKinds.length > 1 ? ", " : ". ") + OBJECT_REFRESH_MODE_INTROS[hostMessage.mode] + " Nothing is written until you apply what you tick."));
     const orgElement = createElement("div", "objectRefreshOrg");
     const orgView = buildDataOrgView(false);
     orgElement.appendChild(orgView.element);
@@ -7318,7 +7329,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     [orgView.loadElement, orgView.orgSelect.triggerElement, orgView.openOrgElement, orgView.refreshElement].forEach(function(element) {
       dialog.focusableElements.push(element);
     });
-    const tickedKinds = OBJECT_REFRESH_KINDS.filter(function(kind) {
+    const tickedKinds = offeredKinds.filter(function(kind) {
       return hostMessage.kinds.indexOf(kind) !== -1;
     });
     const kindsElement = createElement("div", "objectRefreshKinds");
@@ -7328,7 +7339,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const drawNext = function() {
       nextElement.disabled = tickedKinds.length === 0;
     };
-    OBJECT_REFRESH_KINDS.forEach(function(kind) {
+    (offeredKinds.length > 1 ? offeredKinds : []).forEach(function(kind) {
       const rowElement = createElement("div", "objectRefreshKind");
       const checkElement = createButton("check", "objectRefreshKindCheck");
       const labelElement = createElement("span", "objectRefreshKindLabel", OBJECT_REFRESH_KIND_LABELS[kind]);
@@ -7357,7 +7368,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       kindsElement.appendChild(rowElement);
       dialog.focusableElements.push(checkElement);
     });
-    bodyElement.appendChild(kindsElement);
+    if (offeredKinds.length > 1) {
+      bodyElement.appendChild(kindsElement);
+    }
     const nextButtonElement = addObjectRefreshButton(actionsElement, "primary", "objectRefreshNext", "Next", function() {
       if (!objectRefreshDialog || tickedKinds.length === 0) {
         return;
@@ -7412,7 +7425,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         applyElement.disabled = tickedIndexes.length === 0;
       }
     };
-    bodyElement.appendChild(createElement("div", "confirmSummary", itemCount === 0 ? hostMessage.objectApiName + " in " + orgText + " holds nothing new or changed for what you chose." : "What " + orgText + " holds that is new or changed against this project. Tick what to apply: only those files are copied, and only their recipe lines are written."));
+    bodyElement.appendChild(createElement("div", "confirmSummary", itemCount === 0 ? hostMessage.objectApiName + " in " + orgText + (hostMessage.mode === "existing" ? " returned no field this project lacks." : " holds nothing new or changed for what you chose.") : (hostMessage.mode === "existing" ? "The fields " + orgText + " has that this project has no file for." : "What " + orgText + "'s source tracking names that is new or changed against this project.") + " Tick what to apply: only those files are copied, and only their recipe lines are written."));
     let nextItemIndex = 0;
     groups.forEach(function(group, groupIndex) {
       const items = Array.isArray(group.items) ? group.items : [];
@@ -7461,6 +7474,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         if (unreadableCount > 0) {
           notes.push(unreadableCount + " could not be read, so " + (unreadableCount === 1 ? "it was" : "they were") + " not compared.");
+        }
+        const unretrievedNames = Array.isArray(group.unretrievedNames) ? group.unretrievedNames.filter(function(name) {
+          return typeof name === "string";
+        }) : [];
+        if (unretrievedNames.length > 0) {
+          notes.push(unretrievedNames.length + " not retrievable, so " + (unretrievedNames.length === 1 ? "it is" : "they are") + " not listed: " + unretrievedNames.slice(0, UNRETRIEVED_NAMES_SHOWN).join(", ") + (unretrievedNames.length > UNRETRIEVED_NAMES_SHOWN ? " and " + (unretrievedNames.length - UNRETRIEVED_NAMES_SHOWN) + " more" : "") + ".");
         }
         notes.forEach(function(note) {
           groupBodyElement.appendChild(createElement("div", "objectRefreshGroupNote muted", note));
@@ -7611,6 +7630,37 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (isFocusReturned) {
       objectRefreshOpenerElement = null;
     }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/objectRefresh/ObjectActionsMenu.ts
+  function buildObjectActionsButton(treeKey, object, objectHeaderElement) {
+    const cogElement = createActionsMenuButton("treeObjectActions");
+    const menuOwner = { nicknameMenuElement: null };
+    const actionsLabel = RECIPE_COCKPIT_OBJECT_ACTIONS_LABEL + " for " + object.objectApiName + (object.nickname ? " · " + object.nickname : "");
+    cogElement.setAttribute("aria-label", actionsLabel);
+    cogElement.setAttribute("title", actionsLabel + ": " + OBJECT_REFRESH_MODES.map(function(mode) {
+      return OBJECT_REFRESH_MODE_LABELS[mode];
+    }).join(", or "));
+    cogElement.setAttribute("aria-haspopup", "menu");
+    cogElement.setAttribute("aria-expanded", "false");
+    cogElement.addEventListener("click", function() {
+      if (navigationState.openNicknameMenu && navigationState.openNicknameMenu.menuOwner === menuOwner) {
+        closeNicknameMenu(true);
+        return;
+      }
+      openReferenceMenu(menuOwner, objectHeaderElement, function() {
+        return cogElement;
+      }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, OBJECT_REFRESH_MODES.map(function(mode) {
+        return {
+          label: OBJECT_REFRESH_MODE_LABELS[mode],
+          choose: function() {
+            closeNicknameMenu(false);
+            openObjectRefreshFrom(cogElement, treeKey, object, mode);
+          }
+        };
+      }));
+    });
+    return cogElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitSelfReferenceConstants.ts
@@ -8215,7 +8265,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     objectHeaderElement.appendChild(treeObjectState.exclusionElement);
     objectHeaderElement.appendChild(treeObjectState.countElement);
     if (tree.folderName && !object.iteration) {
-      objectHeaderElement.appendChild(buildObjectRefreshButton(treeKey, object));
+      objectHeaderElement.appendChild(buildObjectActionsButton(treeKey, object, objectHeaderElement));
     }
     treeObjectState.headerDetailElements = Array.prototype.slice.call(objectHeaderElement.children, nameChildCount);
     objectHeaderElement.appendChild(treeObjectState.noFieldsSelectedElement);
@@ -9544,7 +9594,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Wire to… and Wire TODO lookups: fill a lookup's TODO with its parent's nickname.",
         "Create <parent> in recipe, on a lookup that is still a TODO: adds a standard parent object, such as Account, above the child that needs it. In a faker-js recipe it can instead become the parent of the child's whole block, which moves under it. A parent with no template, such as a custom object, draws it disabled and says why.",
         "Use existing <parent> from org…, beside it: pick any connected org, then search the parent or enter a record Id, which is checked in that org. The Id is written as the lookup's value and the row shows org record and the org; the insert checks the Id exists in the org it inserts into. Clear, under the pencil, puts the TODO back.",
-        "Get latest detail, the red refresh arrow at the end of an object's row: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next retrieves that object and lists what is new or changed against your project, kind by kind. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run.",
+        "The cog at the end of an object's row opens two ways to get that object's metadata from an org. Get latest metadata deltas: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next reads the org's source tracking and retrieves only what it names as changed for that object, standard fields included. It needs an org that tracks source, such as a scratch org. Get existing metadata detail from org: pick the org, then Next retrieves every field the org has on the object that your project has no file for, standard fields included; fields with no file of their own, such as Id, are named and left out. Both then list what is new or changed against your project. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. A field with no generated value gets the same TODO or READ ONLY line Generate Treecipe writes. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run.",
         "Set up self-reference, after the count box of an object that looks up to itself, such as Account through ParentId: opens a window that adds a copy of the object to the recipe, with a count of 1 and its lookup pointed at the object above it. Use the same relationship structure as this Treecipe gives the copy a copy of every friend that looks up to the object; Choose friends lets you tick which, and unticking a friend also unticks the friends nested under it. Save asks once, then writes the recipe. Once the recipe holds the copy the button reads Edit self-reference treecipe: change the ticks and Save, or Remove self-reference, which takes the copy and its friends out again and leaves every other line as it was. Generate Treecipe no longer writes this copy itself; the lookup is a TODO until you set it up. The card draws no row for the copy or its friends, so open the recipe file to change their own lines.",
         "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays.",
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
