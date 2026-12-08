@@ -5,6 +5,7 @@ import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { IRecipeCockpitRunArtifactsLocation, RecipeCockpitRunArtifacts } from '../RunArtifacts/RecipeCockpitRunArtifacts';
 import { RecipeCockpitQuery } from './RecipeCockpitQuery';
+import { RECIPE_COCKPIT_UPDATER_PREREQUISITE_REQUIRED_FIELD_ADVICE } from './RecipeCockpitAdapterConstants';
 import {
     COLLECTIONS_API_RECORDS_PER_REQUEST,
     ICreateObjectDescribe,
@@ -43,6 +44,8 @@ export interface INewRecordInsertReadinessInput {
     sentFieldApiNames: readonly string[];
     describe?: ICreateObjectDescribe;
     describeFailureMessage?: string;
+    // AN OBJECT GENERATED AS ANOTHER'S PREREQUISITE (#751): THE READER TICKED NONE OF ITS FIELDS, SO A REFUSAL NAMES NO BOX
+    isPrerequisite?: true;
 }
 
 interface INewRecordInsertRule {
@@ -84,7 +87,7 @@ const NEW_RECORD_INSERT_RULES: readonly INewRecordInsertRule[] = [
     },
     {
         name: 'everyRequiredFieldSent',
-        findReason: ({ objectApiName, sentFieldApiNames, describe }) => {
+        findReason: ({ objectApiName, sentFieldApiNames, describe, isPrerequisite }) => {
             const sentLowerNames = new Set(sentFieldApiNames.map(fieldApiName => fieldApiName.toLowerCase()));
             const unsentFieldApiName = RecipeCockpitRecordCreation.findRequiredFieldApiNames(describe).find(fieldApiName => !sentLowerNames.has(fieldApiName.toLowerCase()));
             if ( unsentFieldApiName === undefined ) {
@@ -93,7 +96,7 @@ const NEW_RECORD_INSERT_RULES: readonly INewRecordInsertRule[] = [
             // A NEW RECORD IS GIVEN ONE LOOKUP, TO ITS LOADED PARENT: ANOTHER THE ORG REQUIRES IS NOT GUESSED
             return findDescribedField(describe, unsentFieldApiName)?.fieldType === 'reference'
                 ? `${objectApiName}.${unsentFieldApiName} is a lookup the org requires, and a new record is given only the lookup to its loaded parent. The Treecipe Adapter cannot fill it yet.`
-                : `${objectApiName}.${unsentFieldApiName} is required in the org and is not in the generated records. Tick it in Generate new records and generate them again.`;
+                : `${objectApiName}.${unsentFieldApiName} is required in the org and is not in the generated records. ${isPrerequisite ? RECIPE_COCKPIT_UPDATER_PREREQUISITE_REQUIRED_FIELD_ADVICE : 'Tick it in Generate new records and generate them again.'}`;
         }
     }
 ];

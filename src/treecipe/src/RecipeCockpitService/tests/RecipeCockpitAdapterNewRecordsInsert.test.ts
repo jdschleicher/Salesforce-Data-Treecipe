@@ -676,7 +676,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 (describeAnswers.Contact as any).fields.push({ name: 'Email', type: 'email', nillable: false, createable: true });
                 await insert('Contact');
 
-                expect(warnings().at(-1)).toContain('Contact.Email is required in the org and is not in the generated records.');
+                expect(warnings().at(-1)).toContain('Contact.Email is required in the org and is not in the generated records. Tick it in Generate new records and generate them again.');
                 expectNothingSent();
                 expect(insertConfirmations()).toEqual([]);
 
@@ -1302,6 +1302,19 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 await insert(CHILD);
                 expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the OtherChildObject__c records. OtherChildObject__c.Contact__c is not in the org.');
 
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('refuses a parent the org requires another field of, with advice that names no box to tick, since a prerequisite has none (#809)', async () => {
+
+                await openLoadAndGenerateChain();
+                (describeAnswers.Contact as any).fields.push({ name: 'Email', type: 'email', nillable: false, createable: true });
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the Contact records. Contact.Email is required in the org and is not in the generated records. '
+                    + 'Give it a faker value on the Treecipe tab or in the recipe file, load the records again and generate them again.');
                 expect(insertConfirmations()).toEqual([]);
                 expectNothingSent();
 

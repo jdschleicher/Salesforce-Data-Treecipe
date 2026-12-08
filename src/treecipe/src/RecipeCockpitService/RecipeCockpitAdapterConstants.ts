@@ -109,7 +109,18 @@ export class NewRecordsReason {
 }
 // THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM IN Generate new records, EACH WITH A COUNT
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = 'Created first';
-export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked.';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked and every field it requires.';
+// WHY A PREREQUISITE CANNOT BE GENERATED (#809): A FIELD ITS METADATA REQUIRES WOULD BE MISSING FROM ITS RECORDS, AND THE READER TICKS NO FIELD OF A PREREQUISITE
+export class PrerequisiteRequiredFieldReason {
+    static describeNoValue(objectApiName: string, fieldApiName: string): string {
+        return objectApiName + '.' + fieldApiName + ' is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again.';
+    }
+    static describeLocked(objectApiName: string, fieldApiName: string, lockReason: string): string {
+        return objectApiName + '.' + fieldApiName + ' is required and the Treecipe Adapter cannot fill it: ' + lockReason + '.';
+    }
+}
+// WHAT Insert records SAYS OF A PREREQUISITE THE ORG REQUIRES MORE OF THAN ITS METADATA DOES: IT HAS NO BOXES TO TICK
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_REQUIRED_FIELD_ADVICE = 'Give it a faker value on the Treecipe tab or in the recipe file, load the records again and generate them again.';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = 'Also fill';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = 'Generate prerequisites and records';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = 'The preview was made for other prerequisites than the ones listed now. Generate records again.';
