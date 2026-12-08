@@ -1,3 +1,4 @@
+import type { IFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
 import type { FieldScopeCheckedState, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
 import type { RequiredBy } from '../../../ObjectInfoWrapper/StandardRequiredFields';
 import type { FieldMarkerFilterKind } from '../../RecipeCockpitFieldRowsConstants';
@@ -356,6 +357,8 @@ export interface IUpdaterFieldRowState {
     fakerValueTestElement?: HTMLButtonElement | null;
     fakerValueExampleElement?: HTMLElement | null;
     isEditorOpen: boolean;
+    // THE OPEN EDITOR'S "Hard-coded value / Faker function" (#808), WHOSE LIST CLOSES WITH IT
+    editorValueSourceChoice?: IFieldValueSourceChoice | null;
 }
 
 // A RECIPE FIELD'S ROW, WHICH THE FILTER READS

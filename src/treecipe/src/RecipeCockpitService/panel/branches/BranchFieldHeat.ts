@@ -168,19 +168,24 @@ export function buildObjectFieldHeatRow(objectApiName: string, columnCount: numb
     listElement.setAttribute('role', 'group');
     listElement.setAttribute('aria-label', RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL + objectApiName);
     fields.forEach(function (field) {
-        listElement.appendChild(buildFieldHeatRow(field, objectHeat.fieldCountsByApiName.get(field.fieldApiName), objectHeat.recordCount));
+        listElement.appendChild(buildFieldHeatRow(objectApiName, field, objectHeat.fieldCountsByApiName.get(field.fieldApiName), objectHeat.recordCount, fieldHeatView));
     });
     cellElement.appendChild(listElement);
     return rowElement;
 
 }
 
-// THE SHARED FIELD ROW HEADER (#744, #748): NAME, TYPE, THEN THE MARKERS AND THE COUNT AT ITS RIGHT END
-function buildFieldHeatRow(field: IBranchFieldRowField, fieldCount: BranchFieldCount | undefined, recordCount: number): HTMLElement {
+// THE SHARED FIELD ROW HEADER (#744, #748): ✎ AND "Faker?" (#808), NAME, TYPE, THEN THE MARKERS AND THE COUNT AT ITS RIGHT END
+function buildFieldHeatRow(objectApiName: string, field: IBranchFieldRowField, fieldCount: BranchFieldCount | undefined, recordCount: number,
+                           fieldHeatView: IBranchFieldHeatView): HTMLElement {
 
     const fieldRowElement = createElement('div', 'treeField');
     const fieldHeaderElement = createElement('div', 'treeFieldHeader');
 
+    // WHERE THE TREECIPE TAB'S ROW HAS THEM: BEFORE THE NAME
+    fieldHeatView.buildFieldEditButtons(objectApiName, field.fieldApiName, fieldRowElement).forEach(function (editButton) {
+        fieldHeaderElement.appendChild(editButton);
+    });
     fieldHeaderElement.appendChild(createElement('span', 'treeFieldName', field.fieldApiName));
     if (field.fieldTypeWithSize || field.fieldType) {
         fieldHeaderElement.appendChild(createElement('span', 'fieldType', field.fieldTypeWithSize || field.fieldType));
