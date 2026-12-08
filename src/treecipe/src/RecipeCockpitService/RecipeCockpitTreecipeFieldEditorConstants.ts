@@ -56,3 +56,14 @@ export const RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX = 'No example: ';
 export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX = 'No faker function matches "';
 export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE = '" for a ';
 export const RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX = ' field.';
+
+// ✎'s TWO WAYS TO GIVE A FIELD ITS VALUE (#808), IN EVERY EDITOR: THE TREECIPE TAB, THE ADAPTER'S AND THE BRANCHES TAB
+export const RECIPE_COCKPIT_VALUE_SOURCE_GROUP_LABEL_PREFIX = 'Value source for ';
+export const RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL = 'Hard-coded value';
+export const RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_TITLE = 'Type the one value every record gets.';
+export const RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL = 'Faker function';
+export const RECIPE_COCKPIT_VALUE_SOURCE_FAKER_TITLE = 'Pick a faker function that fits this field, then fine-tune its expression in the box.';
+// 'No faker function in the list fits a <type> field: type a value, or edit or type an expression starting with ${{.'
+export const RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_PREFIX = 'No faker function in the list fits a ';
+export const RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_SUFFIX = ' field: type a value, or edit or type an expression starting with ${{.';
+export const RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT = 'Pick a function from the list, then fine-tune its expression here, or type one starting with ${{.';

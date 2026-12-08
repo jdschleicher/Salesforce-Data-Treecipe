@@ -10,9 +10,13 @@ jest.mock('vscode', () => ({
     Uri: { file: (filePath: string) => ({ scheme: 'file', fsPath: filePath }) }
 }), { virtual: true });
 
-import { RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE } from '../RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE } from '../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_UPDATER_TAB_LABEL } from '../RecipeCockpitShellConstants';
-import { RECIPE_COCKPIT_FAKER_PICKER_LABEL } from '../RecipeCockpitTreecipeFieldEditorConstants';
+import {
+    RECIPE_COCKPIT_FAKER_PICKER_LABEL,
+    RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL,
+    RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL
+} from '../RecipeCockpitTreecipeFieldEditorConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeFakerCatalog } from '../../RecipeFakerCatalog/RecipeFakerCatalog';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
@@ -51,6 +55,9 @@ const openAdapter = (fakerService: 'faker-js' | 'snowfakery' | null = 'snowfaker
 };
 
 const posted = (panel: any, command: string) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === command);
+const sourceButtonNamed = (panel: any, rootElement: any, label: string) => panel.findAll(rootElement, 'fieldValueSource').find((buttonElement: any) => buttonElement.textContent === label);
+const pressedSourceOf = (panel: any, rootElement: any) => panel.findAll(rootElement, 'fieldValueSource')
+    .filter((buttonElement: any) => buttonElement.attributes['aria-pressed'] === 'true').map((buttonElement: any) => buttonElement.textContent);
 const entryRowOf = (panel: any, pickerElement: any, label: string) => panel.findAll(pickerElement, 'fakerPickerEntry')
     .find((entryElement: any) => panel.findAll(entryElement, 'fakerPickerPick')[0].textContent === label);
 
@@ -149,6 +156,35 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
 
             panel.findAll(contactObject, 'updaterNewRecordsGenerate')[0].dispatch('click');
             expect(posted(panel, 'generateUpdaterNewRecords')[0].fields).toContainEqual({ fieldApiName: 'LastName', value: LAST_NAME_ENTRY.expressions.snowfakery });
+
+        });
+
+        it('✎ asks Hard-coded value or Faker function (#808): it opens on the recipe\'s expression, Faker function lists inside the editor, and Hard-coded value keeps its own text', () => {
+
+            const { panel, contactObject, rowNamed } = openGenerateView();
+            panel.findAll(rowNamed('LastName'), 'updaterFieldEdit')[0].dispatch('click');
+            const editorElement = panel.findAll(rowNamed('LastName'), 'updaterFieldEditor')[0];
+            const inputElement = panel.findAll(editorElement, 'fieldEditorInput')[0];
+            const recipeExpression = inputElement.value;
+
+            expect(pressedSourceOf(panel, editorElement)).toEqual([RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL]);
+            expect(recipeExpression).toStartWith('${{');
+            expect(panel.findAll(editorElement, 'fakerPicker')).toEqual([]);
+
+            sourceButtonNamed(panel, editorElement, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL).dispatch('click');
+            const pickerElement = panel.findAll(editorElement, 'fakerPicker')[0];
+            expect(posted(panel, 'exampleAdapterFakerCatalogEntry')[0]).toMatchObject({ objectApiName: 'Contact', fieldApiName: 'LastName', catalogEntryId: LAST_NAME_ENTRY.entryId });
+            panel.findAll(entryRowOf(panel, pickerElement, LAST_NAME_ENTRY.label), 'fakerPickerPick')[0].dispatch('click');
+            expect(inputElement.value).toBe(LAST_NAME_ENTRY.expressions.snowfakery);
+
+            sourceButtonNamed(panel, editorElement, RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL).dispatch('click');
+            expect(inputElement.value).toBe('');
+            inputElement.value = 'Okafor';
+            panel.findAll(editorElement, 'fieldEditorSave')[0].dispatch('click');
+
+            expect(panel.findAll(rowNamed('LastName'), 'updaterEditedValue')[0].textContent).toBe('Okafor');
+            panel.findAll(contactObject, 'updaterNewRecordsGenerate')[0].dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')[0].fields).toContainEqual({ fieldApiName: 'LastName', value: 'Okafor' });
 
         });
 
@@ -259,6 +295,62 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
 
             panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY });
             expect(panel.findAll(accountObject, 'updaterCellFakerPicker')[0].disabled).toBe(false);
+
+        });
+
+        it('the cell\'s pencil asks Hard-coded value or Faker function (#808): a literal opens on Hard-coded value, and a pick inside the editor saves as the entry\'s id', () => {
+
+            const { panel, accountObject } = openLoadedTable();
+            panel.findAll(accountObject, 'updaterCellType')[0].dispatch('click');
+            const editorElement = panel.findAll(accountObject, 'updaterCellEditor')[0];
+            const inputElement = panel.findAll(editorElement, 'fieldEditorInput')[0];
+
+            expect(panel.findAll(editorElement, 'fieldValueSourceButtons')[0].attributes['aria-label']).toBe('Value source for Website of Account 001A');
+            expect(pressedSourceOf(panel, editorElement)).toEqual([RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL]);
+            expect(inputElement.value).toBe('https://acme.test');
+
+            sourceButtonNamed(panel, editorElement, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL).dispatch('click');
+            panel.findAll(entryRowOf(panel, panel.findAll(editorElement, 'fakerPicker')[0], URL_ENTRY.label), 'fakerPickerPick')[0].dispatch('click');
+            expect(inputElement.value).toBe(URL_ENTRY.expressions['faker-js']);
+            expect(panel.isHidden(panel.findAll(editorElement, 'updaterCellNote')[0])).toBeTrue();
+
+            panel.findAll(editorElement, 'updaterCellSave')[0].dispatch('click');
+            expect(editsPosted(panel)).toEqual([{ ...position, editKind: 'catalogCell', rowIndex: 0, columnIndex: 1, catalogEntryId: URL_ENTRY.entryId }]);
+
+        });
+
+        it('says before Save that a cell takes one value when a picked expression is changed by hand, and Hard-coded value saves typed text', () => {
+
+            const { panel, accountObject } = openLoadedTable();
+            panel.findAll(accountObject, 'updaterCellFakerPicker')[0].dispatch('click');
+            panel.findAll(entryRowOf(panel, panel.findAll(accountObject, 'fakerPicker')[0], URL_ENTRY.label), 'fakerPickerPick')[0].dispatch('click');
+            const editorElement = panel.findAll(accountObject, 'updaterCellEditor')[0];
+            const inputElement = panel.findAll(editorElement, 'fieldEditorInput')[0];
+            const noteElement = panel.findAll(editorElement, 'updaterCellNote')[0];
+
+            expect(pressedSourceOf(panel, editorElement)).toEqual([RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL]);
+            inputElement.value = '${{faker.internet.url({ appendSlash: true })}}';
+            inputElement.dispatch('input');
+            expect(panel.isHidden(noteElement)).toBeFalse();
+            expect(noteElement.textContent).toBe(RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE);
+
+            sourceButtonNamed(panel, editorElement, RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL).dispatch('click');
+            expect(panel.isHidden(noteElement)).toBeTrue();
+            inputElement.value = 'https://acme.example';
+            panel.findAll(editorElement, 'updaterCellSave')[0].dispatch('click');
+            expect(editsPosted(panel)).toEqual([{ ...position, editKind: 'typeCell', rowIndex: 0, columnIndex: 1, value: 'https://acme.example' }]);
+
+        });
+
+        // A CELL IS NARROW: WITH NO FUNCTION TO CHOOSE IT DRAWS NEITHER THE CHOICE NOR THE NOTE, ONLY THE BOX IT ALWAYS HAD
+        it('a column no faker function fills has no choice in its cell, only the box', () => {
+
+            const { panel, accountObject } = openLoadedTable();
+            const regionsCell = panel.findAll(accountObject, 'updaterCellType')[0].parentNode.parentNode.children[3];
+            panel.findAll(regionsCell, 'updaterCellType')[0].dispatch('click');
+
+            expect(panel.findAll(regionsCell, 'fieldValueSourceChoice')).toEqual([]);
+            expect(panel.findAll(regionsCell, 'fieldEditorInput')).toHaveLength(1);
 
         });
 

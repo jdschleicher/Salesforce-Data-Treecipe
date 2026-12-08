@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.247.0] - Recipe Cockpit: every Treecipe Adapter run is listed under Previously Used Data Sets with how it ended and its files, and each data set says whether it came from the Treecipe, the Adapter or a branch (#810)
+## [3.248.0] - Recipe Cockpit: every Treecipe Adapter run is listed under Previously Used Data Sets with how it ended and its files, and each data set says whether it came from the Treecipe, the Adapter or a branch (#810)
 
 Before, an Adapter update or insert that landed left an adapted data set whose row showed no status, a run the org refused left no row at all, and nothing on a row said where the data set came from.
 
@@ -18,6 +18,38 @@ Before, an Adapter update or insert that landed left an adapted data set whose r
 - Generate Treecipe and Run Faker by Recipe write the same files, byte for byte.
 - Restore previous values adds no row and no journey line.
 - The Adapter's own files stay in the tree's RunArtifacts folder; the data set records their names.
+## [3.247.0] - Recipe Cockpit: ✎ first asks "Hard-coded value" or "Faker function", on the Treecipe tab, in the Treecipe Adapter and on the Branches tab (#808)
+
+The faker functions that fit a field were one button away, behind **Faker?**, and a field Generate Treecipe left as a TODO opened ✎ on the TODO's text. The Branches tab showed a branch's fields with their counts but could not change them.
+
+### Treecipe tab
+
+- **✎ opens on two choices**, **Hard-coded value** and **Faker function**, above its box. The one in use is filled and `aria-pressed`.
+- **Faker function** opens the **Faker?** list inside the editor, with the same ranking, search, keys and examples. A pick puts its expression in the box with the keyboard there, so you can fine-tune it before **Save**, which checks and writes it as any typed expression.
+- **Where it opens:** a field holding a TODO or nothing opens on Faker function with an empty box and the list open. A field holding an expression opens on Faker function with it in the box, and the list opens on a click of Faker function. A field holding a fixed value opens on Hard-coded value with it in the box.
+- **Each choice keeps its own text** while the editor is open; Hard-coded value closes the list. Cancel closes both. Escape in the list closes only the list.
+- **No choice where there is none to make:** a field no function fits (a picklist, a type the list has nothing for, a card whose backend is unknown) shows a note saying so and keeps the box as before. A lookup keeps its record Id box with no note.
+- **Unchanged:** the **Faker?** button beside ✎, picklist tiles, Wire to…, the badges, the die, Clear, and the locks and reasons on read-only, derived and dependent fields. A refusal keeps the choice and the text.
+
+### Treecipe Adapter
+
+- **Generate new records:** the pencil's editor asks the same two choices. Save keeps the value for this run, as before.
+- **Edit existing records:** a cell's pencil asks them when its column has faker functions; a fixed value opens on Hard-coded value. Save makes the cell's value from the function as picked (the entry's id, as Faker? does). Change a picked expression by hand and a note says, before Save, that a cell takes one value; the host still refuses it. A column no function fits shows only the box.
+
+### Branches tab
+
+- **A counted field's row has ✎ and Faker? before its name**, as the Treecipe tab's row does, locked with the same reasons. Save posts the Treecipe tab's own edit with the card's names, so the host checks and writes it in the same way, for the first copy of the object on the card. A refusal is written under the Branches row.
+- **The field rows you opened stay open** when a save redraws the cockpit, and their counts come back with the held counts.
+
+The **?** help and the full guide say so.
+
+### For contributors
+
+- `panel/treecipe/fieldEditor/FieldValueSourceChoice.ts` (new): `buildFieldValueSourceChoice` and `chooseStartingSource`. Every editor builds it around its own box and closes it with the editor (`editorValueSourceChoice` on the Treecipe and Adapter field states).
+- `panel/branches/BranchFieldEdit.ts` (new): a Branches field row's ✎ and Faker? are the Treecipe tab's, on a field state of the row's own; `FieldEditor.setFieldEditorsOutsideCard` lets `renderFieldEditResult` answer them. `IBranchFieldHeatView.buildFieldEditButtons`; the opened field lists are kept per tree in `BranchesTab`.
+- `AdapterRecordEdit.openCellEditor` takes the column's list and hands Save the picked entry's id.
+- No host change: the router already checks `setFieldFixedValue` against the rendered model, whichever tab posts it. Three rendered baselines (field-editor, in-panel-confirmation, picklist-tiles) now show the choice or the note.
+- Generate Treecipe output is unchanged; the golden files do not change.
 
 ## [3.246.0] - Recipe Cockpit: an object row's cog offers "Get latest metadata deltas" and "Get existing metadata detail from org", and every field either one brings in gets a recipe line (#806)
 
