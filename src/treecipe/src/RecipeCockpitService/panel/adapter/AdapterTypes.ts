@@ -494,6 +494,9 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterLoadNoteElement: HTMLElement;
     updaterUpdateCard?: IActionCardView;
     updaterUpdateButtonElement: HTMLButtonElement;
+    // "Create Treecipe from loaded records" (#803) AND THE LINE THAT SAYS WHY IT IS OFF
+    adapterCreateTreecipeElement?: HTMLButtonElement;
+    adapterCreateTreecipeReasonElement?: HTMLElement;
     updaterObjectsElement: HTMLElement;
     updaterNoObjectsMatchElement: HTMLElement;
     updaterSnapshotListElement?: HTMLElement;

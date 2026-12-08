@@ -45,6 +45,7 @@ import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRende
 import { drawActionCardState, pluralize, setTextShown } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { drawAdapterCreateTreecipeButton } from './AdapterCreateTreecipe';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -244,6 +245,7 @@ export function drawUpdaterLoadButtons(): void {
 
         updaterObjectStates.forEach(drawUpdaterEditControls);
         listNewRecordsStates(treeState).forEach(function (newRecordsState) { drawNewRecordsControls(treeState, newRecordsState); });
+        drawAdapterCreateTreecipeButton(treeState);
 
         if (!treeState.updaterUpdateCard) { return; }
         const editTotals = sumUpdaterEdits(treeState);

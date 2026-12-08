@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.245.0] - Treecipe Adapter: "Create Treecipe from loaded records" opens Customize with the objects and fields the load found empty already removed (#803)
+
+Part of epic #442. Before, a load showed which objects and fields real records use, but nothing turned that into a recipe.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Create Treecipe from loaded records**, under Load records, opens **Customize and create new recipe** (#677) from the last load. It is off, with the reason shown beside it, until a load has read parent records ("Load records first…", or "The last load read no Account records: change the WHERE in step 1 and load again.").
+- **The modal starts with what the load found empty removed:** each object the load read no records of, and each field it read that no loaded record fills. ↺ brings any of them back, and a restored object says it had no records in the org.
+- **Not read is not empty.** A field the load did not select, and an object it never reached (stopped by the load's limit, a failed query, or above the parent), are kept. Required fields, locked fields and the lookups a kept object needs are kept too, by the same rules as Customize from this branch (#769).
+- **A load that stopped at its limit** makes the modal say the start was made from a sample of that many records.
+- **Save as new Treecipe writes the load's counts.** A friend's count (faker-js, records per parent) is its loaded records over its loaded parent records, rounded up: 6 Claims under 2 Accounts give 3 per Account. Any other object's count is the records loaded. An object with nothing loaded keeps the card's count. Save still writes a `custom-<tree>` folder under the same run, listed in the Recipe run list.
+- **No org value is written.** Only whether a field holds a value is read. The original recipe and the loaded records are not changed, and neither the button nor the save sends a request to the org.
+- **A load that was let go** (panel reopened, another load, another org chosen in Target Org Manager) closes the modal before it draws, and one notification names the tree and asks to load again.
+
+### What does not change
+
+- Customize and create new recipe opened from a card or from a branch, generated recipes and data sets are the same.
+
 ## [3.244.0] - Recipe Cockpit: a recipe saved from "Customize and create new recipe" appears at once, and reopening the cockpit on a large project is about twice as fast (#802)
 
 On a project with many objects, every load of the cockpit read and parsed the run's whole objects wrapper again (about 110 MB on 1,000 objects of 150 fields), along with every validation rule and page layout. That included the reload "Save as new Treecipe" ends in.

@@ -98,6 +98,8 @@ export class RecipeCockpitAdapterState {
         // THE OBJECT THE LOAD STARTED FROM AND EACH OBJECT'S WHERE AS TYPED, WHICH AN ADAPTED DATA SET RECORDS (#448)
         parentObjectApiName: string;
         whereClausesByObjectApiName: Map<string, string>;
+        // THE LOAD STOPPED AT ITS RECORD CAP OR VALUE BUDGET: A RECIPE STARTED FROM IT SAYS IT WAS A SAMPLE (#803)
+        isTruncated: boolean;
         // EACH OBJECT'S TABLE (#720): ITS COLUMNS IN ORDER, WHICH OF THEM ARE LOOKUPS, AND THE PAGES POSTED SO FAR
         columnFieldApiNamesByObjectApiName: Map<string, string[]>;
         lookupFieldApiNamesByObjectApiName: Map<string, string[]>;

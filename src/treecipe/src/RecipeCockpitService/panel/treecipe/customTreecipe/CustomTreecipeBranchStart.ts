@@ -13,6 +13,7 @@ export interface IPostedBranchStart {
     noRecordOrgLabel?: unknown;
     removedFields?: unknown;
     emptyFieldOrgLabel?: unknown;
+    sampledRecordCount?: unknown;
 }
 
 export interface ICustomTreecipeBranchStart {
@@ -23,6 +24,8 @@ export interface ICustomTreecipeBranchStart {
     // FIELDS NO COUNTED RECORD FILLS (#769), BY OBJECT, AND THE ORG; NONE WITHOUT A FIELD COUNT
     removedFields: Map<string, Set<string>>;
     emptyFieldOrgLabel: string;
+    // A START FROM LOADED RECORDS (#803) MADE FROM A LOAD THAT STOPPED AT ITS CAP: HOW MANY RECORDS IT READ; 0 OTHERWISE
+    sampledRecordCount: number;
 }
 
 // AN OBJECT AS THE MODAL LISTS IT: ONLY ITS NAME AND THE FIELDS IT DRAWS A ROW FOR ARE READ HERE
@@ -50,7 +53,8 @@ export function readBranchStart(postedBranchStart: unknown, listedObjects: reado
         noRecordObjects: noRecordOrgLabel ? readListedNames(posted.noRecordObjectApiNames) : new Set<string>(),
         noRecordOrgLabel: noRecordOrgLabel,
         removedFields: emptyFieldOrgLabel ? readListedFields(posted.removedFields, listedObjects, removedObjects) : new Map<string, Set<string>>(),
-        emptyFieldOrgLabel: emptyFieldOrgLabel
+        emptyFieldOrgLabel: emptyFieldOrgLabel,
+        sampledRecordCount: typeof posted.sampledRecordCount === 'number' && Number.isSafeInteger(posted.sampledRecordCount) && posted.sampledRecordCount > 0 ? posted.sampledRecordCount : 0
     };
 
 }

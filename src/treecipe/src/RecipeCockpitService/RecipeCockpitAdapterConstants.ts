@@ -143,3 +143,22 @@ export const RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH = 4000;
 // "Faker?" (#734): WHAT A PICK DOES IN EACH OF THE ADAPTER'S EDITORS; THE LIST ITSELF SAYS WHAT THE TREECIPE TAB'S DOES
 export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = 'Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save keeps it for the new records only.';
 export const RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE = 'Pick a faker function that fits this column’s type and name, with an example of each. It fills the cell’s box; Save makes the cell’s new value from it.';
+
+/*
+    "Create Treecipe from loaded records" (#803): the button under the load, why it is off, and what
+    the Customize modal says when it opens from the load. The host's refusals stay in its own file.
+*/
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_LABEL = 'Create Treecipe from loaded records';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_TITLE = 'Open Customize and create new recipe with the objects the load read no records of and the fields no loaded record fills already removed. Saving copies this tree\'s recipe with each kept object\'s count from the load; no value read from the org is written.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_LOAD_REASON = 'Load records first: the new Treecipe is started from the records the last load read.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_PREFIX = 'The last load read no ';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_SUFFIX = ' records: change the WHERE in step 1 and load again.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_RECIPE_FILE_REASON = 'This tree has no recipe file of its own to copy.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_BUSY_REASON = 'Records are being loaded, generated, updated or restored.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_READING_NOTE = 'Reading the loaded records…';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SOURCE_NOTE = 'Started from the records the Treecipe Adapter loaded: the objects it read no records of are removed, and Save gives each kept object its count from the load (records per parent record for a friend). No value read from the org is written.';
+// "Started from a sample of 2000 loaded records: the load stopped at its cap."
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_PREFIX = 'Started from a sample of ';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_SUFFIX = ' loaded records: the load stopped at its cap.';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_PREFIX = 'Fields no record loaded from ';
+export const RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_SUFFIX = ' fills start removed; fields the load did not read, locked and required fields and the lookups a kept object needs stay. ↺ restores any of them.';
