@@ -457,6 +457,23 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
 
         });
 
+        it('says it was cancelled, and retrieves nothing, when the reader cancels while source tracking is read (#806)', async () => {
+
+            jest.spyOn(SalesforceOrgService, 'getConnection').mockImplementation(async () => ({
+                tooling: { query: async () => {
+                    await receivedMessageHandler({ command: 'cancelObjectRefresh', refreshId: lastRefreshState().refreshId });
+                    return { records: sourceMemberRecords };
+                } }
+            }) as any);
+
+            await openAndRetrieve();
+
+            expect(cliCalls).toEqual([]);
+            expect(warnings()).toEqual(['Getting the metadata of Account from qa · qa@example.com.qa was cancelled. Nothing in the project or the recipe changed.']);
+            expect(lastRefreshState().step).toBe('closed');
+
+        });
+
         it('changes nothing, and leaves no staging folder, when the reader cancels while it retrieves', async () => {
 
             const recipeBefore = recipeText();
@@ -686,6 +703,21 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
                 ]);
                 expect(recipeText().split('\n').filter(recipeLine => !addedLines.includes(recipeLine)).join('\n')).toBe(recipeBefore);
                 expect(informations()).toEqual(['Account: copied 2 files from qa · qa@example.com.qa into the project and wrote 2 recipe lines.']);
+
+            });
+
+            it('says the project holds every retrievable field, and warns of nothing, when the org returns no file for the fields that are left', async () => {
+
+                describedFieldApiNames = ['Id', 'BillingStreet', 'Rating__c', 'Legacy_Code__c'];
+                cliAnswer = async () => ({ stdout: JSON.stringify({ status: 0, result: { success: true, files: [] } }), stderr: '', exitCode: 0 });
+
+                await openAndRetrieveExisting();
+
+                expect(warnings()).toEqual([]);
+                expect(informations()).toEqual(['Nothing was listed for Account: qa · qa@example.com.qa returned no file for the 2 fields it describes that this project has no file for. '
+                    + 'System fields and the parts of a compound field have no file of their own, so the project already has every field that can be retrieved.']);
+                expect(lastRefreshState().step).toBe('closed');
+                expect(objectRefreshFolders()).toEqual([]);
 
             });
 
@@ -967,6 +999,21 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
             panel.postToPanel(stateMessage('choose', { mode: undefined }));
 
             expect(dialogOf(panel)).toBeUndefined();
+
+        });
+
+        it('names only the first few fields the org returned no file for, and counts the rest (#806)', () => {
+
+            const panel = drawTreecipe();
+            const systemFieldNames = Array.from({ length: 15 }, (_unused, fieldIndex) => `System${fieldIndex + 1}`);
+            panel.postToPanel(stateMessage('review', { mode: 'existing', kinds: ['fields'], orgLabel: 'qa', groups: [
+                { kind: 'fields', label: 'Fields', unchangedCount: 0, unreadableCount: 0, unretrievedNames: systemFieldNames, items: [] }
+            ] }));
+            const dialogElement = dialogOf(panel);
+
+            panel.findAll(dialogElement, 'objectRefreshGroupToggle')[0].dispatch('click');
+            expect(panel.findAll(dialogElement, 'objectRefreshGroupNote').map(noteElement => noteElement.textContent))
+                .toEqual([`15 not retrievable, so they are not listed: ${systemFieldNames.slice(0, 12).join(', ')} and 3 more.`]);
 
         });
 

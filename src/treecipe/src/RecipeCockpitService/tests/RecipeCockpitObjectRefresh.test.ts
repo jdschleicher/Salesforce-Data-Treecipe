@@ -249,7 +249,7 @@ describe('RecipeCockpitObjectRefresh (#612)', () => {
 
         });
 
-        it('changes only the project file for a formula, a lookup, a dependent picklist, and a type with no generated value', async () => {
+        it('changes only the project file for a formula, a lookup and a dependent picklist, and adds the TODO line for a type with no generated value', async () => {
 
             fs.writeFileSync(stagedPath('objects', 'Account', 'fields', 'Sub_Rating__c.field-meta.xml'), [
                 '<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">',
@@ -258,13 +258,20 @@ describe('RecipeCockpitObjectRefresh (#612)', () => {
                 '</CustomField>'
             ].join('\n'));
             fs.writeFileSync(stagedPath('objects', 'Account', 'fields', 'Mystery__c.field-meta.xml'), '<CustomField><fullName>Mystery__c</fullName><label>Mystery</label><type>NotAType</type></CustomField>');
+            fs.writeFileSync(stagedPath('objects', 'Account', 'fields', 'Hostile__c.field-meta.xml'), '<CustomField><fullName>Hostile__c</fullName><label>Hostile</label><type>x${{ 1 }}</type></CustomField>');
 
             const { items } = await compare({ kinds: ['fields'] });
 
             expect(itemNamed(items, 'fields', 'Total__c')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.formula, recipeChanges: [] });
             expect(itemNamed(items, 'fields', 'Region_Owner__c')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.lookup, recipeChanges: [] });
+            // A TODO THAT WOULD CARRY A TEMPLATE FROM THE FILE'S <type> INTO THE RECIPE IS NOT WRITTEN
+            expect(itemNamed(items, 'fields', 'Hostile__c')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noExpression, recipeChanges: [] });
             expect(itemNamed(items, 'fields', 'Sub_Rating__c')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.dependentPicklist, recipeChanges: [] });
-            expect(itemNamed(items, 'fields', 'Mystery__c')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noExpression, recipeChanges: [] });
+            // A TYPE NO BACKEND HANDLES GETS THE QUOTED TODO GENERATE TREECIPE WRITES FOR IT (#806)
+            expect(itemNamed(items, 'fields', 'Mystery__c')).toMatchObject({
+                recipeNote: OBJECT_REFRESH_RECIPE_NOTES.addsPlaceholderLine,
+                recipeChanges: [{ operation: 'insert', fieldApiName: 'Mystery__c', valueText: '"### TODO -- FieldType Not Handled -- notatype does not exist in this programs Salesforce field map."' }]
+            });
 
         });
 

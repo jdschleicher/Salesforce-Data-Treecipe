@@ -7209,6 +7209,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   });
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/objectRefresh/ObjectRefreshDialog.ts
+  var UNRETRIEVED_NAMES_SHOWN = 12;
   var objectRefreshDialog = null;
   var objectRefreshOpenerElement = null;
   function openObjectRefreshFrom(openerElement, treeKey, object, mode) {
@@ -7478,7 +7479,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           return typeof name === "string";
         }) : [];
         if (unretrievedNames.length > 0) {
-          notes.push(unretrievedNames.length + " not retrievable, so " + (unretrievedNames.length === 1 ? "it is" : "they are") + " not listed: " + unretrievedNames.join(", ") + ".");
+          notes.push(unretrievedNames.length + " not retrievable, so " + (unretrievedNames.length === 1 ? "it is" : "they are") + " not listed: " + unretrievedNames.slice(0, UNRETRIEVED_NAMES_SHOWN).join(", ") + (unretrievedNames.length > UNRETRIEVED_NAMES_SHOWN ? " and " + (unretrievedNames.length - UNRETRIEVED_NAMES_SHOWN) + " more" : "") + ".");
         }
         notes.forEach(function(note) {
           groupBodyElement.appendChild(createElement("div", "objectRefreshGroupNote muted", note));

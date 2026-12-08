@@ -217,6 +217,8 @@ export class RecipeCockpitTreecipeObjectRefresh {
                 VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(retrievePlan.refusalText));
             } else if ( 'refusalText' in retrievePlan ) {
                 warn(retrievePlan.refusalText);
+            } else if ( session.cancellation.isRequested ) {
+                warn(`Getting the metadata of ${objectLabel} from ${orgLabel} was cancelled. Nothing in the project or the recipe changed.`);
             }
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
             return;
@@ -300,6 +302,15 @@ export class RecipeCockpitTreecipeObjectRefresh {
             return;
         }
 
+        if ( !comparison.isRetrieved && mode === 'existing' ) {
+            // EVERY DESCRIBE NAMES FIELDS WITH NO FILE OF THEIR OWN (Id, CreatedDate, A COMPOUND FIELD'S PARTS): A PROJECT THAT HOLDS THE REST ENDS HERE. NO PARENTHESES: A NOTIFICATION ESCAPES THEM
+            VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
+                `Nothing was listed for ${objectLabel}: ${orgLabel} returned no file for ${components.length === 1 ? 'the 1 field' : `the ${components.length} fields`} it describes that this project has no file for. `
+                + 'System fields and the parts of a compound field have no file of their own, so the project already has every field that can be retrieved.'));
+            this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
+            return;
+        }
+
         if ( !comparison.isRetrieved ) {
             warn(`${orgLabel} returned nothing for ${objectLabel}, so nothing was listed. Check that the object exists in that org.`);
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
@@ -330,11 +341,11 @@ export class RecipeCockpitTreecipeObjectRefresh {
                                             kinds: readonly ObjectRefreshKind[], valueSetNames: readonly string[]): Promise<ObjectRefreshRetrievePlan> {
 
         const existingAdvice = `Use "${OBJECT_REFRESH_MODE_LABELS.existing}" to read its fields from the org's describe instead.`;
-        let trackedMembers: ReturnType<typeof RecipeCockpitObjectRefreshMembers.readTrackedMembers>;
+        let trackedComponents: ReturnType<typeof RecipeCockpitObjectRefreshMembers.readTrackedMembers>;
         try {
             const connection = await SalesforceOrgService.getConnection(orgUsername);
-            trackedMembers = RecipeCockpitObjectRefreshMembers.readTrackedMembers(
-                await connection.tooling.query(RecipeCockpitObjectRefreshMembers.buildSourceMemberQuery(objectApiName)), objectApiName, kinds, valueSetNames);
+            trackedComponents = RecipeCockpitObjectRefreshMembers.readTrackedMembers(
+                await connection.tooling.query(RecipeCockpitObjectRefreshMembers.buildSourceMemberQuery(objectApiName, valueSetNames)), objectApiName, kinds, valueSetNames);
         } catch (sourceTrackingError) {
             // ONLY A PLAIN ERROR CODE IS SHOWN, AND NOT IN PARENTHESES, WHICH A NOTIFICATION ESCAPES: AN ERROR'S MESSAGE IS THE ORG'S OR THE CONNECTION'S TEXT
             const errorCode = RecipeCockpitOrgChangeDetection.readErrorCode(sourceTrackingError);
@@ -345,8 +356,8 @@ export class RecipeCockpitTreecipeObjectRefresh {
             };
         }
 
-        return trackedMembers.components.length > 0
-            ? { components: trackedMembers.components }
+        return trackedComponents.length > 0
+            ? { components: trackedComponents }
             : {
                 refusalText: `Nothing was retrieved for ${objectLabel}: source tracking in ${orgLabel} names no change to its ${kinds.map(kind => OBJECT_REFRESH_KIND_LABELS[kind].toLowerCase()).join(', ')}.`,
                 isNothingToRetrieve: true

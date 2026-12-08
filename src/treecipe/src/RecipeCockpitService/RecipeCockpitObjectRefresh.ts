@@ -157,6 +157,14 @@ interface IComponentFile {
     filePath: string;
 }
 
+/*
+    One TODO line as Generate Treecipe writes it, plain or double-quoted (a type no backend handles
+    is quoted, and names the file's <type>). It is copied into the recipe only when it is one line
+    to both YAML parsers and holds nothing a quoted scalar or a snowfakery template would read:
+    no quote, backslash, ${{ or <<.
+*/
+const GENERATED_TODO_VALUE_PATTERN = /^(###[^\r\n\u0085\u2028\u2029${<]*|"###[^"\\\r\n\u0085\u2028\u2029${<]*")$/;
+
 export class RecipeCockpitObjectRefresh {
 
     static isKind(candidate: unknown): candidate is ObjectRefreshKind {
@@ -347,8 +355,9 @@ export class RecipeCockpitObjectRefresh {
         }
 
         const isInRecipe = fieldRecipeContext.recipeScan.fieldApiNames.has(fieldApiName);
-        const placeholderValue = stagedField ? this.buildPlaceholderRecipeValue(stagedField, fieldRecipeContext) : undefined;
-        const recipeValue = stagedField && placeholderValue === undefined ? this.buildFieldRecipeValue(stagedField, fieldRecipeContext) : undefined;
+        const generatedValue = stagedField && stagedField.fieldType !== '' ? this.generateRecipeValue(stagedField, fieldRecipeContext) : undefined;
+        const placeholderValue = stagedField ? this.buildPlaceholderRecipeValue(stagedField, fieldRecipeContext, generatedValue) : undefined;
+        const recipeValue = placeholderValue === undefined ? this.readFakerRecipeValue(generatedValue) : undefined;
         if ( recipeValue === undefined ) {
             // A LINE THE RECIPE ALREADY HOLDS IS NEVER REWRITTEN TO A NOTE
             return placeholderValue !== undefined && !isInRecipe
@@ -704,17 +713,21 @@ export class RecipeCockpitObjectRefresh {
     }
 
     // UNDEFINED WHEN THE BACKEND WRITES NO VALUE: AN UNKNOWN TYPE, OR A TODO SUCH AS A PICKLIST WITH NO VALUES
-    private static buildFieldRecipeValue(stagedField: IOrgStagedFieldDetail, fieldRecipeContext: IFieldRecipeContext): string | undefined {
+    private static generateRecipeValue(stagedField: IOrgStagedFieldDetail, fieldRecipeContext: IFieldRecipeContext): string | undefined {
 
-        let recipeValue: unknown;
         try {
-            recipeValue = fieldRecipeContext.expressionSource?.getRecipeFakeValueByXMLFieldDetail(this.toXmlFieldDetail(stagedField, fieldRecipeContext), {});
+            const generatedValue: unknown = fieldRecipeContext.expressionSource?.getRecipeFakeValueByXMLFieldDetail(this.toXmlFieldDetail(stagedField, fieldRecipeContext), {});
+            return typeof generatedValue === 'string' ? generatedValue : undefined;
         } catch {
             return undefined;
         }
 
-        // A TODO, QUOTED OR NOT, AS applyValidationRules READS ONE
-        return typeof recipeValue === 'string' && recipeValue.includes('${{') && !/^"?\s*###/.test(recipeValue.trim()) ? recipeValue : undefined;
+    }
+
+    // A TODO, QUOTED OR NOT, AS applyValidationRules READS ONE, IS NO FAKER VALUE
+    private static readFakerRecipeValue(generatedValue: string | undefined): string | undefined {
+
+        return generatedValue !== undefined && generatedValue.includes('${{') && !/^"?\s*###/.test(generatedValue.trim()) ? generatedValue : undefined;
 
     }
 
@@ -724,7 +737,7 @@ export class RecipeCockpitObjectRefresh {
         sets itself, the missing-type TODO for a file with no <type> (most retrieved standard
         fields), and otherwise the TODO the backend answers for the type.
     */
-    private static buildPlaceholderRecipeValue(stagedField: IOrgStagedFieldDetail, fieldRecipeContext: IFieldRecipeContext): string | undefined {
+    private static buildPlaceholderRecipeValue(stagedField: IOrgStagedFieldDetail, fieldRecipeContext: IFieldRecipeContext, generatedValue: string | undefined): string | undefined {
 
         if ( ReadOnlyFields.isStandardReadOnlyField(stagedField.objectApiName, stagedField.fieldApiName) ) {
             return ReadOnlyFields.formatRecipeValue('set by Salesforce');
@@ -734,14 +747,9 @@ export class RecipeCockpitObjectRefresh {
             return fieldRecipeContext.expressionSource?.getRecipeValueWithMissingXMLDetailByFieldApiName();
         }
 
-        let recipeValue: unknown;
-        try {
-            recipeValue = fieldRecipeContext.expressionSource?.getRecipeFakeValueByXMLFieldDetail(this.toXmlFieldDetail(stagedField, fieldRecipeContext), {});
-        } catch {
-            return undefined;
-        }
+        const todoValue = generatedValue?.trim();
 
-        return typeof recipeValue === 'string' && /^###[^\r\n]*$/.test(recipeValue.trim()) ? recipeValue.trim() : undefined;
+        return todoValue !== undefined && GENERATED_TODO_VALUE_PATTERN.test(todoValue) ? todoValue : undefined;
 
     }
 

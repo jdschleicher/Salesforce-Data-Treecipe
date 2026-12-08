@@ -72,6 +72,9 @@ interface IObjectRefreshState extends IObjectRefreshStateMessage {
 
 type ObjectRefreshStepBuilder = (hostMessage: IObjectRefreshState, bodyElement: HTMLElement, actionsElement: HTMLElement) => void;
 
+// A WIDE OBJECT DESCRIBES DOZENS OF FIELDS WITH NO FILE OF THEIR OWN: THE NOTE NAMES THE FIRST FEW
+const UNRETRIEVED_NAMES_SHOWN = 12;
+
 // THE ONE METADATA ACTION DIALOG ON SCREEN (#612, #806), OR null; ITS OPENER OUTLIVES A STEP ASIDE FOR THE CONFIRMATION
 let objectRefreshDialog: IObjectRefreshDialog | null = null;
 let objectRefreshOpenerElement: HTMLButtonElement | null = null;
@@ -338,7 +341,7 @@ function drawObjectRefreshReview(hostMessage: IObjectRefreshState, bodyElement: 
             if (unreadableCount > 0) { notes.push(unreadableCount + ' could not be read, so ' + (unreadableCount === 1 ? 'it was' : 'they were') + ' not compared.'); }
             // A SYSTEM FIELD OR A PART OF A COMPOUND ONE HAS NO FILE OF ITS OWN (#806): NAMED, NEVER A ROW TO TICK
             const unretrievedNames = Array.isArray(group.unretrievedNames) ? group.unretrievedNames.filter(function (name): name is string { return typeof name === 'string'; }) : [];
-            if (unretrievedNames.length > 0) { notes.push(unretrievedNames.length + ' not retrievable, so ' + (unretrievedNames.length === 1 ? 'it is' : 'they are') + ' not listed: ' + unretrievedNames.join(', ') + '.'); }
+            if (unretrievedNames.length > 0) { notes.push(unretrievedNames.length + ' not retrievable, so ' + (unretrievedNames.length === 1 ? 'it is' : 'they are') + ' not listed: ' + unretrievedNames.slice(0, UNRETRIEVED_NAMES_SHOWN).join(', ') + (unretrievedNames.length > UNRETRIEVED_NAMES_SHOWN ? ' and ' + (unretrievedNames.length - UNRETRIEVED_NAMES_SHOWN) + ' more' : '') + '.'); }
             notes.forEach(function (note) { groupBodyElement.appendChild(createElement('div', 'objectRefreshGroupNote muted', note)); });
             if (items.length === 0) { return; }
 
