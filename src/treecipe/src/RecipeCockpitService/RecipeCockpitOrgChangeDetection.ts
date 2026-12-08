@@ -73,6 +73,14 @@ export const ORG_CHANGE_HINT_ROW_LIMIT = 50;
 // HOW MANY NEW CHILD OBJECTS ONE OBJECT LISTS; A LARGER ORG'S REST ARE COUNTED
 export const ORG_CHANGE_CHILD_OBJECT_LIMIT = 100;
 
+/*
+    Which staged fields the project lacks count as new. The Adapter's retrieve names whole objects,
+    whose answer carries the standard fields an org has customised: those are not new work, so only
+    custom fields count. An object row's metadata action (#806) names the fields it wants, standard
+    ones included, so every field counts.
+*/
+export type OrgNewFieldScope = 'customFields' | 'everyField';
+
 const SOURCE_MEMBER_TYPES = new Set(['CustomObject', 'CustomField', 'RecordType', 'ValidationRule']);
 const HINT_TEXT_MAX_LENGTH = 200;
 const ORG_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})$/;
@@ -363,9 +371,10 @@ export class RecipeCockpitOrgChangeDetection {
     static async detectFieldChanges(workspaceRoot: string,
                                     packageDirectoryPaths: readonly string[],
                                     stagingFolderPath: string,
-                                    objectApiNames: readonly string[]): Promise<IOrgObjectChanges[]> {
+                                    objectApiNames: readonly string[],
+                                    newFieldScope: OrgNewFieldScope = 'customFields'): Promise<IOrgObjectChanges[]> {
 
-        return ( await this.compareStagedObjects(workspaceRoot, packageDirectoryPaths, stagingFolderPath, objectApiNames) ).objectChanges;
+        return ( await this.compareStagedObjects(workspaceRoot, packageDirectoryPaths, stagingFolderPath, objectApiNames, newFieldScope) ).objectChanges;
 
     }
 
@@ -468,12 +477,13 @@ export class RecipeCockpitOrgChangeDetection {
                                      packageDirectoryPaths: readonly string[],
                                      defaultPackageDirectoryPath: string,
                                      stagingFolderPath: string,
-                                     objectApiNames: readonly string[]): Promise<IOrgFieldFileCopy[]> {
+                                     objectApiNames: readonly string[],
+                                     newFieldScope: OrgNewFieldScope = 'customFields'): Promise<IOrgFieldFileCopy[]> {
 
         const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
         const defaultRelativePath = path.relative(resolvedWorkspaceRoot, path.resolve(resolvedWorkspaceRoot, defaultPackageDirectoryPath));
         const defaultObjectFolderPathsByObject = RecipeCockpitMetadataDeploy.findObjectFolderPaths(resolvedWorkspaceRoot, [defaultRelativePath], objectApiNames);
-        const { fileComparisons } = await this.compareStagedObjects(workspaceRoot, packageDirectoryPaths, stagingFolderPath, objectApiNames);
+        const { fileComparisons } = await this.compareStagedObjects(workspaceRoot, packageDirectoryPaths, stagingFolderPath, objectApiNames, newFieldScope);
 
         return fileComparisons.map(fileComparison => {
             const newFieldFolderPath = path.join(
@@ -570,7 +580,8 @@ export class RecipeCockpitOrgChangeDetection {
     private static async compareStagedObjects(workspaceRoot: string,
                                               packageDirectoryPaths: readonly string[],
                                               stagingFolderPath: string,
-                                              objectApiNames: readonly string[]): Promise<{ objectChanges: IOrgObjectChanges[]; fileComparisons: IFieldFileComparison[]; newFields: IOrgNewFieldDetail[] }> {
+                                              objectApiNames: readonly string[],
+                                              newFieldScope: OrgNewFieldScope = 'customFields'): Promise<{ objectChanges: IOrgObjectChanges[]; fileComparisons: IFieldFileComparison[]; newFields: IOrgNewFieldDetail[] }> {
 
         const fileComparisons: IFieldFileComparison[] = [];
         const newFields: IOrgNewFieldDetail[] = [];
@@ -610,7 +621,7 @@ export class RecipeCockpitOrgChangeDetection {
                 const localFile = localFieldFiles.get(lowerFieldName);
 
                 if ( !localFile ) {
-                    if ( CUSTOM_FIELD_NAME_PATTERN.test(stagedFile.fieldApiName) ) {
+                    if ( newFieldScope === 'everyField' || CUSTOM_FIELD_NAME_PATTERN.test(stagedFile.fieldApiName) ) {
                         fieldChanges.push({ fieldApiName: stagedFile.fieldApiName, status: 'new', fieldType: this.cutForDisplay(stagedField.fieldType), fieldLabel: this.cutForDisplay(stagedField.fieldLabel), differences: [] });
                         fileComparisons.push({ objectApiName: objectApiName, fieldApiName: stagedFile.fieldApiName, status: 'new', stagedFilePath: stagedFile.filePath });
                         newFields.push(this.toNewFieldDetail(objectApiName, stagedFile.fieldApiName, stagedField));
@@ -831,7 +842,7 @@ export class RecipeCockpitOrgChangeDetection {
     }
 
     // ONLY A PLAIN ERROR CODE IS SHOWN: AN ERROR'S MESSAGE IS THE ORG'S OR THE CONNECTION'S TEXT
-    private static readErrorCode(queryError: unknown): string | undefined {
+    static readErrorCode(queryError: unknown): string | undefined {
         const errorCode = this.asRecord(queryError)?.errorCode;
         return typeof errorCode === 'string' && ORG_ERROR_CODE_PATTERN.test(errorCode) ? errorCode : undefined;
     }

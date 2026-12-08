@@ -60,7 +60,7 @@ tabpanel "Treecipe"
   button "Create 1 Account record(s), edit count"
   text "Account record(s)"
   text "24 fields"
-  button "Get latest detail for Account"
+  button "Metadata actions for Account" [collapsed]
   checkbox "All fields of Account: Every field ticked — click to leave every field out that can be unticked" [checked]
   text "All fields"
   checkbox "Standard fields of Account: Every standard field ticked — click to leave every standard field out that can be unticked" [checked]
@@ -270,7 +270,7 @@ tabpanel "Treecipe"
   text "Contact record(s) per Account"
   text "(AccountId → Account)"
   text "25 fields"
-  button "Get latest detail for Contact"
+  button "Metadata actions for Contact" [collapsed]
   button "Visit__c: Included — click to exclude" [pressed]
   button "Show or hide the fields of Visit__c" [collapsed]
   button "Visit__c"
@@ -281,7 +281,7 @@ tabpanel "Treecipe"
   text "Visit__c record(s) per Contact"
   text "(Contact__c → Contact)"
   text "2 fields"
-  button "Get latest detail for Visit__c"
+  button "Metadata actions for Visit__c" [collapsed]
 dialog "Write a fixed value into Account.Region__c?"
   heading "Write a fixed value into Account.Region__c?"
   text "This writes to "recipe-fakerjs--Account-thru-Visit__c-2026-10-15T09-00-00.yml": Account.Region__c becomes "EMEA" on every Account in it, so Run Faker by Recipe generates it from the palette too. Every other line of the file is left as it is."

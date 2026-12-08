@@ -26,6 +26,8 @@ import { runPanelScript } from './RecipeCockpitPanelHarness';
 // EVERY BUTTON THAT DRAWS AN ACTION ICON, BY ITS OWN CLASS: A NEW ONE IS ADDED HERE, AND SO TO THE ICONS' STYLE GUIDE
 const PENCIL_BUTTON_CLASSES = ['treeRecordCountButton', 'treeFieldFixedValue', 'updaterFieldEdit', 'treeRename', 'historyAction treeDatasetRename', 'updaterRowMark', 'updaterCellType'];
 const FAKER_SAMPLE_BUTTON_CLASSES = ['fakerValueTest', 'updaterColumnGenerate', 'updaterCellGenerate'];
+// THE COG THAT OPENS A ROW'S MENU OF ACTIONS (#806)
+const ACTIONS_MENU_BUTTON_CLASSES = ['treeObjectActions'];
 const RETIRED_GLYPH_CHARACTERS = ['✎', '⌨', '▶', '🎲'];
 
 const TREE_WORKSPACE_ROOT = path.join(__dirname, 'mocks', 'treeWorkspace');
@@ -133,11 +135,13 @@ describe('RecipeCockpitService, one icon per action (#738)', () => {
             Array.from(RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT.matchAll(new RegExp(functionName + '\\("([^"]+)"', 'g')), match => match[1]).sort();
 
         // A BUTTON THE DRAWN FIXTURE DOES NOT SHOW (A DATA SET ROW, THE ADAPTER'S GENERATE-NEW-RECORDS FIELD) IS HELD HERE
-        it('builds every pencil and sample button through the kit\'s two makers, for the buttons the style guide lists', () => {
+        it('builds every pencil, sample and actions menu button through the kit\'s makers, for the buttons the style guide lists', () => {
 
             expect(firstArgumentsOf('createPencilButton')).toEqual([...PENCIL_BUTTON_CLASSES].sort());
             expect(firstArgumentsOf('createFakerSampleButton')).toEqual([...FAKER_SAMPLE_BUTTON_CLASSES].sort());
-            expect(RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT.match(/buildCockpitGlyph\("/g)).toEqual(['buildCockpitGlyph("', 'buildCockpitGlyph("']);
+            expect(firstArgumentsOf('createActionsMenuButton')).toEqual([...ACTIONS_MENU_BUTTON_CLASSES].sort());
+            // ONE CALL INSIDE EACH OF THE KIT'S THREE MAKERS, AND NONE ANYWHERE ELSE
+            expect(RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT.match(/buildCockpitGlyph\("/g)).toHaveLength(3);
 
         });
 

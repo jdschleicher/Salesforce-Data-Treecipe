@@ -4,6 +4,8 @@ import * as xml2js from 'xml2js';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { IValidationRuleAnalysis, IValidationRuleFieldConstraint, ValidationRuleAnalyzerService } from '../ValidationRuleAnalyzerService/ValidationRuleAnalyzerService';
 import { XMLFieldDetail } from '../XMLProcessingService/XMLFieldDetail';
+import { ReadOnlyFields } from '../ObjectInfoWrapper/ReadOnlyFields';
+import { StandardCompoundAddressFields } from '../ObjectInfoWrapper/StandardCompoundAddressFields';
 import { IMetadataDeployComponent, METADATA_DEPLOY_SUMMARY_YIELD_EVERY_FILES, RecipeCockpitMetadataDeploy } from './RecipeCockpitMetadataDeploy';
 import { IOrgMetadataFileCopy, IOrgStagedFieldDetail, RecipeCockpitOrgChangeDetection } from './RecipeCockpitOrgChangeDetection';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
@@ -15,7 +17,7 @@ export { OBJECT_REFRESH_KINDS, OBJECT_REFRESH_KIND_LABELS };
 export type { ObjectRefreshKind };
 
 /*
-    "Get latest object detail from target org" (#612): ONE object of a Treecipe tab row, retrieved
+    An object row's metadata actions (#612, #806): ONE object of a Treecipe tab row, retrieved
     from the org the reader chose into a staging folder, compared kind by kind with the project, and
     -- for the items the reader ticks -- copied into the project and patched into the recipe line by
     line, every other line byte-identical. The org's files and the repository's are untrusted: each
@@ -24,6 +26,8 @@ export type { ObjectRefreshKind };
 */
 
 export const OBJECT_REFRESH_OPERATION_NAME = 'object-refresh';
+
+const LOOKUP_FIELD_TYPES: ReadonlySet<string> = new Set(['Lookup', 'MasterDetail', 'Hierarchy']);
 
 // A VALIDATION RULE'S VALUE IS THE FIELD'S OWN, CONSTRAINED, SO IT IS WRITTEN LAST
 const OBJECT_REFRESH_RECIPE_APPLY_ORDER: readonly ObjectRefreshKind[] = Object.freeze(['fields', 'globalValueSets', 'validationRules', 'recordTypes'] as ObjectRefreshKind[]);
@@ -37,6 +41,8 @@ export const OBJECT_REFRESH_RECIPE_NOTES = Object.freeze({
     pinned: 'Pinned to a fixed value: its recipe line is not changed.',
     notInRecipe: 'Not in the recipe: only the project file changes.',
     noExpression: 'No value is generated for this type: only the project file changes.',
+    addsPlaceholderLine: 'Adds one line to the recipe: a TODO or READ ONLY note, as Generate Treecipe writes for a field with no generated value.',
+    compoundAddress: 'A compound address: only the project file changes. Run Generate Treecipe to write a line for each of its parts.',
     formula: 'A formula field: only the project file changes.',
     lookup: 'A lookup: only the project file changes. Wire it from its row.',
     dependentPicklist: 'A dependent picklist: only the project file changes. Run Generate Treecipe to write its if: block.',
@@ -77,6 +83,8 @@ export interface IObjectRefreshComparison {
     items: IObjectRefreshPlannedItem[];
     unchangedCountByKind: Record<ObjectRefreshKind, number>;
     unreadableCountByKind: Record<ObjectRefreshKind, number>;
+    // THE FIELDS ASKED FOR BY NAME THAT THE ORG RETURNED NO FILE FOR (#806): A SYSTEM FIELD, OR A PART OF A COMPOUND ONE
+    unretrievedFieldApiNames: string[];
 }
 
 /*
@@ -86,6 +94,8 @@ export interface IObjectRefreshComparison {
 */
 export interface IObjectRefreshExpressionSource {
     getRecipeFakeValueByXMLFieldDetail(xmlFieldDetail: XMLFieldDetail, recordTypeApiToRecordTypeWrapperMap: Record<string, never>): unknown;
+    // THE TODO A FIELD FILE WITH NO <type> GETS, AS MOST RETRIEVED STANDARD FIELDS ARE (#806)
+    getRecipeValueWithMissingXMLDetailByFieldApiName(): string;
     applyValidationRules(xmlFieldDetail: XMLFieldDetail, unconstrainedRecipeValue: string, fieldRuleConstraints: IValidationRuleFieldConstraint[], recordTypeApiToRecordTypeWrapperMap: Record<string, never>): { recipeValue: string };
 }
 
@@ -107,6 +117,8 @@ export interface IObjectRefreshComparisonRequest {
     objectApiName: string;
     kinds: readonly ObjectRefreshKind[];
     valueSetNames: readonly string[];
+    // SET WHEN THE RETRIEVE NAMED FIELDS ONE BY ONE (#806), SO THE ONES THAT DID NOT COME BACK CAN BE NAMED
+    requestedFieldApiNames?: readonly string[];
     recipeContext: IObjectRefreshRecipeContext;
 }
 
@@ -129,6 +141,7 @@ const OBJECT_CHILD_FILE_KINDS: Readonly<Record<IObjectChildFileKind['kind'], IOb
     recordTypes: { kind: 'recordTypes', subfolderName: 'recordTypes', fileSuffix: '.recordType-meta.xml', rootElementName: 'RecordType' }
 });
 
+const FIELD_FILE_SUFFIX = '.field-meta.xml';
 const GLOBAL_VALUE_SET_FOLDER_NAME = 'globalValueSets';
 const GLOBAL_VALUE_SET_FILE_SUFFIX = '.globalValueSet-meta.xml';
 
@@ -148,30 +161,6 @@ export class RecipeCockpitObjectRefresh {
 
     static isKind(candidate: unknown): candidate is ObjectRefreshKind {
         return typeof candidate === 'string' && ( OBJECT_REFRESH_KINDS as readonly string[] ).includes(candidate);
-    }
-
-    /*
-        What one retrieve names: the object, which brings its fields, validation rules and record
-        types in source format, and the global value sets its picklists use when that kind is
-        ticked. A standard object is asked for too, as the Adapter asks for one.
-    */
-    static buildRetrieveComponents(objectApiName: string, kinds: readonly ObjectRefreshKind[], valueSetNames: readonly string[]): IMetadataDeployComponent[] {
-
-        if ( !SalesforceApiName.isApiName(objectApiName) ) {
-            throw new Error(`"${RecipeCockpitOrgChangeDetection.toSingleLine(String(objectApiName))}" is not an object api name, so nothing was retrieved.`);
-        }
-
-        const isObjectAsked = kinds.some(kind => kind !== 'globalValueSets');
-        const askedValueSetNames = kinds.includes('globalValueSets')
-            ? [...new Set(valueSetNames.filter(valueSetName => SalesforceApiName.isApiName(valueSetName)))].sort()
-            : [];
-
-        return [
-            // THE GLOBAL VALUE SETS ARE THE OBJECT'S: WITHOUT IT THE FIELDS THAT USE THEM ARE NOT KNOWN
-            ...( isObjectAsked || askedValueSetNames.length > 0 ? [{ type: 'CustomObject' as const, member: objectApiName }] : [] ),
-            ...askedValueSetNames.map(valueSetName => ({ type: 'GlobalValueSet' as const, member: valueSetName }))
-        ];
-
     }
 
     static buildPackageXml(components: readonly IMetadataDeployComponent[], apiVersion?: string): string {
@@ -209,6 +198,15 @@ export class RecipeCockpitObjectRefresh {
 
     }
 
+    // THE FIELDS THE PROJECT HOLDS A FILE FOR, IN ANY PACKAGE DIRECTORY (#806); A FILE THAT CANNOT BE READ IS STILL A FILE
+    static listProjectFieldApiNames(workspaceRoot: string, packageDirectoryPaths: readonly string[], objectApiName: string): string[] {
+
+        const objectFolderPaths = RecipeCockpitMetadataDeploy.findObjectFolderPaths(path.resolve(workspaceRoot), packageDirectoryPaths, [objectApiName]).get(objectApiName) ?? [];
+
+        return [...this.listComponentFiles(objectFolderPaths.map(objectFolderPath => path.join(objectFolderPath, 'fields')), FIELD_FILE_SUFFIX).values()].map(fieldFile => fieldFile.componentName);
+
+    }
+
     /*
         Every new or changed item of the ticked kinds, each with the file it copies and the recipe
         lines it writes. Items only the project holds are not listed: nothing is ever deleted.
@@ -231,7 +229,8 @@ export class RecipeCockpitObjectRefresh {
             isRetrieved: stagedObjectFolderPaths.length > 0 || stagedValueSetValues.size > 0,
             items: [],
             unchangedCountByKind: { fields: 0, validationRules: 0, recordTypes: 0, globalValueSets: 0 },
-            unreadableCountByKind: { fields: 0, validationRules: 0, recordTypes: 0, globalValueSets: 0 }
+            unreadableCountByKind: { fields: 0, validationRules: 0, recordTypes: 0, globalValueSets: 0 },
+            unretrievedFieldApiNames: ( request.requestedFieldApiNames ?? [] ).filter(fieldApiName => !stagedFields.has(fieldApiName.toLowerCase()))
         };
 
         const fieldRecipeContext: IFieldRecipeContext = { request: request, recipeScan: recipeScan, expressionSource: request.recipeContext.expressionSource, stagedRuleAnalyses: stagedRuleAnalyses, stagedFields: stagedFields, stagedValueSetValues: stagedValueSetValues, valueSetValuesForExpressions: valueSetValuesForExpressions };
@@ -287,8 +286,8 @@ export class RecipeCockpitObjectRefresh {
     private static async compareFields(request: IObjectRefreshComparisonRequest, fieldRecipeContext: IFieldRecipeContext, comparison: IObjectRefreshComparison) {
 
         const { workspaceRoot, packageDirectoryPaths, defaultPackageDirectoryPath, stagingFolderPath, objectApiName } = request;
-        const [objectChanges] = await RecipeCockpitOrgChangeDetection.detectFieldChanges(workspaceRoot, packageDirectoryPaths, stagingFolderPath, [objectApiName]);
-        const fieldFileCopies = await RecipeCockpitOrgChangeDetection.planFieldFileCopies(workspaceRoot, packageDirectoryPaths, defaultPackageDirectoryPath, stagingFolderPath, [objectApiName]);
+        const [objectChanges] = await RecipeCockpitOrgChangeDetection.detectFieldChanges(workspaceRoot, packageDirectoryPaths, stagingFolderPath, [objectApiName], 'everyField');
+        const fieldFileCopies = await RecipeCockpitOrgChangeDetection.planFieldFileCopies(workspaceRoot, packageDirectoryPaths, defaultPackageDirectoryPath, stagingFolderPath, [objectApiName], 'everyField');
         const targetFilePathByFieldName = new Map(fieldFileCopies.map(fieldFileCopy => [fieldFileCopy.fieldApiName, fieldFileCopy] as const));
 
         comparison.unchangedCountByKind.fields = objectChanges?.unchangedFieldCount ?? 0;
@@ -333,8 +332,10 @@ export class RecipeCockpitObjectRefresh {
             { name: 'object not in recipe', holds: ruleInput => !ruleInput.recipeScan.isObjectInRecipe, recipeNote: OBJECT_REFRESH_RECIPE_NOTES.notInRecipe },
             { name: 'no backend', holds: ruleInput => ruleInput.expressionSource === undefined, recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noBackend },
             { name: 'formula', holds: ruleInput => ruleInput.stagedField?.isFormula === true, recipeNote: OBJECT_REFRESH_RECIPE_NOTES.formula },
-            { name: 'lookup', holds: ruleInput => ( ruleInput.stagedField?.referenceTo ?? '' ) !== '', recipeNote: OBJECT_REFRESH_RECIPE_NOTES.lookup },
-            { name: 'dependent picklist', holds: ruleInput => ( ruleInput.stagedField?.controllingField ?? '' ) !== '', recipeNote: OBJECT_REFRESH_RECIPE_NOTES.dependentPicklist }
+            // A STANDARD LOOKUP'S FILE NAMES NO <referenceTo> (OwnerId), SO ITS TYPE IS READ TOO
+            { name: 'lookup', holds: ruleInput => ( ruleInput.stagedField?.referenceTo ?? '' ) !== '' || LOOKUP_FIELD_TYPES.has(ruleInput.stagedField?.fieldType ?? ''), recipeNote: OBJECT_REFRESH_RECIPE_NOTES.lookup },
+            { name: 'dependent picklist', holds: ruleInput => ( ruleInput.stagedField?.controllingField ?? '' ) !== '', recipeNote: OBJECT_REFRESH_RECIPE_NOTES.dependentPicklist },
+            { name: 'compound address', holds: ruleInput => StandardCompoundAddressFields.findAddressField(ruleInput.request.objectApiName, ruleInput.fieldApiName) !== undefined, recipeNote: OBJECT_REFRESH_RECIPE_NOTES.compoundAddress }
         ];
 
         const stagedField = fieldRecipeContext.stagedFields.get(fieldApiName.toLowerCase());
@@ -345,9 +346,14 @@ export class RecipeCockpitObjectRefresh {
             return { recipeNote: heldRule.recipeNote, recipeChanges: [] };
         }
 
-        const recipeValue = stagedField ? this.buildFieldRecipeValue(stagedField, fieldRecipeContext) : undefined;
+        const isInRecipe = fieldRecipeContext.recipeScan.fieldApiNames.has(fieldApiName);
+        const placeholderValue = stagedField ? this.buildPlaceholderRecipeValue(stagedField, fieldRecipeContext) : undefined;
+        const recipeValue = stagedField && placeholderValue === undefined ? this.buildFieldRecipeValue(stagedField, fieldRecipeContext) : undefined;
         if ( recipeValue === undefined ) {
-            return { recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noExpression, recipeChanges: [] };
+            // A LINE THE RECIPE ALREADY HOLDS IS NEVER REWRITTEN TO A NOTE
+            return placeholderValue !== undefined && !isInRecipe
+                ? { recipeNote: OBJECT_REFRESH_RECIPE_NOTES.addsPlaceholderLine, recipeChanges: [{ operation: 'insert', fieldApiName: fieldApiName, valueText: placeholderValue }] }
+                : { recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noExpression, recipeChanges: [] };
         }
 
         const fieldConstraints = fieldRecipeContext.request.recipeContext.validationRulesOffFieldApiNames.has(fieldApiName)
@@ -357,7 +363,6 @@ export class RecipeCockpitObjectRefresh {
             ? fieldRecipeContext.expressionSource.applyValidationRules(this.toXmlFieldDetail(stagedField, fieldRecipeContext), recipeValue, fieldConstraints, {}).recipeValue
             : recipeValue;
 
-        const isInRecipe = fieldRecipeContext.recipeScan.fieldApiNames.has(fieldApiName);
         return {
             recipeNote: isInRecipe ? OBJECT_REFRESH_RECIPE_NOTES.rewritesLine : OBJECT_REFRESH_RECIPE_NOTES.addsLine,
             recipeChanges: [{ operation: isInRecipe ? 'replace' : 'insert', fieldApiName: fieldApiName, valueText: constrainedValue }]
@@ -710,6 +715,33 @@ export class RecipeCockpitObjectRefresh {
 
         // A TODO, QUOTED OR NOT, AS applyValidationRules READS ONE
         return typeof recipeValue === 'string' && recipeValue.includes('${{') && !/^"?\s*###/.test(recipeValue.trim()) ? recipeValue : undefined;
+
+    }
+
+    /*
+        What Generate Treecipe writes for a field it generates no value for (#806), so a pulled
+        field's line reads the same as a generated one: READ ONLY for a standard field Salesforce
+        sets itself, the missing-type TODO for a file with no <type> (most retrieved standard
+        fields), and otherwise the TODO the backend answers for the type.
+    */
+    private static buildPlaceholderRecipeValue(stagedField: IOrgStagedFieldDetail, fieldRecipeContext: IFieldRecipeContext): string | undefined {
+
+        if ( ReadOnlyFields.isStandardReadOnlyField(stagedField.objectApiName, stagedField.fieldApiName) ) {
+            return ReadOnlyFields.formatRecipeValue('set by Salesforce');
+        }
+
+        if ( stagedField.fieldType === '' ) {
+            return fieldRecipeContext.expressionSource?.getRecipeValueWithMissingXMLDetailByFieldApiName();
+        }
+
+        let recipeValue: unknown;
+        try {
+            recipeValue = fieldRecipeContext.expressionSource?.getRecipeFakeValueByXMLFieldDetail(this.toXmlFieldDetail(stagedField, fieldRecipeContext), {});
+        } catch {
+            return undefined;
+        }
+
+        return typeof recipeValue === 'string' && /^###[^\r\n]*$/.test(recipeValue.trim()) ? recipeValue.trim() : undefined;
 
     }
 

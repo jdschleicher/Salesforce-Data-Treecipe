@@ -361,7 +361,7 @@ const TAB_HOSTS: ITabHost[] = [
                 pureModuleFileName: 'RecipeCockpitOrgChangeDetection.ts',
                 hostFileName: 'RecipeCockpitTreecipeObjectRefresh.ts',
                 importedNames: ['RecipeCockpitOrgChangeDetection'],
-                members: ['buildPackageXmlFilePath', 'buildRetrieveArguments', 'buildStagingFolderPath', 'copyMetadataFiles', 'makeStagingFolder', 'readRetrieveSucceeded', 'toOutputDirectoryArgument'],
+                members: ['buildPackageXmlFilePath', 'buildRetrieveArguments', 'buildStagingFolderPath', 'copyMetadataFiles', 'makeStagingFolder', 'readErrorCode', 'readRetrieveSucceeded', 'toOutputDirectoryArgument'],
                 reason: 'Get latest object detail (#612) stages one object through the same retrieve folder and copy as Retrieve latest metadata (#445)'
             }
         ]

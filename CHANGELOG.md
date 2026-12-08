@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.246.0] - Recipe Cockpit: an object row's cog offers "Get latest metadata deltas" and "Get existing metadata detail from org", and every field either one brings in gets a recipe line (#806)
+
+Before, each object row had one button, **Get latest detail**. It retrieved the object as a whole, which returns only the standard fields someone has changed, so on an Account that held only Name it brought back no standard fields. A field it did bring in with no faker value got a file and no recipe line.
+
+### Recipe Cockpit: Treecipe tab, object rows
+
+- **A cog replaces the button.** It is the last control of each object row, named "Metadata actions for <Object>", and opens a menu with the two actions below. Both use the same dialog as before: choose the org, review what was found, tick what to apply, confirm.
+- **Get latest metadata deltas** retrieves what the org's source tracking lists as changed for the object: the object itself, its fields, validation rules and record types, and the global value sets its picklists use. This is what a pull from a scratch org or a source-tracked sandbox would fetch. An org without source tracking ends in one notification that names the other action, and an org with nothing tracked for the object says so.
+- **Get existing metadata detail from org** retrieves every field the org has on the object that the project has no file for, standard fields included. Nothing is ticked when the list opens. A field the org has but could not hand over as a file (a compound field's parts, for example) is named in a note above the list.
+- **A field new to the recipe always gets a line.** Each retrieved field file is read the way Generate Treecipe reads it. A field with a type gets its faker value. A field Salesforce sets itself gets `READ ONLY -- <reason>`. A standard field whose file has no type, and a type with no faker value, get the same `### TODO` line Generate Treecipe writes. A line the recipe already has is never replaced by a TODO.
+- **Standard fields the org has and the project lacks are now listed** by both actions.
+
+### What does not change
+
+- Formula, lookup, dependent picklist and compound Address fields still get their file and no recipe line, with the reason shown beside them: run Generate Treecipe for those.
+- Nothing is written to the org, nothing the project holds is deleted, and only ticked items are applied.
+- The Treecipe Adapter's Retrieve latest metadata, generated recipes and data sets are the same.
+
 ## [3.245.0] - Treecipe Adapter: "Create Treecipe from loaded records" opens Customize with the objects and fields the load found empty already removed (#803)
 
 Part of epic #442. Before, a load showed which objects and fields real records use, but nothing turned that into a recipe.

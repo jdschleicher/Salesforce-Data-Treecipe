@@ -1,6 +1,4 @@
-    .treeObjectRefresh { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-    .objectRefreshGlyph { width: 1rem; height: 1rem; flex: none; }
-    .objectRefreshGlyph path { fill: none; stroke: var(--sdt-removed); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .treeObjectActions { margin-left: auto; }
     .objectRefreshOrg { margin: 0.5rem 0; }
     .objectRefreshKinds { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.5rem 0; }
     .objectRefreshKind { display: flex; align-items: center; gap: 0.45rem; }

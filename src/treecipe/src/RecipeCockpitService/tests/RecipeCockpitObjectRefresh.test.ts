@@ -112,20 +112,7 @@ describe('RecipeCockpitObjectRefresh (#612)', () => {
         fs.rmSync(temporaryRoot, { recursive: true, force: true });
     });
 
-    describe('buildRetrieveComponents and buildPackageXml', () => {
-
-        it('names the object, and the global value sets only when that kind is ticked', () => {
-            expect(RecipeCockpitObjectRefresh.buildRetrieveComponents('Account', ['fields'], ['Regions'])).toEqual([{ type: 'CustomObject', member: 'Account' }]);
-            expect(RecipeCockpitObjectRefresh.buildRetrieveComponents('Account', ['globalValueSets'], ['Zones', 'Regions', 'Regions', 'not a name'])).toEqual([
-                { type: 'CustomObject', member: 'Account' },
-                { type: 'GlobalValueSet', member: 'Regions' },
-                { type: 'GlobalValueSet', member: 'Zones' }
-            ]);
-        });
-
-        it('refuses an object name that is not an api name', () => {
-            expect(() => RecipeCockpitObjectRefresh.buildRetrieveComponents('Account</members>', ['fields'], [])).toThrow('is not an object api name, so nothing was retrieved.');
-        });
+    describe('buildPackageXml', () => {
 
         it('writes one types block per type, members sorted with "<"', () => {
             const packageXml = RecipeCockpitObjectRefresh.buildPackageXml([{ type: 'GlobalValueSet', member: 'Regions' }, { type: 'CustomObject', member: 'Account' }], '62.0');
@@ -145,6 +132,12 @@ describe('RecipeCockpitObjectRefresh (#612)', () => {
                 ''
             ].join('\n'));
             expect(() => RecipeCockpitObjectRefresh.buildPackageXml([])).toThrow('No component was named');
+        });
+
+        it('lists the fields the project holds a file for, one it cannot read included (#806)', () => {
+            fs.writeFileSync(projectPath('objects', 'Account', 'fields', 'Broken__c.field-meta.xml'), '<CustomField><fullName>Broken__c');
+            expect(RecipeCockpitObjectRefresh.listProjectFieldApiNames(workspaceRoot, ['force-app'], 'Account')).toEqual(['Annual_Budget__c', 'Broken__c', 'Legacy_Code__c', 'Rating__c', 'Regions__c']);
+            expect(RecipeCockpitObjectRefresh.listProjectFieldApiNames(workspaceRoot, ['force-app'], 'Contact')).toEqual([]);
         });
 
         it('lists the global value sets the object\'s project fields use', async () => {
@@ -184,6 +177,74 @@ describe('RecipeCockpitObjectRefresh (#612)', () => {
             expect(itemNamed(comparison.items, 'fields', 'Legacy_Code__c')).toMatchObject({
                 recipeNote: OBJECT_REFRESH_RECIPE_NOTES.rewritesLine,
                 recipeChanges: [{ operation: 'replace', fieldApiName: 'Legacy_Code__c', valueText: isFakerJs ? '${{ faker.lorem.text(255).substring(0, 255) }}' : '${{fake.text(max_nb_chars=255)}}' }]
+            });
+
+        });
+
+        describe('standard fields named in the retrieve (#806)', () => {
+
+            // A STANDARD FIELD AS A RETRIEVE WRITES IT: NO <label>, AND A <type> ONLY ON A PICKLIST OR A LOOKUP
+            const stageStandardField = (objectApiName: string, fieldApiName: string, typeElement = '') => {
+                fs.mkdirSync(stagedPath('objects', objectApiName, 'fields'), { recursive: true });
+                fs.writeFileSync(
+                    stagedPath('objects', objectApiName, 'fields', `${fieldApiName}.field-meta.xml`),
+                    `<?xml version="1.0" encoding="UTF-8"?>\n<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">\n    <fullName>${fieldApiName}</fullName>\n    <trackFeedHistory>false</trackFeedHistory>\n${typeElement}</CustomField>\n`);
+            };
+
+            beforeEach(() => {
+                stageStandardField('Account', 'Industry', '    <type>Picklist</type>\n');
+                stageStandardField('Account', 'Phone');
+                stageStandardField('Account', 'OwnerId', '    <type>Lookup</type>\n');
+                stageStandardField('Account', 'BillingAddress');
+            });
+
+            it.each(BACKENDS)('lists each as new with the line Generate Treecipe writes for it (%s), and names the ones the org returned no file for', async (backend) => {
+
+                const comparison = await compare({ kinds: ['fields'], requestedFieldApiNames: ['BillingAddress', 'BillingStreet', 'Id', 'Industry', 'OwnerId', 'Phone'] }, {}, backend);
+
+                expect(comparison.unretrievedFieldApiNames).toEqual(['BillingStreet', 'Id']);
+                expect(itemNamed(comparison.items, 'fields', 'Industry')).toMatchObject({
+                    status: 'new',
+                    recipeNote: OBJECT_REFRESH_RECIPE_NOTES.addsLine,
+                    recipeChanges: [{ operation: 'insert', fieldApiName: 'Industry', valueText: expect.stringContaining(backend === 'faker-js' ? 'faker.helpers.arrayElement([`Agriculture`' : "random_choice('Agriculture'") }],
+                    fileCopy: { targetFilePath: projectPath('objects', 'Account', 'fields', 'Industry.field-meta.xml') }
+                });
+                expect(itemNamed(comparison.items, 'fields', 'Phone')).toMatchObject({
+                    status: 'new',
+                    recipeNote: OBJECT_REFRESH_RECIPE_NOTES.addsPlaceholderLine,
+                    recipeChanges: [{ operation: 'insert', fieldApiName: 'Phone', valueText: buildExpressionSource(backend).getRecipeValueWithMissingXMLDetailByFieldApiName() }]
+                });
+                expect(itemNamed(comparison.items, 'fields', 'OwnerId')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.lookup, recipeChanges: [] });
+                expect(itemNamed(comparison.items, 'fields', 'BillingAddress')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.compoundAddress, recipeChanges: [] });
+
+            });
+
+            it.each(BACKENDS)('writes a TODO line the recipe still loads with (%s), every other line byte-identical', async (backend) => {
+
+                const { items } = await compare({ kinds: ['fields'], requestedFieldApiNames: ['Phone'] }, {}, backend);
+                const applied = RecipeCockpitObjectRefresh.applyRecipeChanges(RECIPE_BY_BACKEND[backend], 'Account', undefined, [itemNamed(items, 'fields', 'Phone')!]);
+                const addedLines = applied.recipeText.split('\n').filter(line => !RECIPE_BY_BACKEND[backend].split('\n').includes(line));
+
+                expect(applied).toMatchObject({ writtenLineCount: 1, refusals: [] });
+                expect(addedLines).toEqual([`    Phone: ${buildExpressionSource(backend).getRecipeValueWithMissingXMLDetailByFieldApiName()}`]);
+                expect(applied.recipeText.split('\n').filter(line => !addedLines.includes(line)).join('\n')).toBe(RECIPE_BY_BACKEND[backend]);
+                expect(( yaml.load(applied.recipeText) as any[] )[0].fields).toHaveProperty('Phone', null);
+
+            });
+
+            it('writes READ ONLY for a standard field Salesforce sets itself, and never rewrites a line the recipe already holds to a note', async () => {
+
+                stageStandardField('Opportunity', 'ExpectedRevenue');
+                const opportunityRecipe = '- object: Opportunity\n  count: 1\n  fields:\n    Name: ${{fake.Company}}\n';
+                const readOnly = await compare({ kinds: ['fields'], objectApiName: 'Opportunity' }, { recipeText: opportunityRecipe });
+                expect(itemNamed(readOnly.items, 'fields', 'ExpectedRevenue')).toMatchObject({
+                    recipeNote: OBJECT_REFRESH_RECIPE_NOTES.addsPlaceholderLine,
+                    recipeChanges: [{ operation: 'insert', fieldApiName: 'ExpectedRevenue', valueText: 'READ ONLY -- set by Salesforce' }]
+                });
+
+                const heldLine = await compare({ kinds: ['fields'] }, { recipeText: RECIPE_BY_BACKEND.snowfakery.replace('    Name: ${{fake.Company}}', '    Name: ${{fake.Company}}\n    Phone: ${{fake.PhoneNumber}}') });
+                expect(itemNamed(heldLine.items, 'fields', 'Phone')).toMatchObject({ recipeNote: OBJECT_REFRESH_RECIPE_NOTES.noExpression, recipeChanges: [] });
+
             });
 
         });

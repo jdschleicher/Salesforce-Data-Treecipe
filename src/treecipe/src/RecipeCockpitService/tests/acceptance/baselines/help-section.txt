@@ -39,7 +39,7 @@ list ""
   listitem "Wire to… and Wire TODO lookups: fill a lookup's TODO with its parent's nickname."
   listitem "Create <parent> in recipe, on a lookup that is still a TODO: adds a standard parent object, such as Account, above the child that needs it. In a faker-js recipe it can instead become the parent of the child's whole block, which moves under it. A parent with no template, such as a custom object, draws it disabled and says why."
   listitem "Use existing <parent> from org…, beside it: pick any connected org, then search the parent or enter a record Id, which is checked in that org. The Id is written as the lookup's value and the row shows org record and the org; the insert checks the Id exists in the org it inserts into. Clear, under the pencil, puts the TODO back."
-  listitem "Get latest detail, the red refresh arrow at the end of an object's row: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next retrieves that object and lists what is new or changed against your project, kind by kind. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run."
+  listitem "The cog at the end of an object's row opens two ways to get that object's metadata from an org. Get latest metadata deltas: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next reads the org's source tracking and retrieves only what it names as changed for that object, standard fields included. It needs an org that tracks source, such as a scratch org. Get existing metadata detail from org: pick the org, then Next retrieves every field the org has on the object that your project has no file for, standard fields included; fields with no file of their own, such as Id, are named and left out. Both then list what is new or changed against your project. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. A field with no generated value gets the same TODO or READ ONLY line Generate Treecipe writes. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run."
   listitem "Set up self-reference, after the count box of an object that looks up to itself, such as Account through ParentId: opens a window that adds a copy of the object to the recipe, with a count of 1 and its lookup pointed at the object above it. Use the same relationship structure as this Treecipe gives the copy a copy of every friend that looks up to the object; Choose friends lets you tick which, and unticking a friend also unticks the friends nested under it. Save asks once, then writes the recipe. Once the recipe holds the copy the button reads Edit self-reference treecipe: change the ticks and Save, or Remove self-reference, which takes the copy and its friends out again and leaves every other line as it was. Generate Treecipe no longer writes this copy itself; the lookup is a TODO until you set it up. The card draws no row for the copy or its friends, so open the recipe file to change their own lines."
   listitem "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays."
   listitem "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly."
@@ -134,7 +134,7 @@ tabpanel "Treecipe"
   button "Create 1 Account record(s), edit count"
   text "Account record(s)"
   text "24 fields"
-  button "Get latest detail for Account"
+  button "Metadata actions for Account" [collapsed]
   button "Contact: Included — click to exclude" [pressed]
   button "Show or hide the fields of Contact" [collapsed]
   button "Contact"
@@ -146,7 +146,7 @@ tabpanel "Treecipe"
   text "Contact record(s) per Account"
   text "(AccountId → Account)"
   text "25 fields"
-  button "Get latest detail for Contact"
+  button "Metadata actions for Contact" [collapsed]
   button "Visit__c: Included — click to exclude" [pressed]
   button "Show or hide the fields of Visit__c" [collapsed]
   button "Visit__c"
@@ -157,4 +157,4 @@ tabpanel "Treecipe"
   text "Visit__c record(s) per Contact"
   text "(Contact__c → Contact)"
   text "2 fields"
-  button "Get latest detail for Visit__c"
+  button "Metadata actions for Visit__c" [collapsed]

@@ -36,25 +36,39 @@ import { FakerJSRecipeFakerService } from '../RecipeFakerService.ts/FakerJSRecip
 import { SnowfakeryRecipeFakerService } from '../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { RecipeCockpitTreecipeRecipeEdits } from './RecipeCockpitTreecipeRecipeEdits';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
+import {
+    OBJECT_REFRESH_MODE_KINDS,
+    OBJECT_REFRESH_MODE_LABELS
+} from './RecipeCockpitObjectRefreshConstants';
+import type { ObjectRefreshKind } from './RecipeCockpitObjectRefreshConstants';
+import { RecipeCockpitObjectRefreshMembers } from './RecipeCockpitObjectRefreshMembers';
+import { SalesforceOrgService } from '../SalesforceOrgService/SalesforceOrgService';
 
 /*
-    "Get latest object detail from target org" (#612, moved out of the hub by #688): one object
-    retrieved from the org, compared kind by kind, then the ticked items applied to the project and
-    the recipe. The open dialog's session stays on the hub's panel state, which a reload discards;
+    An object row's metadata actions (#612, moved out of the hub by #688; two modes since #806): one
+    object's members retrieved from the org, compared kind by kind, then the ticked items applied to
+    the project and the recipe. "Get latest metadata deltas" retrieves what the org's source
+    tracking names; "Get existing metadata detail from org" retrieves every field the org describes
+    that the project has no file for. Only what the retrieve names differs between them. The open dialog's session stays on the hub's panel state, which a reload discards;
     the retrieve runner and the staged-field reads it shares with the Treecipe Adapter stay in the
     hub too.
 */
 
 export const RECIPE_COCKPIT_OBJECT_REFRESH_CONFIRM_LABEL = 'Apply to project and recipe';
-export const RECIPE_COCKPIT_OBJECT_REFRESH_ORG_PLACEHOLDER = 'Choose the org to get the latest object detail from';
+export const RECIPE_COCKPIT_OBJECT_REFRESH_ORG_PLACEHOLDER = 'Choose the org to get the object\'s metadata from';
 export const RECIPE_COCKPIT_OBJECT_REFRESH_BUSY_REFUSAL = 'Nothing was retrieved: an insert, a Treecipe Adapter run, a metadata deploy, a retrieve, a recipe write or a generation is running. Try again when it ends.';
 export const RECIPE_COCKPIT_OBJECT_REFRESH_APPLY_BUSY_REFUSAL = 'Nothing was applied: an insert, a Treecipe Adapter run, a metadata deploy, a retrieve, a recipe write or a generation is running. Try again when it ends.';
-export const RECIPE_COCKPIT_OBJECT_REFRESH_CHANGED_REFUSAL = 'Nothing was applied: the retrieved files, the project or the recipe changed since the review, so what it listed is no longer what would be written. Get the latest object detail again.';
+export const RECIPE_COCKPIT_OBJECT_REFRESH_CHANGED_REFUSAL = 'Nothing was applied: the retrieved files, the project or the recipe changed since the review, so what it listed is no longer what would be written. Get the object\'s metadata again.';
+
+// WHAT A RUN'S RETRIEVE NAMES, OR THE ONE NOTIFICATION IT ENDS IN WHEN THERE IS NOTHING TO NAME
+type ObjectRefreshRetrievePlan =
+    { components: IMetadataDeployComponent[]; requestedFieldApiNames?: string[] }
+    | { refusalText: string; isNothingToRetrieve?: boolean };
 
 export class RecipeCockpitTreecipeObjectRefresh {
 
     /*
-        "Get latest object detail from target org" (#612). The dialog is the host's: each step is a
+        A metadata action's dialog (#612), opened in the mode its menu entry named (#806). The dialog is the host's: each step is a
         state it posts, and the panel answers only under the dialog's id. Step 1 starts on the
         Target Org Manager selection, which the dialog's own org picker changes.
     */
@@ -71,8 +85,9 @@ export class RecipeCockpitTreecipeObjectRefresh {
             treeKey: openAction.treeKey,
             objectApiName: openAction.objectApiName,
             ...( openAction.nickname !== undefined ? { nickname: openAction.nickname } : {} ),
+            mode: openAction.mode,
             step: 'choose',
-            kinds: [...OBJECT_REFRESH_KINDS]
+            kinds: [...OBJECT_REFRESH_MODE_KINDS[openAction.mode]]
         };
 
         panelState.objectRefreshSession = { stateMessage: stateMessage, cancellation: { isRequested: false } };
@@ -152,7 +167,7 @@ export class RecipeCockpitTreecipeObjectRefresh {
                                             startAction: Extract<RecipeCockpitPanelAction, { kind: 'startObjectRefresh' }>) {
 
         const session = panelState.objectRefreshSession as IRecipeCockpitObjectRefreshSession;
-        const { treeKey, objectApiName, nickname } = session.stateMessage;
+        const { treeKey, objectApiName, nickname, mode } = session.stateMessage;
         const workspaceRoot = panelState.workspaceRoot;
         const clickedRecipeDataMessage = panelState.recipeDataMessage;
         const tree = clickedRecipeDataMessage.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey);
@@ -193,11 +208,24 @@ export class RecipeCockpitTreecipeObjectRefresh {
         this.postObjectRefreshState(hub, cockpitPanel, session, { orgLabel: orgLabel });
 
         const valueSetNames = await RecipeCockpitObjectRefresh.listObjectValueSetNames(workspaceRoot, packageDirectoryPaths, objectApiName);
+        const retrievePlan = mode === 'deltas'
+            ? await this.planDeltasRetrieve(orgDetail.username, orgLabel, objectApiName, objectLabel, startAction.kinds, valueSetNames)
+            : await this.planExistingFieldsRetrieve(orgDetail.username, orgLabel, objectApiName, objectLabel, RecipeCockpitObjectRefresh.listProjectFieldApiNames(workspaceRoot, packageDirectoryPaths, objectApiName));
+
+        if ( 'refusalText' in retrievePlan || !isClickStillCurrent() || session.cancellation.isRequested ) {
+            if ( 'refusalText' in retrievePlan && retrievePlan.isNothingToRetrieve ) {
+                VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(retrievePlan.refusalText));
+            } else if ( 'refusalText' in retrievePlan ) {
+                warn(retrievePlan.refusalText);
+            }
+            this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
+            return;
+        }
+
         const runArtifactsLocation = hub.resolveTreeRunArtifactsLocation(workspaceRoot, clickedRecipeDataMessage.recipe, tree);
-        let components: IMetadataDeployComponent[];
+        const components = retrievePlan.components;
         let retrieveArguments: string[];
         try {
-            components = RecipeCockpitObjectRefresh.buildRetrieveComponents(objectApiName, startAction.kinds, valueSetNames);
             const plannedStagingFolderPath = runArtifactsLocation ? RecipeCockpitOrgChangeDetection.buildStagingFolderPath(runArtifactsLocation, orgDetail.username, new Date(), OBJECT_REFRESH_OPERATION_NAME) : undefined;
             session.stagingFolderPath = runArtifactsLocation && plannedStagingFolderPath ? RecipeCockpitOrgChangeDetection.makeStagingFolder(runArtifactsLocation, plannedStagingFolderPath) : undefined;
             const writtenPackageXmlFilePath = runArtifactsLocation && session.stagingFolderPath
@@ -221,7 +249,7 @@ export class RecipeCockpitTreecipeObjectRefresh {
         }
 
         const retrieveRun = await hub.runCancellableRetrieve(
-            RecipeYamlScalar.escapeForNotification(`Recipe Cockpit: getting the latest detail of ${objectLabel} from ${orgLabel}`),
+            RecipeYamlScalar.escapeForNotification(`Recipe Cockpit: ${OBJECT_REFRESH_MODE_LABELS[mode]}, ${objectLabel} from ${orgLabel}`),
             retrieveArguments,
             workspaceRoot,
             { orgUsername: orgDetail.username, components: components, destination: { kind: 'staging', stagingFolderPath: session.stagingFolderPath } },
@@ -229,20 +257,20 @@ export class RecipeCockpitTreecipeObjectRefresh {
         );
 
         if ( retrieveRun.isCancelled || session.cancellation.isRequested ) {
-            warn(`Getting the latest detail of ${objectLabel} from ${orgLabel} was cancelled. Nothing in the project or the recipe changed.`);
+            warn(`Getting the metadata of ${objectLabel} from ${orgLabel} was cancelled. Nothing in the project or the recipe changed.`);
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
             return;
         }
 
         const retrieveRead = RecipeCockpitOrgChangeDetection.readRetrieveSucceeded(retrieveRun.invocation, retrieveRun.payload);
         if ( 'failureMessage' in retrieveRead ) {
-            warn(`The latest detail of ${objectLabel} could not be retrieved from ${orgLabel}: ${retrieveRead.failureMessage}`);
+            warn(`The metadata of ${objectLabel} could not be retrieved from ${orgLabel}: ${retrieveRead.failureMessage}`);
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
             return;
         }
 
         if ( !isClickStillCurrent() ) {
-            warn(`The latest detail of ${objectLabel} was retrieved, but the run on screen changed meanwhile, so nothing was listed. Get it again.`);
+            warn(`The metadata of ${objectLabel} was retrieved, but the run on screen changed meanwhile, so nothing was listed. Get it again.`);
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
             return;
         }
@@ -255,13 +283,14 @@ export class RecipeCockpitTreecipeObjectRefresh {
             objectApiName: objectApiName,
             kinds: startAction.kinds,
             valueSetNames: valueSetNames,
+            ...( retrievePlan.requestedFieldApiNames ? { requestedFieldApiNames: retrievePlan.requestedFieldApiNames } : {} ),
             recipeContext: this.readObjectRefreshRecipeContext(hub, panelState, tree, objectApiName, nickname)
         };
         const comparison = await RecipeCockpitObjectRefresh.compareStagedObject(session.comparisonRequest);
 
         // A CANCEL CAN ARRIVE WHILE THE FILES ARE COMPARED, AFTER THE RETRIEVE HAS ENDED
         if ( session.cancellation.isRequested ) {
-            warn(`Getting the latest detail of ${objectLabel} from ${orgLabel} was cancelled. Nothing in the project or the recipe changed.`);
+            warn(`Getting the metadata of ${objectLabel} from ${orgLabel} was cancelled. Nothing in the project or the recipe changed.`);
             this.closeObjectRefresh(hub, cockpitPanel, panelState, session, false);
             return;
         }
@@ -285,9 +314,73 @@ export class RecipeCockpitTreecipeObjectRefresh {
                 label: OBJECT_REFRESH_KIND_LABELS[kind],
                 unchangedCount: comparison.unchangedCountByKind[kind],
                 unreadableCount: comparison.unreadableCountByKind[kind],
-                items: comparison.items.filter(item => item.kind === kind).map(item => this.toPostedObjectRefreshItem(item))
+                items: comparison.items.filter(item => item.kind === kind).map(item => this.toPostedObjectRefreshItem(item)),
+                ...( kind === 'fields' && comparison.unretrievedFieldApiNames.length > 0 ? { unretrievedNames: comparison.unretrievedFieldApiNames } : {} )
             }))
         });
+
+    }
+
+    /*
+        "Get latest metadata deltas" (#806): the members the org's source tracking names for the
+        object, of the ticked kinds. An org that does not track source has no deltas to read, so the
+        notification points at the action that needs none.
+    */
+    private static async planDeltasRetrieve(orgUsername: string, orgLabel: string, objectApiName: string, objectLabel: string,
+                                            kinds: readonly ObjectRefreshKind[], valueSetNames: readonly string[]): Promise<ObjectRefreshRetrievePlan> {
+
+        const existingAdvice = `Use "${OBJECT_REFRESH_MODE_LABELS.existing}" to read its fields from the org's describe instead.`;
+        let trackedMembers: ReturnType<typeof RecipeCockpitObjectRefreshMembers.readTrackedMembers>;
+        try {
+            const connection = await SalesforceOrgService.getConnection(orgUsername);
+            trackedMembers = RecipeCockpitObjectRefreshMembers.readTrackedMembers(
+                await connection.tooling.query(RecipeCockpitObjectRefreshMembers.buildSourceMemberQuery(objectApiName)), objectApiName, kinds, valueSetNames);
+        } catch (sourceTrackingError) {
+            // ONLY A PLAIN ERROR CODE IS SHOWN, AND NOT IN PARENTHESES, WHICH A NOTIFICATION ESCAPES: AN ERROR'S MESSAGE IS THE ORG'S OR THE CONNECTION'S TEXT
+            const errorCode = RecipeCockpitOrgChangeDetection.readErrorCode(sourceTrackingError);
+            return {
+                refusalText: errorCode === 'INVALID_TYPE'
+                    ? `Nothing was retrieved for ${objectLabel}: ${orgLabel} does not track source, so it has no deltas to read. ${existingAdvice}`
+                    : `Nothing was retrieved for ${objectLabel}: source tracking could not be read from ${orgLabel}${errorCode ? `, error code ${errorCode}` : ''}. ${existingAdvice}`
+            };
+        }
+
+        return trackedMembers.components.length > 0
+            ? { components: trackedMembers.components }
+            : {
+                refusalText: `Nothing was retrieved for ${objectLabel}: source tracking in ${orgLabel} names no change to its ${kinds.map(kind => OBJECT_REFRESH_KIND_LABELS[kind].toLowerCase()).join(', ')}.`,
+                isNothingToRetrieve: true
+            };
+
+    }
+
+    /*
+        "Get existing metadata detail from org" (#806): every field the org describes on the object
+        that the project has no file for, each named in the retrieve, since naming the object alone
+        never returns a standard field. The describe is asked afresh, never answered from the cache.
+    */
+    private static async planExistingFieldsRetrieve(orgUsername: string, orgLabel: string, objectApiName: string, objectLabel: string,
+                                                    projectFieldApiNames: readonly string[]): Promise<ObjectRefreshRetrievePlan> {
+
+        let describedFieldApiNames: string[] | undefined;
+        try {
+            const connection = await SalesforceOrgService.getConnection(orgUsername);
+            SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName);
+            const describeResult = await SalesforceOrgService.describeObjects(orgUsername, [objectApiName], async () => connection);
+            describedFieldApiNames = describeResult.outcomes[0]?.describe?.fields.map(field => field.fieldApiName);
+        } catch {
+            describedFieldApiNames = undefined;
+        }
+
+        if ( !describedFieldApiNames ) {
+            return { refusalText: `Nothing was retrieved for ${objectLabel}: ${orgLabel} could not describe it. Check that the object exists in that org and that the org can be connected to.` };
+        }
+
+        const missingFieldApiNames = RecipeCockpitObjectRefreshMembers.listMissingDescribedFields(describedFieldApiNames, projectFieldApiNames);
+
+        return missingFieldApiNames.length > 0
+            ? { components: RecipeCockpitObjectRefreshMembers.buildFieldComponents(objectApiName, missingFieldApiNames), requestedFieldApiNames: missingFieldApiNames }
+            : { refusalText: `Nothing was retrieved for ${objectLabel}: this project already has a file for every field ${orgLabel} describes on it.`, isNothingToRetrieve: true };
 
     }
 

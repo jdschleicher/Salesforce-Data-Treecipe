@@ -10,6 +10,10 @@
     [aria-pressed="true"] > .cockpitGlyph-pencil path { fill: var(--sdt-accent); }
     .sdtButton:disabled > .cockpitGlyph-pencil path { fill: none; stroke: var(--sdt-disabled-text); stroke-dasharray: 2 2.5; }
     .cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }
+    .cockpitActionsMenuButton { display: inline-flex; align-items: center; justify-content: center; }
+    .cockpitGlyph-actionsMenu path { fill: none; stroke: var(--sdt-accent); stroke-width: 1.75; stroke-linejoin: round; }
+    [aria-expanded="true"] > .cockpitGlyph-actionsMenu path { stroke-width: 2.5; }
+    .sdtButton:disabled > .cockpitGlyph-actionsMenu path { stroke: var(--sdt-disabled-text); }
     .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
     .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-accent); }
     .cockpitGlyph-fakerSample .cockpitGlyphPlay { fill: var(--sdt-surface); stroke: var(--sdt-text); stroke-width: 1.5; stroke-linejoin: round; }

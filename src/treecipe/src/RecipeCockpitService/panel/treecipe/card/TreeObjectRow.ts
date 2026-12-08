@@ -12,7 +12,7 @@ import { hasAnyFieldMarker } from '../fieldRows/FieldMarkerFilters';
 import { buildIncludeElement } from '../fieldRows/SelectionCascade';
 import { nicknameOfObject, readNestingParent } from '../navigation/Nicknames';
 import { drawStructureMatchCount } from '../navigation/StructureFilter';
-import { buildObjectRefreshButton } from '../objectRefresh/ObjectRefreshDialog';
+import { buildObjectActionsButton } from '../objectRefresh/ObjectActionsMenu';
 import { buildTodoListElement } from '../recordTypes/TodosToggles';
 import { buildSelfReferenceButton } from '../selfReference/SelfReferenceDialog';
 import { recordTypesState } from '../recordTypes/RecordTypesState';
@@ -212,9 +212,9 @@ export function buildTreeObjectState(treeObject: ICardTreeObject, object: ICardO
     objectHeaderElement.appendChild(treeObjectState.exclusionElement);
     objectHeaderElement.appendChild(treeObjectState.countElement);
 
-    // LAST ON THE ROW (#612): A CARD WITH A FOLDER, NEVER AN ITERATION, WHICH IS THE SAME OBJECT
+    // LAST ON THE ROW (#612), A COG SINCE #806: A CARD WITH A FOLDER, NEVER AN ITERATION, WHICH IS THE SAME OBJECT
     if (tree.folderName && !object.iteration) {
-        objectHeaderElement.appendChild(buildObjectRefreshButton(treeKey, object));
+        objectHeaderElement.appendChild(buildObjectActionsButton(treeKey, object, objectHeaderElement));
     }
 
     treeObjectState.headerDetailElements = Array.prototype.slice.call(objectHeaderElement.children, nameChildCount);

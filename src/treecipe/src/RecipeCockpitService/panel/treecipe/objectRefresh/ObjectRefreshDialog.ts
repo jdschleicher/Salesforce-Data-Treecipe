@@ -1,7 +1,7 @@
 import { isConfirmDialogOpen } from '../../../../CockpitKit/panel/CockpitConfirmDialogPanel';
 import { SVG_NAMESPACE, createButton, createElement, drawToggle, focusElement, isMotionReduced, setShownWithMotion } from '../../../../CockpitKit/panel/CockpitPanelElements';
-import { OBJECT_REFRESH_KINDS, OBJECT_REFRESH_KIND_LABELS, RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH, RECIPE_COCKPIT_OBJECT_REFRESH_LABEL } from '../../../RecipeCockpitObjectRefreshConstants';
-import type { ObjectRefreshKind } from '../../../RecipeCockpitObjectRefreshConstants';
+import { OBJECT_REFRESH_KINDS, OBJECT_REFRESH_KIND_LABELS, OBJECT_REFRESH_MODES, OBJECT_REFRESH_MODE_INTROS, OBJECT_REFRESH_MODE_KINDS, OBJECT_REFRESH_MODE_LABELS } from '../../../RecipeCockpitObjectRefreshConstants';
+import type { ObjectRefreshKind, ObjectRefreshMode } from '../../../RecipeCockpitObjectRefreshConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../../../RecipeCockpitPanelConstants';
 import { buildRowTable } from '../../RecipeCockpitPanelBuilders';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
@@ -11,8 +11,8 @@ import { buildDataOrgView } from '../dataOrg/DataOrgView';
 import type { IDataOrgView } from '../dataOrg/DataOrgTypes';
 
 /*
-    The panel half of "Get latest detail" (#612): the row's button and the dialog the host drives
-    through objectRefreshState. The dialog draws over the cockpit with the confirmation's own
+    The panel half of an object row's metadata actions (#612, #806): the dialog the host drives
+    through objectRefreshState, in the mode the cog's menu entry named (ObjectActionsMenu.ts). The dialog draws over the cockpit with the confirmation's own
     overlay classes, writes every host string through textContent, and answers only with the
     dialog's id, kind names from the fixed list, and item indexes. Its styles are ObjectRefreshDialog.css
     beside it, which the cockpit's stylesheet includes (#644).
@@ -44,6 +44,7 @@ interface IObjectRefreshGroup {
     items?: unknown;
     unchangedCount?: number;
     unreadableCount?: number;
+    unretrievedNames?: unknown;
 }
 
 // WHAT THE HOST POSTS: EVERY FIELD IS CHECKED BEFORE IT IS DRAWN
@@ -52,6 +53,7 @@ interface IObjectRefreshStateMessage {
     renderSequence?: unknown;
     objectApiName?: unknown;
     nickname?: unknown;
+    mode?: unknown;
     kinds?: unknown;
     step?: unknown;
     orgLabel?: unknown;
@@ -63,45 +65,29 @@ interface IObjectRefreshStateMessage {
 interface IObjectRefreshState extends IObjectRefreshStateMessage {
     refreshId: string;
     objectApiName: string;
+    mode: ObjectRefreshMode;
     kinds: unknown[];
     step: ObjectRefreshStep;
 }
 
 type ObjectRefreshStepBuilder = (hostMessage: IObjectRefreshState, bodyElement: HTMLElement, actionsElement: HTMLElement) => void;
 
-// THE ONE "Get latest object detail" DIALOG ON SCREEN (#612), OR null; ITS OPENER OUTLIVES A STEP ASIDE FOR THE CONFIRMATION
+// THE ONE METADATA ACTION DIALOG ON SCREEN (#612, #806), OR null; ITS OPENER OUTLIVES A STEP ASIDE FOR THE CONFIRMATION
 let objectRefreshDialog: IObjectRefreshDialog | null = null;
 let objectRefreshOpenerElement: HTMLButtonElement | null = null;
 
 /*
-    The row's button (#612): only the occurrence it is on, by name and, for an object with
-    iterations, its nickname. Everything after this is the host's to decide.
+    A menu entry's click (#806): only the occurrence it is on, by name and, for an object with
+    iterations, its nickname, and which of the two actions was chosen. Everything after this is
+    the host's to decide. The opener is where focus goes back to when the dialog closes.
 */
-export function buildObjectRefreshButton(treeKey: string, object: { objectApiName: string; nickname?: string }): HTMLButtonElement {
+export function openObjectRefreshFrom(openerElement: HTMLButtonElement, treeKey: string, object: { objectApiName: string; nickname?: string }, mode: ObjectRefreshMode): void {
 
-    const buttonElement = createButton('secondary', 'treeObjectRefresh', '', 'compact');
-    const glyphElement = document.createElementNS(SVG_NAMESPACE, 'svg');
-    const pathElement = document.createElementNS(SVG_NAMESPACE, 'path');
-    glyphElement.setAttribute('class', 'objectRefreshGlyph');
-    glyphElement.setAttribute('viewBox', RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX);
-    glyphElement.setAttribute('aria-hidden', 'true');
-    glyphElement.setAttribute('focusable', 'false');
-    pathElement.setAttribute('d', RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH);
-    glyphElement.appendChild(pathElement);
-    buttonElement.appendChild(glyphElement);
-    buttonElement.appendChild(createElement('span', 'objectRefreshButtonLabel', RECIPE_COCKPIT_OBJECT_REFRESH_LABEL));
-    // THE NAME STARTS WITH THE VISIBLE LABEL (WCAG 2.5.3) AND SAYS WHICH ROW, SINCE EVERY OBJECT ROW HAS ONE
-    buttonElement.setAttribute('aria-label', RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + ' for ' + object.objectApiName + (object.nickname ? ' · ' + object.nickname : ''));
-    buttonElement.setAttribute('title', 'Retrieve ' + object.objectApiName + '\'s fields, validation rules, record types and global value sets from an org, see what is new or changed, and apply only what you tick');
-    buttonElement.addEventListener('click', function () {
-        if (renderedSequence === null) { return; }
-        objectRefreshOpenerElement = buttonElement;
-        const openMessage: { command: 'openObjectRefresh'; treeKey: string; renderSequence: number; objectApiName: string; nickname?: string } = { command: 'openObjectRefresh', treeKey: treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName };
-        if (object.nickname) { openMessage.nickname = object.nickname; }
-        vscodeApi.postMessage(openMessage);
-    });
-
-    return buttonElement;
+    if (renderedSequence === null) { return; }
+    objectRefreshOpenerElement = openerElement;
+    const openMessage: { command: 'openObjectRefresh'; treeKey: string; renderSequence: number; objectApiName: string; nickname?: string; mode: ObjectRefreshMode } = { command: 'openObjectRefresh', treeKey: treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName, mode: mode };
+    if (object.nickname) { openMessage.nickname = object.nickname; }
+    vscodeApi.postMessage(openMessage);
 
 }
 
@@ -109,7 +95,7 @@ export function buildObjectRefreshButton(treeKey: string, object: { objectApiNam
 export function renderObjectRefreshState(hostMessage: IObjectRefreshStateMessage): void {
 
     if (typeof hostMessage.refreshId !== 'string' || !hostMessage.refreshId || hostMessage.renderSequence !== renderedSequence) { return; }
-    if (typeof hostMessage.objectApiName !== 'string' || !Array.isArray(hostMessage.kinds)) { return; }
+    if (typeof hostMessage.objectApiName !== 'string' || !Array.isArray(hostMessage.kinds) || OBJECT_REFRESH_MODES.indexOf(hostMessage.mode as ObjectRefreshMode) === -1) { return; }
 
     if (hostMessage.step === 'closed' || hostMessage.step === 'confirming') {
         closeObjectRefreshDialog(hostMessage.step === 'closed');
@@ -128,7 +114,7 @@ export function renderObjectRefreshState(hostMessage: IObjectRefreshStateMessage
     const overlayElement = createElement('div', 'confirmOverlay objectRefreshOverlay');
     const dialogElement = createElement('div', 'confirmDialog objectRefreshDialog');
     const objectLabel = refreshState.objectApiName + (typeof refreshState.nickname === 'string' && refreshState.nickname ? ' · ' + refreshState.nickname : '');
-    const titleElement = createElement('h2', 'confirmTitle', RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + ': ' + objectLabel);
+    const titleElement = createElement('h2', 'confirmTitle', OBJECT_REFRESH_MODE_LABELS[refreshState.mode] + ': ' + objectLabel);
     const bodyElement = createElement('div', 'confirmBody');
     const actionsElement = createElement('div', 'confirmActions');
 
@@ -195,12 +181,13 @@ function postObjectRefreshCancel(): void {
     vscodeApi.postMessage({ command: 'cancelObjectRefresh', refreshId: objectRefreshDialog.refreshId });
 }
 
-// STEP 1: THE ORG, THROUGH THE COCKPIT'S OWN PICKER, AND THE KINDS TO COMPARE
+// STEP 1: THE ORG, THROUGH THE COCKPIT'S OWN PICKER, AND THE KINDS TO COMPARE WHEN THE MODE OFFERS MORE THAN ONE
 function drawObjectRefreshChoose(hostMessage: IObjectRefreshState, bodyElement: HTMLElement, actionsElement: HTMLElement): void {
 
     const dialog = objectRefreshDialog as IObjectRefreshDialog;
+    const offeredKinds = OBJECT_REFRESH_MODE_KINDS[hostMessage.mode];
 
-    bodyElement.appendChild(createElement('div', 'confirmSummary', 'Choose the org to read ' + hostMessage.objectApiName + ' from, then what to compare with this project and the recipe. Nothing is written until you apply what you tick.'));
+    bodyElement.appendChild(createElement('div', 'confirmSummary', 'Choose the org to read ' + hostMessage.objectApiName + ' from' + (offeredKinds.length > 1 ? ', ' : '. ') + OBJECT_REFRESH_MODE_INTROS[hostMessage.mode] + ' Nothing is written until you apply what you tick.'));
 
     const orgElement = createElement('div', 'objectRefreshOrg');
     // THE DIALOG ONLY CHOOSES AN ORG TO READ (#617): THE BUTTONS THAT ADD ONE START A RUN WITH A CONFIRMATION OF ITS OWN, AND STAY IN TARGET ORG MANAGER
@@ -210,7 +197,7 @@ function drawObjectRefreshChoose(hostMessage: IObjectRefreshState, bodyElement: 
     dialog.orgView = orgView;
     [orgView.loadElement, orgView.orgSelect.triggerElement, orgView.openOrgElement, orgView.refreshElement].forEach(function (element) { dialog.focusableElements.push(element); });
 
-    const tickedKinds: ObjectRefreshKind[] = OBJECT_REFRESH_KINDS.filter(function (kind) { return hostMessage.kinds.indexOf(kind) !== -1; });
+    const tickedKinds: ObjectRefreshKind[] = offeredKinds.filter(function (kind) { return hostMessage.kinds.indexOf(kind) !== -1; });
     const kindsElement = createElement('div', 'objectRefreshKinds');
     kindsElement.setAttribute('role', 'group');
     kindsElement.setAttribute('aria-label', 'What to compare');
@@ -218,7 +205,8 @@ function drawObjectRefreshChoose(hostMessage: IObjectRefreshState, bodyElement: 
     let nextElement: HTMLButtonElement | null = null;
     const drawNext = function () { ( nextElement as HTMLButtonElement ).disabled = tickedKinds.length === 0; };
 
-    OBJECT_REFRESH_KINDS.forEach(function (kind) {
+    // ONE KIND IS NOT A CHOICE: NO BOX IS DRAWN, AND Next POSTS IT
+    (offeredKinds.length > 1 ? offeredKinds : []).forEach(function (kind) {
         const rowElement = createElement('div', 'objectRefreshKind');
         const checkElement = createButton('check', 'objectRefreshKindCheck');
         const labelElement = createElement('span', 'objectRefreshKindLabel', OBJECT_REFRESH_KIND_LABELS[kind]);
@@ -243,7 +231,7 @@ function drawObjectRefreshChoose(hostMessage: IObjectRefreshState, bodyElement: 
         kindsElement.appendChild(rowElement);
         dialog.focusableElements.push(checkElement);
     });
-    bodyElement.appendChild(kindsElement);
+    if (offeredKinds.length > 1) { bodyElement.appendChild(kindsElement); }
 
     const nextButtonElement = addObjectRefreshButton(actionsElement, 'primary', 'objectRefreshNext', 'Next', function () {
         if (!objectRefreshDialog || tickedKinds.length === 0) { return; }
@@ -302,8 +290,9 @@ function drawObjectRefreshReview(hostMessage: IObjectRefreshState, bodyElement: 
     const drawApply = function () { if (applyElement) { applyElement.disabled = tickedIndexes.length === 0; } };
 
     bodyElement.appendChild(createElement('div', 'confirmSummary', itemCount === 0
-        ? hostMessage.objectApiName + ' in ' + orgText + ' holds nothing new or changed for what you chose.'
-        : 'What ' + orgText + ' holds that is new or changed against this project. Tick what to apply: only those files are copied, and only their recipe lines are written.'));
+        ? hostMessage.objectApiName + ' in ' + orgText + (hostMessage.mode === 'existing' ? ' returned no field this project lacks.' : ' holds nothing new or changed for what you chose.')
+        : (hostMessage.mode === 'existing' ? 'The fields ' + orgText + ' has that this project has no file for.' : 'What ' + orgText + '\'s source tracking names that is new or changed against this project.')
+            + ' Tick what to apply: only those files are copied, and only their recipe lines are written.'));
 
     let nextItemIndex = 0;
     groups.forEach(function (group, groupIndex) {
@@ -347,6 +336,9 @@ function drawObjectRefreshReview(hostMessage: IObjectRefreshState, bodyElement: 
             const unreadableCount = group.unreadableCount as number;
             if (unchangedCount > 0) { notes.push(unchangedCount + ' the same as the project.'); }
             if (unreadableCount > 0) { notes.push(unreadableCount + ' could not be read, so ' + (unreadableCount === 1 ? 'it was' : 'they were') + ' not compared.'); }
+            // A SYSTEM FIELD OR A PART OF A COMPOUND ONE HAS NO FILE OF ITS OWN (#806): NAMED, NEVER A ROW TO TICK
+            const unretrievedNames = Array.isArray(group.unretrievedNames) ? group.unretrievedNames.filter(function (name): name is string { return typeof name === 'string'; }) : [];
+            if (unretrievedNames.length > 0) { notes.push(unretrievedNames.length + ' not retrievable, so ' + (unretrievedNames.length === 1 ? 'it is' : 'they are') + ' not listed: ' + unretrievedNames.join(', ') + '.'); }
             notes.forEach(function (note) { groupBodyElement.appendChild(createElement('div', 'objectRefreshGroupNote muted', note)); });
             if (items.length === 0) { return; }
 

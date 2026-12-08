@@ -66,6 +66,7 @@ import type {
     IObjectRefreshPlannedItem,
     ObjectRefreshKind
 } from './RecipeCockpitObjectRefresh';
+import type { ObjectRefreshMode } from './RecipeCockpitObjectRefreshConstants';
 import type {
     IObjectSelectionDisabledLookup,
     IObjectSelectionExclusion
@@ -773,7 +774,8 @@ export interface IRecipeCockpitPanelMessage {
     removedFields?: unknown;
     outOfRunObjectApiNames?: unknown;
     previewSequence?: unknown;
-    // GET LATEST OBJECT DETAIL (#612): THE OPEN DIALOG'S ID, THE KINDS TICKED IN STEP 1 AND THE INDEXES OF THE ITEMS TICKED IN STEP 3
+    // AN OBJECT ROW'S METADATA ACTION (#612, #806): THE MENU ENTRY CHOSEN, THE OPEN DIALOG'S ID, THE KINDS TICKED IN STEP 1 AND THE INDEXES OF THE ITEMS TICKED IN STEP 3
+    mode?: unknown;
     refreshId?: unknown;
     kinds?: unknown;
     itemIndexes?: unknown;
@@ -1120,7 +1122,7 @@ export interface IRecipeCockpitScratchOrgStateMessage {
     replayed, like a query run's.
 */
 /*
-    The "Get latest object detail from target org" dialog (#612), as the host drives it: choose the
+    The dialog of an object row's metadata actions (#612, #806), as the host drives it: choose the
     kinds, retrieving, review (one group per kind, items by index), confirming (the dialog steps
     aside for the in-panel confirmation), applying, closed. Names and text only, never a path.
 */
@@ -1133,6 +1135,8 @@ export interface IRecipeCockpitObjectRefreshGroup {
     unreadableCount: number;
     // EACH ITEM'S INDEX IS ITS PLACE IN EVERY GROUP'S ITEMS, IN ORDER
     items: IObjectRefreshItem[];
+    // FIELDS ASKED FOR BY NAME THAT THE ORG RETURNED NO FILE FOR (#806); ABSENT WHEN THERE ARE NONE
+    unretrievedNames?: string[];
 }
 
 export interface IRecipeCockpitObjectRefreshStateMessage {
@@ -1142,6 +1146,8 @@ export interface IRecipeCockpitObjectRefreshStateMessage {
     treeKey: string;
     objectApiName: string;
     nickname?: string;
+    // WHAT THE RETRIEVE NAMES (#806): THE ORG'S SOURCE TRACKING, OR ITS DESCRIBE
+    mode: ObjectRefreshMode;
     step: RecipeCockpitObjectRefreshStep;
     kinds: ObjectRefreshKind[];
     orgLabel?: string;
@@ -1516,7 +1522,7 @@ export interface IRecipeCockpitPanelState {
     // THE LAST "Retrieve latest metadata" (#445): WHAT IT POSTED, REPLAYED WHILE ITS MODEL IS ON SCREEN, AND THE STAGING FOLDER IT READ (HOST-ONLY)
     adapterMetadataChangesMessage?: IRecipeCockpitAdapterMetadataChangesMessage;
     adapterRetrieveStagingFolderPath?: string;
-    // THE OPEN "Get latest object detail" DIALOG (#612), REPLAYED WHILE IT RETRIEVES OR APPLIES
+    // THE OPEN METADATA ACTION DIALOG (#612, #806), REPLAYED WHILE IT RETRIEVES OR APPLIES
     objectRefreshSession?: IRecipeCockpitObjectRefreshSession;
     // THE FIELDS ONLY THE ORG HOLDS THAT IT OFFERED (#446), BY "<object>\n<field>": WHAT LOAD, GENERATE AND UPDATE ACCEPT BEYOND THE RECIPE'S FIELDS (HOST-ONLY)
     adapterOrgOnlyFields?: Map<string, IRecipeCockpitAdapterOrgOnlyField>;
