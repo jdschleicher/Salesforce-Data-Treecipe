@@ -35,14 +35,27 @@ describe('RecipeCockpitPrerequisiteRequiredFields, the fields a prerequisite\'s 
 
     describe('withRequiredPlans', () => {
 
-        it('keeps the object\'s own plans in their order, puts a required field\'s plan in place of the record table\'s, and adds a required field the load did not list', () => {
+        it('keeps the object\'s own plans in their order, with a required field\'s plan in place of the record table\'s', () => {
 
             const requiredName = filledPlan('Name');
-            const requiredStatus = filledPlan('Status__c');
             const ownCode = filledPlan('Code__c');
 
-            expect(RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans([lockedPlan('Id', 'locked'), lockedPlan('Name', 'read from the recipe file'), ownCode], [requiredName, requiredStatus]))
-                .toEqual([lockedPlan('Id', 'locked'), requiredName, ownCode, requiredStatus]);
+            expect(RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans([lockedPlan('Id', 'locked'), lockedPlan('Name', 'read from the recipe file'), ownCode], [requiredName]))
+                .toEqual([lockedPlan('Id', 'locked'), requiredName, ownCode]);
+
+        });
+
+    });
+
+    describe('listStepRequiredPlans', () => {
+
+        it('leaves out a lookup the step sets itself, and a field the load left out of the object\'s columns because the org does not describe it', () => {
+
+            const requiredName = filledPlan('Name');
+            const columnPlans = [lockedPlan('Name', 'read from the recipe file'), lockedPlan('AccountId', 'a lookup')];
+
+            expect(RecipeCockpitPrerequisiteRequiredFields.listStepRequiredPlans([requiredName, filledPlan('AccountId'), filledPlan('Not_Deployed__c')], columnPlans, ['AccountId']))
+                .toEqual([requiredName]);
 
         });
 
@@ -55,7 +68,8 @@ describe('RecipeCockpitPrerequisiteRequiredFields, the fields a prerequisite\'s 
         });
 
         it('names the first required field with nothing to generate from, and what to do', () => {
-            expect(RecipeCockpitPrerequisiteRequiredFields.findUnfilledReason('Account', [filledPlan('Name'), filledPlan('Status__c')], ['Name']))
+            const planWithNoValue = { fieldApiName: 'Status__c', typing: filledPlan('Status__c').typing };
+            expect(RecipeCockpitPrerequisiteRequiredFields.findUnfilledReason('Account', [filledPlan('Name'), planWithNoValue], ['Name']))
                 .toBe('Account.Status__c is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again.');
         });
 

@@ -452,9 +452,8 @@ export class RecipeCockpitAdapterNewRecords {
         const plannedSteps = steps.map((step, stepIndex) => {
             const columnPlans = heldRecords.newRecordsTargetsByObjectApiName.get(step.objectApiName)?.columnPlans ?? heldRecords.prerequisiteColumnPlansByObjectApiName.get(step.objectApiName) ?? [];
             const primaryLookup = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
-            // A REQUIRED LOOKUP THE STEP SETS ITSELF NEEDS NO VALUE GENERATED FOR IT
-            const requiredColumnPlans = ( heldRecords.requiredColumnPlansByObjectApiName.get(step.objectApiName) ?? [] )
-                .filter(requiredColumnPlan => !step.lookups.some(wiredLookup => wiredLookup.fieldApiName === requiredColumnPlan.fieldApiName));
+            const requiredColumnPlans = RecipeCockpitPrerequisiteRequiredFields.listStepRequiredPlans(
+                heldRecords.requiredColumnPlansByObjectApiName.get(step.objectApiName) ?? [], columnPlans, step.lookups.map(wiredLookup => wiredLookup.fieldApiName));
             const plannedFields = step.objectApiName === objectApiName
                 ? objectPlannedFields
                 : RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans(columnPlans, requiredColumnPlans).flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? []);

@@ -46,17 +46,25 @@ export class RecipeCockpitPrerequisiteRequiredFields {
 
     }
 
-    // A PREREQUISITE'S COLUMN PLANS: ITS OWN IN THEIR ORDER, EACH REQUIRED FIELD'S PLAN IN PLACE OF THE RECORD TABLE'S, THEN ANY REQUIRED FIELD THE LOAD DID NOT LIST
+    /*
+        The required plans that apply to a step: not a lookup the step sets itself, and only a
+        field among the object's own columns. A load leaves out a field the org does not describe
+        (#720), and a field the org lacks is not one it requires.
+    */
+    static listStepRequiredPlans(requiredColumnPlans: readonly IRecipeCockpitUpdaterColumnPlan[],
+                                 columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[],
+                                 stepLookupFieldApiNames: readonly string[]): IRecipeCockpitUpdaterColumnPlan[] {
+
+        return requiredColumnPlans.filter(requiredColumnPlan => !stepLookupFieldApiNames.includes(requiredColumnPlan.fieldApiName)
+                                                                && columnPlans.some(columnPlan => columnPlan.fieldApiName === requiredColumnPlan.fieldApiName));
+
+    }
+
+    // A PREREQUISITE'S COLUMN PLANS, IN THEIR ORDER, WITH EACH REQUIRED FIELD'S PLAN IN PLACE OF THE RECORD TABLE'S
     static withRequiredPlans(columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[],
                              requiredColumnPlans: readonly IRecipeCockpitUpdaterColumnPlan[]): IRecipeCockpitUpdaterColumnPlan[] {
 
-        const findRequiredPlan = (fieldApiName: string) => requiredColumnPlans.find(requiredColumnPlan => requiredColumnPlan.fieldApiName === fieldApiName);
-        const listedFieldApiNames = new Set(columnPlans.map(columnPlan => columnPlan.fieldApiName));
-
-        return [
-            ...columnPlans.map(columnPlan => findRequiredPlan(columnPlan.fieldApiName) ?? columnPlan),
-            ...requiredColumnPlans.filter(requiredColumnPlan => !listedFieldApiNames.has(requiredColumnPlan.fieldApiName))
-        ];
+        return columnPlans.map(columnPlan => requiredColumnPlans.find(requiredColumnPlan => requiredColumnPlan.fieldApiName === columnPlan.fieldApiName) ?? columnPlan);
 
     }
 

@@ -578,6 +578,18 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 });
 
+                it('does not put back a required field the load left out because the org does not describe it', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'AccountId', type: 'reference', updateable: true }] };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+
+                    expect(heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0].columnFieldApiNames).toEqual(['AccountId']);
+
+                });
+
                 it('leaves the object asked about with the fields the reader ticked, and no others', async () => {
 
                     leaveLastNameOutOfTheProject();
