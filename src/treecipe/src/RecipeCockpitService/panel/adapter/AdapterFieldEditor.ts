@@ -111,6 +111,7 @@ function openUpdaterFieldEditor(treeState: IUpdaterFieldTreeState, updaterObject
             ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: 'adapter' }
             : null,
         valueElement: valueElement,
+        isStartTextHeld: startValue !== undefined || hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey),
         onSourceChange: function () { hintElement.textContent = describeEdit(); }
     });
     hintElement.textContent = describeEdit();

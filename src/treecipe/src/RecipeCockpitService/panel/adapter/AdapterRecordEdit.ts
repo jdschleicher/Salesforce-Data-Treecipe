@@ -183,6 +183,8 @@ function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonEleme
         fieldType: cellFakerList.pickerField.fieldType,
         fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: 'adapter' },
         valueElement: inputElement,
+        // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
+        isStartTextHeld: true,
         onSourceChange: drawEditedPickNote,
         onPick: function (expression, entryId) { pickedEntry = { expression: expression, entryId: entryId }; drawEditedPickNote(); }
     }) : null;

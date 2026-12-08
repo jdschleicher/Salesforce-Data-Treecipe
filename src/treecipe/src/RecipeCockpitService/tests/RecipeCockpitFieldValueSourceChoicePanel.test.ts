@@ -171,6 +171,27 @@ describe('RecipeCockpitService, ✎ asks "Hard-coded value" or "Faker function" 
 
         });
 
+        test('a saved value starting with # is a literal, not a TODO: it opens on Hard-coded value in the box, and Save keeps it', () => {
+
+            const recipe = RecipeCockpitModelBuild.buildRecipeViewModel(workspaceRoot);
+            recipe.trees[0].fakerService = 'faker-js';
+            recipe.trees[0].fixedValues = [{ objectApiName: 'Gizmo__c', fieldApiName: 'Billing_City__c', value: '#FF0000', kind: 'text' }];
+            const panel = runPanelScript();
+            panel.postToPanel({ command: 'recipeData', recipe, renderSequence: 1 });
+            panel.expandAllTrees();
+            panel.objectElements().forEach((objectElement: any) => panel.expandObject(objectElement));
+            openPencil(panel, 'Billing_City__c');
+
+            expect(pressedSourceOf(panel, editorOf(panel, 'Billing_City__c'))).toEqual([RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL]);
+            expect(inputOf(panel, 'Billing_City__c').value).toBe('#FF0000');
+            expect(listOf(panel, 'Billing_City__c')).toBeUndefined();
+
+            panel.findAll(editorOf(panel, 'Billing_City__c'), 'fieldEditorSave')[0].dispatch('click');
+
+            expect(saved(panel)).toEqual([{ command: 'setFieldFixedValue', treeKey: TREE_KEY, objectApiName: 'Gizmo__c', fieldApiName: 'Billing_City__c', value: '#FF0000' }]);
+
+        });
+
         test('a field holding an expression opens on Faker function with it in the box; the list opens on a click of Faker function', () => {
 
             const panel = renderModel();
@@ -448,6 +469,26 @@ describe('RecipeCockpitService, ✎ asks "Hard-coded value" or "Faker function" 
 
             expect(branchRowOf('Subject')).toBeDefined();
             expect(panel.findAll(branchRowOf('Subject'), 'treeBranchFieldCount')[0].textContent).toBe('0 of 2 · 0%');
+
+        });
+
+        test('after the redraw a save brings, the Branches row and the Treecipe tab\'s row show the same edit', () => {
+
+            const { panel, card, branchRowOf } = openCaseFields();
+            const savedRecipe = loadBranchesRecipe();
+            savedRecipe.trees.find(tree => tree.treeKey === BRANCHES_TREE_KEY)!.fixedValues = [{ objectApiName: 'Case', fieldApiName: 'Subject', value: '${{fake.Sentence(nb_words=4)}}', kind: 'expression' }];
+            panel.postToPanel({ command: 'recipeData', recipe: savedRecipe, renderSequence: 4 });
+            panel.postToPanel({ command: 'rendered' });
+            postCounts(panel, 4);
+
+            const caseObjectElement = panel.findAll(card(), 'treeObject').find((objectElement: any) => panel.objectNameOf(objectElement) === 'Case');
+            panel.expandObject(caseObjectElement);
+            const treecipePencil = panel.findAll(panel.fieldRowNamed(caseObjectElement, 'Subject'), 'treeFieldFixedValue')[0];
+            const branchesPencil = panel.findAll(branchRowOf('Subject'), 'treeFieldFixedValue')[0];
+
+            expect(branchesPencil.attributes['aria-pressed']).toBe('true');
+            expect(branchesPencil.attributes['aria-pressed']).toBe(treecipePencil.attributes['aria-pressed']);
+            expect(branchesPencil.attributes.title).toBe(treecipePencil.attributes.title);
 
         });
 

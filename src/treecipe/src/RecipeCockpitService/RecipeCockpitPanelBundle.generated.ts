@@ -5010,18 +5010,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldValueSourceChoice.ts
-  function chooseStartingSource(startValue, hasFakerList) {
+  function chooseStartingSource(startValue, hasFakerList, isStartTextHeld) {
     if (!hasFakerList) {
       return "hardCoded";
     }
     const trimmedValue = startValue.trim();
-    const isTodoOrEmpty = trimmedValue === "" || trimmedValue.charAt(0) === "#";
-    return isTodoOrEmpty || isExpressionValue(trimmedValue) ? "faker" : "hardCoded";
+    const isRecipeTodo = !isStartTextHeld && trimmedValue.charAt(0) === "#";
+    return trimmedValue === "" || isRecipeTodo || isExpressionValue(trimmedValue) ? "faker" : "hardCoded";
   }
   function buildFieldValueSourceChoice(options) {
     const valueElement = options.valueElement;
     const fakerList = options.fakerList;
-    let source = chooseStartingSource(String(valueElement.value), fakerList !== null);
+    let source = chooseStartingSource(String(valueElement.value), fakerList !== null, options.isStartTextHeld);
     const choiceElement = createElement("div", "fieldValueSourceChoice");
     if (!fakerList) {
       choiceElement.appendChild(createElement(
@@ -5256,6 +5256,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       fieldType: pickerField.fieldType,
       fakerList: fakerService && canOfferAdapterFakerPicker(treeState.tree, pickerField) ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: "adapter" } : null,
       valueElement,
+      isStartTextHeld: startValue !== void 0 || hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey),
       onSourceChange: function() {
         hintElement.textContent = describeEdit();
       }
@@ -13304,6 +13305,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       fieldType: String(field.fieldType || ""),
       fakerList: fakerService && canOfferFakerPicker(treeObjectState, fieldState) ? { pickerField: { treeKey: tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel }, backend: fakerService } : null,
       valueElement,
+      isStartTextHeld: startValue !== void 0 || findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) !== null,
       onSourceChange: function() {
         hintElement.textContent = describeEdit();
       }
@@ -16599,6 +16601,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       fieldType: cellFakerList.pickerField.fieldType,
       fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: "adapter" },
       valueElement: inputElement,
+      // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
+      isStartTextHeld: true,
       onSourceChange: drawEditedPickNote,
       onPick: function(expression, entryId) {
         pickedEntry = { expression, entryId };

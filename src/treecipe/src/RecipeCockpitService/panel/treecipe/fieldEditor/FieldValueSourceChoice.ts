@@ -36,6 +36,8 @@ export interface IFieldValueSourceChoiceOptions {
     // null WHEN NO CATALOG ENTRY FITS THE FIELD OR ITS BACKEND IS UNKNOWN: NO CHOICE, ONLY A NOTE, AND THE BOX AS ✎'S WAS
     fakerList: IFieldValueSourceFakerList | null;
     valueElement: HTMLInputElement;
+    // THE BOX STARTS FROM A VALUE THE READER SAVED (AN EDIT, A RECORD'S CELL), NOT FROM THE RECIPE'S LINES: NEVER A TODO, ALWAYS KEPT
+    isStartTextHeld: boolean;
     onSourceChange: () => void;
     onPick?: (expression: string, entryId: string) => void;
 }
@@ -52,15 +54,16 @@ export interface IFieldValueSourceChoice {
 /*
     Where ✎ opens: a field holding a literal opens on Hard-coded value; one holding an expression,
     nothing, or the TODO Generate Treecipe wrote opens on Faker function -- when a function fits.
+    Only the recipe's own lines can be a TODO: a saved "#FF0000" is a literal like any other.
 */
-export function chooseStartingSource(startValue: string, hasFakerList: boolean): FieldValueSource {
+export function chooseStartingSource(startValue: string, hasFakerList: boolean, isStartTextHeld: boolean): FieldValueSource {
 
     if (!hasFakerList) { return 'hardCoded'; }
 
     const trimmedValue = startValue.trim();
-    const isTodoOrEmpty = trimmedValue === '' || trimmedValue.charAt(0) === '#';
+    const isRecipeTodo = !isStartTextHeld && trimmedValue.charAt(0) === '#';
 
-    return isTodoOrEmpty || isExpressionValue(trimmedValue) ? 'faker' : 'hardCoded';
+    return trimmedValue === '' || isRecipeTodo || isExpressionValue(trimmedValue) ? 'faker' : 'hardCoded';
 
 }
 
@@ -68,7 +71,7 @@ export function buildFieldValueSourceChoice(options: IFieldValueSourceChoiceOpti
 
     const valueElement = options.valueElement;
     const fakerList = options.fakerList;
-    let source = chooseStartingSource(String(valueElement.value), fakerList !== null);
+    let source = chooseStartingSource(String(valueElement.value), fakerList !== null, options.isStartTextHeld);
 
     const choiceElement = createElement('div', 'fieldValueSourceChoice');
 

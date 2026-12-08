@@ -153,6 +153,7 @@ function openFieldEditor(treeObjectState: ITreeObjectState, fieldState: ITreeFie
             ? { pickerField: { treeKey: tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel }, backend: fakerService }
             : null,
         valueElement: valueElement,
+        isStartTextHeld: startValue !== undefined || findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) !== null,
         onSourceChange: function () { hintElement.textContent = describeEdit(); }
     });
     hintElement.textContent = describeEdit();
