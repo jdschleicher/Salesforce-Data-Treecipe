@@ -1,5 +1,24 @@
 # Change Log
 
+## [3.247.0] - Recipe Cockpit: every Treecipe Adapter run is listed under Previously Used Data Sets with how it ended and its files, and each data set says whether it came from the Treecipe, the Adapter or a branch (#810)
+
+Before, an Adapter update or insert that landed left an adapted data set whose row showed no status, a run the org refused left no row at all, and nothing on a row said where the data set came from.
+
+### Recipe Cockpit: Previously Used Data Sets
+
+- **Each row names its source** on its second line: **Treecipe** (made from the tree's recipe), **Adapter** (written by a Treecipe Adapter update or insert), **Branch** (made from a Treecipe saved by Customize from this branch) or **Branch · Adapter** (an Adapter run whose parent query came from a branch's "Use as the Adapter's parent query"). The label is text with a tooltip that says what it means. It replaces the "adapted" label.
+- **An Adapter row shows how its run ended**, in the same place as any insert's status: Updated, Partly updated or Update failed for an update; Inserted, Partly inserted or Insert failed for an insert of new records, with when, which org and how many records in its tooltip.
+- **Its insert journey starts with the Adapter run**, as "Adapter update" or "Adapter insert", with View file for the run's own files: an update's snapshot and results, an insert's results file for each object, and the adapted recipe.
+- **A run that left nothing in the org is listed too.** When all-or-none set an update back, the org refused every record, or an insert was rolled back, the run gets a row that says **No records** and whose **Insert…** is off with the reason. Its journey still opens the run's files. The run's notification ends with the row's name.
+- **A branch is recorded only when the cockpit can tell.** An Adapter load counts as from a branch when its parent object and WHERE are exactly what the branch handed over; change either and it is an Adapter run. A custom Treecipe counts when it was saved from the modal that "Customize from this branch" opened.
+
+### What does not change
+
+- Data sets made before this version read as Treecipe or Adapter, as their files already say. Nothing is rewritten.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte.
+- Restore previous values adds no row and no journey line.
+- The Adapter's own files stay in the tree's RunArtifacts folder; the data set records their names.
+
 ## [3.246.0] - Recipe Cockpit: an object row's cog offers "Get latest metadata deltas" and "Get existing metadata detail from org", and every field either one brings in gets a recipe line (#806)
 
 Before, each object row had one button, **Get latest detail**. It retrieved the object as a whole, which returns only the standard fields someone has changed, so on an Account that held only Name it brought back no standard fields. A field it did bring in with no faker value got a file and no recipe line.

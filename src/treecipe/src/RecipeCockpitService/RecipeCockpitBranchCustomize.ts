@@ -91,6 +91,14 @@ export class RecipeCockpitBranchCustomize {
 
     }
 
+    // THE BRANCH AT AN INDEX, BY ITS FIRST OBJECT IN INSERT ORDER, AS THE READER'S MARKS DRAW IT NOW; undefined WHEN THE TREE HAS NO SUCH BRANCH
+    static findBranchRootObjectApiName(workspaceState: IRecipeCockpitWorkspaceState | undefined, tree: IRecipeCockpitTreeViewModel, branchIndex: number): string | undefined {
+
+        const sharedChoices = RecipeCockpitBranchesHost.readBranchChoices(workspaceState).get(tree.folderName) ?? NO_BRANCH_SHARED_CHOICES;
+        return RecipeCockpitTreeBranches.findBranches(tree.objects, sharedChoices).branches[branchIndex]?.branchName;
+
+    }
+
     // isCountRead: THE ROUTER ASKS ONLY WHETHER THE TREE HAS THE BRANCH, AND READING THE HELD COUNTS LETS GO OF ANOTHER ORG'S
     static planStart(workspaceState: IRecipeCockpitWorkspaceState | undefined, panelState: IRecipeCockpitPanelState,
                      tree: IRecipeCockpitTreeViewModel, branchIndex: number, isCountRead = true): IRecipeCockpitBranchCustomizeStart | undefined {

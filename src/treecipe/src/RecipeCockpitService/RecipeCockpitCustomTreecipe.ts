@@ -42,6 +42,8 @@ export interface ICustomTreecipeDefinition {
     removedFields: ICustomTreecipeRemovedFields[];
     outOfRunObjectApiNames: string[];
     name?: string;
+    // SAVED BY "Customize from this branch" (#768): THE BRANCH'S FIRST OBJECT, WHICH LABELS THE TREE'S DATA SETS Branch (#810); ABSENT OTHERWISE
+    branchRootObjectApiName?: string;
     savedAt: string;
 }
 
@@ -141,7 +143,7 @@ export class RecipeCockpitCustomTreecipe {
             return undefined;
         }
 
-        const { sourceRunFolderName, sourceTreeFolderName, sourceRecipeFileName, originalTreeFolderName, removedObjectApiNames, removedFields, outOfRunObjectApiNames, name, savedAt } = parsedDefinition;
+        const { sourceRunFolderName, sourceTreeFolderName, sourceRecipeFileName, originalTreeFolderName, removedObjectApiNames, removedFields, outOfRunObjectApiNames, name, branchRootObjectApiName, savedAt } = parsedDefinition;
         const isApiNameList = (candidate: unknown): candidate is string[] => Array.isArray(candidate)
             && candidate.every(entry => typeof entry === 'string' && SalesforceApiName.isApiName(entry));
 
@@ -168,6 +170,8 @@ export class RecipeCockpitCustomTreecipe {
             removedFields: (removedFields as Array<Record<string, unknown>>).map(entry => ({ objectApiName: entry.objectApiName as string, fieldApiNames: [...(entry.fieldApiNames as string[])] })),
             outOfRunObjectApiNames: [...outOfRunObjectApiNames],
             ...( typeof name === 'string' ? { name: name } : {} ),
+            // ONE THAT IS NO API NAME IS LEFT OUT, AND THE TREE STILL LOADS
+            ...( typeof branchRootObjectApiName === 'string' && SalesforceApiName.isApiName(branchRootObjectApiName) ? { branchRootObjectApiName: branchRootObjectApiName } : {} ),
             savedAt: savedAt
         };
 

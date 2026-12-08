@@ -44,6 +44,7 @@ jest.mock('@salesforce/core', () => ({
 
 jest.mock('child_process', () => ({ ...jest.requireActual('child_process'), execFile: jest.fn(), exec: jest.fn() }));
 
+import { DatasetInsertAttemptService } from '../../DatasetInsertAttemptService/DatasetInsertAttemptService';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { IRecipeCockpitPanelState } from '../RecipeCockpitViewModel';
 import {
@@ -557,15 +558,33 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
             });
 
-            it('writes neither for a run that rolled back, since the org holds none of its records', async () => {
+            it('lists a run that rolled back as an entry with no records and no recipe, its outcome cancelled (#810)', async () => {
 
                 await openLoadAndGenerate(67);
                 cancelAfterRequests = 1;
                 await insert('Contact');
 
-                expect(adaptedDatasetFolderPaths()).toEqual([]);
+                expect(adaptedDatasetFolderPaths()).toHaveLength(1);
+                expect(fs.readdirSync(path.join(adaptedDatasetFolderPaths()[0], 'DatasetFilesForCollectionsApi'))).toEqual([]);
                 expect(adaptedRecipeFileNames()).toEqual([]);
+                expect(readDatasetJson('BaseArtifactFiles', 'datasetSource.json').adaptation).toMatchObject({
+                    adaptedRecipeFileName: null,
+                    insertedRecordIdsByObject: { Contact: [] },
+                    runFiles: [{ kind: 'InsertAttempts', fileName: expect.stringMatching(/^\d{8}-\d{6}-Contact-insert-results\.json$/) }]
+                });
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetFolderPaths()[0]).lastInsert).toMatchObject({ status: 'cancelled', savedRecordCount: 0, adapterStep: 'adapterInsert' });
+                expect(warnings().at(-1)).toContain(` The run is listed under Previously Used Data Sets as ${path.basename(adaptedDatasetFolderPaths()[0])}.`);
                 expect(notificationButtons(vscode.window.showWarningMessage)).toEqual(['View errors']);
+
+            });
+
+            it('writes the outcome of a run that landed into its adapted data set (#810)', async () => {
+
+                await openLoadAndGenerate();
+                await insert('Contact');
+
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetFolderPaths()[0]).lastInsert).toMatchObject({ status: 'succeeded', failedRecordCount: 0, orgLabel: 'qa', adapterStep: 'adapterInsert' });
+                expect(readDatasetJson('BaseArtifactFiles', 'datasetSource.json').adaptation.runFiles).toHaveLength(1);
 
             });
 
@@ -1185,8 +1204,13 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(notificationButtons(vscode.window.showErrorMessage)).toEqual(['View errors']);
 
                 expect(heldNewRecords(CHILD)!.records.map(record => record.Contact__c)).toEqual([1, 2, 3].map(recordNumber => `Contact_Adapter_Reference_${recordNumber}`));
+                // THE RUN REACHED THE ORG, SO IT IS LISTED (#810): AN ENTRY WITH NO RECORDS, ITS OUTCOME FAILED AND ROLLED BACK
                 const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
-                expect(fs.existsSync(fakeDataSetsFolderPath) ? fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-')) : []).toEqual([]);
+                const listedFolderNames = fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-'));
+                expect(listedFolderNames).toHaveLength(1);
+                expect(fs.readdirSync(path.join(fakeDataSetsFolderPath, listedFolderNames[0], 'DatasetFilesForCollectionsApi'))).toEqual([]);
+                expect(DatasetInsertAttemptService.readLatestAttempt(path.join(fakeDataSetsFolderPath, listedFolderNames[0])).lastInsert).toMatchObject({ status: 'failed', savedRecordCount: 0, adapterStep: 'adapterInsert' });
+                expect(JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, listedFolderNames[0], 'BaseArtifactFiles', 'datasetSource.json'), 'utf8')).adaptation.runFiles).toHaveLength(2);
 
             });
 

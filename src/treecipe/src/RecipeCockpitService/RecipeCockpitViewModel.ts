@@ -853,6 +853,7 @@ export interface IRecipeCockpitPanelMessage {
     branchIndex?: unknown;
     // saveCustomTreecipe (#803): THE MODAL WAS STARTED FROM THE ADAPTER'S LOADED RECORDS, SO THE HOST SAVES THE LOAD'S COUNTS
     fromLoadedRecords?: unknown;
+    fromBranchIndex?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;

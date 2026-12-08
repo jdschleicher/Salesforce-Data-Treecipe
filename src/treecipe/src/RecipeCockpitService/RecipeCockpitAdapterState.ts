@@ -98,6 +98,8 @@ export class RecipeCockpitAdapterState {
         // THE OBJECT THE LOAD STARTED FROM AND EACH OBJECT'S WHERE AS TYPED, WHICH AN ADAPTED DATA SET RECORDS (#448)
         parentObjectApiName: string;
         whereClausesByObjectApiName: Map<string, string>;
+        // THE BRANCH WHOSE PARENT QUERY THE LOAD ASKED WITH (#810), BY ITS ROOT OBJECT; ABSENT WHEN THE PARENT OR ITS WHERE WAS TYPED OR CHANGED
+        branchRootObjectApiName?: string;
         // THE LOAD STOPPED AT ITS RECORD CAP OR VALUE BUDGET: A RECIPE STARTED FROM IT SAYS IT WAS A SAMPLE (#803)
         isTruncated: boolean;
         // EACH OBJECT'S TABLE (#720): ITS COLUMNS IN ORDER, WHICH OF THEM ARE LOOKUPS, AND THE PAGES POSTED SO FAR
@@ -167,6 +169,21 @@ export class RecipeCockpitAdapterState {
         parentRecordIds: string[];
         fields: Map<string, IRecipeCockpitAdapterOrgOnlyField>;
     } | undefined;
+
+    /*
+        The parent query "Use as the Adapter's parent query" last handed to step 1 (#767), per tree
+        folder, kept so a data set the Adapter writes can say it started from a branch (#810). The
+        panel is never asked: a load is from the branch only when it asks for exactly this parent
+        and WHERE, so editing either one drops it.
+    */
+    static handedBranchQueriesByTreeFolderName = new Map<string, { parentObjectApiName: string; whereClause: string }>();
+
+    static findLoadBranchRootObjectApiName(treeFolderName: string, parentObjectApiName: string, whereClause: string): string | undefined {
+        const handedBranchQuery = this.handedBranchQueriesByTreeFolderName.get(treeFolderName);
+        return handedBranchQuery && handedBranchQuery.parentObjectApiName === parentObjectApiName && handedBranchQuery.whereClause.trim() === whereClause.trim()
+            ? handedBranchQuery.parentObjectApiName
+            : undefined;
+    }
 
     static clearHeldUpdaterRecords() {
         this.heldUpdaterRecords = undefined;

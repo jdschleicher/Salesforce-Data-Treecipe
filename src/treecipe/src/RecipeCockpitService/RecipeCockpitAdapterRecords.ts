@@ -71,7 +71,12 @@ import type {
     IRecipeCockpitUpdaterUpdatePlan
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
+import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
+import {
+    IDatasetSourceAdaptation,
+    IDatasetSourceAdapterRunFile
+} from '../DatasetSourceService/DatasetSourceService';
 import { RecipeCockpitRecordLinks } from './RecipeCockpitRecordLinks';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
@@ -466,6 +471,7 @@ export class RecipeCockpitAdapterRecords {
             return;
         }
 
+        const loadBranchRootObjectApiName = RecipeCockpitAdapterState.findLoadBranchRootObjectApiName(tree.folderName, requests[0].objectApiName, requests[0].whereClause);
         const heldUpdaterRecords: NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords> = {
             resultKey: JSON.stringify([panelState.workspaceRoot, renderSequence, tree.folderName, orgUsername]),
             workspaceRoot: panelState.workspaceRoot,
@@ -477,6 +483,7 @@ export class RecipeCockpitAdapterRecords {
             // THE LOAD'S PLAN STARTS AT THE PARENT (#444), AND THE ROUTER HOLDS EVERY LOAD TO ITS PLAN
             parentObjectApiName: requests[0].objectApiName,
             whereClausesByObjectApiName: new Map(requests.map(request => [request.objectApiName, request.whereClause] as const)),
+            ...( loadBranchRootObjectApiName !== undefined ? { branchRootObjectApiName: loadBranchRootObjectApiName } : {} ),
             isTruncated: isTruncated,
             columnFieldApiNamesByObjectApiName: columnFieldApiNamesByObjectApiName,
             lookupFieldApiNamesByObjectApiName: lookupFieldApiNamesByObjectApiName,
@@ -945,7 +952,12 @@ export class RecipeCockpitAdapterRecords {
             objects: sendResult.objectResults
         });
 
-        const adaptedRun = await this.writeAdaptedRunAfterUpdate(panelState, treeKey, tree.folderName, heldRecords, updatePlan, sendResult, orgDetail, startedAt);
+        const adaptedRun = await this.writeAdaptedRunAfterUpdate(panelState, treeKey, tree.folderName, heldRecords, updatePlan, sendResult, orgDetail, startedAt,
+                                                                 RecipeCockpitAdapterRunRecord.toRunFiles('UpdateAttempts', [attemptFiles.snapshotFilePath, isResultsWritten ? attemptFiles.resultsFilePath : undefined]));
+        const runOutcome = RecipeCockpitAdapterRunRecord.readUpdateOutcome(sendResult, allOrNoneSelection);
+        if ( runOutcome ) {
+            RecipeCockpitAdapterRunRecord.writeSummary(adaptedRun, runOutcome, 'adapterUpdate', orgDetail, startedAt, new Date());
+        }
 
         this.showUpdaterUpdateNotification(sendResult, treeTitle, orgLabel, path.basename(attemptFiles.snapshotFilePath), isResultsWritten ? attemptFiles.resultsFilePath : undefined, panelState.workspaceRoot, 'update', adaptedRun, runArtifactsLocation);
 
@@ -966,6 +978,15 @@ export class RecipeCockpitAdapterRecords {
             ? { recipeFilePath: recipeFilePath, generatedRecipesFolderPath: generatedRecipesFolderPath, fakerService: fakerService }
             : { refusal: 'this card has no single recipe file whose backend can be told.' };
 
+    }
+
+    // WHAT EVERY ADAPTER RUN'S adaptation RECORDS FOR ITS ROW (#810): THE BRANCH THE LOAD CAME FROM AND THE RUN'S OWN FILES, EACH ONLY WHEN THERE IS ONE
+    static buildRunRecordFields(heldRecords: Pick<NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords>, 'branchRootObjectApiName'>,
+                                runFiles: IDatasetSourceAdapterRunFile[]): Pick<IDatasetSourceAdaptation, 'branchRootObjectApiName' | 'runFiles'> {
+        return {
+            ...( heldRecords.branchRootObjectApiName !== undefined ? { branchRootObjectApiName: heldRecords.branchRootObjectApiName } : {} ),
+            ...( runFiles.length > 0 ? { runFiles: runFiles } : {} )
+        };
     }
 
     // AN ADAPTED DATA SET IS LISTED IN PLACE (#226), ONLY ON THE PANEL AND MODEL ITS RUN WAS CLICKED ON; THE NEXT RELOAD LISTS IT EITHER WAY
@@ -1000,6 +1021,11 @@ export class RecipeCockpitAdapterRecords {
         const datasetFolderPath = adaptedRun.datasetFolderPath;
         const adaptedRecipeFilePath = adaptedRun.adaptedRecipeFilePath;
 
+        // AN ENTRY WITH NO RECORDS (#810): THERE IS NO DATA SET OR RECIPE TO OPEN, ONLY WHERE THE RUN IS LISTED
+        if ( adaptedRun.isNothingLanded ) {
+            return { text: ` The run is listed under Previously Used Data Sets as ${path.basename(datasetFolderPath)}.`, isWarning: false, otherActions: [] };
+        }
+
         return {
             text: ` The adapted data set is ${path.basename(datasetFolderPath)}${adaptedRecipeFilePath ? `, and the adapted recipe ${path.basename(adaptedRecipeFilePath)}` : ''}.`
                     + ( adaptedRun.recipeRefusal ? ` No adapted recipe was written: ${adaptedRun.recipeRefusal}` : '' ),
@@ -1022,9 +1048,11 @@ export class RecipeCockpitAdapterRecords {
     /*
         After an update lands (#448): a copy of the data set as the org holds it now -- every record the
         load read, each one the org saved carrying its new values -- and the recipe that reproduces it,
-        marked "# ADAPTED". Nothing is written when no record was updated, or when all-or-none set the
-        updated records back. A card with no single recipe file, or a backend that cannot be told,
-        gets no copy; that is said in the notification rather than refused, since the update landed.
+        marked "# ADAPTED". An update that reached the org and left nothing changed -- no record
+        updated, or all-or-none set the updated records back -- writes the data set as an entry with
+        no records and no recipe (#810), so the run is still listed. Nothing is written when no
+        request was sent. A card with no single recipe file, or a backend that cannot be told, gets
+        no copy; that is said in the notification when the update landed, and not when it did not.
     */
     static async writeAdaptedRunAfterUpdate(panelState: IRecipeCockpitPanelState,
                                       treeKey: string,
@@ -1033,15 +1061,17 @@ export class RecipeCockpitAdapterRecords {
                                       heldValues: Pick<IRecipeCockpitUpdaterUpdatePlan, 'valuesByObjectApiName' | 'orgOnlyFieldApiNamesByObjectApiName' | 'adaptedRecipeFields'>,
                                       sendResult: IRecipeCockpitUpdaterSendResult,
                                       orgDetail: IAuthenticatedOrgDetail,
-                                      adaptedAt: Date): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
+                                      adaptedAt: Date,
+                                      runFiles: IDatasetSourceAdapterRunFile[] = []): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
 
-        if ( sendResult.updatedRecordCount === 0 || sendResult.putBack ) {
+        if ( !sendResult.isAnyRequestSent ) {
             return undefined;
         }
 
+        const isNothingLanded = sendResult.updatedRecordCount === 0 || sendResult.putBack !== undefined;
         const adaptedRunRecipe = this.resolveAdaptedRunRecipe(panelState, treeKey);
         if ( 'refusal' in adaptedRunRecipe ) {
-            return { isWritten: false, refusal: adaptedRunRecipe.refusal };
+            return isNothingLanded ? undefined : { isWritten: false, refusal: adaptedRunRecipe.refusal };
         }
         const { recipeFilePath, generatedRecipesFolderPath, fakerService } = adaptedRunRecipe;
 
@@ -1087,9 +1117,11 @@ export class RecipeCockpitAdapterRecords {
                 updatedFieldsByObject: updatedFieldsByObject,
                 // AN UPDATE INSERTS NOTHING: THESE TWO ARE FILLED BY AN INSERT OF NEW RECORDS (#725)
                 addedObjectApiNames: [],
-                insertedRecordIdsByObject: {}
+                insertedRecordIdsByObject: {},
+                ...this.buildRunRecordFields(heldRecords, runFiles)
             },
-            orgLabel: orgDetail.alias || orgDetail.username
+            orgLabel: orgDetail.alias || orgDetail.username,
+            ...( isNothingLanded ? { isNothingLanded: true as const } : {} )
         });
 
     }
@@ -1673,7 +1705,7 @@ export class RecipeCockpitAdapterRecords {
             severity = severity === 'information' ? 'warning' : severity;
         }
 
-        if ( adaptedRun && 'datasetFolderPath' in adaptedRun ) {
+        if ( adaptedRun && 'datasetFolderPath' in adaptedRun && !adaptedRun.isNothingLanded ) {
             // A REQUEST THAT THREW OR ANSWERED UNREADABLY MAY HAVE BEEN SAVED: THE COPY KEEPS THOSE RECORDS' OLD VALUES, WHICH THE ORG MAY NOT HOLD
             const uncertainRecordCount = sendResult.objectResults.reduce((total, objectResult) => total + objectResult.results.filter(recordResult => recordResult.isUncertain).length, 0);
             if ( uncertainRecordCount > 0 ) {

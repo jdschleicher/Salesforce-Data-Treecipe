@@ -1239,4 +1239,56 @@ describe('DatasetSourceService', () => {
 
     });
 
+    describe('an adapt run\'s branch and run files (#810)', () => {
+
+        const adaptation = {
+            parentObjectApiName: 'Account',
+            whereText: 'Industry = \'Energy\'',
+            orgUsername: 'admin@example.com.sandbox',
+            updatedFieldsByObject: {},
+            addedObjectApiNames: [],
+            insertedRecordIdsByObject: {},
+            adaptedRecipeFileName: null
+        };
+        const recipeSourceNames = { recipeRunFolderName: fakerJsRunFolderName, recipeTreeFolderName: 'Account', recipeFileName: 'recipe.yaml' };
+        const buildSource = (extraFields: Record<string, unknown> = {}) => DatasetSourceService.buildAdaptDatasetSource(
+            recipeSourceNames, 'faker-js', '2026-10-25T14:30:05.000Z', {}, { ...adaptation, ...extraFields });
+
+        test('a run with neither is written as it was before them', () => {
+            expect(Object.keys(buildSource().adaptation)).toEqual(Object.keys(adaptation));
+        });
+
+        test('the branch root and the run files are carried', () => {
+            const runFiles = [{ kind: 'InsertAttempts', fileName: '20261025-143005-Contact-insert-results.json' }];
+
+            expect(buildSource({ branchRootObjectApiName: 'Account', runFiles }).adaptation).toMatchObject({ branchRootObjectApiName: 'Account', runFiles });
+        });
+
+        test.each([
+            ['a branch root that is no api name', { branchRootObjectApiName: '../Account' }],
+            ['a branch root that is not text', { branchRootObjectApiName: 7 }],
+            ['a run file of an unknown folder', { runFiles: [{ kind: 'OrgOperations', fileName: 'a.json' }] }],
+            ['a run file name that steps out of its folder', { runFiles: [{ kind: 'InsertAttempts', fileName: '../a.json' }] }],
+            ['a run file name with a folder in it', { runFiles: [{ kind: 'InsertAttempts', fileName: 'a/b.json' }] }],
+            ['run files that are no list', { runFiles: { kind: 'InsertAttempts', fileName: 'a.json' } }],
+            ['more run files than the Adapter writes', { runFiles: Array.from({ length: 101 }, () => ({ kind: 'InsertAttempts', fileName: 'a.json' })) }]
+        ])('%s is left out, and the file still reads as adapted', (_caseName, extraFields) => {
+            const datasetFolderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'adaptSource-'));
+            try {
+                fs.mkdirSync(path.join(datasetFolderPath, 'BaseArtifactFiles'));
+                fs.writeFileSync(path.join(datasetFolderPath, 'BaseArtifactFiles', DATASET_SOURCE_FILE_NAME),
+                    JSON.stringify({ ...buildSource(), adaptation: { ...adaptation, ...extraFields } }));
+
+                const datasetSource = DatasetSourceService.readDatasetSource(datasetFolderPath, DatasetSourceService.findKnownRecipeRuns(mockGeneratedRecipesPath)).datasetSource;
+
+                expect(datasetSource.origin).toBe('adapt');
+                expect(datasetSource.adaptation.branchRootObjectApiName).toBeUndefined();
+                expect(datasetSource.adaptation.runFiles).toBeUndefined();
+            } finally {
+                fs.rmSync(datasetFolderPath, { recursive: true, force: true });
+            }
+        });
+
+    });
+
 });

@@ -31,6 +31,7 @@ import {
     IRecipeCockpitHeldPrerequisiteStep,
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
+import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
     RECIPE_COCKPIT_INSERT_VIEW_RESULTS_LABEL
@@ -429,7 +430,14 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
 
         }
 
-        const adaptedRun = isCompleted ? await this.writeAdaptedRun(panelState, treeKey, tree.folderName, heldRecords, stepRuns, orgDetail.username, orgDetail.alias || orgDetail.username, startedAt) : undefined;
+        // A RUN THAT STOPPED HAS DELETED WHAT IT INSERTED: IT IS STILL LISTED (#810), AS AN ENTRY WITH NO RECORDS. ONE THAT SENT NO REQUEST LEAVES NOTHING
+        const runOutcome = RecipeCockpitAdapterRunRecord.readInsertOutcome(stepRuns.map(stepRun => stepRun.results ?? stepRun.createdResults));
+        const adaptedRun = runOutcome
+            ? await this.writeAdaptedRun(panelState, treeKey, tree.folderName, heldRecords, stepRuns, orgDetail.username, orgDetail.alias || orgDetail.username, startedAt, !isCompleted)
+            : undefined;
+        if ( runOutcome ) {
+            RecipeCockpitAdapterRunRecord.writeSummary(adaptedRun, runOutcome, 'adapterInsert', orgDetail, startedAt, new Date());
+        }
 
         this.showNotification(objectApiName, stepRuns, stoppedStepRun, orgLabel, panelState.workspaceRoot,
                               !!runArtifactsLocation && RecipeCockpitRunArtifacts.isGitIgnored(runArtifactsLocation), adaptedRun);
@@ -458,11 +466,12 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                            stepRuns: readonly IPrerequisiteInsertStepRun[],
                            orgUsername: string,
                            orgLabel: string,
-                           adaptedAt: Date): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
+                           adaptedAt: Date,
+                           isNothingLanded = false): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
 
         const adaptedRunRecipe = RecipeCockpitAdapterRecords.resolveAdaptedRunRecipe(panelState, treeKey);
         if ( 'refusal' in adaptedRunRecipe ) {
-            return { isWritten: false, refusal: adaptedRunRecipe.refusal };
+            return isNothingLanded ? undefined : { isWritten: false, refusal: adaptedRunRecipe.refusal };
         }
 
         const insertedRecordsByObjectApiName = new Map(stepRuns.map(stepRun => {
@@ -502,9 +511,12 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                 orgUsername: orgUsername,
                 updatedFieldsByObject: {},
                 addedObjectApiNames: [],
-                insertedRecordIdsByObject: Object.fromEntries(stepRuns.map(stepRun => [stepRun.step.objectApiName, [...( stepRun.results?.insertedRecordIds ?? [] )]]))
+                insertedRecordIdsByObject: Object.fromEntries(stepRuns.map(stepRun => [stepRun.step.objectApiName, [...( stepRun.results?.insertedRecordIds ?? [] )]])),
+                ...RecipeCockpitAdapterRecords.buildRunRecordFields(heldRecords, RecipeCockpitAdapterRunRecord.toRunFiles('InsertAttempts',
+                    stepRuns.map(stepRun => stepRun.isResultsFileCurrent ? stepRun.resultsFilePath : undefined)))
             },
-            orgLabel: orgLabel
+            orgLabel: orgLabel,
+            ...( isNothingLanded ? { isNothingLanded: true as const } : {} )
         });
 
     }

@@ -766,6 +766,7 @@ describe('RecipeCockpitService, Generate fake data and insert a whole tree (#255
                     fakerService: 'faker-js',
                     runFolderName: FAKER_JS_RUN,
                     recordCounts: [{ objectApiName: 'Account', recordCount: 2 }, { objectApiName: 'Contact', recordCount: 6 }, { objectApiName: 'OtherChildObject__c', recordCount: 6 }],
+                    sourceKind: 'treecipe',
                     // THE INSERT'S OWN SUMMARY, READ BACK FOR THE ROW (#469): NEVER THE RESULTS FILE'S PATH
                     lastInsert: { status: 'succeeded', attemptedAtLabel: '2026-10-07 12:00:00 UTC', orgLabel: 'qa', savedRecordCount: 14, failedRecordCount: 0, hasResultsFile: true }
                 },

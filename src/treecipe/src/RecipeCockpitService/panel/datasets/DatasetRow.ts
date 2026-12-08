@@ -1,18 +1,21 @@
 import { createButton, createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
-    RECIPE_COCKPIT_DATASET_ADAPTED_LABEL,
     RECIPE_COCKPIT_DATASET_INSERT_INTERRUPTED_NOTE,
     RECIPE_COCKPIT_DATASET_INSERT_RESULTS_LABEL,
     RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY,
     RECIPE_COCKPIT_DATASET_INSERT_UNRECORDED_NOTE,
     RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH,
+    RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON,
+    RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE,
     RECIPE_COCKPIT_DATASET_RECORD_TYPES_LABEL_PREFIX,
+    RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS,
     RECIPE_COCKPIT_FAVORITE_TREE_LABEL,
     RECIPE_COCKPIT_INSERT_RUNNING_LABEL,
     RECIPE_COCKPIT_NOT_FAVORITE_TREE_LABEL,
     RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON,
     RecipeCockpitDatasetInsertStatus
 } from '../../RecipeCockpitDatasetsTabConstants';
+import { RecipeCockpitDatasetOrigin } from '../../RecipeCockpitDatasetOrigin';
 import { createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { buildDatasetJourneyToggle, setDatasetJourneyExpanded } from './DatasetJourney';
 import { IDataset, IDatasetRecordCount, IDatasetRecordCountsMessage, IDatasetRecordTypes, IDatasetRowState, IDatasetsTreeState, INameEditor } from './DatasetTypes';
@@ -185,9 +188,12 @@ export function buildDatasetRowState(treeState: IDatasetsTreeState, dataset: IDa
     detailLineElement.appendChild(createElement('span', 'treeDatasetDate', dataset.generatedAtLabel));
     detailLineElement.appendChild(createElement('span', 'treeDatasetBackend muted', dataset.fakerService));
 
-    // A DATA SET THE TREECIPE ADAPTER WROTE (#448), SAID IN TEXT SO THE LABEL IS NEVER COLOUR ALONE
-    if (dataset.isAdapted === true) {
-        detailLineElement.appendChild(createElement('span', 'treeDatasetAdapted muted', RECIPE_COCKPIT_DATASET_ADAPTED_LABEL));
+    // WHERE THE DATA SET CAME FROM (#810): Treecipe, Adapter, Branch OR Branch · Adapter, SAID IN TEXT SO THE LABEL IS NEVER COLOUR ALONE
+    const sourceRule = RecipeCockpitDatasetOrigin.findRule(dataset.sourceKind);
+    if (sourceRule) {
+        const sourceElement = createElement('span', 'treeDatasetSource muted', sourceRule.label);
+        sourceElement.setAttribute('title', sourceRule.reason);
+        detailLineElement.appendChild(sourceElement);
     }
 
     detailLineElement.appendChild(createElement('span', dataset.runFolderName === null ? 'treeDatasetVersion unknownVersion' : 'treeDatasetVersion', versionLabelOf(treeState, dataset.runFolderName)));
@@ -201,7 +207,9 @@ export function buildDatasetRowState(treeState: IDatasetsTreeState, dataset: IDa
     datasetElement.appendChild(rowState.journeyElement);
 
     // A LEGACY DATA SET'S COUNTS ARE READ FROM ITS COLLECTIONS API FILES, WHICH HOLD EVERY RECORD, SO ONLY WHEN THE ROW'S OWN BUTTON ASKS
-    if (dataset.recordCounts) {
+    if (dataset.hasNoRecords === true) {
+        countsElement.textContent = RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE;
+    } else if (dataset.recordCounts) {
         countsElement.textContent = formatRecordCounts(dataset.recordCounts);
     } else {
         const loadCountsElement = createButton('secondary', 'historyAction treeDatasetCountsLoad', 'Show record counts');
@@ -227,6 +235,13 @@ function drawDatasetInsert(rowState: IDatasetRowState): void {
 
     const insertElement = rowState.insertElement;
     if (!insertElement) { return; }
+
+    // AN ADAPTER RUN'S ENTRY WITH NO RECORDS (#810): THE HOST ROUTES NO INSERT OF IT, AND THE BUTTON SAYS WHY
+    if (rowState.dataset.hasNoRecords === true) {
+        insertElement.disabled = true;
+        insertElement.setAttribute('title', RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON);
+        return;
+    }
 
     const orgLabel = dataOrgPicker.dataOrgLabels && dataOrgPicker.dataOrgSelectedIndex !== null && dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] ? dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] : '';
     // WHILE THE ORGS ARE CHECKED THE SELECTION IS CLEARED, SO A CLICK WOULD ASK FOR AN ORG BESIDE THE LISTING IN FLIGHT
@@ -296,19 +311,23 @@ function buildDatasetLastInsertElements(dataset: IDataset): { statusElement: HTM
         return null;
     }
 
-    const statusDisplay = RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[lastInsert.status as RecipeCockpitDatasetInsertStatus];
+    const insertStatus = lastInsert.status as RecipeCockpitDatasetInsertStatus;
+    const isAdapterUpdate = lastInsert.isAdapterUpdate === true;
+    const statusDisplay = isAdapterUpdate
+        ? { emoji: RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[insertStatus].emoji, label: RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS[insertStatus] }
+        : RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[insertStatus];
     const statusElement = createElement('span', 'treeDatasetInsertStatus treeDatasetInsertStatus-' + lastInsert.status);
     const emojiElement = createElement('span', 'treeDatasetInsertStatusEmoji', statusDisplay.emoji);
     emojiElement.setAttribute('aria-hidden', 'true');
     statusElement.appendChild(emojiElement);
     statusElement.appendChild(createElement('span', 'treeDatasetInsertStatusLabel', statusDisplay.label));
 
-    const detailParts = ['Last insert: ' + lastInsert.attemptedAtLabel + (typeof lastInsert.orgLabel === 'string' ? ' into ' + lastInsert.orgLabel : '')];
+    const detailParts = [(isAdapterUpdate ? 'Last update: ' : 'Last insert: ') + lastInsert.attemptedAtLabel + (typeof lastInsert.orgLabel === 'string' ? (isAdapterUpdate ? ' in ' : ' into ') + lastInsert.orgLabel : '')];
     const notes: string[] = [];
     if (lastInsert.isInterrupted === true) { notes.push(RECIPE_COCKPIT_DATASET_INSERT_INTERRUPTED_NOTE); }
     if (lastInsert.isOutcomeUnrecorded === true) { notes.push(RECIPE_COCKPIT_DATASET_INSERT_UNRECORDED_NOTE); }
     if (typeof lastInsert.savedRecordCount === 'number') {
-        detailParts.push(lastInsert.savedRecordCount + (lastInsert.savedRecordCount === 1 ? ' record saved' : ' records saved'));
+        detailParts.push(lastInsert.savedRecordCount + (lastInsert.savedRecordCount === 1 ? ' record ' : ' records ') + (isAdapterUpdate ? 'updated' : 'saved'));
     }
     if (typeof lastInsert.failedRecordCount === 'number') {
         detailParts.push(lastInsert.failedRecordCount + (lastInsert.failedRecordCount === 1 ? ' record failed' : ' records failed'));

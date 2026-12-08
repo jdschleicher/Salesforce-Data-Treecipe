@@ -44,6 +44,7 @@ jest.mock('@salesforce/core', () => ({
 
 jest.mock('child_process', () => ({ ...jest.requireActual('child_process'), execFile: jest.fn(), exec: jest.fn() }));
 
+import { DatasetInsertAttemptService } from '../../DatasetInsertAttemptService/DatasetInsertAttemptService';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
@@ -393,6 +394,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
         // WHAT AN UPDATE THAT LANDED ADDS TO ITS NOTIFICATION (#448): THE ADAPTED DATA SET AND RECIPE IT WROTE
         const adaptedDatasetFolderNames = () => fs.readdirSync(path.join(workspaceRoot, 'treecipe', 'FakeDataSets')).filter(folderName => folderName.includes('-adapted-')).sort();
         const adaptedRecipeFileNames = () => fs.readdirSync(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', TREE_RUN_FOLDER_NAME, ACCOUNT_TREE_KEY)).filter(fileName => fileName.includes('-adapted-')).sort();
+        // WHAT AN UPDATE THAT REACHED THE ORG AND LEFT NOTHING CHANGED ADDS (#810): WHERE THE RUN IS LISTED
+        const listedNote = () => ` The run is listed under Previously Used Data Sets as ${adaptedDatasetFolderNames().at(-1)}.`;
         const adaptedNote = () => ` The adapted data set is ${adaptedDatasetFolderNames().at(-1)}, and the adapted recipe ${adaptedRecipeFileNames().at(-1)}.`;
         const readAttemptFile = (suffix: string) => JSON.parse(fs.readFileSync(path.join(attemptsFolderPath(), attemptFiles().find(fileName => fileName.endsWith(suffix))!), 'utf8'));
 
@@ -818,12 +821,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
 
                 const [datasetAdded] = postedNamed('datasetAdded');
                 expect(datasetAdded.treeKeys).toEqual([ACCOUNT_TREE_KEY]);
-                expect(datasetAdded.dataset).toMatchObject({ datasetFolderName: adaptedDatasetFolderNames()[0], fakerService: 'snowfakery', runFolderName: TREE_RUN_FOLDER_NAME, isAdapted: true });
+                expect(datasetAdded.dataset).toMatchObject({ datasetFolderName: adaptedDatasetFolderNames()[0], fakerService: 'snowfakery', runFolderName: TREE_RUN_FOLDER_NAME, sourceKind: 'adapter', lastInsert: { status: 'succeeded', isAdapterUpdate: true } });
 
                 // A RELOAD LISTS IT THE SAME WAY, AND THE ADAPTED RECIPE IS NOT READ AS A SECOND RECIPE OF THE TREE
                 const reloadedRecipe = RecipeCockpitModelBuild.loadRecipeRunByRuns(RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes')), workspaceRoot, TREE_RUN_FOLDER_NAME).recipeViewModel;
                 const reloadedTree = reloadedRecipe.trees.find(tree => tree.treeKey === ACCOUNT_TREE_KEY)!;
-                expect(reloadedTree.history!.datasets[0]).toMatchObject({ datasetFolderName: adaptedDatasetFolderNames()[0], isAdapted: true });
+                expect(reloadedTree.history!.datasets[0]).toMatchObject({ datasetFolderName: adaptedDatasetFolderNames()[0], sourceKind: 'adapter', lastInsert: { status: 'succeeded', isAdapterUpdate: true } });
                 expect(reloadedRecipe.objects.filter(object => object.objectApiName === 'Account')).toHaveLength(1);
                 expect(RecipeCockpitModelBuild.collectRecipeFilePaths(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', TREE_RUN_FOLDER_NAME)).map(filePath => path.basename(filePath))).not.toContain(adaptedRecipeFileNames()[0]);
 
@@ -844,7 +847,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
 
             });
 
-            it('writes no adapted data set when all-or-none set the updated records back, or nothing was updated', async () => {
+            it('lists an update all-or-none set back as an entry with no records and no recipe, its outcome failed (#810)', async () => {
 
                 allOrNoneAnswer = true;
                 updateAnswer = (objectApiName, records) => records.map(record => ( objectApiName === 'Contact'
@@ -854,9 +857,43 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
                 await openCockpitLoadAndEdit();
                     await requestUpdate();
 
-                expect(fs.existsSync(path.join(workspaceRoot, 'treecipe', 'FakeDataSets')) ? adaptedDatasetFolderNames() : []).toEqual([]);
+                expect(adaptedDatasetFolderNames()).toHaveLength(1);
+                expect(fs.readdirSync(path.join(adaptedDatasetPath(), 'DatasetFilesForCollectionsApi'))).toEqual([]);
+                expect(fs.readdirSync(path.join(adaptedDatasetPath(), 'BaseArtifactFiles')).filter(fileName => fileName.includes('-adapted-'))).toEqual([]);
                 expect(adaptedRecipeFileNames()).toEqual([]);
-                expect(postedNamed('datasetAdded')).toEqual([]);
+
+                const datasetSource = JSON.parse(fs.readFileSync(path.join(adaptedDatasetPath(), 'BaseArtifactFiles', 'datasetSource.json'), 'utf8'));
+                expect(datasetSource.recordCountsByObject).toEqual({});
+                expect(datasetSource.adaptation).toMatchObject({ adaptedRecipeFileName: null, updatedFieldsByObject: {}, runFiles: attemptFiles().map(fileName => ({ kind: 'UpdateAttempts', fileName })) });
+
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetPath()).lastInsert).toMatchObject({ status: 'failed', savedRecordCount: 0, failedRecordCount: 2, orgLabel: 'qa', adapterStep: 'adapterUpdate' });
+                expect(postedNamed('datasetAdded')).toHaveLength(1);
+                expect(postedNamed('datasetAdded')[0].dataset.lastInsert).toMatchObject({ status: 'failed' });
+
+            });
+
+            it('writes the outcome of an update that landed into its adapted data set, with the run\'s files by name (#810)', async () => {
+
+                await openCockpitLoadAndEdit();
+                    await requestUpdate();
+
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetPath()).lastInsert).toMatchObject({ status: 'succeeded', savedRecordCount: 5, failedRecordCount: 0, adapterStep: 'adapterUpdate' });
+                const datasetSource = JSON.parse(fs.readFileSync(path.join(adaptedDatasetPath(), 'BaseArtifactFiles', 'datasetSource.json'), 'utf8'));
+                expect(datasetSource.adaptation.runFiles).toEqual(attemptFiles().map(fileName => ({ kind: 'UpdateAttempts', fileName })));
+                expect(datasetSource.adaptation.branchRootObjectApiName).toBeUndefined();
+
+            });
+
+            it('lists nothing for a failed update on a card with no single recipe file, and says nothing of it', async () => {
+
+                updateAnswer = (_objectApiName, records) => records.map(record => ({ id: record.Id, success: false, errors: [{ statusCode: 'X', message: 'no', fields: [] }] }));
+
+                await openCockpitLoadAndEdit();
+                    panelState().treeHistoryTargets.runFakerRecipeFilePathsByTreeKey.delete(ACCOUNT_TREE_KEY);
+                await requestUpdate();
+
+                expect(fs.existsSync(path.join(workspaceRoot, 'treecipe', 'FakeDataSets')) ? adaptedDatasetFolderNames() : []).toEqual([]);
+                expect(String(( vscode.window.showWarningMessage as jest.Mock ).mock.calls.filter(([, options]) => !options?.inPanel).at(-1)[0])).not.toContain('adapted data set');
 
             });
 
@@ -1009,7 +1046,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
             const results = readAttemptFile('-results.json');
             expect(results).toMatchObject({ outcome: 'stopped', allOrNone: true, updatedRecordCount: 3, failedRecordCount: 2, putBack: { putBackRecordCount: 3, failedRecordCount: 0 } });
             expect(vscode.window.showErrorMessage).toHaveBeenLastCalledWith(
-                'The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. The 3 records it had updated were set back to their old values, because all-or-none was chosen.',
+                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. The 3 records it had updated were set back to their old values, because all-or-none was chosen.${listedNote()}`,
                 RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL
             );
 
@@ -1039,7 +1076,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
             expect(results.objects[1].results[0]).toEqual({ recordId: fakeRecordId('Contact', 0), isSuccess: false, errors: [{ statusCode: 'REQUEST_FAILED', message: 'socket hang up', fields: [] }], isUncertain: true });
             expect(results.putBack).toMatchObject({ putBackRecordCount: 2, failedRecordCount: 3, uncertainRecordCount: 2, requestFailureDetail: 'Contact failed: socket hang up' });
             expect(vscode.window.showErrorMessage).toHaveBeenLastCalledWith(
-                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. 2 records it had updated or may have updated were set back to their old values, and 3 records could not be: their old values are in ${attemptFiles()[0]}. The request for Contact failed: socket hang up Setting back Contact failed: socket hang up`,
+                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. 2 records it had updated or may have updated were set back to their old values, and 3 records could not be: their old values are in ${attemptFiles()[0]}. The request for Contact failed: socket hang up Setting back Contact failed: socket hang up${listedNote()}`,
                 RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL
             );
 
@@ -1062,7 +1099,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
                 ['Recipe Cockpit: setting Account-thru-OtherChildObject__c back to its old values in qa · qa@example.com.qa', false]
             ]);
             expect(vscode.window.showErrorMessage).toHaveBeenLastCalledWith(
-                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. 0 records it had updated were set back to their old values, and 3 records could not be: their old values are in ${attemptFiles()[0]}. Setting back Account failed: timed out`,
+                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 2 records failed. 0 records it had updated were set back to their old values, and 3 records could not be: their old values are in ${attemptFiles()[0]}. Setting back Account failed: timed out${listedNote()}`,
                 RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL
             );
 
@@ -1163,7 +1200,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
             await requestUpdate();
 
             expect(updateCalls.map(updateCall => [updateCall.objectApiName, updateCall.options.allOrNone])).toEqual([['Account', true], ['Account', false]]);
-            expect(warnings().at(-1)).toBe('The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa was cancelled after 3 records. The 3 records it had updated were set back to their old values, because all-or-none was chosen.');
+            expect(warnings().at(-1)).toBe(`The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa was cancelled after 3 records. The 3 records it had updated were set back to their old values, because all-or-none was chosen.${listedNote()}`);
 
         });
 
@@ -1314,7 +1351,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
 
             expect(updateConfirmations()[0][0]).toBe('Update 2 records of My accounts in solo@example.com.dev?');
             expect(updateConfirmations()[0][1].detail.split('\n').slice(3, 5)).toEqual(['Account: 1 marked, 1 record to update -- Legacy_Code__c', 'Contact: 1 marked, 1 record to update -- LastName']);
-            expect(vscode.window.showWarningMessage).toHaveBeenLastCalledWith('0 records of My accounts were updated in solo@example.com.dev and 2 failed. Their old values are in ' + attemptFiles()[0] + '. The request for Account failed: socket hang up');
+            expect(vscode.window.showWarningMessage).toHaveBeenLastCalledWith('0 records of My accounts were updated in solo@example.com.dev and 2 failed. Their old values are in ' + attemptFiles()[0] + '. The request for Account failed: socket hang up' + listedNote());
 
         });
 
@@ -1328,7 +1365,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
 
             expect(updateCalls).toHaveLength(1);
             expect(vscode.window.showErrorMessage).toHaveBeenLastCalledWith(
-                'The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 1 record failed.',
+                `The update of Account-thru-OtherChildObject__c in qa · qa@example.com.qa stopped at a request that failed: 1 record failed.${listedNote()}`,
                 RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL
             );
 

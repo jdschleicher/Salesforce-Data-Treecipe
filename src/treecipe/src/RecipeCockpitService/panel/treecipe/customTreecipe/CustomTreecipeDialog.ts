@@ -126,6 +126,8 @@ interface ICustomTreecipeDialog {
     pendingHostStart: CustomTreecipeHostStart | null;
     // STARTED FROM LOADED RECORDS (#803): THE SAVE ASKS THE HOST FOR THE LOAD'S COUNTS
     isFromLoadedRecords: boolean;
+    // STARTED FROM A BRANCH (#768), BY ITS INDEX: THE SAVE NAMES IT, SO THE NEW TREE'S DATA SETS ARE LABELLED Branch (#810)
+    fromBranchIndex: number | null;
     noRecordObjects: Set<string>;
     noRecordOrgLabel: string;
     expandedObjects: Set<string>;
@@ -301,6 +303,7 @@ export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement
         outOfRunObjects: new Set(),
         pendingHostStart: hostStart === undefined ? null : hostStart,
         isFromLoadedRecords: hostStart === 'loadedRecords',
+        fromBranchIndex: typeof hostStart === 'number' ? hostStart : null,
         noRecordObjects: new Set(),
         noRecordOrgLabel: '',
         expandedObjects: new Set(objects.length > 1 ? [objects[1].objectApiName] : []),
@@ -1118,6 +1121,7 @@ function buildSaveForm(dialog: ICustomTreecipeDialog): HTMLElement {
         message.command = 'saveCustomTreecipe';
         message.name = nameInputElement.value;
         if (customTreecipeDialog.isFromLoadedRecords) { message.fromLoadedRecords = true; }
+        if (customTreecipeDialog.fromBranchIndex !== null) { message.fromBranchIndex = customTreecipeDialog.fromBranchIndex; }
         vscodeApi.postMessage(message);
         // THE HOST'S NOTIFICATION SAYS HOW IT ENDED, AND A SAVE OPENS THE NEW TREE IN ITS OWN ENTRY
         closeCustomTreecipeDialog(true);

@@ -110,6 +110,7 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         (vscode.window.withProgress as jest.Mock).mockImplementation(async (_options: unknown, progressTask: any) => await progressTask({ report: jest.fn() }, { isCancellationRequested: false }));
         RecipeCockpitBranchHeatRun.clearHeldCounts();
         RecipeCockpitAdapterState.heldUpdaterRecords = undefined;
+        RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.clear();
         RecipeCockpitAdapterState.isUpdaterLoadInFlight = false;
     });
 
@@ -134,6 +135,33 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         ]);
         expect(connection.query.mock.calls.length).toBe(queriesSentByCount);
         expect(warnings()).toEqual([]);
+
+    });
+
+    test('remembers the query it handed over, so a load that asks for exactly it is from the branch, and one that changed it is not (#810)', async () => {
+
+        const { hub, cockpitPanel } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await countRecords(hub, cockpitPanel);
+        await useParentQuery(hub, cockpitPanel);
+
+        const [treeFolderName] = [...RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.keys()];
+        const findBranch = (parentObjectApiName: string, whereClause: string) => RecipeCockpitAdapterState.findLoadBranchRootObjectApiName(treeFolderName, parentObjectApiName, whereClause);
+
+        expect(findBranch('Account', "Type = 'Customer'")).toBe('Account');
+        expect(findBranch('Account', "  Type = 'Customer' ")).toBe('Account');
+        expect(findBranch('Account', "Type = 'Customer' AND Name != null")).toBeUndefined();
+        expect(findBranch('Contact', "Type = 'Customer'")).toBeUndefined();
+        expect(RecipeCockpitAdapterState.findLoadBranchRootObjectApiName('AnotherTree', 'Account', "Type = 'Customer'")).toBeUndefined();
+
+    });
+
+    test('a refused hand-over is not remembered', async () => {
+
+        const { hub, cockpitPanel } = buildHub(buildDrawnPanelState());
+        await useParentQuery(hub, cockpitPanel);
+
+        expect(RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.size).toBe(0);
 
     });
 

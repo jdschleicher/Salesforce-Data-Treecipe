@@ -19,6 +19,7 @@ import { RecipeCockpitBranchFieldHeatRun } from '../RecipeCockpitBranchFieldHeat
 import { RecipeCockpitBranchHeatRun } from '../RecipeCockpitBranchHeatRun';
 import { RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY, RECIPE_COCKPIT_BRANCH_CHOICES_VERSION } from '../RecipeCockpitBranchesHost';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_VERSION, RecipeCockpitCustomTreecipe } from '../RecipeCockpitCustomTreecipe';
+import { RecipeCockpitTreeHistory } from '../RecipeCockpitTreeHistory';
 import { RecipeCockpitCustomTreecipeHost } from '../RecipeCockpitCustomTreecipeHost';
 import { VSCodeWorkspaceService } from '../../VSCodeWorkspace/VSCodeWorkspaceService';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
@@ -430,15 +431,61 @@ describe('"Customize from this branch" (#768), host half', () => {
 
     describe('Save as new Treecipe from a branch\'s removal', () => {
 
-        const saveClaimBranch = async () => {
+        const saveClaimBranch = async (extraSaveFields: Record<string, unknown> = {}) => {
             const recipeDataMessage = await openAndDraw();
             await customizeFromBranch(recipeDataMessage.renderSequence);
             // WHAT THE MODAL POSTS ON SAVE: THE NAMES THE ANSWER GAVE IT
             await receivedMessageHandler({
                 command: 'saveCustomTreecipe', treeKey: TREE_KEY, renderSequence: recipeDataMessage.renderSequence, name: 'Claims',
-                removedObjectApiNames: lastPosted('customTreecipePreview').branchStart.removedObjectApiNames, removedFields: [], outOfRunObjectApiNames: []
+                removedObjectApiNames: lastPosted('customTreecipePreview').branchStart.removedObjectApiNames, removedFields: [], outOfRunObjectApiNames: [],
+                ...extraSaveFields
             });
         };
+        const customFolderPath = (runFolderName: string) => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', runFolderName, `custom-${TREE_KEY}`);
+
+        describe('with the branch the modal was opened from (#810)', () => {
+
+            const runFolderName = `recipe-${RUN_TIMESTAMP}`;
+
+            it('records the branch\'s object in customTreecipe.json, so a data set made from the tree reads as from a branch', async () => {
+
+                await saveClaimBranch({ fromBranchIndex: CLAIM_BRANCH_INDEX });
+
+                const definition = RecipeCockpitCustomTreecipe.readDefinition(fs.readFileSync(path.join(customFolderPath(runFolderName), 'customTreecipe.json'), 'utf8'));
+                expect(definition?.branchRootObjectApiName).toBe('Claim__c');
+
+                const isBranchTree = RecipeCockpitTreeHistory.buildBranchTreeReader(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes'), () => true);
+                expect([isBranchTree(runFolderName, `custom-${TREE_KEY}`), isBranchTree(runFolderName, TREE_KEY), isBranchTree('recipe-none', `custom-${TREE_KEY}`)]).toEqual([true, false, false]);
+                // A FILE OUTSIDE THE WORKSPACE IS NEVER READ
+                expect(RecipeCockpitTreeHistory.buildBranchTreeReader(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes'), () => false)(runFolderName, `custom-${TREE_KEY}`)).toBe(false);
+
+            });
+
+            it.each([
+                ['an index that is no branch of the tree', 99],
+                ['an index that is not a number', 'Claim__c']
+            ])('saves nothing for %s', async (_case, fromBranchIndex) => {
+
+                await saveClaimBranch({ fromBranchIndex: fromBranchIndex });
+
+                expect(fs.existsSync(customFolderPath(runFolderName))).toBe(false);
+
+            });
+
+            it('reads a branch name that is no api name in the file as no branch', async () => {
+
+                await saveClaimBranch({ fromBranchIndex: CLAIM_BRANCH_INDEX });
+                const savedDefinition = JSON.parse(fs.readFileSync(path.join(customFolderPath(runFolderName), 'customTreecipe.json'), 'utf8'));
+                const readWithBranch = (branchRootObjectApiName: unknown) => RecipeCockpitCustomTreecipe.readDefinition(JSON.stringify({ ...savedDefinition, branchRootObjectApiName: branchRootObjectApiName }));
+
+                expect(readWithBranch('Claim__c')?.branchRootObjectApiName).toBe('Claim__c');
+                expect(readWithBranch('../Claim')).toMatchObject({ sourceTreeFolderName: TREE_KEY });
+                expect(readWithBranch('../Claim')).not.toHaveProperty('branchRootObjectApiName');
+                expect(readWithBranch(7)).not.toHaveProperty('branchRootObjectApiName');
+
+            });
+
+        });
 
         const readSaved = (runFolderName: string, recipePrefix: string) => {
             const sourceRecipeText = fs.readFileSync(path.join(treeFolderPath(runFolderName), `${recipePrefix}--${TREE_KEY}-${RUN_TIMESTAMP}.yml`), 'utf8');

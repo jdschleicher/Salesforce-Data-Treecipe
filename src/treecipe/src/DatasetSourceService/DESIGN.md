@@ -13,3 +13,7 @@ What CLAUDE.md's Project Structure said about these files before #563 trimmed it
 ```
     │   ├── DatasetSourceService.ts          # Writes and reads a data set's BaseArtifactFiles/datasetSource.json (recipe run, tree, file, faker service, record counts, and the objects a Recipe Cockpit generate excluded and the fields it unticked), infers it for older data sets, parses dataset folder names including the same-second -<n> suffix and the Treecipe Adapter's <name>-adapted-<yyyyMMdd-HHmmss> (#448), reads origin "adapt" and its adaptation, counts a legacy data set's records from its Collections API files; fs and path only
 ```
+
+## An Adapter run's branch and files (#810)
+
+`adaptation` carries two optional fields, each kept only when well-formed and dropped otherwise, so a file with a bad one still reads as an adapted data set: `branchRootObjectApiName` (a Salesforce api name) and `runFiles` (at most `DATASET_SOURCE_MAX_ADAPTER_RUN_FILES`, each `{ kind: 'UpdateAttempts' | 'InsertAttempts', fileName }` with a plain file name, no separator and no `..`). A name is all that is stored: the reader resolves it against the tree's RunArtifacts folder and checks containment itself. A data set written before #810 has neither and reads exactly as it did.

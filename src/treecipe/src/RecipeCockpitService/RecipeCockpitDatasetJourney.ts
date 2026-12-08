@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { DatasetInsertAttemptService, IInsertAttemptRead } from '../DatasetInsertAttemptService/DatasetInsertAttemptService';
-import { DatasetSourceService } from '../DatasetSourceService/DatasetSourceService';
+import { DatasetInsertAttemptService, IInsertAttemptRead, InsertAttemptAdapterStep } from '../DatasetInsertAttemptService/DatasetInsertAttemptService';
+import { DatasetSourceService, IDatasetSourceAdaptation } from '../DatasetSourceService/DatasetSourceService';
 import { ALL_OR_NONE_ROLLED_BACK_STATUS_CODE } from '../InsertFailureTriage/RecipeCockpitInsertFailureTriage';
-import { IRecipeCockpitRunArtifactsLocation } from '../RunArtifacts/RecipeCockpitRunArtifacts';
+import { IRecipeCockpitRunArtifactsLocation, RecipeCockpitRunArtifacts } from '../RunArtifacts/RecipeCockpitRunArtifacts';
 import { IRunHistoryRow, RecipeCockpitRunHistory, RunHistoryRowStatus, RunHistoryStep } from './RecipeCockpitRunHistory';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 
@@ -33,7 +33,8 @@ const STEP_LISTING_MARGIN_MILLISECONDS = 2 * 60 * 60 * 1000;
 export const DATASET_JOURNEY_RESULTS_TOO_LARGE_NOTE = 'Its results file is too large to read for an error here; open it with View file.';
 export const DATASET_JOURNEY_RESULTS_BUDGET_SPENT_NOTE = 'Its results file was not read for an error here, as later inserts used up what one journey reads; open it with View file.';
 
-export type DatasetJourneyEntryKind = 'insert' | RunHistoryStep;
+// AN ATTEMPT IS AN INSERT OF THE DATA SET, OR THE TREECIPE ADAPTER RUN THAT WROTE IT (#810)
+export type DatasetJourneyEntryKind = 'insert' | InsertAttemptAdapterStep | RunHistoryStep;
 
 export interface IDatasetJourneyEntry {
     kind: DatasetJourneyEntryKind;
@@ -69,7 +70,8 @@ export class RecipeCockpitDatasetJourney {
     static buildJourney(datasetFolderPath: string,
                         treeLocations: readonly IRecipeCockpitRunArtifactsLocation[],
                         legacyOrgOperationsFolderPath: string | undefined,
-                        entryLimit: number = DATASET_JOURNEY_ENTRY_LIMIT): IDatasetJourney {
+                        entryLimit: number = DATASET_JOURNEY_ENTRY_LIMIT,
+                        adapterRunFilePaths: readonly string[] = []): IDatasetJourney {
 
         const attempts = DatasetInsertAttemptService.listAttemptTimestamps(datasetFolderPath)
             .map(attemptTimestamp => ({ read: DatasetInsertAttemptService.readAttempt(datasetFolderPath, attemptTimestamp), timeMs: DatasetInsertAttemptService.readAttemptTimestamp(attemptTimestamp) }))
@@ -82,7 +84,7 @@ export class RecipeCockpitDatasetJourney {
         // AN EXCERPT IS READ ONLY FOR AN ENTRY THE CAP KEEPS, SO THE RESULTS FILE IS REMEMBERED BESIDE IT
         const excerptResultsFilePaths = new Map<IDatasetJourneyEntry, string>();
         const insertEntries = attempts.map(attempt => {
-            const insertEntry = this.buildInsertEntry(attempt.read, attempt.timeMs);
+            const insertEntry = this.buildInsertEntry(attempt.read, attempt.timeMs, adapterRunFilePaths);
             if ( insertEntry.status !== 'succeeded' && attempt.read.resultsFilePath !== undefined ) {
                 excerptResultsFilePaths.set(insertEntry, attempt.read.resultsFilePath);
             }
@@ -139,10 +141,38 @@ export class RecipeCockpitDatasetJourney {
 
     }
 
-    static buildInsertEntry(attempt: IInsertAttemptRead, timeMs: number): IDatasetJourneyEntry {
+    /*
+        The files of the Treecipe Adapter run that wrote a data set (#810): what its adaptation
+        names in the tree folder's RunArtifacts -- an update's snapshot and results, an insert's
+        results per object -- and the adapted recipe beside the recipe. Each name is looked for in
+        the tree folder of every run, the run on screen first, and only a real file is answered;
+        the caller holds each to the workspace before it is shown or opened.
+    */
+    static resolveAdapterRunFilePaths(adaptation: IDatasetSourceAdaptation | undefined, treeLocations: readonly IRecipeCockpitRunArtifactsLocation[]): string[] {
 
-        const filePaths = [attempt.resultsFilePath, attempt.summaryFilePath].filter((filePath): filePath is string => filePath !== undefined);
+        if ( !adaptation ) {
+            return [];
+        }
+
+        const candidatesByFile = [
+            ...( adaptation.runFiles ?? [] ).map(runFile => treeLocations.map(location => path.join(RecipeCockpitRunArtifacts.buildKindFolderPath(location, runFile.kind), runFile.fileName))),
+            ...( adaptation.adaptedRecipeFileName !== null && path.basename(adaptation.adaptedRecipeFileName) === adaptation.adaptedRecipeFileName
+                ? [treeLocations.map(location => path.join(location.treeFolderPath, adaptation.adaptedRecipeFileName))]
+                : [] )
+        ];
+
+        return candidatesByFile
+            .map(candidateFilePaths => candidateFilePaths.find(candidateFilePath => DatasetInsertAttemptService.isRealFile(candidateFilePath)))
+            .filter((filePath): filePath is string => filePath !== undefined);
+
+    }
+
+    // adapterRunFilePaths ARE THE FILES OF THE ADAPTER RUN THAT WROTE THE DATA SET: THEY GO ON THAT RUN'S ENTRY, NEVER ON A LATER INSERT OF THE DATA SET
+    static buildInsertEntry(attempt: IInsertAttemptRead, timeMs: number, adapterRunFilePaths: readonly string[] = []): IDatasetJourneyEntry {
+
         const summary = attempt.summary;
+        const adapterStep = summary?.adapterStep;
+        const filePaths = [...( adapterStep ? adapterRunFilePaths : [] ), attempt.resultsFilePath, attempt.summaryFilePath].filter((filePath): filePath is string => filePath !== undefined);
 
         if ( !summary ) {
             return {
@@ -158,7 +188,9 @@ export class RecipeCockpitDatasetJourney {
 
         const status = DatasetInsertAttemptService.readStatus(summary);
         const summaryParts = [
-            this.pluralize(summary.savedRecordCount, 'record saved', 'records saved'),
+            adapterStep === 'adapterUpdate'
+                ? this.pluralize(summary.savedRecordCount, 'record updated', 'records updated')
+                : this.pluralize(summary.savedRecordCount, 'record saved', 'records saved'),
             this.pluralize(summary.failedRecordCount, 'record failed', 'records failed'),
             ...( summary.isAllOrNone ? ['all-or-none'] : [] ),
             ...( summary.isRolledBack ? ['rolled back'] : [] ),
@@ -167,7 +199,7 @@ export class RecipeCockpitDatasetJourney {
         ];
 
         return {
-            kind: 'insert',
+            kind: adapterStep ?? 'insert',
             status: status,
             timeMs: timeMs,
             ...( summary.orgUsername !== null ? { orgUsername: summary.orgUsername } : {} ),
