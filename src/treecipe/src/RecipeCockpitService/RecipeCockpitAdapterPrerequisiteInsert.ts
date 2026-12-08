@@ -228,7 +228,8 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                 objectApiName: step.objectApiName,
                 sentFieldApiNames: step.columnFieldApiNames,
                 describe: describeOutcome?.describe,
-                describeFailureMessage: describeOutcome?.failureMessage
+                describeFailureMessage: describeOutcome?.failureMessage,
+                ...( step.objectApiName === objectApiName ? {} : { isPrerequisite: true as const } )
             });
             if ( insertReason ) {
                 refuse(`${orgLabel} will not take the ${step.objectApiName} records. ${insertReason}`);

@@ -183,12 +183,14 @@ export class RecipeCockpitAdapterEdits {
         a field the treecipe does not list are locked, a recipe field keeps findUpdaterFieldLockReason's
         reason, and an unlocked field gets the source its 🎲 generates from, in #417's order -- the
         Treecipe tab's fixed value or edited expression first, then the recipe's own expression.
+        A prerequisite's required fields are planned with their own lock rule (#809).
     */
     static planColumns(panelState: IRecipeCockpitPanelState,
                        recipe: IRecipeCockpitRecipeViewModel,
                        tree: IRecipeCockpitTreeViewModel,
                        objectApiName: string,
-                       columnFieldApiNames: readonly string[]): IRecipeCockpitUpdaterColumnPlan[] {
+                       columnFieldApiNames: readonly string[],
+                       findLockReason: typeof RecipeCockpitAdapterState.findUpdaterFieldLockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason): IRecipeCockpitUpdaterColumnPlan[] {
 
         const objectViewModel: IRecipeCockpitObjectViewModel | undefined = recipe.objects.find(object => object.objectApiName === objectApiName);
         // THE OBJECT'S FIRST OCCURRENCE'S EDIT: A LATER OCCURRENCE'S OWN (#467) IS NOT WHAT THE ADAPTER'S ONE TABLE PER OBJECT SHOWS
@@ -225,7 +227,7 @@ export class RecipeCockpitAdapterEdits {
                 return { fieldApiName: fieldApiName, lockReason: RECIPE_COCKPIT_UPDATER_UNLISTED_COLUMN_LOCK_REASON };
             }
 
-            const lockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel);
+            const lockReason = findLockReason(tree, objectApiName, recipeFieldViewModel);
             if ( lockReason !== undefined ) {
                 return { fieldApiName: fieldApiName, lockReason: lockReason };
             }

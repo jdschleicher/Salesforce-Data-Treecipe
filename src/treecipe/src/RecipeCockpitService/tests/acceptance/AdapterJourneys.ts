@@ -681,6 +681,9 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 expectEqual(inserts[0].options, { allowRecursive: false, allOrNone: true }, 'The options of a request');
                 const contactInserts = inserts.filter(insert => insert.objectApiName === 'Contact').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
                 expectEqual(contactInserts.map(record => record.AccountId), ACCOUNT_IDS, 'The parent of each new Contact, in load order');
+                // #809: LastName HAS NO FIELD FILE IN THE PROJECT, AS Account.Name HAS NONE IN MOST, AND SALESFORCE REQUIRES IT. FirstName IS READ FROM THE RECIPE FILE TOO AND IS NOT REQUIRED
+                expectEqual(contactInserts.every(record => typeof record.LastName === 'string' && record.LastName !== ''), true, 'Every new Contact carries the LastName Salesforce requires');
+                expectEqual(contactInserts.some(record => 'FirstName' in record), false, 'A new Contact carries a field that is not required and is read only from the recipe file');
                 const newContactIds = objectInsertResultsOf(journey, 'Contact').insertedRecordIds as string[];
                 const visitInserts = inserts.filter(insert => insert.objectApiName === 'Visit__c').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
                 const visitParentFieldName = Object.keys(visitInserts[0]).find(fieldName => newContactIds.includes(String(visitInserts[0][fieldName])));

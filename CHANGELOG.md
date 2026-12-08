@@ -1,5 +1,21 @@
 # Change Log
 
+## [3.247.1] - Treecipe Adapter: the parent records "Generate prerequisites and records" creates always carry the fields Salesforce requires, such as Account.Name (#809)
+
+Before, generating a Quote under a new Opportunity and Account made Account records with no Name, and the insert failed. `Account.Name` has no field file in most projects, so the Adapter read it only from the recipe file and locked it, and a prerequisite's fields cannot be ticked.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **A prerequisite always gets every field its metadata requires**: `<required>true</required>` fields and the standard fields Salesforce requires (`Account.Name`, `Contact.LastName`, `Opportunity.Name`, `StageName` and `CloseDate`, and the rest of that list). A field the project has no file for is filled from the recipe's own faker value. The confirmation and the preview show it.
+- **Generate says so first when a required field cannot be filled.** With no faker value in the recipe, nothing is generated and one notification names the field and what to do: "Account.Name is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again."
+- **Insert records' refusal for a prerequisite no longer says to tick a box.** When the org requires a field the metadata does not, it now says to give the field a faker value, load again and generate again.
+
+### What does not change
+
+- The object you asked about gets only the fields you ticked.
+- A field required only by a page layout is not added.
+- The record table under Edit existing records still locks a field read only from the recipe file.
+- Generated recipes and data sets from Generate Treecipe and Run Faker are the same.
 ## [3.247.0] - Recipe Cockpit: ✎ first asks "Hard-coded value" or "Faker function", on the Treecipe tab, in the Treecipe Adapter and on the Branches tab (#808)
 
 The faker functions that fit a field were one button away, behind **Faker?**, and a field Generate Treecipe left as a TODO opened ✎ on the TODO's text. The Branches tab showed a branch's fields with their counts but could not change them.

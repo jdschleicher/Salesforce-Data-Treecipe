@@ -112,6 +112,8 @@ export class RecipeCockpitAdapterState {
         prerequisiteGraph: INewRecordPrerequisiteGraph;
         // THE COLUMN PLANS OF EACH TREE OBJECT THE LOAD DID NOT REACH, MADE FROM THE RECIPE AS THE LOAD'S OWN ARE: WHAT ITS NEW RECORDS ARE GENERATED FROM AS A PREREQUISITE (#751)
         prerequisiteColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
+        // EVERY TREE OBJECT'S REQUIRED FIELDS, WHICH ITS NEW RECORDS ALWAYS CARRY AS A PREREQUISITE (#809)
+        requiredColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
     } | undefined;
 
     /*
