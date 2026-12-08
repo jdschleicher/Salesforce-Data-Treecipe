@@ -1,5 +1,5 @@
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
-import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
+import { IScannedRecipe, RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
     IScannedSelfReferenceRecipe,
     ISelfReferenceCopyFriend,
@@ -110,13 +110,13 @@ export class RecipeCockpitSelfReferenceModel {
     static attachTreeSelfReferences(tree: IRecipeCockpitTreeViewModel,
                                     objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>,
                                     recipeFilePath: string,
-                                    recipeText: string,
+                                    recipe: string | IScannedRecipe,
                                     layout: RecipeSelfReferenceLayout): void {
 
         const topTreeObjects = tree.objects.filter(treeObject => treeObject.iterationNickname === undefined);
         const parentLookupsByObjectApiName = new Map(topTreeObjects.map(treeObject => [treeObject.objectApiName, treeObject.parentLookups]));
         const memberKeys = new Set<string>();
-        const scannedRecipe = RecipeSelfReferenceWriter.scanRecipe(recipeText);
+        const scannedRecipe = RecipeCockpitRecipeWriter.toScannedRecipe(recipe);
 
         topTreeObjects.forEach(treeObject => {
 
