@@ -31,9 +31,9 @@ export const RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON = 'checking the o
     with no record file. The note stands where the record counts do; the reason is the tooltip of
     its Insert…, which is off.
 */
-export const RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = 'No records: this Treecipe Adapter run left nothing in the org. Its insert journey has the run\'s files.';
+export const RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = 'No records: this Treecipe Adapter run did not complete, so its data set holds none. Its insert journey has the run\'s files, which say what the org kept.';
 
-export const RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = 'Nothing to insert: this Treecipe Adapter run left no records, so the data set holds none';
+export const RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = 'Nothing to insert: this Treecipe Adapter run did not complete, so the data set holds no records';
 
 // WHAT A DATA SET ROW'S RECORD TYPES CHIP STARTS WITH (#621)
 export const RECIPE_COCKPIT_DATASET_RECORD_TYPES_LABEL_PREFIX = 'Record types: ';

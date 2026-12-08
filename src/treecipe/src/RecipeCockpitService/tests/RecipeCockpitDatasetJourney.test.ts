@@ -170,6 +170,9 @@ describe('RecipeCockpitDatasetJourney (#471)', () => {
             fs.mkdirSync(folderPath, { recursive: true });
             fs.writeFileSync(path.join(folderPath, '20261026-100000-Contact-insert-results.json'), '{}');
             fs.writeFileSync(path.join(workspaceRoot, 'outside.yml'), '');
+            // A FILE BESIDE THE RECIPE THAT IS NO ADAPTED RECIPE IS NEVER OFFERED AS ONE
+            fs.writeFileSync(path.join(location.treeFolderPath, 'secret-notes.txt'), '');
+            expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf({ adaptedRecipeFileName: 'secret-notes.txt' }), [location])).toEqual([]);
 
             expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf({
                 adaptedRecipeFileName: path.join('..', '..', '..', '..', 'outside.yml'),

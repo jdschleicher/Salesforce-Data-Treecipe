@@ -5,6 +5,7 @@ import { DatasetInsertAttemptService, IInsertAttemptRead, InsertAttemptAdapterSt
 import { DatasetSourceService, IDatasetSourceAdaptation } from '../DatasetSourceService/DatasetSourceService';
 import { ALL_OR_NONE_ROLLED_BACK_STATUS_CODE } from '../InsertFailureTriage/RecipeCockpitInsertFailureTriage';
 import { IRecipeCockpitRunArtifactsLocation, RecipeCockpitRunArtifacts } from '../RunArtifacts/RecipeCockpitRunArtifacts';
+import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
 import { IRunHistoryRow, RecipeCockpitRunHistory, RunHistoryRowStatus, RunHistoryStep } from './RecipeCockpitRunHistory';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 
@@ -156,7 +157,9 @@ export class RecipeCockpitDatasetJourney {
 
         const candidatesByFile = [
             ...( adaptation.runFiles ?? [] ).map(runFile => treeLocations.map(location => path.join(RecipeCockpitRunArtifacts.buildKindFolderPath(location, runFile.kind), runFile.fileName))),
+            // THE NAME IS A WORKSPACE FILE'S TEXT: ONLY A PLAIN NAME OF THE ADAPTED RECIPE'S OWN FORM IS LOOKED FOR
             ...( adaptation.adaptedRecipeFileName !== null && path.basename(adaptation.adaptedRecipeFileName) === adaptation.adaptedRecipeFileName
+                    && RecipeCockpitAdaptedDataset.isAdaptedRecipeFileName(adaptation.adaptedRecipeFileName)
                 ? [treeLocations.map(location => path.join(location.treeFolderPath, adaptation.adaptedRecipeFileName))]
                 : [] )
         ];

@@ -779,7 +779,8 @@ export class RecipeCockpitDatasetsHost {
             DATASET_JOURNEY_ENTRY_LIMIT,
             // AN ADAPTER RUN'S OWN FILES (#810), BY THE NAMES ITS datasetSource.json RECORDS; EACH IS HELD TO THE WORKSPACE BELOW, AS EVERY JOURNEY FILE IS
             RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(
-                DatasetSourceService.readDatasetSource(datasetFolderPath, DatasetSourceService.findKnownRecipeRuns(path.join(panelState.workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath()))).datasetSource?.adaptation,
+                // ONLY THE ADAPTATION IS READ, WHICH IS THE SAME WHATEVER RUNS ARE KNOWN: NO RUN FOLDER IS LISTED FOR IT
+                DatasetSourceService.readDatasetSource(datasetFolderPath, []).datasetSource?.adaptation,
                 treeLocations
             )
         );

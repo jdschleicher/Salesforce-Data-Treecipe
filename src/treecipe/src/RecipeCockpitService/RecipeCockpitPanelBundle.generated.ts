@@ -648,8 +648,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_NOT_FAVORITE_TREE_LABEL = "☆";
   var RECIPE_COCKPIT_FAVORITES_ONLY_LABEL = "Favorites only";
   var RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON = "checking the org connection…";
-  var RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = "No records: this Treecipe Adapter run left nothing in the org. Its insert journey has the run's files.";
-  var RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = "Nothing to insert: this Treecipe Adapter run left no records, so the data set holds none";
+  var RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = "No records: this Treecipe Adapter run did not complete, so its data set holds none. Its insert journey has the run's files, which say what the org kept.";
+  var RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = "Nothing to insert: this Treecipe Adapter run did not complete, so the data set holds no records";
   var RECIPE_COCKPIT_DATASET_RECORD_TYPES_LABEL_PREFIX = "Record types: ";
   var RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY = {
     succeeded: { emoji: "✅", label: "Inserted" },
