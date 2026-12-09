@@ -77,7 +77,9 @@ describe('the Treecipe Adapter\'s Generate new records, on the Treecipe tab\'s f
         const { panel, newPanel } = openGenerateNewRecords();
         const [controlsRow] = panel.findAll(newPanel, 'updaterNewRecordsControls');
 
-        expect(controlsRow.children.map((checkElement: any) => checkElement.children[1].textContent)).toEqual(['All fields', 'Standard fields', 'Hide unselected', 'Required (1)', 'VR (1)', 'Formula']);
+        const checkElements = controlsRow.children.slice(0, -1);
+        expect(checkElements.map((checkElement: any) => checkElement.children[1].textContent)).toEqual(['All fields', 'Standard fields', 'Hide unselected', 'Required (1)', 'VR (1)', 'Formula']);
+        expect(controlsRow.children[controlsRow.children.length - 1].textContent).toBe('Reset to Treecipe selection');
         expect(panel.findAll(controlsRow, 'treeMarkerFilterToggle-formula')[0].disabled).toBe(true);
 
     });
@@ -200,6 +202,57 @@ describe('the Treecipe Adapter\'s Generate new records, on the Treecipe tab\'s f
 
         expect(control('treeHideUnselectedCheck')).toBeDefined();
         expect(control('treeHideUnselectedLabel').attributes.title).toBe('Hide the 1 unticked field of Contact');
+
+    });
+
+});
+
+describe('Generate new records starts from the Treecipe tab\'s field selection, and can tag records with the parent\'s name (#820)', () => {
+
+    const untickOnTreecipeTab = (...fieldApiNames: string[]) => (tree: any) => {
+        tree.fieldSelection = { objects: [{ objectApiName: 'Contact', excludedFieldApiNames: fieldApiNames, lockedFields: [] }] };
+    };
+
+    it('starts with the fields the Treecipe tab ticks, and leaves a field it unticks unticked', () => {
+
+        const everyFieldTicked = openGenerateNewRecords();
+        const emailUnticked = openGenerateNewRecords(untickOnTreecipeTab('Email__c'));
+
+        expect(everyFieldTicked.isChosen('Email__c')).toBe(true);
+        expect(emailUnticked.isChosen('Email__c')).toBe(false);
+        expect(emailUnticked.isChosen('LastName')).toBe(everyFieldTicked.isChosen('LastName'));
+        expect(emailUnticked.generatedFields()).not.toContain('Email__c');
+
+    });
+
+    it('Reset to Treecipe selection puts the ticks back, and posts nothing to the host', () => {
+
+        const { panel, control, isChosen, rowNamed } = openGenerateNewRecords(untickOnTreecipeTab('Email__c'));
+        panel.findAll(rowNamed('Email__c'), 'updaterFieldChoose')[0].dispatch('click');
+        const ticksChangedHere = { email: isChosen('Email__c') };
+        const postedBefore = panel.postedHostMessages.length;
+
+        control('updaterNewRecordsResetTicks').dispatch('click');
+
+        expect(ticksChangedHere.email).toBe(true);
+        expect(isChosen('Email__c')).toBe(false);
+        expect(panel.postedHostMessages.length).toBe(postedBefore);
+
+    });
+
+    it('Tag with parent name is off by default and is posted with Generate records', () => {
+
+        const { panel, control } = openGenerateNewRecords();
+        const lastGenerate = () => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'generateUpdaterNewRecords').slice(-1)[0];
+
+        expect(control('updaterNewRecordsTagBox').checked).toBeFalsy();
+        control('updaterNewRecordsGenerate').dispatch('click');
+        expect(lastGenerate().tagWithParentName).toBe(false);
+
+        panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY, runKind: 'generateNew', objectApiName: 'Contact' });
+        control('updaterNewRecordsTagBox').checked = true;
+        control('updaterNewRecordsGenerate').dispatch('click');
+        expect(lastGenerate().tagWithParentName).toBe(true);
 
     });
 

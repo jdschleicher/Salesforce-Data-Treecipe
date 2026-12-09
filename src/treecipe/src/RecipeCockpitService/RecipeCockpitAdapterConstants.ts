@@ -95,6 +95,12 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = 'A preview only: 
 // A FIELD THE LAST LOAD LEFT OUT OF ITS QUERY (#720) CANNOT BE FILLED ON A NEW RECORD EITHER: THE ORG DOES NOT HAVE IT, OR DOES NOT LET THIS USER SEE IT
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = 'the last load did not read it: the org does not have it, or does not let this user read it';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = 'Load records first: new records are added under the records a load read.';
+// THE TICKS START AS THE TREECIPE TAB'S (#820), COPIED: CHANGING THEM HERE NEVER CHANGES THE CARD'S SELECTION OR THE RECIPE
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL = 'Reset to Treecipe selection';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE = 'Tick the fields the Treecipe tab has ticked for this object again, and untick the rest. A field with nothing to generate from stays unticked. The Treecipe tab and the recipe are not changed.';
+// "Tag with parent name" (#820): EACH NEW RECORD'S Name STARTS WITH THE NAME OF THE LOADED TOP PARENT IT SITS UNDER
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL = 'Tag with parent name';
+export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE = 'Start each new record\'s Name with the Name of the loaded top parent it sits under, for this object and every object created first. An object whose Name is read only is not tagged; the confirmation lists which are.';
 // WHY NO NEW RECORD CAN GO UNDER THE CHOSEN PARENT (#735), OR WHY THE PREVIEW CANNOT BE INSERTED: EACH NAMES THE OBJECTS OR LOOKUPS, AND THE PANEL AND THE HOST SAY THE SAME
 export class NewRecordsReason {
     static describeNoParents(objectApiName: string, parentObjectApiName: string): string {

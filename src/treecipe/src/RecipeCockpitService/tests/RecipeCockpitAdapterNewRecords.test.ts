@@ -104,6 +104,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
         let allOrNoneAnswer: boolean | undefined;
         let confirmationAnswers: Record<string, string | undefined>;
         let cancelAfterRequests: number | undefined;
+        // "Tag with parent name" (#820): THE Name EACH LOADED Account ANSWERS WITH, AND WHETHER EACH LOADED Contact NAMES ITS Account; OFF, THE FAKED ORG ANSWERS AS IT ALWAYS DID
+        let accountNames: unknown[] | undefined;
+        let isContactLinkedToAccount: boolean;
 
         const lastRenderSequence = () => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === 'recipeData')?.renderSequence;
         const postedNamed = (command: string) => postedPanelMessages.filter(hostMessage => hostMessage.command === command);
@@ -151,6 +154,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             organizationAnswers = [];
             allOrNoneAnswer = false;
             cancelAfterRequests = undefined;
+            accountNames = undefined;
+            isContactLinkedToAccount = false;
             confirmationAnswers = {
                 'Update ': RECIPE_COCKPIT_UPDATER_UPDATE_CONFIRM_LABEL
             };
@@ -213,7 +218,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                         Id: fakeRecordId(objectApiName, recordIndex),
                         Legacy_Code__c: `OLD-${recordIndex}`,
                         Rating__c: 'Warm',
-                        LastName: `Old ${recordIndex}`
+                        LastName: `Old ${recordIndex}`,
+                        ...( objectApiName === 'Account' && accountNames ? { Name: accountNames[recordIndex] } : {} ),
+                        ...( objectApiName === 'Contact' && isContactLinkedToAccount ? { AccountId: fakeRecordId('Account', recordIndex % (recordCountByObject.Account ?? 1)) } : {} )
                     }));
                     return { totalSize: records.length, done: true, records: records };
                 },
@@ -520,6 +527,154 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 expect(informations().at(-1)).toBe('Generated 12 new records: 6 Contact, 6 OtherChildObject__c. Nothing was written to the org.');
 
                 // NO Contact SET OF ITS OWN IS HELD: ITS RECORDS ARE THE CHAIN'S, INSERTED WITH IT
+                expect(heldNewRecords('Contact')).toBeUndefined();
+
+            });
+
+            /*
+                "Tag with parent name" (#820): OtherChildObject__c is given a Name line in this copy
+                of the workspace, read from the recipe file as Account.Name is in most projects, so
+                it can be tagged. Contact's Name is the read-only compound of FirstName and LastName,
+                so it is not, though its new records pass the tag down to theirs.
+            */
+            const giveOtherChildObjectAName = (nameValue = '${{fake.Word}}') => {
+                const recipePath = path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+                fs.writeFileSync(recipePath, fs.readFileSync(recipePath, 'utf8').replace('    Score__c:', `    Name: ${nameValue}\n    Score__c:`));
+                describeAnswers.OtherChildObject__c = { name: 'OtherChildObject__c', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true }] };
+            };
+            const confirmationDetail = (): string => confirmations()[0][1].detail;
+            const TAGGED_LINE = (objectApiNames: string) => `  Tagged: ${objectApiNames} -- each Name starts with the Name of the loaded Account record it sits under, cut to the Name's length`;
+            const loadAccountsAndContacts = async () => {
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName();
+                await openCockpitAndLoad();
+            };
+
+            it('tags nothing and says nothing of a tag when the box is not ticked: the records are as before (#820)', async () => {
+
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, []);
+
+                expect(confirmationDetail()).not.toContain('Tag with parent name');
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual([undefined, undefined]);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c']);
+
+            });
+
+            it('starts each new record\'s Name with its loaded top parent\'s Name, walking up through the loaded parent, after the recipe\'s own Name (#820)', async () => {
+
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Globex – Name-new-1']);
+                expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'OtherChildObject__c', fields: [expect.objectContaining({ fieldApiName: 'Name' })] })]);
+                expect(confirmationDetail()).toContain('  Name -- recipe expression: ${{fake.Word}}, after the Name of the loaded Account record it sits under');
+                expect(confirmationDetail()).toContain(`Tag with parent name · 1\n${TAGGED_LINE('OtherChildObject__c')}`);
+                expect(lastNewRecords().columns).toEqual(['Contact__c', 'Name']);
+                // THE TAG IS NO RECIPE VALUE: THE ADAPTED RECIPE KEEPS THE FIELD'S OWN EXPRESSION
+                expect(heldNewRecords('OtherChildObject__c')!.adaptedRecipeFields.find(adaptedField => adaptedField.fieldApiName === 'Name')!.valueText).not.toContain('Acme');
+
+            });
+
+            it('fills a Name the recipe has nothing to generate from with the tag alone (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('### TODO -- NO VALUE');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp', 'Globex']);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c', 'Name']);
+                expect(confirmationDetail()).toContain('  Name -- the Name of the loaded Account record it sits under');
+
+            });
+
+            it('leaves a Name only the tag fills out of the sent fields when a loaded parent has no Name, so the insert\'s required-field check still stops it (#820)', async () => {
+
+                accountNames = ['Acme Corp', 42, 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('### TODO -- NO VALUE');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp', undefined]);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c']);
+
+            });
+
+            it('does not tag an object whose Name is read only, and the confirmation says why (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toContain(`Tag with parent name · 0\n${TAGGED_LINE('none')}\n  Not tagged: Contact -- its Name is read only, made from FirstName and LastName`);
+                expect(heldNewRecords('Contact')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it('does not tag an object the recipe writes no Name for (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toContain('  Not tagged: OtherChildObject__c -- the recipe has no Name field for it');
+                expect(heldNewRecords('OtherChildObject__c')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it('passes the tag down a chain through a new parent that is not tagged itself, keeps org text one line of plain text, and says which loaded parents have no Name (#820)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                accountNames = ['Acme Corp', 42, '  Line\u2028Break\n${{ evil }}  '];
+                giveOtherChildObjectAName();
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Name-new-1', 'Line Break ${{ evil }} – Name-new-2']);
+                expect(heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0].records.every(record => record.Name === undefined)).toBe(true);
+                expect(confirmationDetail()).toContain([
+                    TAGGED_LINE('OtherChildObject__c'),
+                    '  Not tagged: Contact -- its Name is read only, made from FirstName and LastName',
+                    '  1 of the 3 loaded Account records have no Name the load read: the records under them are not tagged'
+                ].join('\n'));
+
+            });
+
+            it('does not tag an object whose Name the recipe marks read only, such as an auto number (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('READ ONLY -- auto number');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toMatch(/ {2}Not tagged: OtherChildObject__c -- its Name cannot be set: .*auto number/);
+                expect(heldNewRecords('OtherChildObject__c')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it.each(['faker-js', 'snowfakery'] as const)('tags the records %s generates the same way, after the backend has run (#820)', async fakerService => {
+
+                jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue(fakerService);
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(backendRuns()[0].fakerService).toBe(fakerService);
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Globex – Name-new-1']);
+
+            });
+
+            it('refuses a tag that is not true or false, and generates nothing (#820)', async () => {
+
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { tagWithParentName: 'yes' });
+
+                expect(generateSpy).not.toHaveBeenCalled();
                 expect(heldNewRecords('Contact')).toBeUndefined();
 
             });

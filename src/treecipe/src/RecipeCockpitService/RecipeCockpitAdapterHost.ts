@@ -404,7 +404,9 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'updateUpdaterRecords'; treeKey: string }
     | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[];
         // SET ONLY WHEN THE OBJECT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH, PARENTS FIRST, AND THE OPTIONAL LOOKUPS TICKED
-        prerequisiteCounts?: Array<{ objectApiName: string; countPerParent: number }>; tickedOptionalLookupKeys?: string[] }
+        prerequisiteCounts?: Array<{ objectApiName: string; countPerParent: number }>; tickedOptionalLookupKeys?: string[];
+        // "Tag with parent name" (#820): EACH NEW RECORD'S Name STARTS WITH ITS LOADED TOP PARENT'S
+        isTaggedWithParentName?: true }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { kind: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
     | { kind: 'loadUpdaterSnapshots'; treeKey: string }
@@ -813,7 +815,7 @@ export class RecipeCockpitAdapterHost {
                     }
 
                 }
-                if ( !Array.isArray(fields) ) {
+                if ( !Array.isArray(fields) || ( panelMessage.tagWithParentName !== undefined && typeof panelMessage.tagWithParentName !== 'boolean' ) ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
 
@@ -835,7 +837,8 @@ export class RecipeCockpitAdapterHost {
 
                 return {
                     kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests,
-                    ...( prerequisiteCounts ? { prerequisiteCounts: prerequisiteCounts, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] } : {} )
+                    ...( prerequisiteCounts ? { prerequisiteCounts: prerequisiteCounts, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] } : {} ),
+                    ...( panelMessage.tagWithParentName === true ? { isTaggedWithParentName: true as const } : {} )
                 };
 
             }

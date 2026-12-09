@@ -73,6 +73,7 @@ import type {
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
 import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
+import { RecipeCockpitAdapterParentNameTag } from './RecipeCockpitAdapterParentNameTag';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import {
     IDatasetSourceAdaptation,
@@ -504,6 +505,9 @@ export class RecipeCockpitAdapterRecords {
                     RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, treeObject.fieldApiNames))] as const)),
             requiredColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.keys()]
                 .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitPrerequisiteRequiredFields.planRequiredColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName)] as const)),
+            nameTagColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.keys()]
+                .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitAdapterParentNameTag.listNameColumnPlans(clickedRecipeDataMessage.recipe, treeObjectApiName,
+                    nameFieldApiNames => RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName, nameFieldApiNames, RecipeCockpitPrerequisiteRequiredFields.findLockReason))] as const)),
             prerequisiteGraph: {
                 loadParentObjectApiName: requests[0].objectApiName,
                 objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName)

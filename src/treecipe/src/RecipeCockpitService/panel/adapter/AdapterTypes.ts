@@ -1,5 +1,5 @@
 import type { IFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
-import type { FieldScopeCheckedState, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
+import type { FieldScopeCheckedState, IFieldSelection, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
 import type { RequiredBy } from '../../../ObjectInfoWrapper/StandardRequiredFields';
 import type { FieldMarkerFilterKind } from '../../RecipeCockpitFieldRowsConstants';
 import type { IActionCardView, ITabSearchView } from '../RecipeCockpitPanelBuilders';
@@ -33,6 +33,8 @@ export interface IAdapterTreeKey {
 
 export interface IAdapterTree extends IAdapterTreeKey {
     objects: IAdapterTreeObject[];
+    // THE TREECIPE TAB'S FIELD SELECTION, WHICH GENERATE NEW RECORDS' TICKS START FROM (#820)
+    fieldSelection?: IFieldSelection;
 }
 
 export interface IAdapterField {
@@ -155,6 +157,8 @@ export interface IUpdaterNewRecordsState {
     chosenLookupFieldApiName: string | null;
     underRowElement: HTMLElement;
     underSelectElement: HTMLSelectElement;
+    // "Tag with parent name" (#820), OFF UNTIL THE READER TICKS IT
+    tagBoxElement: HTMLInputElement;
     // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
     drawnParentsKey: string;
     // THE PARENTS ITS RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM, THE COUNT TYPED FOR EACH AND THE OPTIONAL LOOKUPS TICKED, BOTH KEPT BY NAME WHILE THE LIST CHANGES
@@ -529,6 +533,6 @@ export type AdapterPanelMessage =
     | { command: 'retrieveAdapterMetadata'; treeKey: string; renderSequence: number; parentObjectApiName: string }
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
-    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; fields: IAdapterChildFieldRequest[] }
+    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

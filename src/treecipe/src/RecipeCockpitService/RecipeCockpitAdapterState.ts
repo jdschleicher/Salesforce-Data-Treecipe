@@ -116,6 +116,8 @@ export class RecipeCockpitAdapterState {
         prerequisiteColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
         // EVERY TREE OBJECT'S REQUIRED FIELDS, WHICH ITS NEW RECORDS ALWAYS CARRY AS A PREREQUISITE (#809)
         requiredColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
+        // EVERY TREE OBJECT'S Name, PLANNED AS A REQUIRED FIELD IS (#809): WHETHER "Tag with parent name" CAN SET IT, AND THE RECIPE'S EXPRESSION THE TAG GOES BEFORE (#820)
+        nameTagColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
     } | undefined;
 
     /*
