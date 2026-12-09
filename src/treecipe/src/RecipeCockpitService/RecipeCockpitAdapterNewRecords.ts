@@ -355,7 +355,9 @@ export class RecipeCockpitAdapterNewRecords {
                 record[plannedField.fieldApiName] = plannedField.valueText === undefined ? plannedField.fixedValue : record[plannedField.fieldApiName] ?? null;
             });
         });
-        this.applyParentNameTag(records, parentRecordIdsByRecord.map(parentRecordId => parentNameTag?.topParentNamesByRecordId.get(parentRecordId)), parentNameTag?.plansByObjectApiName.get(objectApiName));
+        if ( parentNameTag ) {
+            this.applyParentNameTag(records, parentRecordIdsByRecord.map(parentRecordId => parentNameTag.topParentNamesByRecordId.get(parentRecordId)), parentNameTag.plansByObjectApiName.get(objectApiName));
+        }
 
         if ( RecipeCockpitAdapterState.heldUpdaterNewRecords?.resultKey !== heldRecords.resultKey ) {
             RecipeCockpitAdapterState.heldUpdaterNewRecords = { resultKey: heldRecords.resultKey, byObjectApiName: new Map() };
@@ -364,7 +366,7 @@ export class RecipeCockpitAdapterNewRecords {
             parentObjectApiName: parentObjectApiName,
             lookupFieldApiName: lookupFieldApiName,
             countPerParent: countPerParent,
-            columnFieldApiNames: [lookupFieldApiName, ...this.listFilledFieldApiNames(plannedFields, parentNameTag?.plansByObjectApiName.get(objectApiName))],
+            columnFieldApiNames: [lookupFieldApiName, ...this.listFilledFieldApiNames(plannedFields, parentNameTag?.plansByObjectApiName.get(objectApiName), records)],
             records: records,
             adaptedRecipeFields: plannedFields.map(plannedField => ({ objectApiName: objectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField })),
             isOrgOnlyObject: target.isOrgOnlyObject === true
@@ -611,15 +613,17 @@ export class RecipeCockpitAdapterNewRecords {
                 });
             });
             newReferenceIdsByObjectApiName.set(stepObjectApiName, referenceIds);
-            const topParentNames = records.map((_record, recordIndex) => parentIdsByLookup.map(parentIds => findTopParentName(parentIds[recordIndex])).find(topParentName => topParentName !== undefined));
-            topParentNames.forEach((topParentName, recordIndex) => { if ( topParentName !== undefined ) { topParentNamesByNewReferenceId.set(referenceIds[recordIndex], topParentName); } });
-            this.applyParentNameTag(records, topParentNames, parentNameTag?.plansByObjectApiName.get(stepObjectApiName));
+            if ( parentNameTag ) {
+                const topParentNames = records.map((_record, recordIndex) => parentIdsByLookup.map(parentIds => findTopParentName(parentIds[recordIndex])).find(topParentName => topParentName !== undefined));
+                topParentNames.forEach((topParentName, recordIndex) => { if ( topParentName !== undefined ) { topParentNamesByNewReferenceId.set(referenceIds[recordIndex], topParentName); } });
+                this.applyParentNameTag(records, topParentNames, parentNameTag.plansByObjectApiName.get(stepObjectApiName));
+            }
 
             return {
                 objectApiName: stepObjectApiName,
                 countPerParent: plannedStep.stepCount.countPerParent,
                 lookups: plannedStep.lookups,
-                columnFieldApiNames: [...plannedStep.lookups.map(wiredLookup => wiredLookup.fieldApiName), ...this.listFilledFieldApiNames(plannedStep.plannedFields, parentNameTag?.plansByObjectApiName.get(stepObjectApiName))],
+                columnFieldApiNames: [...plannedStep.lookups.map(wiredLookup => wiredLookup.fieldApiName), ...this.listFilledFieldApiNames(plannedStep.plannedFields, parentNameTag?.plansByObjectApiName.get(stepObjectApiName), records)],
                 records: records,
                 adaptedRecipeFields: plannedStep.plannedFields.map(plannedField => ({ objectApiName: stepObjectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField }))
             };
@@ -741,10 +745,14 @@ export class RecipeCockpitAdapterNewRecords {
             : fieldLines;
     }
 
-    // THE PREVIEW'S COLUMNS AFTER ITS LOOKUPS: THE FIELDS FILLED, AND Name WHEN ONLY THE TAG FILLS IT
-    private static listFilledFieldApiNames(plannedFields: readonly IPlannedNewRecordField[], tagPlan: ParentNameTagPlan | undefined): string[] {
+    // THE PREVIEW'S COLUMNS AFTER ITS LOOKUPS: THE FIELDS FILLED, AND Name WHEN ONLY THE TAG FILLS IT AND EVERY RECORD GOT ONE,
+    // SO A RECORD WHOSE PARENT HAS NO Name IS NEVER SENT AS Name: null AND THE INSERT'S REQUIRED-FIELD CHECK STILL STOPS IT FIRST
+    private static listFilledFieldApiNames(plannedFields: readonly IPlannedNewRecordField[], tagPlan: ParentNameTagPlan | undefined, records: readonly Record<string, unknown>[]): string[] {
         const fieldApiNames = plannedFields.map(plannedField => plannedField.fieldApiName);
-        return tagPlan?.isTagged && !fieldApiNames.includes(RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME) ? [...fieldApiNames, RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME] : fieldApiNames;
+        const isNameFilledOnlyByTag = tagPlan?.isTagged === true && !fieldApiNames.includes(RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME);
+        return isNameFilledOnlyByTag && records.every(record => typeof record[RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME] === 'string')
+            ? [...fieldApiNames, RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME]
+            : fieldApiNames;
     }
 
     // A RECORD WITH NO TOP PARENT NAME KEEPS ITS Name AS GENERATED

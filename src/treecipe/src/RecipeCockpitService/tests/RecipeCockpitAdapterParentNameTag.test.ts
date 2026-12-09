@@ -91,6 +91,11 @@ describe('RecipeCockpitAdapterParentNameTag', () => {
             expect(topParentNames.get('A1')).toBe('Acme Corp Inc ${{ fake.Name }} << x >>');
         });
 
+        it('drops bidi controls from org text, so a parent name cannot reorder the generated text after it', () => {
+            const topParentNames = index(new Map([['Account', [{ Id: 'A1', Name: 'Acme\u202eCorp\u2066Inc\u2069\u200f' }]]]));
+            expect(topParentNames.get('A1')).toBe('Acme Corp Inc');
+        });
+
         it('counts the root\'s records with no Name the tag can use', () => {
             expect(RecipeCockpitAdapterParentNameTag.countRootRecordsWithoutName([{ Name: 'Acme' }, { Name: '' }, {}, { Name: null }])).toBe(3);
         });

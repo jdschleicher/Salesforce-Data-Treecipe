@@ -140,14 +140,15 @@ export class RecipeCockpitAdapterParentNameTag {
         return rootRecords.filter(rootRecord => this.readParentName(rootRecord) === undefined).length;
     }
 
-    // THE ORG ANSWERS WITH ITS OWN CASING; A NAME IS ONE LINE OF TEXT, NEVER A CONTROL CHARACTER, LINE OR PARAGRAPH SEPARATOR
+    // THE ORG ANSWERS WITH ITS OWN CASING; A NAME IS ONE LINE OF TEXT, NEVER A CONTROL CHARACTER, LINE OR PARAGRAPH SEPARATOR,
+    // OR A BIDI CONTROL THAT WOULD REORDER THE GENERATED TEXT AFTER IT
     private static readParentName(record: Record<string, unknown>): string | undefined {
         const nameKey = Object.keys(record).find(recordKey => recordKey.toLowerCase() === 'name');
         const nameValue = nameKey === undefined ? undefined : record[nameKey];
         if ( typeof nameValue !== 'string' ) {
             return undefined;
         }
-        const oneLineName = nameValue.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
+        const oneLineName = nameValue.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g, ' ').trim();
         return oneLineName === '' ? undefined : oneLineName;
     }
 

@@ -591,6 +591,19 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
             });
 
+            it('leaves a Name only the tag fills out of the sent fields when a loaded parent has no Name, so the insert\'s required-field check still stops it (#820)', async () => {
+
+                accountNames = ['Acme Corp', 42, 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('### TODO -- NO VALUE');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp', undefined]);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c']);
+
+            });
+
             it('does not tag an object whose Name is read only, and the confirmation says why (#820)', async () => {
 
                 accountNames = ['Acme Corp', 'Globex', 'Initech'];
