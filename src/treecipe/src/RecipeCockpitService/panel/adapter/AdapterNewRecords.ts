@@ -14,6 +14,8 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
@@ -27,7 +29,8 @@ import {
 import { buildRecordTable } from '../RecipeCockpitRecordTable';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount } from './AdapterTab';
-import { findFixedValue, isExpressionValue } from '../treecipe/fieldRows/FieldRowFixedValue';
+import { findFixedValue } from '../treecipe/fieldRows/FieldRowFixedValue';
+import { buildResetTicksButton, isTickedOnTreecipeTab } from './AdapterNewRecordsStartingTicks';
 import { buildScopeCheckElement, drawFieldScopeCheck, drawHideUnselectedCheck, isStandardFieldApiName } from '../treecipe/fieldRows/FieldScope';
 import { buildFieldMarkerFilterChecks, describeNoFilteredFields, drawFieldMarkerFilterChecks, hasAnyFieldMarker, isFieldMarkerFilterMatch, readActiveMarkerFilterKinds } from '../treecipe/fieldRows/FieldMarkerFilters';
 import { buildFieldRowTrailing } from '../treecipe/fieldRows/FieldRowTrailing';
@@ -140,11 +143,9 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
                 orgChange: null, orgChipElement: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
                 editedValueElement: null, expressionRowElement: null, editorElement: null, isEditorOpen: false
             };
-            // A FIELD THE HOST CAN GENERATE STARTS TICKED, AS THE TREECIPE TAB'S FIELDS DO: ONE WITH AN EXPRESSION LINE, OR A VALUE FIXED ON THE TREECIPE TAB.
-            // ANY OTHER (A TODO, A LITERAL TYPED INTO THE RECIPE) WAITS FOR A VALUE
-            const hasExpression = String(fieldState.field.recipeValue || '').split('\n').some(function (valueLine) { return isExpressionValue(valueLine.trim()); });
-            return { fieldState: fieldState, isTicked: hasExpression || findFixedValue(treeState.tree, objectApiName, fieldState.field.fieldApiName, undefined) !== null };
+            return { fieldState: fieldState, isTicked: isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState) };
         }),
+        readTreecipeTick: function (fieldState: IUpdaterFieldRowState) { return isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState); },
         fixedValues: treeState.tree.fixedValues,
         recipeFilePath: updaterObjectState.object.recipeFilePath,
         // THE HOST RUNS A DIE ONLY FOR A FIELD IT OFFERS: NONE OF AN OBJECT WITH INDISTINCT OCCURRENCES, AS ON THE TREECIPE TAB (#757 review)
@@ -179,6 +180,8 @@ export interface INewRecordsPanelOptions {
     fakerValueTestObject?: IFakerValueTestObject;
     // THE CARD'S SAVED EDIT OF A FIELD ON THE TREECIPE TAB: A LITERAL ONE IS NOTHING THE DIE CAN RUN, SO ITS ROW DRAWS NONE
     readCardEditValue?: (fieldApiName: string) => string | undefined;
+    // A TREE OBJECT'S OWN (#820): WHETHER THE TREECIPE TAB TICKS A FIELD NOW, WHICH "Reset to Treecipe selection" COPIES; AN ORG-ONLY CHILD HAS NO SELECTION, SO NO RESET
+    readTreecipeTick?: (fieldState: IUpdaterFieldRowState) => boolean;
 }
 
 /*
@@ -216,6 +219,13 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     countRowElement.appendChild(countInputElement);
     countRowElement.appendChild(countLabelElement);
     countRowElement.appendChild(fieldObjectState.countElement);
+    // "Tag with parent name" (#820): OFF UNTIL TICKED, POSTED WITH Generate records; THE HOST DECIDES WHICH OBJECTS IT TAGS AND SAYS SO IN THE CONFIRMATION
+    const tagRowElement = createElement('label', 'updaterNewRecordsTag');
+    const tagBoxElement = createElement('input', 'updaterNewRecordsTagBox');
+    tagBoxElement.setAttribute('type', 'checkbox');
+    tagRowElement.setAttribute('title', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE);
+    tagRowElement.appendChild(tagBoxElement);
+    tagRowElement.appendChild(createElement('span', 'updaterNewRecordsTagText', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL));
 
     const fieldsElement = createElement('div', 'updaterNewRecordsFields');
     const fieldStates = panelOptions.fieldRows.map(function (fieldRow) {
@@ -262,7 +272,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     prerequisitesElement.setAttribute('role', 'group');
     prerequisitesElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ', before ' + objectApiName);
 
-    [headingElement, underRowElement, prerequisitesElement, countRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
+    [headingElement, underRowElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
         .forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
@@ -272,6 +282,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         chosenLookupFieldApiName: null,
         underRowElement: underRowElement,
         underSelectElement: underSelectElement,
+        tagBoxElement: tagBoxElement,
         drawnParentsKey: '',
         prerequisitesElement: prerequisitesElement,
         prerequisiteControlElements: [],
@@ -312,6 +323,11 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     if (hasAnyFieldMarker(newRecordsState)) {
         buildFieldMarkerFilterChecks(newRecordsState, function () { drawNewRecordsFieldTable(newRecordsState); })
             .forEach(function (checkElement) { controlsRowElement.appendChild(checkElement); });
+    }
+
+    const readTreecipeTick = panelOptions.readTreecipeTick;
+    if (readTreecipeTick) {
+        controlsRowElement.appendChild(buildResetTicksButton(newRecordsState, readTreecipeTick, function () { drawNewRecordsFieldTable(newRecordsState); }));
     }
 
     generateElement.addEventListener('click', function () { requestNewRecords(treeState, newRecordsState); });
@@ -549,6 +565,7 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     newRecordsState.insertElement.disabled = insertReason !== '';
     newRecordsState.insertElement.setAttribute('title', insertReason || (hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE));
     newRecordsState.underSelectElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
+    newRecordsState.tagBoxElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
 
     // A FIELD THE LAST LOAD LEFT OUT IS LOCKED AND UNTICKED UNTIL A LOAD READS IT: THE HOST WOULD REFUSE THE WHOLE REQUEST FOR IT
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
@@ -720,6 +737,7 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     vscodeApi.postMessage({
         command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : undefined, countPerParent: countPerParent,
         ...(prerequisites.length > 0 ? { prerequisites: prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {}),
+        tagWithParentName: newRecordsState.tagBoxElement.checked === true,
         fields: fields
     });
 

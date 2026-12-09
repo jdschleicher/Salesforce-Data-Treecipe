@@ -21,6 +21,11 @@ import {
 } from './RecipeCockpitAdapterState';
 import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
 import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
+import {
+    ParentNameTagPlan,
+    RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME,
+    RecipeCockpitAdapterParentNameTag
+} from './RecipeCockpitAdapterParentNameTag';
 // TYPES ONLY: THE HOST LOADS THIS FILE, NEVER THE OTHER WAY
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -263,6 +268,9 @@ export class RecipeCockpitAdapterNewRecords {
 
         const recordCount = parentRecordIdsByRecord.length;
         const describeRecords = (count: number, describedObjectApiName: string) => `${count} ${describedObjectApiName} ${count === 1 ? 'record' : 'records'}`;
+        const parentNameTag = generateAction.isTaggedWithParentName ? this.planParentNameTag(heldRecords, [{ objectApiName: objectApiName, columnPlans: columnPlans }]) : undefined;
+        plannedFields.push(...this.planTaggedNameField(plannedFields, objectApiName, parentNameTag));
+        const fieldLines = this.describeFieldLines(plannedFields, parentNameTag?.plansByObjectApiName.get(objectApiName), parentNameTag?.rootObjectApiName);
         const answer = await hub.confirmInPanel(
             `Generate ${describeRecords(recordCount, `new ${objectApiName}`)} under the loaded ${parentObjectApiName} records?`,
             {
@@ -278,12 +286,13 @@ export class RecipeCockpitAdapterNewRecords {
                 sections: [
                     {
                         title: 'Fields',
-                        count: plannedFields.length + 1,
+                        count: fieldLines.length + 1,
                         lines: [
                             `  ${lookupFieldApiName} -- the Id of a loaded ${parentObjectApiName} record, ${countPerParent} in a row`,
-                            ...plannedFields.map(plannedField => `  ${plannedField.fieldApiName} -- ${SOURCE_LABELS[plannedField.source]}: ${plannedField.shownValue}`)
+                            ...fieldLines
                         ]
-                    }
+                    },
+                    ...( parentNameTag ? [parentNameTag.section] : [] )
                 ]
             },
             RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL
@@ -346,6 +355,7 @@ export class RecipeCockpitAdapterNewRecords {
                 record[plannedField.fieldApiName] = plannedField.valueText === undefined ? plannedField.fixedValue : record[plannedField.fieldApiName] ?? null;
             });
         });
+        this.applyParentNameTag(records, parentRecordIdsByRecord.map(parentRecordId => parentNameTag?.topParentNamesByRecordId.get(parentRecordId)), parentNameTag?.plansByObjectApiName.get(objectApiName));
 
         if ( RecipeCockpitAdapterState.heldUpdaterNewRecords?.resultKey !== heldRecords.resultKey ) {
             RecipeCockpitAdapterState.heldUpdaterNewRecords = { resultKey: heldRecords.resultKey, byObjectApiName: new Map() };
@@ -354,7 +364,7 @@ export class RecipeCockpitAdapterNewRecords {
             parentObjectApiName: parentObjectApiName,
             lookupFieldApiName: lookupFieldApiName,
             countPerParent: countPerParent,
-            columnFieldApiNames: [lookupFieldApiName, ...plannedFields.map(plannedField => plannedField.fieldApiName)],
+            columnFieldApiNames: [lookupFieldApiName, ...this.listFilledFieldApiNames(plannedFields, parentNameTag?.plansByObjectApiName.get(objectApiName))],
             records: records,
             adaptedRecipeFields: plannedFields.map(plannedField => ({ objectApiName: objectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField })),
             isOrgOnlyObject: target.isOrgOnlyObject === true
@@ -448,15 +458,19 @@ export class RecipeCockpitAdapterNewRecords {
             ? `${stepCount.countPerParent} in all`
             : `${stepCount.countPerParent} per ${stepCount.primaryParentObjectApiName} record`;
         const prerequisiteObjectApiNames = new Set(chain.prerequisites.map(prerequisite => prerequisite.objectApiName));
+        const parentNameTag = generateAction.isTaggedWithParentName
+            ? this.planParentNameTag(heldRecords, steps.map(step => ({ objectApiName: step.objectApiName, columnPlans: heldRecords.newRecordsTargetsByObjectApiName.get(step.objectApiName)?.columnPlans ?? [] })))
+            : undefined;
 
         const plannedSteps = steps.map((step, stepIndex) => {
             const columnPlans = heldRecords.newRecordsTargetsByObjectApiName.get(step.objectApiName)?.columnPlans ?? heldRecords.prerequisiteColumnPlansByObjectApiName.get(step.objectApiName) ?? [];
             const primaryLookup = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
             const requiredColumnPlans = RecipeCockpitPrerequisiteRequiredFields.listStepRequiredPlans(
                 heldRecords.requiredColumnPlansByObjectApiName.get(step.objectApiName) ?? [], columnPlans, step.lookups.map(wiredLookup => wiredLookup.fieldApiName));
-            const plannedFields = step.objectApiName === objectApiName
+            const untaggedPlannedFields = step.objectApiName === objectApiName
                 ? objectPlannedFields
                 : RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans(columnPlans, requiredColumnPlans).flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? []);
+            const plannedFields = [...untaggedPlannedFields, ...this.planTaggedNameField(untaggedPlannedFields, step.objectApiName, parentNameTag)];
             return {
                 step: step,
                 unfilledRequiredFieldReason: step.objectApiName === objectApiName
@@ -489,14 +503,20 @@ export class RecipeCockpitAdapterNewRecords {
                 warnings: objectPlannedFields
                     .filter(plannedField => plannedField.source === 'expression')
                     .map(plannedField => `Runs the expression typed for ${objectApiName}.${plannedField.fieldApiName}: ${plannedField.shownValue}`),
-                sections: plannedSteps.map(plannedStep => ({
-                    title: `Fields of ${plannedStep.step.objectApiName}`,
-                    count: plannedStep.lookups.length + plannedStep.plannedFields.length,
-                    lines: [
-                        ...plannedStep.lookups.map(wiredLookup => `  ${wiredLookup.fieldApiName} -- ${wiredLookup.isNewParent ? `a new ${wiredLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${wiredLookup.parentObjectApiName} record`}`),
-                        ...plannedStep.plannedFields.map(plannedField => `  ${plannedField.fieldApiName} -- ${SOURCE_LABELS[plannedField.source]}: ${plannedField.shownValue}`)
-                    ]
-                }))
+                sections: [
+                    ...plannedSteps.map(plannedStep => {
+                        const fieldLines = this.describeFieldLines(plannedStep.plannedFields, parentNameTag?.plansByObjectApiName.get(plannedStep.step.objectApiName), parentNameTag?.rootObjectApiName);
+                        return {
+                            title: `Fields of ${plannedStep.step.objectApiName}`,
+                            count: plannedStep.lookups.length + fieldLines.length,
+                            lines: [
+                                ...plannedStep.lookups.map(wiredLookup => `  ${wiredLookup.fieldApiName} -- ${wiredLookup.isNewParent ? `a new ${wiredLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${wiredLookup.parentObjectApiName} record`}`),
+                                ...fieldLines
+                            ]
+                        };
+                    }),
+                    ...( parentNameTag ? [parentNameTag.section] : [] )
+                ]
             },
             RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL
         );
@@ -561,6 +581,9 @@ export class RecipeCockpitAdapterNewRecords {
 
         // WHAT A LOOKUP CAN POINT AT: THE referenceIds OF THE NEW RECORDS OF A STEP ALREADY BUILT, ELSE THE Ids THE LOAD READ
         const newReferenceIdsByObjectApiName = new Map<string, string[]>();
+        // A NEW RECORD'S TOP PARENT IS ITS NEW PARENT'S, SO THE TAG IS PASSED DOWN BY referenceId, EVEN THROUGH AN OBJECT THAT IS NOT TAGGED ITSELF
+        const topParentNamesByNewReferenceId = new Map<string, string>();
+        const findTopParentName = (parentId: string | undefined) => parentId === undefined ? undefined : parentNameTag?.topParentNamesByRecordId.get(parentId) ?? topParentNamesByNewReferenceId.get(parentId);
         const listParentIds = (parentObjectApiName: string) => newReferenceIdsByObjectApiName.get(parentObjectApiName) ?? this.listLoadedRecordIds(parentObjectApiName);
 
         const heldSteps = plannedSteps.map((plannedStep, stepIndex): IRecipeCockpitHeldPrerequisiteStep | undefined => {
@@ -588,12 +611,15 @@ export class RecipeCockpitAdapterNewRecords {
                 });
             });
             newReferenceIdsByObjectApiName.set(stepObjectApiName, referenceIds);
+            const topParentNames = records.map((_record, recordIndex) => parentIdsByLookup.map(parentIds => findTopParentName(parentIds[recordIndex])).find(topParentName => topParentName !== undefined));
+            topParentNames.forEach((topParentName, recordIndex) => { if ( topParentName !== undefined ) { topParentNamesByNewReferenceId.set(referenceIds[recordIndex], topParentName); } });
+            this.applyParentNameTag(records, topParentNames, parentNameTag?.plansByObjectApiName.get(stepObjectApiName));
 
             return {
                 objectApiName: stepObjectApiName,
                 countPerParent: plannedStep.stepCount.countPerParent,
                 lookups: plannedStep.lookups,
-                columnFieldApiNames: [...plannedStep.lookups.map(wiredLookup => wiredLookup.fieldApiName), ...plannedStep.plannedFields.map(plannedField => plannedField.fieldApiName)],
+                columnFieldApiNames: [...plannedStep.lookups.map(wiredLookup => wiredLookup.fieldApiName), ...this.listFilledFieldApiNames(plannedStep.plannedFields, parentNameTag?.plansByObjectApiName.get(stepObjectApiName))],
                 records: records,
                 adaptedRecipeFields: plannedStep.plannedFields.map(plannedField => ({ objectApiName: stepObjectApiName, fieldApiName: plannedField.fieldApiName, ...plannedField.adaptedRecipeField }))
             };
@@ -650,6 +676,88 @@ export class RecipeCockpitAdapterNewRecords {
         VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
             `Generated ${describeRecords(totalRecordCount, 'new')}: ${plannedSteps.map(plannedStep => `${plannedStep.stepCount.recordCount} ${plannedStep.step.objectApiName}`).join(', ')}. Nothing was written to the org.`));
 
+    }
+
+    /*
+        "Tag with parent name" (#820), planned before the confirmation: which objects of the run are
+        tagged and why the others are not, each loaded record's top parent Name, and the section that
+        says so. The tag itself is added to the records after the backend ran, so no backend sees it.
+    */
+    private static planParentNameTag(heldRecords: NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords>,
+                                     runObjects: Array<{ objectApiName: string; columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[] }>) {
+
+        const rootObjectApiName = heldRecords.parentObjectApiName;
+        const rootRecords = heldRecords.recordsByObjectApiName.get(rootObjectApiName) ?? [];
+        // A TREE OBJECT'S Name AS THE LOAD PLANNED IT FOR THE TAG; AN ORG-ONLY CHILD (#447) HAS ONLY ITS OWN COLUMNS
+        const nameColumnPlansByObjectApiName = new Map(runObjects.map(runObject => [runObject.objectApiName,
+            heldRecords.nameTagColumnPlansByObjectApiName.get(runObject.objectApiName) ?? runObject.columnPlans] as const));
+        const plansByObjectApiName = new Map([...nameColumnPlansByObjectApiName].map(([objectApiName, nameColumnPlans]) => [objectApiName, RecipeCockpitAdapterParentNameTag.planObject(objectApiName, nameColumnPlans)] as const));
+        const topParentNamesByRecordId = RecipeCockpitAdapterParentNameTag.indexTopParentNames({
+            rootObjectApiName: rootObjectApiName,
+            recordsByObjectApiName: heldRecords.recordsByObjectApiName,
+            findNarrowingLookup: objectApiName => heldRecords.newRecordsTargetsByObjectApiName.get(objectApiName)?.parentLookups[0],
+            readLinkedRecordId: (record, fieldApiName) => RecipeCockpitQuery.readLinkedRecordId(record, fieldApiName)
+        });
+
+        const taggedObjectApiNames = [...plansByObjectApiName].flatMap(([objectApiName, tagPlan]) => tagPlan.isTagged ? [objectApiName] : []);
+        const rootRecordsWithoutNameCount = RecipeCockpitAdapterParentNameTag.countRootRecordsWithoutName(rootRecords);
+        const lines = [
+            `  Tagged: ${taggedObjectApiNames.length > 0 ? taggedObjectApiNames.join(', ') : 'none'} -- each Name starts with the Name of the loaded ${rootObjectApiName} record it sits under, cut to the Name's length`,
+            ...[...plansByObjectApiName].flatMap(([objectApiName, tagPlan]) => 'reason' in tagPlan ? [`  Not tagged: ${objectApiName} -- ${tagPlan.reason}`] : []),
+            ...( rootRecordsWithoutNameCount > 0
+                ? [`  ${rootRecordsWithoutNameCount} of the ${rootRecords.length} loaded ${rootObjectApiName} records have no Name the load read: the records under them are not tagged`]
+                : [] )
+        ];
+
+        return {
+            rootObjectApiName: rootObjectApiName,
+            plansByObjectApiName: plansByObjectApiName,
+            nameColumnPlansByObjectApiName: nameColumnPlansByObjectApiName,
+            topParentNamesByRecordId: topParentNamesByRecordId,
+            section: { title: 'Tag with parent name', count: taggedObjectApiNames.length, lines: lines }
+        };
+
+    }
+
+    // A TAGGED OBJECT WHOSE Name THE READER DID NOT TICK STILL GETS THE RECIPE'S OWN Name AFTER THE TAG, WHEN THE RECIPE HAS AN EXPRESSION FOR IT; ELSE THE TAG ALONE
+    private static planTaggedNameField(plannedFields: readonly IPlannedNewRecordField[], objectApiName: string,
+                                       parentNameTag: ReturnType<typeof RecipeCockpitAdapterNewRecords.planParentNameTag> | undefined): IPlannedNewRecordField[] {
+        if ( !parentNameTag?.plansByObjectApiName.get(objectApiName)?.isTagged || plannedFields.some(plannedField => plannedField.fieldApiName === RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME) ) {
+            return [];
+        }
+        const nameColumnPlan = parentNameTag.nameColumnPlansByObjectApiName.get(objectApiName)?.find(columnPlan => columnPlan.fieldApiName === RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME);
+        const plannedNameField = nameColumnPlan ? this.planFieldFromItsPlan(nameColumnPlan) : undefined;
+        return plannedNameField ? [plannedNameField] : [];
+    }
+
+    // EACH FIELD FILLED, AS THE CONFIRMATION LISTS IT; A TAGGED Name SAYS SO, AND ONE NOT TICKED IS A LINE OF ITS OWN
+    private static describeFieldLines(plannedFields: readonly IPlannedNewRecordField[], tagPlan: ParentNameTagPlan | undefined, rootObjectApiName: string | undefined): string[] {
+        const isTagged = tagPlan?.isTagged === true;
+        const tagText = `the Name of the loaded ${rootObjectApiName} record it sits under`;
+        const fieldLines = plannedFields.map(plannedField => `  ${plannedField.fieldApiName} -- ${SOURCE_LABELS[plannedField.source]}: ${plannedField.shownValue}`
+            + ( isTagged && plannedField.fieldApiName === RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME ? `, after ${tagText}` : '' ));
+        return isTagged && !plannedFields.some(plannedField => plannedField.fieldApiName === RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME)
+            ? [...fieldLines, `  ${RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME} -- ${tagText}`]
+            : fieldLines;
+    }
+
+    // THE PREVIEW'S COLUMNS AFTER ITS LOOKUPS: THE FIELDS FILLED, AND Name WHEN ONLY THE TAG FILLS IT
+    private static listFilledFieldApiNames(plannedFields: readonly IPlannedNewRecordField[], tagPlan: ParentNameTagPlan | undefined): string[] {
+        const fieldApiNames = plannedFields.map(plannedField => plannedField.fieldApiName);
+        return tagPlan?.isTagged && !fieldApiNames.includes(RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME) ? [...fieldApiNames, RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME] : fieldApiNames;
+    }
+
+    // A RECORD WITH NO TOP PARENT NAME KEEPS ITS Name AS GENERATED
+    private static applyParentNameTag(records: Record<string, unknown>[], topParentNames: readonly ( string | undefined )[], tagPlan: ParentNameTagPlan | undefined): void {
+        if ( !tagPlan?.isTagged ) {
+            return;
+        }
+        records.forEach((record, recordIndex) => {
+            const topParentName = topParentNames[recordIndex];
+            if ( topParentName !== undefined ) {
+                record[RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME] = RecipeCockpitAdapterParentNameTag.composeTaggedName(topParentName, record[RECIPE_COCKPIT_PARENT_NAME_FIELD_API_NAME], tagPlan.nameLength);
+            }
+        });
     }
 
     // THE Ids OF AN OBJECT'S LOADED RECORDS, IN LOAD ORDER

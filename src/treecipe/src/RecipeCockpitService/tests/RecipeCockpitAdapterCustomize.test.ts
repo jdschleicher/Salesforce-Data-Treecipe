@@ -139,6 +139,7 @@ describe('"Create Treecipe from loaded records" (#803), host half', () => {
             newRecordsTargetsByObjectApiName: new Map(),
             prerequisiteColumnPlansByObjectApiName: new Map(),
             requiredColumnPlansByObjectApiName: new Map(),
+            nameTagColumnPlansByObjectApiName: new Map(),
             prerequisiteGraph: {
                 loadParentObjectApiName: 'Account',
                 objects: [

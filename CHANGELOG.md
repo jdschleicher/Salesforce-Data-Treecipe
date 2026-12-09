@@ -1,5 +1,22 @@
 # Change Log
 
+## [3.249.0] - Treecipe Adapter: Generate new records starts from the Treecipe tab's field selection and can tag new records with their parent's name (#820)
+
+Before, the field boxes on **Generate new records** started from their own rule, not from what the Treecipe tab ticks, so the same fields were ticked twice. And nothing on a generated record said which loaded parent it was made for: after an insert under several Accounts, the new Quotes could not be told apart by Account.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **The boxes start as the Treecipe tab ticks them** for that object. They are copied: ticking here never changes the Treecipe tab or the recipe file. A field ticked there with nothing to generate from (a TODO, or a literal typed into the recipe) still starts unticked until you give it a value.
+- **Reset to Treecipe selection**, after the boxes above the fields, ticks them as the Treecipe tab does again.
+- **Tag with parent name**, under the count and off until you tick it, starts each new record's Name with the Name of the loaded record of the parent object chosen in step 1 that it sits under, for example `Acme Corp – Quote 000123`. It applies to the object and to every object created first, and passes through a parent that is not tagged itself. When Name is not ticked it is still filled, with the recipe's own Name after the tag, or the tag alone.
+- **Not every object is tagged.** An object whose Name is read only (a contact's or lead's, an auto number, a formula) or that the recipe writes no Name for is not, nor are the records under a loaded parent whose Name the load did not read. The confirmation lists Name as a field line and has a **Tag with parent name** section that names the objects tagged, those not tagged and why.
+- **The tag is cut to the Name field's length**, 80 when the project does not say. The parent's Name is org text: it is made one line and only ever placed in a record value.
+
+### What does not change
+
+- With the box off, generated records are as before.
+- The tag is added after the recipe's backend has run, so faker-js and snowfakery give the same result. It is never written to the recipe file or to the adapted recipe.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte.
 ## [3.248.0] - Recipe Cockpit: every Treecipe Adapter run is listed under Previously Used Data Sets with how it ended and its files, and each data set says whether it came from the Treecipe, the Adapter or a branch (#810)
 
 Before, an Adapter update or insert that landed left an adapted data set whose row showed no status, a run the org refused left no row at all, and nothing on a row said where the data set came from.
