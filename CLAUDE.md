@@ -238,6 +238,7 @@ src/
     │   ├── RecipeCockpitNewRecordInsert.ts   # Treecipe Adapter insert of new records (#725): readiness rules, answers read back, results file; no vscode
     │   ├── RecipeCockpitNewRecordPrerequisites.ts # The parents an object's new records need first (#751): the tree as a load left it, the chain in insert order, the named rules that stop it; host-free, so the panel bundles it
     │   ├── RecipeCockpitAdapterPrerequisiteInsert.ts # Insert records for a set generated with its prerequisites (#751): every object of the chain parents first, all-or-none, the whole run rolled back children first; handed #725's insert steps
+    │   ├── RecipeCockpitPrerequisiteRequiredFields.ts # The fields a prerequisite's new records always carry (#809): every field its metadata requires, planned at the load, a recipe-only one such as Account.Name included, and the reason Generate refuses when one cannot be filled
     │   ├── RecipeCockpitQuery.ts             # Query tab (#367): queries, query check, paging, preview, exports; no vscode
     │   ├── RecipeCockpitQueryHost.ts         # The Query tab's host half (#665): its router cases, actions and state, handed its commands by the hub; tests/RecipeCockpitTabHosts.test.ts holds each tab host to the pattern
     │   ├── RecipeCockpitBranchesHost.ts      # The Branches tab's host half (#765): router cases, and the reader's shared object marks kept per tree folder in workspaceState; reads no org and no file itself

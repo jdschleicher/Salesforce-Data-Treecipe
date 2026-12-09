@@ -524,6 +524,85 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
             });
 
+            /*
+                A prerequisite always carries the fields its metadata requires (#809). Contact.LastName is
+                on Salesforce's own required list. With no field file in the project it is a row read from
+                the recipe file, which the record table locks: as Account.Name is in most projects.
+            */
+            describe('a prerequisite\'s required fields (#809)', () => {
+
+                const wrapperPath = () => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', 'treecipeObjectsWrapper-2026-09-20T10-00-00.json');
+                const recipePath = () => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+                const rewriteFile = (filePath: string, rewrite: (fileText: string) => string) => fs.writeFileSync(filePath, rewrite(fs.readFileSync(filePath, 'utf8')));
+                const leaveLastNameOutOfTheProject = () => rewriteFile(wrapperPath(), wrapperText => {
+                    const wrapper = JSON.parse(wrapperText);
+                    const contact = ( wrapper.ObjectToObjectInfoMap ?? wrapper ).Contact;
+                    contact.Fields = contact.Fields.filter((field: any) => field.fieldName !== 'LastName');
+                    return JSON.stringify(wrapper);
+                });
+                const generateChildWithContacts = async () => {
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true }, { name: 'AccountId', type: 'reference', updateable: true }] };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                };
+
+                it('fills a required field read only from the recipe file with the recipe\'s own expression, and shows it in the confirmation and the preview', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    await generateChildWithContacts();
+
+                    // THE RECORD TABLE STILL LOCKS IT: A VALUE TYPED FOR A LOADED RECORD NEEDS A TYPE TO BE HELD TO
+                    expect(loadedObject('Contact').columnEdits[loadedObject('Contact').columns.indexOf('LastName')]).toMatchObject({ lockReason: RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON });
+
+                    expect(confirmations()[0][1].detail).toContain('LastName -- ');
+                    expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'Contact', valueCount: 3, fields: [expect.objectContaining({ fieldApiName: 'LastName', valueText: expect.stringContaining('fake.LastName') })] })]);
+
+                    const contactStep = heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0];
+                    expect(contactStep.columnFieldApiNames).toEqual(['AccountId', 'LastName']);
+                    expect(contactStep.records.map(record => record.LastName)).toEqual(['LastName-new-0', 'LastName-new-1', 'LastName-new-2']);
+                    expect(lastNewRecords().prerequisites[0].columns).toEqual(['AccountId', 'LastName']);
+
+                });
+
+                it('refuses before the confirmation when a required field has no faker value, naming the object, the field and what to do, and holds nothing', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    rewriteFile(recipePath(), recipeText => recipeText.replace('LastName: ${{fake.LastName}}', 'LastName: ### TODO -- NO VALUE YET'));
+                    await generateChildWithContacts();
+
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact.LastName is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again.');
+                    expect(confirmations()).toEqual([]);
+                    expect(generateSpy).not.toHaveBeenCalled();
+                    expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
+
+                });
+
+                it('does not put back a required field the load left out because the org does not describe it', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'AccountId', type: 'reference', updateable: true }] };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+
+                    expect(heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0].columnFieldApiNames).toEqual(['AccountId']);
+
+                });
+
+                it('leaves the object asked about with the fields the reader ticked, and no others', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, []);
+
+                    expect(heldNewRecords('Contact')!.columnFieldApiNames).toEqual(['AccountId']);
+
+                });
+
+            });
+
             it('refuses counts for other objects than the chain\'s, a count that is no whole number, a lookup the chain does not offer, and counts for an object that needs none (#751)', async () => {
 
                 recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };

@@ -72,6 +72,7 @@ import type {
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
+import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import {
     IDatasetSourceAdaptation,
@@ -501,6 +502,8 @@ export class RecipeCockpitAdapterRecords {
                 .filter(treeObject => !requests.some(request => request.objectApiName === treeObject.objectApiName))
                 .map(treeObject => [treeObject.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObject.objectApiName,
                     RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, treeObject.fieldApiNames))] as const)),
+            requiredColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.keys()]
+                .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitPrerequisiteRequiredFields.planRequiredColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName)] as const)),
             prerequisiteGraph: {
                 loadParentObjectApiName: requests[0].objectApiName,
                 objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName)

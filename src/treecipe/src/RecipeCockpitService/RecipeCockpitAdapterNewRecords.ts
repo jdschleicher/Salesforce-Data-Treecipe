@@ -20,6 +20,7 @@ import {
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
 import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
+import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
 // TYPES ONLY: THE HOST LOADS THIS FILE, NEVER THE OTHER WAY
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -410,8 +411,8 @@ export class RecipeCockpitAdapterNewRecords {
         Generate records for an object that needs parents the load does not have (#751): each
         prerequisite's new records first, parents before children, then the object's own, in one
         confirmation and one run. A prerequisite is filled with every field the load planned a
-        value for -- the fields its own Generate new records view starts ticked; the object asked
-        about with the fields the reader ticked. Every lookup the chain needs is set: to a loaded
+        value for -- the fields its own Generate new records view starts ticked -- and with every
+        field it requires (#809); the object asked about with the fields the reader ticked. Every lookup the chain needs is set: to a loaded
         record's Id, or to the referenceId of a new record generated earlier in this run, which the
         insert swaps for the Id the org gives it. Held with the object, and let go with it.
     */
@@ -451,15 +452,29 @@ export class RecipeCockpitAdapterNewRecords {
         const plannedSteps = steps.map((step, stepIndex) => {
             const columnPlans = heldRecords.newRecordsTargetsByObjectApiName.get(step.objectApiName)?.columnPlans ?? heldRecords.prerequisiteColumnPlansByObjectApiName.get(step.objectApiName) ?? [];
             const primaryLookup = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+            const requiredColumnPlans = RecipeCockpitPrerequisiteRequiredFields.listStepRequiredPlans(
+                heldRecords.requiredColumnPlansByObjectApiName.get(step.objectApiName) ?? [], columnPlans, step.lookups.map(wiredLookup => wiredLookup.fieldApiName));
+            const plannedFields = step.objectApiName === objectApiName
+                ? objectPlannedFields
+                : RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans(columnPlans, requiredColumnPlans).flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? []);
             return {
                 step: step,
+                unfilledRequiredFieldReason: step.objectApiName === objectApiName
+                    ? undefined
+                    : RecipeCockpitPrerequisiteRequiredFields.findUnfilledReason(step.objectApiName, requiredColumnPlans, plannedFields.map(plannedField => plannedField.fieldApiName)),
                 stepCount: stepCounts[stepIndex],
                 // THE LOOKUP THE COUNT IS PER RECORD OF FIRST, AS THE PREVIEW'S COLUMNS RUN
                 lookups: [...( primaryLookup ? [primaryLookup] : [] ), ...step.lookups.filter(wiredLookup => wiredLookup !== primaryLookup)]
                     .map(wiredLookup => ({ ...wiredLookup, isNewParent: prerequisiteObjectApiNames.has(wiredLookup.parentObjectApiName) })),
-                plannedFields: step.objectApiName === objectApiName ? objectPlannedFields : columnPlans.flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? [])
+                plannedFields: plannedFields
             };
         });
+
+        const unfilledRequiredFieldReason = plannedSteps.find(plannedStep => plannedStep.unfilledRequiredFieldReason !== undefined)?.unfilledRequiredFieldReason;
+        if ( unfilledRequiredFieldReason !== undefined ) {
+            refuse(unfilledRequiredFieldReason);
+            return;
+        }
         const totalRecordCount = stepCounts.reduce((total, stepCount) => total + stepCount.recordCount, 0);
 
         const answer = await hub.confirmInPanel(
