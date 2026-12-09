@@ -231,6 +231,8 @@ src/
     │   ├── RecipeCockpitObjectRefresh.ts     # An object row's metadata actions (#612, #806): one object's retrieved files compared kind by kind, each field's recipe line, ticked items applied; no vscode; RecipeCockpitObjectRefreshMembers.ts (no vscode) is what each action names: source-tracked members, or the described fields the project lacks
     │   ├── RecipeCockpitAdaptedDataset.ts    # What a landed Adapter update leaves (#448): adapted data set and recipe; no vscode
     │   ├── RecipeCockpitDatasetJourney.ts    # A data set row's insert journey (#471)
+    │   ├── RecipeCockpitDatasetOrigin.ts     # Where a data set came from (#810): Treecipe, Adapter, Branch, Branch · Adapter as one rule list; imports nothing, so the panel bundles it
+    │   ├── RecipeCockpitAdapterRunRecord.ts  # How an Adapter run ended, as the attempt summary and run file names its adapted data set carries (#810); no vscode
     │   ├── RecipeCockpitRunHistory.ts        # Troubleshooting History (#485): step summaries written and listed
     │   ├── RecipeCockpitRecordUpdate.ts      # Treecipe Adapter update (#418) and restore snapshots (#419); no vscode
     │   ├── RecipeCockpitNewRecordInsert.ts   # Treecipe Adapter insert of new records (#725): readiness rules, answers read back, results file; no vscode

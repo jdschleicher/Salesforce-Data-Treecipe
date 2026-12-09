@@ -26,7 +26,14 @@ export const RECIPE_COCKPIT_FAVORITES_ONLY_LABEL = 'Favorites only';
 // WHAT EVERY TREE'S "Can't insert:" SAYS WHILE THAT CHECK RUNS: THE ORG IN THE DROPDOWN IS NOT CONFIRMED YET (#305)
 export const RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON = 'checking the org connection…';
 
-export const RECIPE_COCKPIT_DATASET_ADAPTED_LABEL = 'adapted';
+/*
+    A Treecipe Adapter run that reached the org and left nothing in it (#810): its row is an entry
+    with no record file. The note stands where the record counts do; the reason is the tooltip of
+    its Insert…, which is off.
+*/
+export const RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = 'No records: this Treecipe Adapter run did not complete, so its data set holds none. Its insert journey has the run\'s files, which say what the org kept.';
+
+export const RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = 'Nothing to insert: this Treecipe Adapter run did not complete, so the data set holds no records';
 
 // WHAT A DATA SET ROW'S RECORD TYPES CHIP STARTS WITH (#621)
 export const RECIPE_COCKPIT_DATASET_RECORD_TYPES_LABEL_PREFIX = 'Record types: ';
@@ -43,7 +50,22 @@ export const RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY: Readonly<Record<Recip
     unknown: { emoji: '❔', label: 'Insert outcome unknown' }
 };
 
+/*
+    The same states when the row's newest attempt was a Treecipe Adapter update (#810), which
+    changed records rather than inserted them. Same emoji, the label in the update's words.
+*/
+export const RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS: Readonly<Record<RecipeCockpitDatasetInsertStatus, string>> = {
+    succeeded: 'Updated',
+    partial: 'Partly updated',
+    failed: 'Update failed',
+    cancelled: 'Update cancelled',
+    unknown: 'Update outcome unknown'
+};
+
 export const RECIPE_COCKPIT_DATASET_INSERT_RESULTS_LABEL = 'View results';
+
+// WHAT A JOURNEY LINE'S STEP SAYS FOR A TREECIPE ADAPTER RUN (#810), WHERE AN INSERT OF THE DATA SET SAYS "Insert"
+export const RECIPE_COCKPIT_DATASET_JOURNEY_ADAPTER_STEP_LABELS = { adapterUpdate: 'Adapter update', adapterInsert: 'Adapter insert' } as const;
 
 export const RECIPE_COCKPIT_DATASET_INSERT_UNRECORDED_NOTE = 'No outcome was saved for this insert: it ran before Treecipe recorded how an insert ended, or it stopped before it could.';
 

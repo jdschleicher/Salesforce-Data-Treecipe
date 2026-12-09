@@ -113,7 +113,7 @@ export type RecipeCockpitCustomTreecipePanelAction =
     | { kind: 'previewCustomTreecipe'; treeKey: string; previewSequence: number; removal: IRecipeCockpitCustomTreecipeRemoval }
     | { kind: 'previewCustomTreecipeFromBranch'; treeKey: string; previewSequence: number; branchIndex: number }
     | { kind: 'previewCustomTreecipeFromLoadedRecords'; treeKey: string; previewSequence: number }
-    | { kind: 'saveCustomTreecipe'; treeKey: string; removal: IRecipeCockpitCustomTreecipeRemoval; name: string; isFromLoadedRecords: boolean };
+    | { kind: 'saveCustomTreecipe'; treeKey: string; removal: IRecipeCockpitCustomTreecipeRemoval; name: string; isFromLoadedRecords: boolean; branchRootObjectApiName?: string };
 
 export class RecipeCockpitCustomTreecipeHost {
 
@@ -173,7 +173,7 @@ export class RecipeCockpitCustomTreecipeHost {
             case 'previewCustomTreecipe':
             case 'saveCustomTreecipe': {
 
-                const { treeKey, renderSequence, previewSequence, name, fromLoadedRecords } = panelMessage;
+                const { treeKey, renderSequence, previewSequence, name, fromLoadedRecords, fromBranchIndex } = panelMessage;
 
                 if ( typeof treeKey !== 'string' || !this.isCustomizableTreeKey(panelState, treeKey, renderSequence) ) {
                     return undefined;
@@ -190,9 +190,19 @@ export class RecipeCockpitCustomTreecipeHost {
                         : undefined;
                 }
 
+                // A SAVE FROM "Customize from this branch" NAMES THE BRANCH BY ITS INDEX (#810): THE HOST FINDS ITS ROOT OBJECT, AND AN INDEX THE TREE HAS NO BRANCH AT IS REFUSED
+                const branchTree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === treeKey);
+                const branchRootObjectApiName = this.isSequence(fromBranchIndex) && branchTree
+                    ? RecipeCockpitBranchCustomize.findBranchRootObjectApiName(hub.recipeCockpitWorkspaceState, branchTree, fromBranchIndex)
+                    : undefined;
+
                 return typeof name === 'string' && name.length <= RECIPE_COCKPIT_CUSTOM_TREE_NAME_MAX_LENGTH
                         && ( fromLoadedRecords === undefined || typeof fromLoadedRecords === 'boolean' )
-                    ? { kind: 'saveCustomTreecipe', treeKey: treeKey, removal: removal, name: name, isFromLoadedRecords: fromLoadedRecords === true }
+                        && ( fromBranchIndex === undefined || branchRootObjectApiName !== undefined )
+                    ? {
+                        kind: 'saveCustomTreecipe', treeKey: treeKey, removal: removal, name: name, isFromLoadedRecords: fromLoadedRecords === true,
+                        ...( branchRootObjectApiName !== undefined ? { branchRootObjectApiName: branchRootObjectApiName } : {} )
+                    }
                     : undefined;
 
             }
@@ -577,6 +587,7 @@ export class RecipeCockpitCustomTreecipeHost {
                 removedFields: [...removal.removedFieldApiNamesByObject.entries()].map(([objectApiName, fieldApiNames]) => ({ objectApiName: objectApiName, fieldApiNames: [...fieldApiNames] })),
                 outOfRunObjectApiNames: [...removal.outOfRunObjectApiNames],
                 ...( customName ? { name: customName } : {} ),
+                ...( panelAction.branchRootObjectApiName !== undefined ? { branchRootObjectApiName: panelAction.branchRootObjectApiName } : {} ),
                 savedAt: savedAt.toISOString()
             };
 

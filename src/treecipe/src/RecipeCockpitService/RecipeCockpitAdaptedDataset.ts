@@ -48,6 +48,12 @@ export interface IAdaptedRunRequest {
     addedObjects?: IAdaptedRecipeAddedObject[];
     adaptation: Omit<IDatasetSourceAdaptation, 'adaptedRecipeFileName'>;
     orgLabel: string;
+    /*
+        The run reached the org and left nothing in it (#810): every record failed, or what was
+        saved was set back or deleted again. The data set is then only an entry in Previously Used
+        Data Sets: no record file and no adapted recipe are written, whatever objects holds.
+    */
+    isNothingLanded?: true;
 }
 
 /*
@@ -55,7 +61,7 @@ export interface IAdaptedRunRequest {
     when it can be; recipeRefusal says why it was not, and the data set records no recipe then.
 */
 export type RecipeCockpitAdaptedRunWrite =
-    | { isWritten: true; datasetFolderPath: string; adaptedRecipeFilePath?: string; recipeRefusal?: string }
+    | { isWritten: true; datasetFolderPath: string; adaptedRecipeFilePath?: string; recipeRefusal?: string; isNothingLanded?: true }
     | { isWritten: false; refusal: string };
 
 export class RecipeCockpitAdaptedDataset {
@@ -174,7 +180,7 @@ export class RecipeCockpitAdaptedDataset {
             fs.mkdirSync(collectionsApiFolderPath);
             fs.mkdirSync(baseArtifactsFolderPath);
 
-            for ( const adaptedObject of request.objects ) {
+            for ( const adaptedObject of request.isNothingLanded ? [] : request.objects ) {
                 const collectionsApiRecords = this.buildCollectionsApiRecords(adaptedObject.objectApiName, adaptedObject.records, adaptedObject.newValuesByRecordId);
                 recordCountsByObject[adaptedObject.objectApiName] = collectionsApiRecords.length;
                 this.writeNewFile(path.join(collectionsApiFolderPath, `collectionsApi-${adaptedObject.objectApiName}.json`),
@@ -184,21 +190,26 @@ export class RecipeCockpitAdaptedDataset {
 
             this.writeNewFile(path.join(baseArtifactsFolderPath, `originalRecipe-${path.basename(recipeFilePath)}`), recipeText);
 
-            const adaptedComment = RecipeCockpitRecipeWriter.buildAdaptedComment(request.date.toISOString().slice(0, 10), request.orgLabel);
-            const adaptedRecipe = RecipeCockpitRecipeWriter.buildAdaptedRecipe(recipeText, request.adaptedFields, adaptedComment, request.addedObjects);
+            // NOTHING LANDED, SO THERE IS NO DATA SET FOR A RECIPE TO REPRODUCE
+            if ( !request.isNothingLanded ) {
 
-            if ( 'refusal' in adaptedRecipe ) {
-                recipeRefusal = adaptedRecipe.refusal.message;
-            } else {
-                const recipeExtension = path.extname(recipeFilePath);
-                const adaptedRecipeFileName = `${path.basename(recipeFilePath, recipeExtension)}${DATASET_ADAPTED_NAME_MARKER}${adaptedTimestamp}${recipeExtension}`;
-                adaptedRecipeFilePath = this.isAdaptedRecipeFileName(adaptedRecipeFileName) ? path.join(path.dirname(recipeFilePath), adaptedRecipeFileName) : undefined;
-                if ( adaptedRecipeFilePath ) {
-                    adaptedRecipeText = adaptedRecipe.recipeText;
-                    this.writeNewFile(path.join(baseArtifactsFolderPath, adaptedRecipeFileName), adaptedRecipeText);
+                const adaptedComment = RecipeCockpitRecipeWriter.buildAdaptedComment(request.date.toISOString().slice(0, 10), request.orgLabel);
+                const adaptedRecipe = RecipeCockpitRecipeWriter.buildAdaptedRecipe(recipeText, request.adaptedFields, adaptedComment, request.addedObjects);
+
+                if ( 'refusal' in adaptedRecipe ) {
+                    recipeRefusal = adaptedRecipe.refusal.message;
                 } else {
-                    recipeRefusal = 'the adapted recipe\'s file name could not be built from the recipe\'s.';
+                    const recipeExtension = path.extname(recipeFilePath);
+                    const adaptedRecipeFileName = `${path.basename(recipeFilePath, recipeExtension)}${DATASET_ADAPTED_NAME_MARKER}${adaptedTimestamp}${recipeExtension}`;
+                    adaptedRecipeFilePath = this.isAdaptedRecipeFileName(adaptedRecipeFileName) ? path.join(path.dirname(recipeFilePath), adaptedRecipeFileName) : undefined;
+                    if ( adaptedRecipeFilePath ) {
+                        adaptedRecipeText = adaptedRecipe.recipeText;
+                        this.writeNewFile(path.join(baseArtifactsFolderPath, adaptedRecipeFileName), adaptedRecipeText);
+                    } else {
+                        recipeRefusal = 'the adapted recipe\'s file name could not be built from the recipe\'s.';
+                    }
                 }
+
             }
 
             const datasetSource = DatasetSourceService.buildAdaptDatasetSource(recipeSourceNames, request.fakerService, request.date.toISOString(), recordCountsByObject, {
@@ -226,7 +237,8 @@ export class RecipeCockpitAdaptedDataset {
             isWritten: true,
             datasetFolderPath: datasetFolderPath,
             ...( adaptedRecipeFilePath ? { adaptedRecipeFilePath: adaptedRecipeFilePath } : {} ),
-            ...( recipeRefusal ? { recipeRefusal: recipeRefusal } : {} )
+            ...( recipeRefusal ? { recipeRefusal: recipeRefusal } : {} ),
+            ...( request.isNothingLanded ? { isNothingLanded: true as const } : {} )
         };
 
     }

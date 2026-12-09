@@ -259,7 +259,7 @@ describe('RecipeCockpitService, data set names and favorites', () => {
         it('allows a data set added in place only once the panel says its row is drawn', () => {
 
             const panelState = buildDrawnPanelState();
-            const addedDataset = { datasetFolderName: 'dataset-2026-09-22T00-00-00', generatedAtLabel: '', fakerService: 'snowfakery' as const, runFolderName: null, recordCounts: null };
+            const addedDataset = { datasetFolderName: 'dataset-2026-09-22T00-00-00', generatedAtLabel: '', fakerService: 'snowfakery' as const, runFolderName: null, recordCounts: null, sourceKind: 'treecipe' as const };
 
             panelState.pendingTreeHistoryAllowLists = RecipeCockpitDrawnModel.cloneTreeHistoryAllowLists(panelState.treeHistoryAllowLists);
             RecipeCockpitDrawnModel.addDatasetToAllowLists(panelState.pendingTreeHistoryAllowLists, addedDataset);

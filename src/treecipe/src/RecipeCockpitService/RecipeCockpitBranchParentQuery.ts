@@ -121,6 +121,8 @@ export class RecipeCockpitBranchParentQuery {
             return;
         }
 
+        RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.set(drawnTree.folderName, whereBuild);
+
         hub.postToPanel(cockpitPanel, {
             command: 'branchParentQuery',
             renderSequence: renderSequence,

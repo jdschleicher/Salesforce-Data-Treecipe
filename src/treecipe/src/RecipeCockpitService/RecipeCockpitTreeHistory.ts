@@ -5,6 +5,12 @@ import { DatasetSourceFakerService, DatasetSourceService, IDatasetListing, IKnow
 import { DatasetInsertAttemptService, IDatasetLastInsertRead, InsertAttemptStatus } from '../DatasetInsertAttemptService/DatasetInsertAttemptService';
 import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
+import {
+    RECIPE_COCKPIT_CUSTOM_TREECIPE_FILE_NAME,
+    RECIPE_COCKPIT_CUSTOM_TREECIPE_MAX_FILE_BYTES,
+    RecipeCockpitCustomTreecipe
+} from './RecipeCockpitCustomTreecipe';
+import { RecipeCockpitDatasetOrigin, RecipeCockpitDatasetSourceKind } from './RecipeCockpitDatasetOrigin';
 
 const RUN_FOLDER_TIMESTAMP_PATTERN = /(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})$/;
 
@@ -54,6 +60,8 @@ export interface IRecipeCockpitDatasetLastInsertViewModel {
     isInterrupted?: true;
     isOutcomeUnrecorded?: true;
     hasResultsFile?: true;
+    // THE ATTEMPT WAS A TREECIPE ADAPTER UPDATE (#810), SO THE ROW SAYS "updated" WHERE AN INSERT SAYS "inserted"; ABSENT OTHERWISE
+    isAdapterUpdate?: true;
 }
 
 /*
@@ -71,8 +79,10 @@ export interface IRecipeCockpitTreeDatasetViewModel {
     // THE READER'S OWN NAME AND FAVORITE (#312), SET BY THE HOST AT POST TIME AND ONLY WHEN THEY HAVE ONE
     customName?: string;
     isFavorite?: boolean;
-    // A DATA SET THE TREECIPE ADAPTER WROTE (#448), DRAWN WITH AN "adapted" LABEL; ABSENT OTHERWISE
-    isAdapted?: true;
+    // WHERE IT CAME FROM (#810): THE TREECIPE TAB, THE ADAPTER, A BRANCH, OR A BRANCH BY WAY OF THE ADAPTER; DRAWN AS A LABEL ON EVERY ROW
+    sourceKind: RecipeCockpitDatasetSourceKind;
+    // AN ADAPTER RUN THAT LEFT NOTHING IN THE ORG (#810): AN ENTRY WITH NO RECORD FILE, WHICH CANNOT BE INSERTED; ABSENT OTHERWISE
+    hasNoRecords?: true;
     // THE RECORD TYPES ITS RECORDS CARRY (#621), UNLESS ONLY THE DEFAULT OF AN OBJECT WITH SEVERAL, IN THE ORDER datasetSource.json NAMES THEM; ABSENT WHEN IT NAMES NONE
     recordTypes?: IRecipeCockpitDatasetRecordTypesViewModel[];
     // ITS NEWEST INSERT (#469); ABSENT FOR A DATA SET NEVER INSERTED, WHICH DRAWS AS IT ALWAYS DID
@@ -199,7 +209,8 @@ export class RecipeCockpitTreeHistory {
                                 datasetListings: IDatasetListing[],
                                 trees: IRecipeCockpitTreeHistoryTree[],
                                 currentRunFolderName: string,
-                                lastInsertsByDatasetFolderName: ReadonlyMap<string, IDatasetLastInsertRead> = new Map()): { historiesByTreeKey: Map<string, IRecipeCockpitTreeHistoryViewModel>; unmatchedDatasetCount: number } {
+                                lastInsertsByDatasetFolderName: ReadonlyMap<string, IDatasetLastInsertRead> = new Map(),
+                                isBranchTree: (runFolderName: string, treeFolderName: string) => boolean = () => false): { historiesByTreeKey: Map<string, IRecipeCockpitTreeHistoryViewModel>; unmatchedDatasetCount: number } {
 
         const historiesByTreeKey = new Map<string, IRecipeCockpitTreeHistoryViewModel>();
         const treeKeysByFolderName = new Map<string, string[]>();
@@ -252,7 +263,11 @@ export class RecipeCockpitTreeHistory {
 
             const recordCountsByObject = datasetSourceRead.datasetSource?.recordCountsByObject;
             const runFolderName = isLinkedToTree ? datasetSourceRead.recipeRunFolderName : null;
-            const isAdapted = datasetListing.folderNameDetail.adaptedFromName !== undefined && datasetSourceRead.datasetSource?.origin === 'adapt';
+            const isAdapterWritten = datasetListing.folderNameDetail.adaptedFromName !== undefined && datasetSourceRead.datasetSource?.origin === 'adapt';
+            // A BRANCH IS RECORDED BY THE ADAPTER'S RUN, OR BY THE CUSTOM TREE THE DATA SET WAS MADE FROM, IN THE RUN IT WAS MADE IN
+            const isFromBranch = datasetSourceRead.datasetSource?.adaptation?.branchRootObjectApiName !== undefined
+                                    || ( runFolderName !== null && isBranchTree(runFolderName, treeFolderName) );
+            const hasNoRecords = isAdapterWritten && recordCountsByObject !== undefined && Object.values(recordCountsByObject).every(recordCount => recordCount === 0);
             const lastInsertRead = lastInsertsByDatasetFolderName.get(datasetListing.datasetFolderName);
             const recordTypesByObject = datasetSourceRead.datasetSource?.recordTypesByObject;
 
@@ -265,7 +280,8 @@ export class RecipeCockpitTreeHistory {
                                 ?? this.readFakerServiceOfRun(runFolderName ?? ''),
                 runFolderName: runFolderName,
                 recordCounts: recordCountsByObject ? this.toRecordCountViewModels(recordCountsByObject) : null,
-                ...( isAdapted ? { isAdapted: true as const } : {} ),
+                sourceKind: RecipeCockpitDatasetOrigin.findSourceKind({ isAdapterWritten: isAdapterWritten, isFromBranch: isFromBranch }),
+                ...( hasNoRecords ? { hasNoRecords: true as const } : {} ),
                 ...( recordTypesByObject ? { recordTypes: Object.entries(recordTypesByObject).map(([objectApiName, developerNames]) => ({ objectApiName: objectApiName, developerNames: [...developerNames] })) } : {} ),
                 ...( lastInsertRead ? { lastInsert: this.toLastInsertViewModel(lastInsertRead) } : {} )
             };
@@ -290,6 +306,7 @@ export class RecipeCockpitTreeHistory {
             ...( lastInsert.failedRecordCount !== undefined ? { failedRecordCount: lastInsert.failedRecordCount } : {} ),
             ...( lastInsert.isInterrupted ? { isInterrupted: true as const } : {} ),
             ...( lastInsert.isOutcomeUnrecorded ? { isOutcomeUnrecorded: true as const } : {} ),
+            ...( lastInsert.adapterStep === 'adapterUpdate' ? { isAdapterUpdate: true as const } : {} ),
             ...( lastInsertRead.resultsFilePath !== undefined ? { hasResultsFile: true as const } : {} )
         };
 
@@ -315,6 +332,45 @@ export class RecipeCockpitTreeHistory {
         });
 
         return lastInsertsByDatasetFolderName;
+
+    }
+
+    /*
+        Whether a tree folder of a run was saved by "Customize from this branch" (#768, #810): its
+        customTreecipe.json names the branch. Only a custom- folder is read, once per folder, never
+        through a link, and only inside the workspace; anything else is no branch tree.
+    */
+    static buildBranchTreeReader(generatedRecipesFolderPath: string, isContained: (candidatePath: string) => boolean): (runFolderName: string, treeFolderName: string) => boolean {
+
+        const isBranchTreeByFolderPath = new Map<string, boolean>();
+
+        return (runFolderName, treeFolderName) => {
+
+            if ( !RecipeCockpitCustomTreecipe.isCustomTreeFolderName(treeFolderName) ) {
+                return false;
+            }
+
+            const definitionFilePath = path.join(generatedRecipesFolderPath, runFolderName, treeFolderName, RECIPE_COCKPIT_CUSTOM_TREECIPE_FILE_NAME);
+            const knownAnswer = isBranchTreeByFolderPath.get(definitionFilePath);
+            if ( knownAnswer !== undefined ) {
+                return knownAnswer;
+            }
+
+            let isBranchTree = false;
+            try {
+                const definitionFileStats = fs.lstatSync(definitionFilePath);
+                isBranchTree = isContained(definitionFilePath)
+                    && definitionFileStats.isFile()
+                    && definitionFileStats.size <= RECIPE_COCKPIT_CUSTOM_TREECIPE_MAX_FILE_BYTES
+                    && RecipeCockpitCustomTreecipe.readDefinition(fs.readFileSync(definitionFilePath, 'utf8'))?.branchRootObjectApiName !== undefined;
+            } catch {
+                isBranchTree = false;
+            }
+
+            isBranchTreeByFolderPath.set(definitionFilePath, isBranchTree);
+            return isBranchTree;
+
+        };
 
     }
 
@@ -377,7 +433,8 @@ export class RecipeCockpitTreeHistory {
             .filter(datasetListing => isContained(datasetListing.datasetFolderPath));
 
         const lastInsertsByDatasetFolderName = this.readLastInserts(datasetListings, isContained);
-        const groupedHistories = this.groupTreeHistories(knownRecipeRuns, datasetListings, trees, currentRunFolderName, lastInsertsByDatasetFolderName);
+        const groupedHistories = this.groupTreeHistories(knownRecipeRuns, datasetListings, trees, currentRunFolderName, lastInsertsByDatasetFolderName,
+                                                         this.buildBranchTreeReader(generatedRecipesFolderPath, isContained));
         const targets = this.buildEmptyTargets();
 
         datasetListings.forEach(datasetListing => targets.datasetFolderPathsByName.set(datasetListing.datasetFolderName, datasetListing.datasetFolderPath));
@@ -441,9 +498,10 @@ export class RecipeCockpitTreeHistory {
         };
 
         const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
-        const lastInsertsByDatasetFolderName = this.readLastInserts([datasetListing],
-            candidatePath => SfdxProjectService.isPathContainedInWorkspace(path.resolve(candidatePath), resolvedWorkspaceRoot));
-        const { historiesByTreeKey } = this.groupTreeHistories(knownRecipeRuns, [datasetListing], trees, currentRunFolderName, lastInsertsByDatasetFolderName);
+        const isContained = (candidatePath: string) => SfdxProjectService.isPathContainedInWorkspace(path.resolve(candidatePath), resolvedWorkspaceRoot);
+        const lastInsertsByDatasetFolderName = this.readLastInserts([datasetListing], isContained);
+        const { historiesByTreeKey } = this.groupTreeHistories(knownRecipeRuns, [datasetListing], trees, currentRunFolderName, lastInsertsByDatasetFolderName,
+                                                               this.buildBranchTreeReader(generatedRecipesFolderPath, isContained));
         const insertResultsFilePath = lastInsertsByDatasetFolderName.get(datasetFolderName)?.resultsFilePath;
         const treeKeys = trees
             .map(tree => tree.treeKey)
