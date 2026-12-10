@@ -25,6 +25,7 @@ import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
     RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY,
     RECIPE_COCKPIT_OBJECT_SELECTION_VERSION,
+    RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CHAIN_LINK_CASCADE,
     RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_COUNTS
 } from '../RecipeCockpitTreeSelectionStore';
 import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
@@ -85,8 +86,20 @@ const storedSelections = (excludedObjectApiNamesByFolderName: Record<string, unk
     excludedObjectApiNamesByFolderName: excludedObjectApiNamesByFolderName,
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: {},
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
+
+// WHAT A FOLDER STORED BEFORE #824 HOLDS: VERSION 7, WHOSE CHAIN-LINK EXCLUSIONS STILL CASCADE TO THE CHILDREN (#219)
+const cascadingStoredSelections = (excludedObjectApiNamesByFolderName: Record<string, unknown>) => {
+    const { chainLinkCascadeFolderNames: _notStoredBefore824, ...stored } = storedSelections(excludedObjectApiNamesByFolderName);
+    return { ...stored, version: RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CHAIN_LINK_CASCADE };
+};
+
+// #219'S CASCADE, AS A FOLDER STORED BEFORE #824 KEEPS IT: WHAT THE CASCADE TESTS BELOW DRAW AND GENERATE FROM
+const applyCascadingExclusions = (recipe: IRecipeCockpitRecipeViewModel, excludedObjectApiNamesByFolderName: Map<string, Set<string>>) => (
+    RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, excludedObjectApiNamesByFolderName, undefined, undefined, undefined, undefined, undefined, new Set(excludedObjectApiNamesByFolderName.keys()))
+);
 
 const ACCOUNT_RATING_LOCK = { objects: [{ objectApiName: 'Account', excludedFieldApiNames: [] as string[], lockedFields: [{ fieldApiName: 'Rating__c', reason: 'controls Sub_Rating__c' }] }] };
 
@@ -136,7 +149,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
 
             const recipe = loadRecipe();
 
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
 
             expect(treeOf(recipe, ACCOUNT_TREE_KEY).objectSelection).toEqual({
                 exclusions: [
@@ -158,7 +171,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             // Contact ALSO LOOKS UP User, WHICH THE TREE LISTS BUT NO RECIPE GENERATES
             treeOf(recipe, ACCOUNT_TREE_KEY).objects.find(treeObject => treeObject.objectApiName === 'Contact')!.parentLookups.push({ fieldApiName: 'Approver__c', parentObjectApiName: 'User' });
 
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
 
             expect(RecipeCockpitTreeSelectionStore.listExcludedObjectApiNames(treeOf(recipe, ACCOUNT_TREE_KEY))).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
 
@@ -178,7 +191,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             }));
             const startedAt = Date.now();
 
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([['Object7__c-ONLY', new Set(['Object7__c'])]]));
+            applyCascadingExclusions(recipe, new Map([['Object7__c-ONLY', new Set(['Object7__c'])]]));
             const allowLists = RecipeCockpitDrawnModel.collectTreeHistoryAllowLists(recipe);
 
             // A PER-CARD REBUILD OF THE NAME MAP TOOK ABOUT 30 s HERE
@@ -193,7 +206,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             const recipe = loadRecipe();
             recipe.trees.push(buildUngroupedTree());
 
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([
+            applyCascadingExclusions(recipe, new Map([
                 [ACCOUNT_TREE_KEY, new Set(['Gone__c', 'User'])],
                 ['', new Set(['Lead'])],
                 ['Vanished-Tree', new Set(['Account'])]
@@ -206,10 +219,61 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
         it('lists every excluded object of a card, the auto-excluded ones included', () => {
 
             const recipe = loadRecipe();
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
 
             expect(RecipeCockpitTreeSelectionStore.listExcludedObjectApiNames(treeOf(recipe, ACCOUNT_TREE_KEY))).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
             expect(RecipeCockpitTreeSelectionStore.listExcludedObjectApiNames(treeOf(recipe, LEAD_TREE_KEY))).toEqual([]);
+
+        });
+
+    });
+
+    describe('the folders that still cascade their chain links (#824)', () => {
+
+        it('reads every folder a version 7 entry excluded an object in as cascading, and none of a version 8 entry that lists none', () => {
+
+            const read = (storedValue: unknown) => RecipeCockpitTreeSelectionStore.readTreeSelections(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedValue })).chainLinkCascadeFolderNames;
+
+            expect(read(cascadingStoredSelections({ [ACCOUNT_TREE_KEY]: ['Contact'], [LEAD_TREE_KEY]: [] }))).toEqual(new Set([ACCOUNT_TREE_KEY]));
+            expect(read(storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }))).toEqual(new Set());
+
+        });
+
+        it('keeps a version 8 entry\'s list through a write, only for a folder that still excludes an object, and reads a list out of shape as none', async () => {
+
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: {
+                ...storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'], ['__proto__']: ['Lead'] }),
+                chainLinkCascadeFolderNames: [ACCOUNT_TREE_KEY, '__proto__', LEAD_TREE_KEY, 7]
+            } });
+
+            expect(RecipeCockpitTreeSelectionStore.readTreeSelections(workspaceState).chainLinkCascadeFolderNames).toEqual(new Set([ACCOUNT_TREE_KEY, '__proto__']));
+
+            await RecipeCockpitTreeSelectionStore.writeObjectSelections(workspaceState, new Map([['__proto__', new Set(['Lead'])]]));
+
+            expect((workspaceState.storedValues.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY) as any).chainLinkCascadeFolderNames).toEqual(['__proto__']);
+            const readOutOfShape = (chainLinkCascadeFolderNames: unknown) => RecipeCockpitTreeSelectionStore.readTreeSelections(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: {
+                ...storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }),
+                chainLinkCascadeFolderNames: chainLinkCascadeFolderNames
+            } })).chainLinkCascadeFolderNames;
+            expect(readOutOfShape(ACCOUNT_TREE_KEY)).toEqual(new Set());
+            expect(readOutOfShape({ [ACCOUNT_TREE_KEY]: true })).toEqual(new Set());
+
+        });
+
+        it('names each required lookup into the tree an unlink plans with, and no other required field (#824)', () => {
+
+            const recipe = loadRecipe();
+            const objectsByApiName = RecipeCockpitTreeSelectionStore.buildObjectsByApiName(recipe);
+            const contactFields = objectsByApiName.get('Contact')!.fields;
+            const accountLookupField = contactFields.find(field => field.fieldApiName === 'AccountId')!;
+            accountLookupField.requiredBy = 'field';
+            contactFields.find(field => field.fieldApiName === 'LastName')!.requiredBy = 'field';
+
+            const unlinkInput = RecipeCockpitTreeSelectionStore.buildUnlinkInput(objectsByApiName, treeOf(recipe, ACCOUNT_TREE_KEY), undefined);
+
+            expect(unlinkInput.requiredLookupKeys).toEqual(new Set(['Contact\nAccountId']));
+            expect(unlinkInput.selectableObjectApiNames).toEqual(new Set(['Account', 'Contact', 'OtherChildObject__c']));
+            expect(unlinkInput.treeObjects.map(treeObject => treeObject.objectApiName)).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
 
         });
 
@@ -369,7 +433,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             // User IS A LOOKUP TARGET WITH NO RECIPE, SO NOTHING INSERTS IT
             expect(RecipeCockpitTreecipeDataOrgs.listTreeInsertObjectApiNames(RecipeCockpitService, recipe, treeOf(recipe, ACCOUNT_TREE_KEY))).toEqual(['Account', 'Contact', 'OtherChildObject__c']);
 
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
 
             expect(RecipeCockpitTreecipeDataOrgs.listTreeInsertObjectApiNames(RecipeCockpitService, recipe, treeOf(recipe, ACCOUNT_TREE_KEY))).toEqual(['Account']);
             expect(RecipeCockpitTreecipeDataOrgs.listTreeInsertObjectApiNames(RecipeCockpitService, recipe, treeOf(recipe, LEAD_TREE_KEY))).toEqual(['Lead']);
@@ -433,20 +497,92 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
 
         it('draws the exclusions workspaceState kept for the folder', async () => {
 
-            const recipeDataMessage = await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) }));
+            const recipeDataMessage = await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: cascadingStoredSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) }));
 
             expect(treeOf(recipeDataMessage.recipe, ACCOUNT_TREE_KEY).objectSelection?.exclusions.map((exclusion: any) => exclusion.objectApiName)).toEqual(['Contact', 'OtherChildObject__c']);
 
         });
 
-        it('keeps a toggle, posts the cascade back in place, and a reveal and a reopen both draw it', async () => {
+        it('asks which children go too before it stores an unlink (#824), and stores nothing for a child it did not offer', async () => {
 
             const workspaceState = buildWorkspaceState();
             const recipeDataMessage = await openAndDraw(workspaceState);
 
             await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false });
 
+            expect(storedOf(workspaceState)).toBeUndefined();
+            expect(lastPosted('objectSelection')).toBeUndefined();
+            expect(lastPosted('unlinkChildren')).toEqual({
+                command: 'unlinkChildren',
+                renderSequence: recipeDataMessage.renderSequence,
+                treeKey: ACCOUNT_TREE_KEY,
+                objectApiName: 'Contact',
+                candidates: [{ objectApiName: 'OtherChildObject__c', unlinkingParentObjectApiNames: ['Contact'], requiredLookups: [] }]
+            });
+
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: ['Account'] });
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: ['OtherChildObject__c', 'OtherChildObject__c'] });
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: true, alsoUnlinked: [] });
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: 'OtherChildObject__c' });
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: ['__proto__ x'] });
+
+            expect(storedOf(workspaceState)).toBeUndefined();
+
+        });
+
+        it('unlinks the object alone when the pop-up ticks nothing, keeping its child impacted (#824)', async () => {
+
+            const workspaceState = buildWorkspaceState();
+            const recipeDataMessage = await openAndDraw(workspaceState);
+
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: [] });
+
             expect(storedOf(workspaceState)).toEqual(storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }));
+            expect(lastPosted('objectSelection').objectSelection).toEqual({
+                exclusions: [{ objectApiName: 'Contact', kind: 'excluded' }],
+                disabledLookups: [{ objectApiName: 'OtherChildObject__c', fieldApiName: 'Contact__c', parentObjectApiName: 'Contact' }],
+                includedObjectCount: 2,
+                objectCount: 3
+            });
+            expect(lastPosted('objectSelection').renderSequence).toBe(recipeDataMessage.renderSequence);
+
+        });
+
+        it('a folder stored before #824 cascades until its next chain-link click, which stores what the cascade left out', async () => {
+
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: cascadingStoredSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) });
+            const recipeDataMessage = await openAndDraw(workspaceState);
+
+            expect(RecipeCockpitTreeSelectionStore.listExcludedObjectApiNames(treeOf(recipeDataMessage.recipe, ACCOUNT_TREE_KEY))).toEqual(['Contact', 'OtherChildObject__c']);
+
+            // UNLINKING ACCOUNT KEEPS WHAT THE CASCADE LEFT OUT, AND ASKS NOTHING: NO CHILD OF IT IS LEFT INCLUDED WITHOUT A PARENT
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Account', included: false });
+
+            expect(storedOf(workspaceState)).toEqual(storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c', 'Account'] }));
+            expect(lastPosted('unlinkChildren')).toBeUndefined();
+
+        });
+
+        it('re-linking an object of a folder stored before #824 brings back what it alone cut off, as it did', async () => {
+
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: cascadingStoredSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) });
+            await openAndDraw(workspaceState);
+
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: true });
+
+            expect(storedOf(workspaceState)).toEqual(storedSelections({}));
+            expect(lastPosted('objectSelection').objectSelection).toBeUndefined();
+
+        });
+
+        it('keeps a toggle, posts the selection back in place, and a reveal and a reopen both draw it', async () => {
+
+            const workspaceState = buildWorkspaceState();
+            const recipeDataMessage = await openAndDraw(workspaceState);
+
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: false, alsoUnlinked: ['OtherChildObject__c'] });
+
+            expect(storedOf(workspaceState)).toEqual(storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c'] }));
             expect(lastPosted('objectSelection')).toEqual({
                 command: 'objectSelection',
                 renderSequence: recipeDataMessage.renderSequence,
@@ -454,7 +590,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
                 objectSelection: {
                     exclusions: [
                         { objectApiName: 'Contact', kind: 'excluded' },
-                        { objectApiName: 'OtherChildObject__c', kind: 'autoExcluded', excludedParentObjectApiName: 'Contact' }
+                        { objectApiName: 'OtherChildObject__c', kind: 'excluded' }
                     ],
                     disabledLookups: [],
                     includedObjectCount: 1,
@@ -469,9 +605,13 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             await receivedMessageHandler({ command: 'ready' });
             expect(treeOf(lastPosted('recipeData').recipe, ACCOUNT_TREE_KEY).objectSelection?.includedObjectCount).toBe(1);
 
-            // INCLUDING IT AGAIN BRINGS BACK EXACTLY WHAT IT AUTO-EXCLUDED
+            // INCLUDING EACH AGAIN BRINGS IT BACK ALONE (#824)
             await receivedMessageHandler({ command: 'rendered', renderSequence: lastPosted('recipeData').renderSequence });
             await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'Contact', included: true });
+
+            expect(storedOf(workspaceState)).toEqual(storedSelections({ [ACCOUNT_TREE_KEY]: ['OtherChildObject__c'] }));
+
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: ACCOUNT_TREE_KEY, objectApiName: 'OtherChildObject__c', included: true });
 
             expect(storedOf(workspaceState)).toEqual(storedSelections({}));
             expect(lastPosted('objectSelection')).toEqual({ command: 'objectSelection', renderSequence: recipeDataMessage.renderSequence, treeKey: ACCOUNT_TREE_KEY, fieldSelection: ACCOUNT_RATING_LOCK });
@@ -502,7 +642,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
         it('runs a card with exclusions on a filtered copy, and never writes the recipe', async () => {
 
             const recipeBefore = fs.readFileSync(ACCOUNT_RECIPE_FILE_PATH, 'utf8');
-            await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) }));
+            await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c'] }) }));
 
             const runFakerCall = resolveRunFakerCall(ACCOUNT_TREE_KEY);
             expect(runFakerCall?.[1]).toBe(ACCOUNT_RECIPE_FILE_PATH);
@@ -516,7 +656,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
 
         it('refuses to run, naming the tree, when nothing would be left to generate', async () => {
 
-            await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Account'] }) }));
+            await openAndDraw(buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Account', 'Contact', 'OtherChildObject__c'] }) }));
 
             expect(resolveRunFakerCall(ACCOUNT_TREE_KEY)[2].refusalMessage).toStartWith('Nothing was generated or inserted for Account-thru-OtherChildObject__c: Every object in the recipe is excluded');
 
@@ -552,7 +692,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             return panel;
         };
 
-        const excludeContact = (recipe: IRecipeCockpitRecipeViewModel) => RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
+        const excludeContact = (recipe: IRecipeCockpitRecipeViewModel) => applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
 
         const objectNamed = (panel: ReturnType<typeof runPanelScript>, objectApiName: string) => panel.objectElements().find(objectElement => panel.objectNameOf(objectElement) === objectApiName);
         const includeOf = (panel: ReturnType<typeof runPanelScript>, objectApiName: string) => panel.findAll(objectNamed(panel, objectApiName).children[0], 'treeObjectInclude')[0];
@@ -729,7 +869,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             };
             const panel = drawRecipe(recipe => {
                 addIteration(recipe);
-                RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
+                applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
             });
 
             const accountElements = panel.objectElements().filter(objectElement => panel.objectNameOf(objectElement) === 'Account');
@@ -807,7 +947,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             expect(insertReasonOf(0)).toBe('Can\'t insert: Contact is not createable in this org.');
 
             const recipe = loadRecipe();
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Account'])]]));
             panel.postToPanel({ command: 'objectSelection', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectSelection: treeOf(recipe, ACCOUNT_TREE_KEY).objectSelection });
             expect(insertOf(0).disabled).toBeTrue();
             expect(insertReasonOf(0)).toBe('Can\'t insert: Every object of this tree is excluded.');
@@ -843,7 +983,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
         };
         const excludeContact = (recipe: IRecipeCockpitRecipeViewModel) => {
             giveOtherChildAnAccountParent(recipe);
-            RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
+            applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]]));
         };
 
         const objectNamed = (panel: ReturnType<typeof runPanelScript>, objectApiName: string) => panel.objectElements().find(objectElement => panel.objectNameOf(objectElement) === objectApiName);
@@ -898,7 +1038,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
 
         it('never marks an auto-excluded object impacted, and puts the row back in place when the parent is included again', () => {
 
-            const panel = drawRecipe(recipe => RecipeCockpitTreeSelectionStore.applyObjectSelections(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]])));
+            const panel = drawRecipe(recipe => applyCascadingExclusions(recipe, new Map([[ACCOUNT_TREE_KEY, new Set(['Contact'])]])));
             expect(glyphOf(includeOf(panel, 'OtherChildObject__c')).attributes.class).toBe('treeGlyph autoExcluded');
             expect(labelOf(panel, 'OtherChildObject__c').textContent).toBe('auto-excluded — parent Contact excluded');
 

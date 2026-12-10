@@ -171,7 +171,8 @@ const storedSelections = (fixedValuesByFolderName: Record<string, unknown>, excl
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: {},
     ...( Object.keys(fixedValuesByFolderName).length > 0 ? { fixedValuesByFolderName: fixedValuesByFolderName } : {} ),
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
 
 const treeOf = (recipe: IRecipeCockpitRecipeViewModel, treeKey: string) => recipe.trees.find(tree => tree.treeKey === treeKey) as IRecipeCockpitTreeViewModel;
@@ -431,7 +432,8 @@ describe('RecipeCockpitService -- fixed values (#262)', () => {
                 excludedFieldApiNamesByFolderName: new Map(),
                 objectCountsByFolderName: new Map(),
                 fixedValuesByFolderName: new Map([[ACCOUNT_TREE_KEY, new Map([['Account', new Map([['Legacy_Code__c', 'X-1']])]])]]),
-                validationRulesOffByFolderName: new Map()
+                validationRulesOffByFolderName: new Map(),
+                chainLinkCascadeFolderNames: new Set<string>()
             })).resolves.toBeTrue();
 
             expect(workspaceState.storedValues.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY)).not.toHaveProperty('fixedValuesByFolderName');
@@ -481,7 +483,7 @@ describe('RecipeCockpitService -- fixed values (#262)', () => {
         it('locks an unticked field and every field of an excluded object', () => {
 
             const recipe = loadRecipe();
-            applyFixedValues(recipe, {}, { [ACCOUNT_TREE_KEY]: ['Contact'] }, { [ACCOUNT_TREE_KEY]: { Account: ['Legacy_Code__c'] } });
+            applyFixedValues(recipe, {}, { [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c'] }, { [ACCOUNT_TREE_KEY]: { Account: ['Legacy_Code__c'] } });
 
             expect(lockReasonOf(recipe, 'Account', 'Legacy_Code__c')).toBe(RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON);
             expect(lockReasonOf(recipe, 'Contact', 'LastName')).toBe(RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON);

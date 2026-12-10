@@ -20,7 +20,10 @@ import {
     IRemovedTodoComment,
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
-import { RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE } from './RecipeCockpitFieldRowsConstants';
+import {
+    RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE,
+    RECIPE_COCKPIT_UNLINK_CHILDREN_MAX
+} from './RecipeCockpitFieldRowsConstants';
 import {
     OBJECT_REFRESH_KINDS,
     OBJECT_REFRESH_MODES,
@@ -80,6 +83,7 @@ export type IRecipeCockpitHubForTreecipeTab = Readonly<Pick<typeof RecipeCockpit
     'buildLookupWiringContext' |
     'buildObjectsByApiName' |
     'buildPinnedFieldRestoreRequests' |
+    'buildUnlinkInput' |
     'confirmInPanel' |
     'describeOccurrence' |
     'discardObjectRefreshStaging' |
@@ -185,7 +189,8 @@ export type RecipeCockpitTreecipePanelAction =
     | { kind: 'restoreTodo'; treeKey: string; recipeFilePath: string; removed: IRemovedTodoComment }
     | { kind: 'renameTree'; treeKey: string; folderName: string; name: string; renderSequence: number }
     | { kind: 'toggleFavoriteTree'; folderName: string }
-    | { kind: 'setObjectIncluded'; treeKey: string; folderName: string; objectApiName: string; isIncluded: boolean }
+    // alsoUnlinkedObjectApiNames IS SET ONLY BY THE UNLINK POP-UP'S ANSWER (#824), EVEN WHEN NOTHING WAS TICKED
+    | { kind: 'setObjectIncluded'; treeKey: string; folderName: string; objectApiName: string; isIncluded: boolean; alsoUnlinkedObjectApiNames?: string[] }
     | { kind: 'setFieldIncluded'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; fieldApiName: string; isIncluded: boolean }
     | { kind: 'setAllFieldsIncluded'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; isIncluded: boolean; fieldScope?: typeof RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE }
     | { kind: 'resetTreeSelection'; folderName: string }
@@ -461,13 +466,18 @@ export class RecipeCockpitTreecipeHost {
                 A tree icon (#219) posts NAMES only: the card, the object, and whether it should now
                 be included. The pair must be one the confirmed-drawn model drew clickable; a nickname,
                 when sent, must be the one that object is drawn with. What that excludes is computed
-                by the host, never read from the message.
+                by the host, never read from the message. An unlink the pop-up answers (#824) adds the
+                children ticked, as names, which the host plans again and refuses unless it offered.
             */
             case 'setObjectIncluded': {
 
-                const { treeKey, objectApiName, nickname, included } = panelMessage;
+                const { treeKey, objectApiName, nickname, included, alsoUnlinked } = panelMessage;
+                const isAlsoUnlinkedReadable = alsoUnlinked === undefined
+                    || ( included === false && Array.isArray(alsoUnlinked) && alsoUnlinked.length <= RECIPE_COCKPIT_UNLINK_CHILDREN_MAX
+                            && alsoUnlinked.every(childObjectApiName => SalesforceApiName.isApiName(childObjectApiName)) );
 
                 if ( typeof treeKey !== 'string' || typeof objectApiName !== 'string' || typeof included !== 'boolean'
+                        || !isAlsoUnlinkedReadable
                         || ( nickname !== undefined && typeof nickname !== 'string' )
                         || !panelState.recipeDataMessage
                         || !panelState.treeHistoryAllowLists.selectableObjectKeys.has(RecipeCockpitDrawnModel.buildSelectableObjectKey(treeKey, objectApiName)) ) {
@@ -482,7 +492,10 @@ export class RecipeCockpitTreecipeHost {
 
                 const folderName = recipeViewModel.trees.find(tree => tree.treeKey === treeKey)?.folderName;
 
-                return folderName ? { kind: 'setObjectIncluded', treeKey: treeKey, folderName: folderName, objectApiName: objectApiName, isIncluded: included } : undefined;
+                return folderName ? {
+                    kind: 'setObjectIncluded', treeKey: treeKey, folderName: folderName, objectApiName: objectApiName, isIncluded: included,
+                    ...( Array.isArray(alsoUnlinked) ? { alsoUnlinkedObjectApiNames: alsoUnlinked as string[] } : {} )
+                } : undefined;
 
             }
 

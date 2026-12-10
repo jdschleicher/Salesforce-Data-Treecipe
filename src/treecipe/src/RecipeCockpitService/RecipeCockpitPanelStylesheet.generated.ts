@@ -1362,6 +1362,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .selfReferenceFriendDepth3 { padding-left: 4.5rem; }
     .selfReferenceFriendDepth4 { padding-left: 6rem; }
     .selfReferenceFriendCheck + .selfReferenceFriendLabel { cursor: pointer; }
+    .unlinkChildrenNote { margin: 0.35rem 0; }
+    .unlinkChildrenList { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.35rem 0; }
+    .unlinkChild { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; overflow-wrap: anywhere; }
+    .unlinkChildDepth1 { padding-left: 1.5rem; }
+    .unlinkChildDepth2 { padding-left: 3rem; }
+    .unlinkChildDepth3 { padding-left: 4.5rem; }
+    .unlinkChildDepth4 { padding-left: 6rem; }
+    .unlinkChildCheck + .unlinkChildLabel { cursor: pointer; }
+    .unlinkChildWarning { color: var(--sdt-removed); font-weight: 600; }
     /* "Faker?" (#734): THE LIST OPENS UNDER ITS ROW, BOXED AS THE FIELD EDITOR IS, ITS ENTRIES TWO-LINE ROW HEADERS (#558) */
     .fakerPicker {
         position: relative;

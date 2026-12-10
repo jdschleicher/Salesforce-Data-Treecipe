@@ -1018,6 +1018,7 @@
     /* include: treecipe/objectRefresh/ObjectRefreshDialog.css */
     /* include: treecipe/customTreecipe/CustomTreecipeDialog.css */
     /* include: treecipe/selfReference/SelfReferenceDialog.css */
+    /* include: treecipe/unlinkChildren/UnlinkChildrenDialog.css */
     /* include: treecipe/fakerPicker/FakerPicker.css */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

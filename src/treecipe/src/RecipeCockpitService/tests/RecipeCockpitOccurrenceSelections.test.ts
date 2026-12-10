@@ -97,7 +97,8 @@ const storedSelections = (excludedFieldApiNamesByFolderName: Record<string, unkn
     excludedObjectApiNamesByFolderName: {},
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: objectCountsByFolderName,
-    validationRulesOffByFolderName: validationRulesOffByFolderName
+    validationRulesOffByFolderName: validationRulesOffByFolderName,
+    chainLinkCascadeFolderNames: []
 });
 
 const treeOf = (recipe: IRecipeCockpitRecipeViewModel) => recipe.trees.find(tree => tree.treeKey === TREE_KEY) as IRecipeCockpitTreeViewModel;

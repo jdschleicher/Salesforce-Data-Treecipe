@@ -387,7 +387,7 @@ export class RecipeCockpitCustomTreecipeHost {
         delete customTree.objectSelection;
         delete customTree.fieldSelection;
 
-        hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), customTree, new Set(removedObjectApiNames), removedFieldApiNamesByObject);
+        hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), customTree, new Set(removedObjectApiNames), removedFieldApiNamesByObject, true);
 
         return customTree;
 

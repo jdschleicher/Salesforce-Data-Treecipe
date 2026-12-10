@@ -3200,6 +3200,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
   var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
   var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX = "Unlink ";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_NOTE = "These objects would be left with no included parent. A child you leave unticked stays in the Treecipe and is generated without its lookup to the unlinked parent. Tick a child to unlink it too, and its own children are listed under it.";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_LIST_LABEL_PREFIX = "Children to unlink with ";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_CONFIRM_LABEL = "Unlink";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_CANCEL_LABEL = "Cancel";
+  var RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX = " is required: an insert fails without its ";
+  var RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX = " record";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_MAX = 2e4;
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
   function readLayoutNames(field) {
@@ -9956,7 +9964,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "These settings change what is generated, but the recipe file stays exactly as Generate Treecipe wrote it, so it always shows what was generated from your metadata:"
       ],
       items: [
-        "Excluded objects (the chain link): the object and its children are left out. A child that another included parent keeps shows a half-broken link and names the excluded parent: it is still generated, without its lookup to that parent.",
+        "Excluded objects (the chain link): only the object is left out. Its children stay in, without their lookup to it, and show a half-broken link naming it. When a child would be left with no included parent, a pop-up lists those children, unticked: tick the ones to unlink too, and a ticked child lists its own children under it. A child whose lookup to the parent is required says so. Unlink saves, Cancel changes nothing. Linking an object again brings back only that object.",
         "Unticked fields: the field is left out. All fields, above an object's fields, ticks or unticks them all, and Standard fields beside it does the same for the fields whose name does not end in __c. Hide unselected beside them hides that object's unticked fields, and TODOs only shows its fields with a TODO. The insert's confirmation lists what is left out, object by object.",
         "R, VR and F: at the right end of a field's row, a solid R marks a field its own definition requires (a master-detail field is always one), an outlined R a field Salesforce requires on every record or a page layout in your project requires (its title names the layouts), VR a field an active validation rule names, and F a formula field; point at one to read why. Required, VR and Formula, after TODOs only, show only that object's fields carrying any box you tick, and Hide unselected and TODOs only narrow them further. They change nothing that is generated, and a box no field matches cannot be ticked.",
         "No fields selected: an object with every field unticked generates no records. Its row shows NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED in red in place of its nickname, friends and count, and its chain link turns red and cannot be clicked. Its children are left out with it, as for an excluded object. Tick any field to bring it back.",
@@ -13852,6 +13860,383 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }) : [];
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitObjectSelection.ts
+  var RecipeCockpitObjectSelection = class {
+    static computeObjectSelection(treeObjects, directlyExcludedObjectApiNames, noFieldsSelectedObjectApiNames = [], removedLookups = [], chainLinkCascades = false) {
+      const lookupsByObjectApiName = /* @__PURE__ */ new Map();
+      const lookupKeys = /* @__PURE__ */ new Set();
+      treeObjects.forEach((treeObject) => {
+        const lookups = lookupsByObjectApiName.get(treeObject.objectApiName) ?? [];
+        treeObject.parentLookups.forEach((lookup) => {
+          const lookupKey = \`\${treeObject.objectApiName}
+\${lookup.fieldApiName}
+\${lookup.parentObjectApiName}\`;
+          if (!lookupKeys.has(lookupKey)) {
+            lookupKeys.add(lookupKey);
+            lookups.push(lookup);
+          }
+        });
+        lookupsByObjectApiName.set(treeObject.objectApiName, lookups);
+      });
+      const objectApiNames = [...lookupsByObjectApiName.keys()];
+      const isTreeParentOf = (objectApiName, lookup) => lookup.parentObjectApiName !== objectApiName && lookupsByObjectApiName.has(lookup.parentObjectApiName);
+      const removedLookupKeys = new Set([...removedLookups].map((removedLookup) => \`\${removedLookup.objectApiName}
+\${removedLookup.fieldApiName}\`));
+      const isRemoved = (objectApiName, lookup) => removedLookupKeys.has(\`\${objectApiName}
+\${lookup.fieldApiName}\`);
+      const hasTreeParent = new Set(objectApiNames.filter((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isTreeParentOf(objectApiName, lookup))));
+      const insertPositionByObjectApiName = new Map(objectApiNames.map((objectApiName, insertPosition) => [objectApiName, insertPosition]));
+      const isInsertOrderParentOf = (objectApiName, lookup) => isTreeParentOf(objectApiName, lookup) && insertPositionByObjectApiName.get(lookup.parentObjectApiName) < insertPositionByObjectApiName.get(objectApiName);
+      const hasInsertOrderParent = new Set(objectApiNames.filter((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isInsertOrderParentOf(objectApiName, lookup))));
+      const removedTreeLookupFieldsByObject = new Map(objectApiNames.map((objectApiName) => [objectApiName, (lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isInsertOrderParentOf(objectApiName, lookup) && isRemoved(objectApiName, lookup)).map((lookup) => lookup.fieldApiName).sort((left, right) => left < right ? -1 : left > right ? 1 : 0)]).filter(([, fieldApiNames]) => fieldApiNames.length > 0));
+      const excludedByChainLink = new Set([...directlyExcludedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName)));
+      const noFieldsSelected = new Set([...noFieldsSelectedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName) && !excludedByChainLink.has(objectApiName)));
+      const directlyExcluded = /* @__PURE__ */ new Set([...excludedByChainLink, ...noFieldsSelected]);
+      const parentsByObjectApiName = new Map(objectApiNames.map((objectApiName) => [objectApiName, [...new Set((lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isTreeParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup)).map((lookup) => lookup.parentObjectApiName))]]));
+      const parentsOf = (objectApiName) => parentsByObjectApiName.get(objectApiName) ?? [];
+      const childrenByParent = /* @__PURE__ */ new Map();
+      objectApiNames.forEach((objectApiName) => parentsOf(objectApiName).forEach((parentObjectApiName) => {
+        const children = childrenByParent.get(parentObjectApiName);
+        if (children) {
+          children.push(objectApiName);
+        } else {
+          childrenByParent.set(parentObjectApiName, [objectApiName]);
+        }
+      }));
+      const collectDescendants = (seedObjectApiNames, isFollowed) => {
+        const descendants = /* @__PURE__ */ new Set();
+        const pending = [...seedObjectApiNames];
+        while (pending.length > 0) {
+          const parentObjectApiName = pending.pop();
+          (childrenByParent.get(parentObjectApiName) ?? []).forEach((childObjectApiName) => {
+            if (!descendants.has(childObjectApiName) && isFollowed(childObjectApiName, parentObjectApiName)) {
+              descendants.add(childObjectApiName);
+              pending.push(childObjectApiName);
+            }
+          });
+        }
+        return descendants;
+      };
+      const descendantsOfExcluded = collectDescendants(chainLinkCascades ? directlyExcluded : noFieldsSelected, () => true);
+      const cutByRemovedLookup = collectDescendants(removedTreeLookupFieldsByObject.keys(), (childObjectApiName, parentObjectApiName) => insertPositionByObjectApiName.get(parentObjectApiName) < insertPositionByObjectApiName.get(childObjectApiName));
+      [...removedTreeLookupFieldsByObject.keys()].forEach((objectApiName) => cutByRemovedLookup.add(objectApiName));
+      const keepsUnlinkedParent = (objectApiName) => !chainLinkCascades && (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isInsertOrderParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup) && excludedByChainLink.has(lookup.parentObjectApiName));
+      const included = new Set(objectApiNames.filter((objectApiName) => !directlyExcluded.has(objectApiName) && (!descendantsOfExcluded.has(objectApiName) || !hasTreeParent.has(objectApiName)) && (!cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName) || keepsUnlinkedParent(objectApiName))));
+      const pendingIncluded = [...included];
+      while (pendingIncluded.length > 0) {
+        (childrenByParent.get(pendingIncluded.pop()) ?? []).forEach((childObjectApiName) => {
+          if (!included.has(childObjectApiName) && !directlyExcluded.has(childObjectApiName)) {
+            included.add(childObjectApiName);
+            pendingIncluded.push(childObjectApiName);
+          }
+        });
+      }
+      const exclusions = objectApiNames.filter((objectApiName) => !included.has(objectApiName)).map((objectApiName) => {
+        if (directlyExcluded.has(objectApiName)) {
+          return { objectApiName, kind: noFieldsSelected.has(objectApiName) ? "noFieldsSelected" : "excluded" };
+        }
+        const [removedLookupFieldApiName] = removedTreeLookupFieldsByObject.get(objectApiName) ?? [];
+        if (parentsOf(objectApiName).length === 0 && removedLookupFieldApiName !== void 0) {
+          return { objectApiName, kind: "autoExcluded", removedLookupFieldApiName };
+        }
+        const [excludedParentObjectApiName] = parentsOf(objectApiName).slice().sort((left, right) => Number(directlyExcluded.has(right)) - Number(directlyExcluded.has(left)) || (left < right ? -1 : left > right ? 1 : 0));
+        return { objectApiName, kind: "autoExcluded", excludedParentObjectApiName };
+      });
+      const disabledLookups = objectApiNames.filter((objectApiName) => included.has(objectApiName)).flatMap((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isTreeParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup) && !included.has(lookup.parentObjectApiName)).map((lookup) => ({ objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName })));
+      return {
+        exclusions,
+        disabledLookups,
+        includedObjectCount: included.size,
+        objectCount: objectApiNames.length
+      };
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitUnlinkChildren.ts
+  var byName = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+  var RecipeCockpitUnlinkChildren = class {
+    static buildLookupKey(objectApiName, fieldApiName) {
+      return \`\${objectApiName}
+\${fieldApiName}\`;
+    }
+    // EACH LEVEL RECOMPUTES THE CASCADE ONCE, SO A PLAN IS (TREE DEPTH x OBJECTS), NEVER (OBJECTS x OBJECTS)
+    static planUnlink(unlinkTree, unlinkedObjectApiName) {
+      const removedLookupKeys = new Set(unlinkTree.removedLookups.map((removedLookup) => this.buildLookupKey(removedLookup.objectApiName, removedLookup.fieldApiName)));
+      const treeObjectApiNames = new Set(unlinkTree.treeObjects.map((treeObject) => treeObject.objectApiName));
+      const parentLookupsByObjectApiName = /* @__PURE__ */ new Map();
+      unlinkTree.treeObjects.forEach((treeObject) => {
+        const parentLookups = parentLookupsByObjectApiName.get(treeObject.objectApiName) ?? [];
+        treeObject.parentLookups.filter((lookup) => lookup.parentObjectApiName !== treeObject.objectApiName && treeObjectApiNames.has(lookup.parentObjectApiName) && !removedLookupKeys.has(this.buildLookupKey(treeObject.objectApiName, lookup.fieldApiName))).forEach((lookup) => parentLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName }));
+        parentLookupsByObjectApiName.set(treeObject.objectApiName, parentLookups);
+      });
+      const listIncluded = (excludedObjectApiNames) => {
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, excludedObjectApiNames, unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups);
+        const excluded = new Set(selection.exclusions.map((exclusion) => exclusion.objectApiName));
+        return new Set([...treeObjectApiNames].filter((objectApiName) => !excluded.has(objectApiName)));
+      };
+      if (!listIncluded(unlinkTree.directlyExcludedObjectApiNames).has(unlinkedObjectApiName)) {
+        return [];
+      }
+      const unlinking = /* @__PURE__ */ new Set([unlinkedObjectApiName]);
+      const candidates = [];
+      for (; ; ) {
+        const included = listIncluded([...unlinkTree.directlyExcludedObjectApiNames, ...unlinking]);
+        const nextLevel = [...parentLookupsByObjectApiName.keys()].filter((objectApiName) => !unlinking.has(objectApiName) && included.has(objectApiName)).filter((objectApiName) => {
+          const parentObjectApiNames = (parentLookupsByObjectApiName.get(objectApiName) ?? []).map((lookup) => lookup.parentObjectApiName);
+          return parentObjectApiNames.some((parentObjectApiName) => unlinking.has(parentObjectApiName)) && !parentObjectApiNames.some((parentObjectApiName) => included.has(parentObjectApiName));
+        }).sort(byName);
+        if (nextLevel.length === 0) {
+          return candidates;
+        }
+        nextLevel.forEach((objectApiName) => {
+          const unlinkingParentLookups = (parentLookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => unlinking.has(lookup.parentObjectApiName));
+          candidates.push({
+            objectApiName,
+            unlinkingParentObjectApiNames: [...new Set(unlinkingParentLookups.map((lookup) => lookup.parentObjectApiName))].sort(byName),
+            requiredLookups: unlinkingParentLookups.filter((lookup) => unlinkTree.requiredLookupKeys.has(this.buildLookupKey(objectApiName, lookup.fieldApiName)))
+          });
+        });
+        nextLevel.forEach((objectApiName) => unlinking.add(objectApiName));
+      }
+    }
+    /*
+        A candidate is offered once every one of its unlinking parents is the unlinked object or a
+        ticked, offered candidate. Ticking only adds offers, so this settles within the candidate
+        count. A tick that is not offered -- its parent unticked, or a name the plan never held -- is
+        dropped here, which is how the host refuses it.
+    */
+    static resolveOffer(candidates, unlinkedObjectApiName, tickedObjectApiNames) {
+      const unlinked = /* @__PURE__ */ new Set();
+      let offered = [];
+      for (; ; ) {
+        offered = candidates.filter((candidate) => candidate.unlinkingParentObjectApiNames.every((parentObjectApiName) => parentObjectApiName === unlinkedObjectApiName || unlinked.has(parentObjectApiName)));
+        const ticked = offered.filter((candidate) => tickedObjectApiNames.has(candidate.objectApiName));
+        if (ticked.length === unlinked.size) {
+          break;
+        }
+        ticked.forEach((candidate) => unlinked.add(candidate.objectApiName));
+      }
+      const offerPositionByObjectApiName = new Map(offered.map((candidate, offerPosition) => [candidate.objectApiName, offerPosition]));
+      const childrenByListedUnder = /* @__PURE__ */ new Map();
+      offered.forEach((candidate) => {
+        const [listedUnderObjectApiName] = candidate.unlinkingParentObjectApiNames.filter((parentObjectApiName) => parentObjectApiName !== unlinkedObjectApiName).sort((left, right) => offerPositionByObjectApiName.get(right) - offerPositionByObjectApiName.get(left));
+        const listedUnder = listedUnderObjectApiName ?? unlinkedObjectApiName;
+        childrenByListedUnder.set(listedUnder, [...childrenByListedUnder.get(listedUnder) ?? [], candidate]);
+      });
+      const offeredChildren = [];
+      const listChildren = (listedUnderObjectApiName, depth) => {
+        (childrenByListedUnder.get(listedUnderObjectApiName) ?? []).forEach((candidate) => {
+          offeredChildren.push({
+            objectApiName: candidate.objectApiName,
+            listedUnderObjectApiName,
+            depth,
+            isTicked: unlinked.has(candidate.objectApiName),
+            requiredLookups: candidate.requiredLookups
+          });
+          listChildren(candidate.objectApiName, depth + 1);
+        });
+      };
+      listChildren(unlinkedObjectApiName, 0);
+      return {
+        offeredChildren,
+        unlinkedChildObjectApiNames: offeredChildren.filter((offeredChild) => offeredChild.isTicked).map((offeredChild) => offeredChild.objectApiName)
+      };
+    }
+    /*
+        A folder stored before #824 cascaded its chain-link exclusions. Its first chain-link click
+        stores what that cascade left out as direct exclusions, so the folder generates the same
+        objects from then on: what the old rule auto-excluded, less what #611 and #677 cut off
+        anyway, which they go on recomputing.
+    */
+    static materializeChainLinkCascade(unlinkTree, directlyExcludedObjectApiNames) {
+      const directlyExcluded = [...directlyExcludedObjectApiNames];
+      const cascaded = RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, directlyExcluded, unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups, true);
+      const cutOffWithoutChainLinks = new Set(RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, [], unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups).exclusions.map((exclusion) => exclusion.objectApiName));
+      return /* @__PURE__ */ new Set([
+        ...directlyExcluded,
+        ...cascaded.exclusions.filter((exclusion) => exclusion.kind === "autoExcluded" && !cutOffWithoutChainLinks.has(exclusion.objectApiName)).map((exclusion) => exclusion.objectApiName)
+      ]);
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/unlinkChildren/UnlinkChildrenDialog.ts
+  var vscodeApi14 = vscodeApi;
+  var unlinkOverlayElement = null;
+  var unlinkOpenerElement = null;
+  var isStringList2 = (postedValue) => Array.isArray(postedValue) && postedValue.every(function(listedValue) {
+    return typeof listedValue === "string";
+  });
+  function readUnlinkCandidates(postedCandidates) {
+    if (!Array.isArray(postedCandidates) || postedCandidates.length > RECIPE_COCKPIT_UNLINK_CHILDREN_MAX) {
+      return [];
+    }
+    const candidates = [];
+    postedCandidates.forEach(function(postedCandidate) {
+      if (typeof postedCandidate !== "object" || postedCandidate === null) {
+        return;
+      }
+      const candidate = postedCandidate;
+      if (typeof candidate.objectApiName !== "string" || !isStringList2(candidate.unlinkingParentObjectApiNames) || !Array.isArray(candidate.requiredLookups)) {
+        return;
+      }
+      const requiredLookups = [];
+      candidate.requiredLookups.forEach(function(postedLookup) {
+        const requiredLookup = postedLookup;
+        if (requiredLookup && typeof requiredLookup.fieldApiName === "string" && typeof requiredLookup.parentObjectApiName === "string") {
+          requiredLookups.push({ fieldApiName: requiredLookup.fieldApiName, parentObjectApiName: requiredLookup.parentObjectApiName });
+        }
+      });
+      candidates.push({ objectApiName: candidate.objectApiName, unlinkingParentObjectApiNames: candidate.unlinkingParentObjectApiNames.slice(), requiredLookups });
+    });
+    return candidates;
+  }
+  function describeRequiredLookup(requiredLookup) {
+    return requiredLookup.fieldApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX + requiredLookup.parentObjectApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX;
+  }
+  function renderUnlinkChildren(hostMessage) {
+    if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(hostMessage.treeKey);
+    const objectState = treeState ? treeState.objectStates.filter(function(candidateState) {
+      return candidateState.object.objectApiName === hostMessage.objectApiName && !!candidateState.includeElement;
+    })[0] : void 0;
+    const candidates = readUnlinkCandidates(hostMessage.candidates);
+    if (!treeState || !objectState || candidates.length === 0) {
+      return;
+    }
+    unlinkOpenerElement = objectState.includeElement || null;
+    openUnlinkChildrenDialog(treeState.tree.treeKey, objectState.object.objectApiName, objectState.object.nickname, candidates);
+  }
+  function openUnlinkChildrenDialog(treeKey, unlinkedObjectApiName, nickname, candidates) {
+    closeUnlinkChildrenDialog(false);
+    let tickedObjectApiNames = /* @__PURE__ */ new Set();
+    let childCheckElements = [];
+    const overlayElement = createElement("div", "confirmOverlay unlinkChildrenOverlay");
+    const dialogElement = createElement("div", "confirmDialog unlinkChildrenDialog");
+    const titleElement = createElement("h2", "confirmTitle", RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX + unlinkedObjectApiName);
+    const bodyElement = createElement("div", "confirmBody");
+    const actionsElement = createElement("div", "confirmActions");
+    const listElement = createElement("div", "unlinkChildrenList");
+    titleElement.setAttribute("id", "unlinkChildrenTitle");
+    bodyElement.setAttribute("tabindex", "0");
+    dialogElement.setAttribute("role", "dialog");
+    dialogElement.setAttribute("aria-modal", "true");
+    dialogElement.setAttribute("aria-labelledby", "unlinkChildrenTitle");
+    listElement.setAttribute("role", "group");
+    listElement.setAttribute("aria-label", RECIPE_COCKPIT_UNLINK_CHILDREN_LIST_LABEL_PREFIX + unlinkedObjectApiName);
+    const drawChildren = function() {
+      listElement.textContent = "";
+      childCheckElements = [];
+      const resolution = RecipeCockpitUnlinkChildren.resolveOffer(candidates, unlinkedObjectApiName, tickedObjectApiNames);
+      tickedObjectApiNames = new Set(resolution.unlinkedChildObjectApiNames);
+      resolution.offeredChildren.forEach(function(offeredChild) {
+        const rowElement = createElement("div", "unlinkChild unlinkChildDepth" + Math.min(offeredChild.depth, 4));
+        const checkElement = createButton("check", "unlinkChildCheck", offeredChild.isTicked ? "✓" : "");
+        const labelElement = createElement("span", "unlinkChildLabel", offeredChild.objectApiName);
+        const toggleChild = function() {
+          const childIndex = childCheckElements.indexOf(checkElement);
+          if (tickedObjectApiNames.has(offeredChild.objectApiName)) {
+            tickedObjectApiNames.delete(offeredChild.objectApiName);
+          } else {
+            tickedObjectApiNames.add(offeredChild.objectApiName);
+          }
+          drawChildren();
+          focusElement(childCheckElements[childIndex]);
+        };
+        checkElement.setAttribute("role", "checkbox");
+        checkElement.setAttribute("aria-checked", offeredChild.isTicked ? "true" : "false");
+        checkElement.setAttribute("aria-label", offeredChild.objectApiName);
+        checkElement.addEventListener("click", toggleChild);
+        labelElement.addEventListener("click", toggleChild);
+        rowElement.appendChild(checkElement);
+        rowElement.appendChild(labelElement);
+        if (!offeredChild.isTicked) {
+          offeredChild.requiredLookups.forEach(function(requiredLookup) {
+            rowElement.appendChild(createElement("span", "unlinkChildWarning", describeRequiredLookup(requiredLookup)));
+          });
+        }
+        listElement.appendChild(rowElement);
+        childCheckElements.push(checkElement);
+      });
+    };
+    drawChildren();
+    const confirmElement = createButton("primary", "unlinkChildrenConfirm", RECIPE_COCKPIT_UNLINK_CHILDREN_CONFIRM_LABEL);
+    const cancelElement = createButton("secondary", "unlinkChildrenCancel", RECIPE_COCKPIT_UNLINK_CHILDREN_CANCEL_LABEL);
+    confirmElement.addEventListener("click", function() {
+      const unlinkMessage = { command: "setObjectIncluded", treeKey, objectApiName: unlinkedObjectApiName, included: false, alsoUnlinked: Array.from(tickedObjectApiNames) };
+      if (nickname) {
+        unlinkMessage.nickname = nickname;
+      }
+      closeUnlinkChildrenDialog(true);
+      vscodeApi14.postMessage(unlinkMessage);
+    });
+    cancelElement.addEventListener("click", function() {
+      closeUnlinkChildrenDialog(true);
+    });
+    bodyElement.appendChild(createElement("div", "unlinkChildrenNote muted", RECIPE_COCKPIT_UNLINK_CHILDREN_NOTE));
+    bodyElement.appendChild(listElement);
+    actionsElement.appendChild(confirmElement);
+    actionsElement.appendChild(cancelElement);
+    dialogElement.appendChild(titleElement);
+    dialogElement.appendChild(bodyElement);
+    dialogElement.appendChild(actionsElement);
+    overlayElement.appendChild(dialogElement);
+    dialogElement.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        if (typeof event.preventDefault === "function") {
+          event.preventDefault();
+        }
+        closeUnlinkChildrenDialog(true);
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      const focusableElements = [bodyElement].concat(childCheckElements, [confirmElement, cancelElement]);
+      const currentIndex = focusableElements.indexOf(document.activeElement);
+      const nextIndex = event.shiftKey ? currentIndex <= 0 ? focusableElements.length - 1 : currentIndex - 1 : currentIndex === -1 || currentIndex === focusableElements.length - 1 ? 0 : currentIndex + 1;
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      focusElement(focusableElements[nextIndex]);
+    });
+    overlayElement.addEventListener("mousedown", function(event) {
+      if (event.target === overlayElement && typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+    });
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.setAttribute("inert", "");
+      }
+    });
+    if (!isMotionReduced()) {
+      dialogElement.classList.add("motionReveal");
+    }
+    cockpitDialogHostElement.appendChild(overlayElement);
+    unlinkOverlayElement = overlayElement;
+    focusElement(childCheckElements[0] || confirmElement);
+  }
+  function closeUnlinkChildrenDialog(isFocusReturned) {
+    if (!unlinkOverlayElement) {
+      return;
+    }
+    cockpitDialogHostElement.textContent = "";
+    unlinkOverlayElement = null;
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.removeAttribute("inert");
+      }
+    });
+    if (isFocusReturned && unlinkOpenerElement && !unlinkOpenerElement.disabled) {
+      focusElement(unlinkOpenerElement);
+    }
+    if (isFocusReturned) {
+      unlinkOpenerElement = null;
+    }
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/shell/PanelRender.ts
   var renderedSequence = null;
   var renderedRunFolderName = "";
@@ -13976,6 +14361,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
     closeSelfReferenceDialog(false);
+    closeUnlinkChildrenDialog(false);
     closeCustomTreecipeDialog(false);
     resetHelpState();
     resetPinnedBars();
@@ -15524,7 +15910,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRecordTable.ts
-  var vscodeApi14 = vscodeApi;
+  var vscodeApi15 = vscodeApi;
   function buildRecordTable(columns, rows, recordLinks, recordLinkSequence, objectApiName, tablePage) {
     const links = recordLinks;
     const linkColumnIndex = links && typeof recordLinkSequence === "number" && Number.isInteger(links.columnIndex) ? links.columnIndex : -1;
@@ -15585,7 +15971,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (position.columnIndex !== void 0) {
         openMessage.columnIndex = position.columnIndex;
       }
-      vscodeApi14.postMessage(openMessage);
+      vscodeApi15.postMessage(openMessage);
     });
     return recordLinkElement;
   }
@@ -15593,7 +15979,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || previewMessage.renderSequence !== renderedSequence || typeof previewMessage.recordLinkSequence !== "number") {
       return;
     }
-    vscodeApi14.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
+    vscodeApi15.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecordsStartingTicks.ts
@@ -15833,7 +16219,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
-  var vscodeApi15 = vscodeApi;
+  var vscodeApi16 = vscodeApi;
   function readLoadedParents(updaterObjectState) {
     const loadedRecords = updaterObjectState.loadedRecords;
     const candidateParents = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
@@ -16476,7 +16862,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi15.postMessage({
+    vscodeApi16.postMessage({
       command: "generateUpdaterNewRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -16496,7 +16882,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "insertNew";
     runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi15.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
+    vscodeApi16.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -16606,7 +16992,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         newRecordsState.isPageRequested = true;
         drawNewRecordsControls(treeState, newRecordsState);
-        vscodeApi15.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
+        vscodeApi16.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
       };
       previousElement.addEventListener("click", function() {
         requestPage(pageIndex - 1);
@@ -16627,7 +17013,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
-  var vscodeApi16 = vscodeApi;
+  var vscodeApi17 = vscodeApi;
   function readColumnEdits(candidateColumnEdits, columnCount) {
     const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function(_unused, columnIndex) {
@@ -16655,7 +17041,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
       position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
     ).join(":");
-    vscodeApi16.postMessage({
+    vscodeApi17.postMessage({
       command: "editUpdaterRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -16993,7 +17379,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLoadAndUpdate.ts
-  var vscodeApi17 = vscodeApi;
+  var vscodeApi18 = vscodeApi;
   function requestUpdaterRecords(treeState) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterObjectStates) {
       return;
@@ -17011,7 +17397,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "load";
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
+    vscodeApi18.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
   }
   function requestUpdaterParentChange(treeState) {
     if (runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17021,7 +17407,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       showUpdaterParentStep(treeState);
       return;
     }
-    vscodeApi17.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi18.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterParentChange(changeMessage) {
     if (renderedSequence === null || changeMessage.renderSequence !== renderedSequence) {
@@ -17044,7 +17430,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "update";
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
+    vscodeApi18.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
   }
   function requestUpdaterSnapshots(treeState) {
     if (renderedSequence === null) {
@@ -17052,7 +17438,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isUpdaterSnapshotsWanted = false;
-    vscodeApi17.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi18.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterSnapshots(snapshotsMessage) {
     if (renderedSequence === null || snapshotsMessage.renderSequence !== renderedSequence) {
@@ -17089,7 +17475,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listElement.appendChild(createElement("div", "updaterSnapshotsNote muted", hiddenSnapshotCount + " older not shown: they are in RunArtifacts/UpdateAttempts in the tree folder, or in treecipe/UpdateAttempts for updates made before it."));
     }
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
+    vscodeApi18.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
   }
   function requestUpdaterRestore(treeState, snapshotName) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17099,7 +17485,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "restore";
     runLocks.updaterRestoringSnapshotName = snapshotName;
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
+    vscodeApi18.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
   }
   function sumUpdaterEdits(treeState) {
     const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
@@ -17237,7 +17623,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterObjectState.recordsPagerElements.previousElement.disabled = true;
       updaterObjectState.recordsPagerElements.nextElement.disabled = true;
     }
-    vscodeApi17.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
+    vscodeApi18.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
   }
   function renderUpdaterRecordsPage(pageMessage) {
     if (renderedSequence === null || pageMessage.renderSequence !== renderedSequence) {
@@ -17350,7 +17736,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterChild.ts
-  var vscodeApi18 = vscodeApi;
+  var vscodeApi19 = vscodeApi;
   function isAdapterChildOf(adapterChild, parentObjectApiName, childObject) {
     return !!adapterChild && !!childObject && adapterChild.parentObjectApiName === parentObjectApiName && adapterChild.childObjectApiName === String(childObject.childObjectApiName) && adapterChild.lookupFieldApiName === String(childObject.fieldApiName);
   }
@@ -17402,7 +17788,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "prepareChild";
     runLocks.adapterChildPreparingKey = adapterChildKeyOf(updaterObjectState.object.objectApiName, childObject);
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({
+    vscodeApi19.postMessage({
       command: "prepareAdapterChild",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -17737,6 +18123,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "objectSelection") {
       renderObjectSelection(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "unlinkChildren") {
+      renderUnlinkChildren(hostMessage);
       return;
     }
     if (hostMessage.command === "fieldEditResult") {

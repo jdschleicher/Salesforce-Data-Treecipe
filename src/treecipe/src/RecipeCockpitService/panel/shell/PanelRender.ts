@@ -26,6 +26,7 @@ import { closeSelfReferenceDialog } from '../treecipe/selfReference/SelfReferenc
 import { resetRecordTypesState } from '../treecipe/recordTypes/RecordTypesState';
 import { renderHelp, resetHelpState } from './Help';
 import { closeCustomTreecipeDialog } from '../treecipe/customTreecipe/CustomTreecipeDialog';
+import { closeUnlinkChildrenDialog } from '../treecipe/unlinkChildren/UnlinkChildrenDialog';
 import { applyPlaceBeforeRender, restorePlaceAfterRender, restoreScroll, savePanelPlace, takeRestorablePlace, takeSameRunPlace } from './PanelPlace';
 import type { CardTreeState, ICardModel } from '../treecipe/card/CardTypes';
 import type { IPanelPlace } from './PanelPlace';
@@ -204,6 +205,7 @@ function resetPanelState(): void {
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
     closeSelfReferenceDialog(false);
+    closeUnlinkChildrenDialog(false);
     // A NEW MODEL IS A NEW CARD (#677): THE MODAL WAS FOR THE OLD ONE, SO IT GOES, AS A RUN STARTING ON THE CARD DOES TOO
     closeCustomTreecipeDialog(false);
     resetHelpState();

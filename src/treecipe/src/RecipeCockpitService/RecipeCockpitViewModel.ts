@@ -69,8 +69,10 @@ import type {
 import type { ObjectRefreshMode } from './RecipeCockpitObjectRefreshConstants';
 import type {
     IObjectSelectionDisabledLookup,
-    IObjectSelectionExclusion
+    IObjectSelectionExclusion,
+    IObjectSelectionRemovedLookup
 } from './RecipeCockpitObjectSelection';
+import type { IUnlinkCandidate } from './RecipeCockpitUnlinkChildren';
 import type { IRecipeCockpitPanelPlace } from './RecipeCockpitPanelPlace';
 import type {
     IRecipeCockpitTreeQueriesMessage,
@@ -611,6 +613,8 @@ export interface IRecipeCockpitTreeSelections {
     fixedValuesByFolderName: Map<string, Map<string, Map<string, string>>>;
     // THE FIELDS WHOSE VALIDATION RULES THE READER UNTICKED (#325), BY TREE FOLDER THEN OBJECT; ONLY THE UNTICKS ARE KEPT
     validationRulesOffByFolderName: Map<string, Map<string, Set<string>>>;
+    // FOLDERS STORED BEFORE #824, WHOSE CHAIN-LINK EXCLUSIONS STILL CASCADE UNTIL THEIR NEXT CHAIN-LINK CLICK
+    chainLinkCascadeFolderNames: Set<string>;
 }
 
 /*
@@ -630,6 +634,27 @@ export interface IRecipeCockpitCustomTreeSource {
     folderName: string;
     objectApiNames: string[];
     customCopyOf: string;
+}
+
+// WHAT A CHAIN-LINK UNLINK PLANS FROM (#824), BUILT BY THE HOST FROM THE CARD ON SCREEN
+export interface IRecipeCockpitUnlinkInput {
+    treeObjects: IRecipeCockpitTreeObjectViewModel[];
+    selectableObjectApiNames: Set<string>;
+    noFieldsSelectedObjectApiNames: Set<string>;
+    removedLookups: IObjectSelectionRemovedLookup[];
+    requiredLookupKeys: Set<string>;
+}
+
+/*
+    An unlink of an object some children would be left with no included parent by (#824): the
+    pop-up the panel opens, with the children the host offers. Nothing is stored until it answers.
+*/
+export interface IRecipeCockpitUnlinkChildrenMessage {
+    command: 'unlinkChildren';
+    renderSequence: number;
+    treeKey: string;
+    objectApiName: string;
+    candidates: IUnlinkCandidate[];
 }
 
 // A CARD'S EXCLUSIONS OR UNTICKED FIELDS CHANGED: REDRAWN IN PLACE, TAGGED WITH THE MODEL IT IS ABOUT
@@ -844,6 +869,8 @@ export interface IRecipeCockpitPanelMessage {
     place?: unknown;
     nickname?: unknown;
     included?: unknown;
+    // THE UNLINK POP-UP'S ANSWER (#824): THE CHILDREN TICKED TO BE UNLINKED TOO, AS OBJECT NAMES
+    alsoUnlinked?: unknown;
     // THE BRANCHES TAB (#765): WHETHER THE NAMED OBJECT IS NOW SHARED
     shared?: unknown;
     // THE BRANCHES TAB'S COUNT (#766): THE READER'S WHERE FOR THE ROOT OBJECT
@@ -1205,6 +1232,7 @@ export interface IRecipeCockpitExtensionInfoMessage {
 export type RecipeCockpitVerbButtonClassName = 'treeInsert' | 'dataOrgNewScratch' | 'dataOrgAuthorize';
 
 export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
+                                        | IRecipeCockpitUnlinkChildrenMessage
                                         | IRecipeCockpitCustomTreecipePreviewMessage
                                         | IRecipeCockpitUpdaterLoadStateMessage
                                         | IRecipeCockpitUpdaterRecordsMessage

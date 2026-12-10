@@ -116,10 +116,11 @@ describe('RecipeCockpitService, standalone action cards (#384)', () => {
 
             // customTreecipeSave AND customTreecipeConfirmSave ARE THE "Customize and create new recipe" MODAL'S OWN (#677): A DIALOG OWNS THEM
             // selfReferenceSave IS THE "Set up self-reference" MODAL'S OWN (#733): A DIALOG OWNS IT
+            // unlinkChildrenConfirm IS THE UNLINK POP-UP'S Unlink (#824): A DIALOG OWNS IT
             // updaterChangeParent IS STEP 2'S WAY BACK TO THE PARENT AND WHERE ITS RECORDS CAME FROM (#720): HIGHLIGHTED SO IT IS NOT MISSED
             // updaterCellSave IS THE Save OF A RECORD TABLE CELL'S INLINE EDITOR (#721), AS fieldEditorSave IS A FIELD ROW'S
             // updaterNewRecordsGenerate IS THE ONE ACTION OF AN OBJECT'S Generate new records TAB (#722), IN ITS OWN SECTION, AND OF Add to data set's BLOCK, WHICH IS THE SAME PANEL
-            expect([...new Set(primaryClassNames)].sort()).toEqual(['updaterNewRecordsGenerate', 'updaterCellSave', 'updaterChangeParent', 'customTreecipeConfirmSave', 'customTreecipeSave', 'selfReferenceSave', 'dataOrgAuthorize', 'dataOrgLoad', 'dataOrgNewScratch', 'favoritesToggle', 'fieldEditorSave', 'picklistEditorSave', 'helpGuideOpen', 'helpToggle', 'treeInsert', 'updaterNext'].sort());
+            expect([...new Set(primaryClassNames)].sort()).toEqual(['updaterNewRecordsGenerate', 'updaterCellSave', 'updaterChangeParent', 'customTreecipeConfirmSave', 'customTreecipeSave', 'selfReferenceSave', 'unlinkChildrenConfirm', 'dataOrgAuthorize', 'dataOrgLoad', 'dataOrgNewScratch', 'favoritesToggle', 'fieldEditorSave', 'picklistEditorSave', 'helpGuideOpen', 'helpToggle', 'treeInsert', 'updaterNext'].sort());
 
         });
 

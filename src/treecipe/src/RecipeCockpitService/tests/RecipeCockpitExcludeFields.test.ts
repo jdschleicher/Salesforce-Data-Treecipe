@@ -85,7 +85,8 @@ const storedSelections = (excludedObjectApiNamesByFolderName: Record<string, unk
     excludedObjectApiNamesByFolderName: excludedObjectApiNamesByFolderName,
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: {},
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
 
 const treeOf = (recipe: IRecipeCockpitRecipeViewModel, treeKey: string) => recipe.trees.find(tree => tree.treeKey === treeKey) as IRecipeCockpitTreeViewModel;
@@ -233,7 +234,7 @@ describe('RecipeCockpitService, unticking fields in the Treecipe tab (#220)', ()
         it('lists every unticked field by object for generation, and none of an excluded object', () => {
 
             const recipe = loadRecipe();
-            untick(recipe, { Account: ['Legacy_Code__c'], OtherChildObject__c: ['Score__c'] }, ['Contact']);
+            untick(recipe, { Account: ['Legacy_Code__c'], OtherChildObject__c: ['Score__c'] }, ['Contact', 'OtherChildObject__c']);
 
             expect([...RecipeCockpitDrawnModel.listExcludedFieldApiNamesByObject(treeOf(recipe, ACCOUNT_TREE_KEY))]).toEqual([['Account', ['Legacy_Code__c']]]);
 
@@ -304,7 +305,8 @@ describe('RecipeCockpitService, unticking fields in the Treecipe tab (#220)', ()
                 ]),
                 objectCountsByFolderName: new Map([[ACCOUNT_TREE_KEY, new Map([['Contact', 6]])]]),
                 fixedValuesByFolderName: new Map(),
-                validationRulesOffByFolderName: new Map()
+                validationRulesOffByFolderName: new Map(),
+                chainLinkCascadeFolderNames: new Set<string>()
             };
 
             await expect(RecipeCockpitTreeSelectionStore.writeTreeSelections(workspaceState, treeSelections)).resolves.toBeTrue();
@@ -323,7 +325,7 @@ describe('RecipeCockpitService, unticking fields in the Treecipe tab (#220)', ()
         it('says so and answers false when there is no workspace, or the write fails', async () => {
 
             const warningSpy = jest.spyOn(VSCodeWorkspaceService, 'showWarningMessage').mockImplementation(() => undefined);
-            const emptySelections = { excludedObjectApiNamesByFolderName: new Map(), excludedFieldApiNamesByFolderName: new Map(), objectCountsByFolderName: new Map(), fixedValuesByFolderName: new Map(), validationRulesOffByFolderName: new Map() };
+            const emptySelections = { excludedObjectApiNamesByFolderName: new Map(), excludedFieldApiNamesByFolderName: new Map(), objectCountsByFolderName: new Map(), fixedValuesByFolderName: new Map(), validationRulesOffByFolderName: new Map(), chainLinkCascadeFolderNames: new Set<string>() };
             const failingWorkspaceState = buildWorkspaceState();
             failingWorkspaceState.update.mockImplementation(() => Promise.reject('read-only [x](command:y)'));
 
@@ -359,7 +361,8 @@ describe('RecipeCockpitService, unticking fields in the Treecipe tab (#220)', ()
                 excludedFieldApiNamesByFolderName: new Map([[ACCOUNT_TREE_KEY, new Map([['Account', new Set(['Legacy_Code__c'])]])]]),
                 objectCountsByFolderName: new Map(),
                 fixedValuesByFolderName: new Map(),
-                validationRulesOffByFolderName: new Map()
+                validationRulesOffByFolderName: new Map(),
+                chainLinkCascadeFolderNames: new Set([ACCOUNT_TREE_KEY])
             });
 
         });
@@ -687,7 +690,7 @@ describe('RecipeCockpitService, unticking fields in the Treecipe tab (#220)', ()
 
         it('refuses to untick a locked field or a field of an excluded object, writing nothing', async () => {
 
-            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) });
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c'] }) });
             await openAndDraw(workspaceState);
             workspaceState.update.mockClear();
 

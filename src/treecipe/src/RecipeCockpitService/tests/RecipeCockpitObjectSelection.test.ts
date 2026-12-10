@@ -4,7 +4,7 @@ expect.extend(matchers);
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { RecipeCockpitObjectSelection, IObjectSelectionTreeObject } from '../RecipeCockpitObjectSelection';
+import { RecipeCockpitObjectSelection, IObjectSelectionRemovedLookup, IObjectSelectionTreeObject } from '../RecipeCockpitObjectSelection';
 
 const lookup = (fieldApiName: string, parentObjectApiName: string) => ({ fieldApiName: fieldApiName, parentObjectApiName: parentObjectApiName });
 
@@ -18,7 +18,12 @@ const TREE: IObjectSelectionTreeObject[] = [
     { objectApiName: 'Lead', parentLookups: [] }
 ];
 
-describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
+// #219'S RULE, WHICH A FOLDER STORED BEFORE #824 AND THE CUSTOMIZE MODAL STILL READ
+const computeWithChainLinkCascade = (treeObjects: readonly IObjectSelectionTreeObject[], excluded: Iterable<string>, noFieldsSelected: Iterable<string> = [], removedLookups: Iterable<IObjectSelectionRemovedLookup> = []) => (
+    RecipeCockpitObjectSelection.computeObjectSelection(treeObjects, excluded, noFieldsSelected, removedLookups, true)
+);
+
+describe('RecipeCockpitObjectSelection.computeObjectSelection with chainLinkCascades: the rule a folder stored before #824 keeps (#219)', () => {
 
     test('imports nothing', () => {
         const source = fs.readFileSync(path.join(__dirname, '..', 'RecipeCockpitObjectSelection.ts'), 'utf8');
@@ -28,7 +33,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('with nothing excluded, every object is included', () => {
 
-        expect(RecipeCockpitObjectSelection.computeObjectSelection(TREE, [])).toEqual({
+        expect(computeWithChainLinkCascade(TREE, [])).toEqual({
             exclusions: [],
             disabledLookups: [],
             includedObjectCount: 6,
@@ -39,7 +44,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('excluding an object auto-excludes every descendant with no other included parent, naming that parent', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Opportunity']);
+        const selection = computeWithChainLinkCascade(TREE, ['Opportunity']);
 
         expect(selection.exclusions).toEqual([
             { objectApiName: 'Opportunity', kind: 'excluded' },
@@ -53,7 +58,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
     // #611: AN OBJECT WITH NO FIELD TICKED IS CUT OFF LIKE AN EXCLUDED ONE, UNDER ITS OWN KIND
     test('an object with no fields selected cuts off its children like an excluded one, and a chain-link exclusion outranks it', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Contact'], ['Opportunity', 'Contact', 'NotInTree__c']);
+        const selection = computeWithChainLinkCascade(TREE, ['Contact'], ['Opportunity', 'Contact', 'NotInTree__c']);
 
         expect(selection.exclusions).toEqual([
             { objectApiName: 'Contact', kind: 'excluded' },
@@ -67,7 +72,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('a descendant with another included parent stays included, with its lookup to the excluded parent disabled', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Contact']);
+        const selection = computeWithChainLinkCascade(TREE, ['Contact']);
 
         expect(selection.exclusions).toEqual([{ objectApiName: 'Contact', kind: 'excluded' }]);
         expect(selection.disabledLookups).toEqual([{ objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }]);
@@ -76,7 +81,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('a self-lookup is not another parent: excluding the root excludes the whole tree under it', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account']);
+        const selection = computeWithChainLinkCascade(TREE, ['Account']);
 
         expect(selection.exclusions.map(exclusion => [exclusion.objectApiName, exclusion.kind, exclusion.excludedParentObjectApiName])).toEqual([
             ['Account', 'excluded', undefined],
@@ -91,10 +96,10 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('including the parent again brings back exactly what it auto-excluded, and a direct exclusion stays', () => {
 
-        const both = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account', 'ChildOpps__c']);
+        const both = computeWithChainLinkCascade(TREE, ['Account', 'ChildOpps__c']);
         expect(both.exclusions.find(exclusion => exclusion.objectApiName === 'ChildOpps__c')).toEqual({ objectApiName: 'ChildOpps__c', kind: 'excluded' });
 
-        const afterReinclude = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['ChildOpps__c']);
+        const afterReinclude = computeWithChainLinkCascade(TREE, ['ChildOpps__c']);
         expect(afterReinclude.exclusions).toEqual([{ objectApiName: 'ChildOpps__c', kind: 'excluded' }]);
         expect(afterReinclude.includedObjectCount).toBe(5);
 
@@ -102,7 +107,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('an auto-excluded parent names the parent the reader excluded first', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account', 'Contact']);
+        const selection = computeWithChainLinkCascade(TREE, ['Account', 'Contact']);
 
         expect(selection.exclusions.find(exclusion => exclusion.objectApiName === 'Case')).toEqual({ objectApiName: 'Case', kind: 'autoExcluded', excludedParentObjectApiName: 'Account' });
 
@@ -116,14 +121,14 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
             { objectApiName: 'Right', parentLookups: [lookup('Root__c', 'Root'), lookup('Left__c', 'Left')] }
         ];
 
-        expect(RecipeCockpitObjectSelection.computeObjectSelection(cyclicTree, []).includedObjectCount).toBe(3);
-        expect(RecipeCockpitObjectSelection.computeObjectSelection(cyclicTree, ['Root']).exclusions.map(exclusion => exclusion.kind)).toEqual(['excluded', 'autoExcluded', 'autoExcluded']);
+        expect(computeWithChainLinkCascade(cyclicTree, []).includedObjectCount).toBe(3);
+        expect(computeWithChainLinkCascade(cyclicTree, ['Root']).exclusions.map(exclusion => exclusion.kind)).toEqual(['excluded', 'autoExcluded', 'autoExcluded']);
 
     });
 
     test('ignores an excluded name that is not in the tree, and an object listed twice counts once', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection([...TREE, { objectApiName: 'Account', parentLookups: [] }], ['Gone__c']);
+        const selection = computeWithChainLinkCascade([...TREE, { objectApiName: 'Account', parentLookups: [] }], ['Gone__c']);
 
         expect(selection.exclusions).toEqual([]);
         expect(selection.objectCount).toBe(6);
@@ -132,20 +137,20 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('a parent outside the tree is no parent: the object is a root, and its lookup to it is never disabled', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection([
+        const selection = computeWithChainLinkCascade([
             { objectApiName: 'Account', parentLookups: [lookup('OwnerId', 'User')] },
             { objectApiName: 'Contact', parentLookups: [lookup('AccountId', 'Account'), lookup('OwnerId', 'User')] }
         ], ['Contact']);
 
         expect(selection.exclusions).toEqual([{ objectApiName: 'Contact', kind: 'excluded' }]);
         expect(selection.disabledLookups).toEqual([]);
-        expect(RecipeCockpitObjectSelection.computeObjectSelection([{ objectApiName: 'Account', parentLookups: [lookup('OwnerId', 'User')] }], ['User']).exclusions).toEqual([]);
+        expect(computeWithChainLinkCascade([{ objectApiName: 'Account', parentLookups: [lookup('OwnerId', 'User')] }], ['User']).exclusions).toEqual([]);
 
     });
 
     test('merges the lookups of an object listed twice, once each', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection([
+        const selection = computeWithChainLinkCascade([
             { objectApiName: 'Account', parentLookups: [] },
             { objectApiName: 'Partner__c', parentLookups: [] },
             { objectApiName: 'Contact', parentLookups: [lookup('AccountId', 'Account')] },
@@ -159,7 +164,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('names the first parent by "<" when no parent was excluded directly', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection([
+        const selection = computeWithChainLinkCascade([
             { objectApiName: 'Root', parentLookups: [] },
             { objectApiName: 'Zeta', parentLookups: [lookup('Root__c', 'Root')] },
             { objectApiName: 'Alpha', parentLookups: [lookup('Root__c', 'Root')] },
@@ -181,7 +186,7 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
         ];
         const startedAt = Date.now();
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(wideTree, ['Root']);
+        const selection = computeWithChainLinkCascade(wideTree, ['Root']);
 
         // ARRAY-SPREAD APPENDS AND A PAIRWISE DEDUP TOOK SECONDS ON THIS SHAPE
         expect(Date.now() - startedAt).toBeLessThan(1500);
@@ -192,12 +197,76 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection (#219)', () => {
 
     test('an object named like an Object.prototype member is just a name', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection([
+        const selection = computeWithChainLinkCascade([
             { objectApiName: 'constructor', parentLookups: [] },
             { objectApiName: 'toString', parentLookups: [lookup('Parent__c', 'constructor')] }
         ], ['constructor']);
 
         expect(selection.exclusions.map(exclusion => exclusion.objectApiName)).toEqual(['constructor', 'toString']);
+
+    });
+
+});
+
+describe('RecipeCockpitObjectSelection.computeObjectSelection: a chain link excludes the object alone (#824)', () => {
+
+    test('excluding an object keeps its children included, each lookup to it disabled', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Opportunity']);
+
+        expect(selection.exclusions).toEqual([{ objectApiName: 'Opportunity', kind: 'excluded' }]);
+        expect(selection.disabledLookups).toEqual([{ objectApiName: 'ChildOpps__c', fieldApiName: 'Opportunity__c', parentObjectApiName: 'Opportunity' }]);
+        expect(selection.includedObjectCount).toBe(5);
+
+    });
+
+    test('excluding the root keeps the whole tree under it, and a self-lookup is never disabled', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account']);
+
+        expect(selection.exclusions).toEqual([{ objectApiName: 'Account', kind: 'excluded' }]);
+        expect(selection.disabledLookups).toEqual([
+            { objectApiName: 'Contact', fieldApiName: 'AccountId', parentObjectApiName: 'Account' },
+            { objectApiName: 'Opportunity', fieldApiName: 'AccountId', parentObjectApiName: 'Account' },
+            { objectApiName: 'Case', fieldApiName: 'AccountId', parentObjectApiName: 'Account' }
+        ]);
+
+    });
+
+    test('the children the reader unlinked too are excluded directly, and a grandchild left behind is kept', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account', 'Contact']);
+
+        expect(selection.exclusions).toEqual([
+            { objectApiName: 'Account', kind: 'excluded' },
+            { objectApiName: 'Contact', kind: 'excluded' }
+        ]);
+        expect(selection.disabledLookups).toContainEqual({ objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' });
+
+    });
+
+    test('a removed lookup\'s object that kept a lookup to an unlinked parent stays included (#677)', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account'], [], [{ objectApiName: 'Case', fieldApiName: 'ContactId' }]);
+
+        expect(selection.exclusions).toEqual([{ objectApiName: 'Account', kind: 'excluded' }]);
+        expect(selection.disabledLookups).toContainEqual({ objectApiName: 'Case', fieldApiName: 'AccountId', parentObjectApiName: 'Account' });
+        expect(RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Account'], [], [{ objectApiName: 'Case', fieldApiName: 'ContactId' }], true).exclusions)
+            .toContainEqual({ objectApiName: 'Case', kind: 'autoExcluded', excludedParentObjectApiName: 'Account' });
+
+    });
+
+    test('an object with no fields selected still cuts off its children (#611), through a chain-link exclusion under it', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['ChildOpps__c'], ['Account']);
+
+        expect(selection.exclusions).toEqual([
+            { objectApiName: 'Account', kind: 'noFieldsSelected' },
+            { objectApiName: 'Contact', kind: 'autoExcluded', excludedParentObjectApiName: 'Account' },
+            { objectApiName: 'Opportunity', kind: 'autoExcluded', excludedParentObjectApiName: 'Account' },
+            { objectApiName: 'ChildOpps__c', kind: 'excluded' },
+            { objectApiName: 'Case', kind: 'autoExcluded', excludedParentObjectApiName: 'Account' }
+        ]);
 
     });
 
@@ -238,15 +307,24 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection, removed lookup fi
 
     });
 
-    test('a kept lookup to an excluded parent names that parent, not the removed field', () => {
+    test('with chainLinkCascades, a kept lookup to an excluded parent names that parent, not the removed field', () => {
 
-        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Contact'], [], [removed('Case', 'AccountId')]);
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Contact'], [], [removed('Case', 'AccountId')], true);
 
         expect(selection.exclusions).toEqual([
             { objectApiName: 'Contact', kind: 'excluded' },
             { objectApiName: 'Case', kind: 'autoExcluded', excludedParentObjectApiName: 'Contact' }
         ]);
         expect(selection.disabledLookups).toEqual([]);
+
+    });
+
+    test('a kept lookup to an unlinked parent keeps the object, that lookup disabled (#824)', () => {
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(TREE, ['Contact'], [], [removed('Case', 'AccountId')]);
+
+        expect(selection.exclusions).toEqual([{ objectApiName: 'Contact', kind: 'excluded' }]);
+        expect(selection.disabledLookups).toEqual([{ objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' }]);
 
     });
 
