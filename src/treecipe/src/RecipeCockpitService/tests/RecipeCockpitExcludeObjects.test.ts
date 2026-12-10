@@ -260,7 +260,7 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
 
         });
 
-        it('names each required lookup into the tree an unlink plans with, and no other required field (#824)', () => {
+        it('names each required lookup into the tree an unlink plans with, and no other required field nor a lookup only a page layout requires (#824)', () => {
 
             const recipe = loadRecipe();
             const objectsByApiName = RecipeCockpitTreeSelectionStore.buildObjectsByApiName(recipe);
@@ -268,6 +268,10 @@ describe('RecipeCockpitService, excluding objects in the Treecipe tab (#219)', (
             const accountLookupField = contactFields.find(field => field.fieldApiName === 'AccountId')!;
             accountLookupField.requiredBy = 'field';
             contactFields.find(field => field.fieldApiName === 'LastName')!.requiredBy = 'field';
+            const otherChildFields = objectsByApiName.get('OtherChildObject__c')!.fields;
+            otherChildFields.filter(field => treeOf(recipe, ACCOUNT_TREE_KEY).objects.some(treeObject => treeObject.objectApiName === 'OtherChildObject__c'
+                && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === field.fieldApiName)))
+                .forEach(field => { field.requiredBy = 'layout'; });
 
             const unlinkInput = RecipeCockpitTreeSelectionStore.buildUnlinkInput(objectsByApiName, treeOf(recipe, ACCOUNT_TREE_KEY), undefined);
 

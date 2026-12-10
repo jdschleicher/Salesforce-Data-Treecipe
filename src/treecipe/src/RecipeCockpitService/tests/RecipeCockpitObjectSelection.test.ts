@@ -328,6 +328,27 @@ describe('RecipeCockpitObjectSelection.computeObjectSelection, removed lookup fi
 
     });
 
+    test('a child an unlinked parent shares with a parent that has no fields selected stays, its subtree with it (#824)', () => {
+
+        const sharedChildTree: IObjectSelectionTreeObject[] = [
+            { objectApiName: 'Account', parentLookups: [] },
+            { objectApiName: 'Asset', parentLookups: [] },
+            { objectApiName: 'Contact', parentLookups: [lookup('AccountId', 'Account')] },
+            { objectApiName: 'Case', parentLookups: [lookup('ContactId', 'Contact'), lookup('AssetId', 'Asset')] },
+            { objectApiName: 'CaseComment', parentLookups: [lookup('ParentId', 'Case')] }
+        ];
+
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(sharedChildTree, ['Contact'], ['Asset']);
+
+        expect(selection.exclusions).toEqual([{ objectApiName: 'Asset', kind: 'noFieldsSelected' }, { objectApiName: 'Contact', kind: 'excluded' }]);
+        expect(selection.disabledLookups).toEqual([
+            { objectApiName: 'Case', fieldApiName: 'ContactId', parentObjectApiName: 'Contact' },
+            { objectApiName: 'Case', fieldApiName: 'AssetId', parentObjectApiName: 'Asset' }
+        ]);
+        expect(computeWithChainLinkCascade(sharedChildTree, ['Contact'], ['Asset']).includedObjectCount).toBe(1);
+
+    });
+
     test('a removed self-lookup, or a lookup to a parent outside the tree, cuts nothing off', () => {
 
         const selection = RecipeCockpitObjectSelection.computeObjectSelection([

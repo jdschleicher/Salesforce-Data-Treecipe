@@ -339,7 +339,8 @@ export class RecipeCockpitTreeSelectionStore {
             noFieldsSelectedObjectApiNames: new Set(( tree.objectSelection?.exclusions ?? [] ).filter(exclusion => exclusion.kind === 'noFieldsSelected').map(exclusion => exclusion.objectApiName)),
             removedLookups: this.listRemovedTreeLookups(objectsByApiName, drawnTreeObjects, storedFieldsByObject),
             requiredLookupKeys: new Set(drawnTreeObjects.flatMap(treeObject => ( objectsByApiName.get(treeObject.objectApiName)?.fields ?? [] )
-                .filter(field => field.requiredBy !== undefined && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === field.fieldApiName))
+                // A PAGE LAYOUT'S Required BINDS ONLY ITS EDIT PAGE, NEVER THE INSERT (#746), SO IT IS NO REASON TO WARN
+                .filter(field => field.requiredBy !== undefined && field.requiredBy !== 'layout' && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === field.fieldApiName))
                 .map(field => `${treeObject.objectApiName}\n${field.fieldApiName}`)))
         };
 

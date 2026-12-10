@@ -13917,20 +13917,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         return descendants;
       };
-      const descendantsOfExcluded = collectDescendants(chainLinkCascades ? directlyExcluded : noFieldsSelected, () => true);
       const cutByRemovedLookup = collectDescendants(removedTreeLookupFieldsByObject.keys(), (childObjectApiName, parentObjectApiName) => insertPositionByObjectApiName.get(parentObjectApiName) < insertPositionByObjectApiName.get(childObjectApiName));
       [...removedTreeLookupFieldsByObject.keys()].forEach((objectApiName) => cutByRemovedLookup.add(objectApiName));
-      const keepsUnlinkedParent = (objectApiName) => !chainLinkCascades && (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isInsertOrderParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup) && excludedByChainLink.has(lookup.parentObjectApiName));
-      const included = new Set(objectApiNames.filter((objectApiName) => !directlyExcluded.has(objectApiName) && (!descendantsOfExcluded.has(objectApiName) || !hasTreeParent.has(objectApiName)) && (!cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName) || keepsUnlinkedParent(objectApiName))));
-      const pendingIncluded = [...included];
-      while (pendingIncluded.length > 0) {
-        (childrenByParent.get(pendingIncluded.pop()) ?? []).forEach((childObjectApiName) => {
-          if (!included.has(childObjectApiName) && !directlyExcluded.has(childObjectApiName)) {
-            included.add(childObjectApiName);
-            pendingIncluded.push(childObjectApiName);
-          }
-        });
-      }
+      const includedWhenLeftOut = (leftOutObjectApiNames) => {
+        const descendantsOfLeftOut = collectDescendants(leftOutObjectApiNames, () => true);
+        const included2 = new Set(objectApiNames.filter((objectApiName) => !leftOutObjectApiNames.has(objectApiName) && (!descendantsOfLeftOut.has(objectApiName) || !hasTreeParent.has(objectApiName)) && (!cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName))));
+        const pendingIncluded = [...included2];
+        while (pendingIncluded.length > 0) {
+          (childrenByParent.get(pendingIncluded.pop()) ?? []).forEach((childObjectApiName) => {
+            if (!included2.has(childObjectApiName) && !leftOutObjectApiNames.has(childObjectApiName)) {
+              included2.add(childObjectApiName);
+              pendingIncluded.push(childObjectApiName);
+            }
+          });
+        }
+        return included2;
+      };
+      const included = chainLinkCascades || excludedByChainLink.size === 0 ? includedWhenLeftOut(directlyExcluded) : new Set([...includedWhenLeftOut(new Set([...noFieldsSelectedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName))))].filter((objectApiName) => !excludedByChainLink.has(objectApiName)));
       const exclusions = objectApiNames.filter((objectApiName) => !included.has(objectApiName)).map((objectApiName) => {
         if (directlyExcluded.has(objectApiName)) {
           return { objectApiName, kind: noFieldsSelected.has(objectApiName) ? "noFieldsSelected" : "excluded" };
