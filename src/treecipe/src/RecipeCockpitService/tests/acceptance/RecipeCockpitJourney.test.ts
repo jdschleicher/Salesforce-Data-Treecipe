@@ -217,6 +217,8 @@ describe('RecipeCockpitJourney (#577)', () => {
     test('answerConfirmation answers an in-panel confirmation by its button', async () => {
 
         await journey.click('button', 'Contact: Included — click to exclude');
+        // CONTACT'S CHILDREN WOULD BE LEFT WITH NO INCLUDED PARENT, SO THE UNLINK POP-UP ASKS FIRST (#824)
+        await journey.click('button', 'Unlink');
         await journey.chooseOption(RECIPE_COCKPIT_RUN_PICKER_LABEL, OLDER_RUN_LABEL);
 
         await journey.waitForConfirmation();

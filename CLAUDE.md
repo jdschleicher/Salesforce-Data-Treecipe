@@ -201,6 +201,7 @@ src/
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656); SearchScopes.ts is the search box's Field, Object and Faker boxes (#762)
     │   │   ├── treecipe/objectRefresh/       # An object row's cog and its two metadata actions (ObjectActionsMenu.ts, #806) and their host-driven dialog (#612, #657)
+    │   │   ├── treecipe/unlinkChildren/      # The chain link's "Unlink" pop-up (#824): the offered children, a ticked child's own children under it, a required lookup's warning, Unlink and Cancel
     │   │   ├── treecipe/selfReference/       # "Set up self-reference" (#733): the object row's button after the count box and its modal (same structure or chosen friends, Save, Remove)
     │   │   ├── treecipe/recordTypes/         # The Treecipe tab's Record types section, "Record type fields only" and "TODOs only" (#652)
     │   │   └── troubleshooting/              # The Troubleshooting tab, its TODO's, Validation Rules and History sub-tabs (#639)
@@ -269,7 +270,8 @@ src/
     │   ├── RecipeCockpitRecordTypeRecipe.ts  # The record types ticked at Generate fake data and insert (#623): the in-memory recipe built for them and where a card's settings land in it
     │   ├── RecipeCockpitRecordTypeSets.ts    # "A data set for each record type" (#624): the sets inserted in turn, the confirmation's list of them and the one notification; the cockpit hands in its steps
     │   ├── RecipeCockpitPanelPlace.ts        # The host half of the reader's place (#222, #230, #670): its shape, bounds, workspaceState key and normalize, optional fields a named list, the open command's focus readers (#671); no vscode
-    │   ├── RecipeCockpitObjectSelection.ts   # Pure cascade of the Treecipe tab's tree icons (#219): what a card's direct exclusions auto-exclude, which lookups they disable; imports nothing
+    │   ├── RecipeCockpitObjectSelection.ts   # Pure cascade of the Treecipe tab's tree icons (#219, #824: a chain link no longer cascades): what a card's direct exclusions auto-exclude, which lookups they disable; imports nothing
+    │   ├── RecipeCockpitUnlinkChildren.ts    # The children a chain link offers to unlink with it (#824): planned level by level, the pop-up's ticks resolved and checked again by the host, an old folder's cascade saved as direct exclusions; imports only RecipeCockpitObjectSelection
     │   ├── RecipeCockpitFixedValueStore.ts   # The <recipe>.fixedValues.json file (#342); imports only SalesforceApiName, the writer and RecipeCockpitUntrustedValue
     │   ├── RecipeCockpitRemovedTodoStore.ts  # The <recipe>.removedTodos.json file (#391); imports only SalesforceApiName, the writer and RecipeCockpitUntrustedValue
     │   ├── RecipeCockpitConfirmContent.ts    # What an in-panel confirmation says (#457); imports nothing

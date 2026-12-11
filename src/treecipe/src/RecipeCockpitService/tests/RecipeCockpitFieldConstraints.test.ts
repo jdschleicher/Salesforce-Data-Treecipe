@@ -257,7 +257,8 @@ describe('RecipeCockpitService -- faker bounds removed (#356)', () => {
         await RecipeCockpitTreeSelectionStore.writeObjectSelections(workspaceState, read.excludedObjectApiNamesByFolderName);
         const written = workspaceState.storedValues.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY) as Record<string, unknown>;
 
-        expect(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION).toBe(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS + 1);
+        // VERSION 7 DROPPED THE BOUNDS (#356); VERSION 8 KEPT THEM DROPPED AND ADDED THE CASCADING FOLDERS (#824)
+        expect(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION).toBe(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS + 2);
         expect(written.version).toBe(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION);
         expect(written).not.toHaveProperty('constraintsByFolderName');
         expect(written.validationRulesOffByFolderName).toEqual({ [ACCOUNT_TREE_KEY]: { Account: ['Rating__c'] } });

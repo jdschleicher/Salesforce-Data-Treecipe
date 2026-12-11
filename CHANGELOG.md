@@ -1,5 +1,23 @@
 # Change Log
 
+## [3.250.0] - Recipe Cockpit: unlinking an object no longer leaves out its children; a pop-up asks which go with it (#824)
+
+Before, clicking an object's chain link on the Treecipe tab left out the object and every object under it, even a child with children of its own that you meant to keep.
+
+### Recipe Cockpit: Treecipe tab
+
+- **The chain link leaves out only that object.** Its children stay in, without their lookup to it, and show the half-broken link that names it.
+- **A pop-up asks about the children that would be left with no included parent.** They are listed unticked. Tick the ones to unlink as well; a ticked child lists its own children under it, and so on down. Unticking a child hides its children again.
+- **A child whose lookup to the parent is required says so**, beside it: an insert of that child fails without the parent's record.
+- **Unlink saves, Cancel changes nothing.** No pop-up opens when no child would be left without a parent.
+- **Linking an object again brings back only that object**, not the children unlinked with it.
+
+### What does not change
+
+- A tree unlinked before this version keeps what it left out. Its next chain-link click saves that as the objects left out, so from then on each is linked again on its own.
+- An object with no fields selected (#611), a lookup field unticked (#677) and the Customize modal still leave out the objects under them.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
 ## [3.249.0] - Treecipe Adapter: Generate new records starts from the Treecipe tab's field selection and can tag new records with their parent's name (#820)
 
 Before, the field boxes on **Generate new records** started from their own rule, not from what the Treecipe tab ticks, so the same fields were ticked twice. And nothing on a generated record said which loaded parent it was made for: after an insert under several Accounts, the new Quotes could not be told apart by Account.

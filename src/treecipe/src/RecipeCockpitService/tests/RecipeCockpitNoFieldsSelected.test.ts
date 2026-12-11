@@ -83,7 +83,8 @@ const storedFieldSelections = (excludedFieldApiNamesByFolderName: Record<string,
     excludedObjectApiNamesByFolderName: {},
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: {},
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
 
 answerInPanelConfirmationsThroughWarningMock();

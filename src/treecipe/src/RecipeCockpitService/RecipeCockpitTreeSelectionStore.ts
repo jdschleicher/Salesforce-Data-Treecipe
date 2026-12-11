@@ -67,6 +67,7 @@ import type {
     IRecipeCockpitTreePreferences,
     IRecipeCockpitTreeSelections,
     IRecipeCockpitTreeViewModel,
+    IRecipeCockpitUnlinkInput,
     IRecipeCockpitWorkspaceState
 } from './RecipeCockpitViewModel';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
@@ -78,7 +79,9 @@ import { RECIPE_COCKPIT_TREE_NAME_MAX_LENGTH } from './RecipeCockpitShellConstan
     entry still reads, as objects with nothing unticked.
 */
 export const RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY = 'treecipe.recipeCockpit.objectSelection';
-export const RECIPE_COCKPIT_OBJECT_SELECTION_VERSION = 7;
+export const RECIPE_COCKPIT_OBJECT_SELECTION_VERSION = 8;
+// THE LAST VERSION WHOSE CHAIN-LINK EXCLUSIONS CASCADED TO THE CHILDREN (#219); #824 LETS THE READER CHOOSE THEM
+export const RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CHAIN_LINK_CASCADE = 7;
 // THE LAST VERSION THAT STORED FAKER BOUNDS (#323); #356 EDITS THE EXPRESSION ITSELF, SO THEY ARE NOT READ
 export const RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS = 6;
 export const RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_VALIDATION_RULES = 5;
@@ -119,7 +122,8 @@ export class RecipeCockpitTreeSelectionStore {
             excludedFieldApiNamesByFolderName: new Map(),
             objectCountsByFolderName: new Map(),
             fixedValuesByFolderName: new Map(),
-            validationRulesOffByFolderName: new Map()
+            validationRulesOffByFolderName: new Map(),
+            chainLinkCascadeFolderNames: new Set()
         };
         let storedSelections: unknown;
 
@@ -129,7 +133,7 @@ export class RecipeCockpitTreeSelectionStore {
             return treeSelections;
         }
 
-        const readableVersions: unknown[] = [RECIPE_COCKPIT_OBJECT_SELECTION_VERSION, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_VALIDATION_RULES, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_CONSTRAINTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_FIXED_VALUES, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_COUNTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_FIELDS];
+        const readableVersions: unknown[] = [RECIPE_COCKPIT_OBJECT_SELECTION_VERSION, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CHAIN_LINK_CASCADE, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_VALIDATION_RULES, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_CONSTRAINTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_FIXED_VALUES, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_COUNTS, RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_FIELDS];
         if ( !RecipeCockpitUntrustedValue.isPlainRecord(storedSelections)
                 || !readableVersions.includes(storedSelections.version)
                 || !RecipeCockpitUntrustedValue.isPlainRecord(storedSelections.excludedObjectApiNamesByFolderName) ) {
@@ -146,10 +150,20 @@ export class RecipeCockpitTreeSelectionStore {
             }
         });
 
+        // EVERY FOLDER AN OLDER VERSION STORED CASCADES ITS CHAIN LINKS AS IT DID, UNTIL ITS NEXT CHAIN-LINK CLICK (#824)
+        const storedCascadeFolderNames = storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION
+            ? RecipeCockpitPanelPlace.normalizePlaceNames(storedSelections.chainLinkCascadeFolderNames)
+            : [...treeSelections.excludedObjectApiNamesByFolderName.keys()];
+        storedCascadeFolderNames
+            .filter(folderName => treeSelections.excludedObjectApiNamesByFolderName.has(folderName))
+            .forEach(folderName => treeSelections.chainLinkCascadeFolderNames.add(folderName));
+
         // A FIXED VALUE IS IN THE RECIPE FILE SINCE #342, AND FAKER BOUNDS ARE GONE SINCE #356, SO NEITHER IS READ FROM AN OLDER ENTRY
         const hasCounts = storedSelections.version !== RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_COUNTS
                             && storedSelections.version !== RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITHOUT_FIELDS;
-        const hasValidationRules = storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION || storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS;
+        const hasValidationRules = storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION
+                                    || storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CHAIN_LINK_CASCADE
+                                    || storedSelections.version === RECIPE_COCKPIT_OBJECT_SELECTION_VERSION_WITH_CONSTRAINTS;
         const storedCountsByFolderName = hasCounts ? storedSelections.objectCountsByFolderName : undefined;
         const storedValidationRulesOffByFolderName = hasValidationRules ? storedSelections.validationRulesOffByFolderName : undefined;
 
@@ -240,7 +254,8 @@ export class RecipeCockpitTreeSelectionStore {
                 excludedObjectApiNamesByFolderName: storedByFolderName,
                 excludedFieldApiNamesByFolderName: storedFieldsByFolderName,
                 objectCountsByFolderName: storedCountsByFolderName,
-                validationRulesOffByFolderName: toStoredFieldNames(treeSelections.validationRulesOffByFolderName)
+                validationRulesOffByFolderName: toStoredFieldNames(treeSelections.validationRulesOffByFolderName),
+                chainLinkCascadeFolderNames: [...treeSelections.chainLinkCascadeFolderNames].filter(folderName => Object.prototype.hasOwnProperty.call(storedByFolderName, folderName))
             });
             return true;
         } catch (writeError) {
@@ -280,7 +295,8 @@ export class RecipeCockpitTreeSelectionStore {
                                     tree: IRecipeCockpitTreeViewModel,
                                     directlyExcludedObjectApiNames: ReadonlySet<string> | undefined,
                                     noFieldsSelectedObjectApiNames: ReadonlySet<string> = new Set(),
-                                    storedFieldsByObject?: ReadonlyMap<string, ReadonlySet<string>>): IRecipeCockpitTreeObjectSelectionViewModel | undefined {
+                                    storedFieldsByObject?: ReadonlyMap<string, ReadonlySet<string>>,
+                                    chainLinkCascades = false): IRecipeCockpitTreeObjectSelectionViewModel | undefined {
 
         const selectableObjectApiNames = this.collectSelectableObjectApiNames(objectsByApiName, tree);
         const directlyExcluded = selectableObjectApiNames.filter(objectApiName => directlyExcludedObjectApiNames?.has(objectApiName));
@@ -292,7 +308,7 @@ export class RecipeCockpitTreeSelectionStore {
             return undefined;
         }
 
-        const objectSelection = RecipeCockpitObjectSelection.computeObjectSelection(drawnTreeObjects, directlyExcluded, noFieldsSelected, removedLookups);
+        const objectSelection = RecipeCockpitObjectSelection.computeObjectSelection(drawnTreeObjects, directlyExcluded, noFieldsSelected, removedLookups, chainLinkCascades);
         const drawnObjectApiNames = new Set(drawnTreeObjects.map(treeObject => treeObject.objectApiName));
         const excludedObjectApiNames = new Set(objectSelection.exclusions.map(exclusion => exclusion.objectApiName));
 
@@ -301,6 +317,31 @@ export class RecipeCockpitTreeSelectionStore {
             disabledLookups: objectSelection.disabledLookups,
             includedObjectCount: [...drawnObjectApiNames].filter(objectApiName => !excludedObjectApiNames.has(objectApiName)).length,
             objectCount: drawnObjectApiNames.size
+        };
+
+    }
+
+    /*
+        What a chain-link unlink plans from (#824): the card's objects as the cascade reads them, the
+        objects the reader may unlink, and every lookup a record cannot be saved without -- one whose
+        metadata or Salesforce requires it, so a child kept without its parent warns that an insert
+        fails. A page layout's Required (#746) is the UI's, so it is not one.
+    */
+    static buildUnlinkInput(objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>,
+                            tree: IRecipeCockpitTreeViewModel,
+                            storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined): IRecipeCockpitUnlinkInput {
+
+        const drawnTreeObjects = tree.objects.filter(treeObject => treeObject.iterationNickname === undefined && objectsByApiName.has(treeObject.objectApiName));
+
+        return {
+            treeObjects: drawnTreeObjects,
+            selectableObjectApiNames: new Set(this.collectSelectableObjectApiNames(objectsByApiName, tree)),
+            noFieldsSelectedObjectApiNames: new Set(( tree.objectSelection?.exclusions ?? [] ).filter(exclusion => exclusion.kind === 'noFieldsSelected').map(exclusion => exclusion.objectApiName)),
+            removedLookups: this.listRemovedTreeLookups(objectsByApiName, drawnTreeObjects, storedFieldsByObject),
+            requiredLookupKeys: new Set(drawnTreeObjects.flatMap(treeObject => ( objectsByApiName.get(treeObject.objectApiName)?.fields ?? [] )
+                // A PAGE LAYOUT'S Required BINDS ONLY ITS EDIT PAGE, NEVER THE INSERT (#746), SO IT IS NO REASON TO WARN
+                .filter(field => field.requiredBy !== undefined && field.requiredBy !== 'layout' && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === field.fieldApiName))
+                .map(field => `${treeObject.objectApiName}\n${field.fieldApiName}`)))
         };
 
     }
@@ -331,13 +372,14 @@ export class RecipeCockpitTreeSelectionStore {
     static applyTreeObjectAndFieldSelection(objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>,
                                             tree: IRecipeCockpitTreeViewModel,
                                             directlyExcludedObjectApiNames: ReadonlySet<string> | undefined,
-                                            storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined): void {
+                                            storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+                                            chainLinkCascades = false): void {
 
         const noFieldsSelectedObjectApiNames = new Set<string>();
 
         for ( ;; ) {
 
-            const objectSelection = this.buildTreeObjectSelection(objectsByApiName, tree, directlyExcludedObjectApiNames, noFieldsSelectedObjectApiNames, storedFieldsByObject);
+            const objectSelection = this.buildTreeObjectSelection(objectsByApiName, tree, directlyExcludedObjectApiNames, noFieldsSelectedObjectApiNames, storedFieldsByObject, chainLinkCascades);
             if ( objectSelection ) {
                 tree.objectSelection = objectSelection;
             } else {
@@ -380,7 +422,8 @@ export class RecipeCockpitTreeSelectionStore {
                                     onlyFolderName?: string,
                                     objectCountsByFolderName: Map<string, Map<string, number>> = new Map(),
                                     fixedValuesByFolderName: Map<string, Map<string, Map<string, string>>> = new Map(),
-                                    validationRulesOffByFolderName: Map<string, Map<string, Set<string>>> = new Map()): IRecipeCockpitTreeViewModel[] {
+                                    validationRulesOffByFolderName: Map<string, Map<string, Set<string>>> = new Map(),
+                                    chainLinkCascadeFolderNames: ReadonlySet<string> = new Set()): IRecipeCockpitTreeViewModel[] {
 
         const objectsByApiName = this.buildObjectsByApiName(recipeViewModel);
 
@@ -400,7 +443,7 @@ export class RecipeCockpitTreeSelectionStore {
                 return;
             }
 
-            this.applyTreeObjectAndFieldSelection(objectsByApiName, tree, excludedObjectApiNamesByFolderName.get(tree.folderName), excludedFieldApiNamesByFolderName.get(tree.folderName));
+            this.applyTreeObjectAndFieldSelection(objectsByApiName, tree, excludedObjectApiNamesByFolderName.get(tree.folderName), excludedFieldApiNamesByFolderName.get(tree.folderName), chainLinkCascadeFolderNames.has(tree.folderName));
 
             const objectCounts = this.buildTreeObjectCounts(objectsByApiName, tree, objectCountsByFolderName.get(tree.folderName));
 
@@ -1255,7 +1298,8 @@ export class RecipeCockpitTreeSelectionStore {
             excludedFieldApiNamesByFolderName: storedSelections.excludedFieldApiNamesByFolderName,
             objectCountsByFolderName: storedSelections.objectCountsByFolderName,
             fixedValuesByFolderName: storedSelections.fixedValuesByFolderName,
-            validationRulesOffByFolderName: storedSelections.validationRulesOffByFolderName
+            validationRulesOffByFolderName: storedSelections.validationRulesOffByFolderName,
+            chainLinkCascadeFolderNames: storedSelections.chainLinkCascadeFolderNames
         });
 
     }

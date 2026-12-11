@@ -27,19 +27,62 @@ const recipeLinesOf = (recipeText: string, fieldApiName: string) => recipeText.s
 export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCockpitJourney): Promise<void> }> = [
 
     {
-        name: 'exclude an object: its children are auto-excluded, and Generate writes and sends the tree without them',
+        name: 'unlink an object and keep its child (#824): the pop-up lists the child unticked, and Generate sends the child without its lookup',
         run: async journey => {
 
             await journey.click('button', 'Contact: Included — click to exclude');
 
-            await journey.step('Contact reads excluded and Visit__c auto-excluded, and the card counts the objects left', () => {
+            await journey.step('the pop-up offers Visit__c, unticked, and nothing is stored yet', () => {
+                const screen = journey.screen();
+                const popUp = screen.get('dialog', 'Unlink Contact');
+                const visitBox = screen.get('checkbox', 'Visit__c', popUp);
+                expectEqual(visitBox.states.includes('checked'), false, 'Visit__c starts unticked');
+                screen.get('button', 'Contact: Included — click to exclude');
+            });
+
+            await journey.click('button', 'Unlink');
+
+            await journey.step('Contact reads excluded and Visit__c stays included, its lookup to Contact cut', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('dialog'), [], 'The dialogs on screen');
+                screen.get('text', 'Contact (Account_NickName) (excluded)');
+                screen.get('button', 'Contact: Excluded — click to include');
+                screen.get('text', 'Visit__c (Contact_NickName) (impacted)');
+                screen.get('text', 'parent Contact excluded');
+                screen.get('text', '2 of 3 objects · 1 impacted · 51 fields');
+            });
+
+            const datasetFolder = await generateAndInsert(journey);
+
+            await journey.step('the filtered recipe and the data set source leave Contact out and keep Visit__c without Contact__c', () => {
+                const filteredRecipe = filteredRecipeOf(journey, datasetFolder);
+                expectEqual(recipeObjectNames(filteredRecipe), ['Account', 'Visit__c'], 'The objects of the filtered recipe');
+                expectEqual(recipeLinesOf(filteredRecipe, 'Contact__c'), [], 'Visit__c\'s lookup to Contact');
+                const datasetSource = JSON.parse(readWorkspaceFile(journey, `${datasetFolder}/BaseArtifactFiles/datasetSource.json`));
+                expectEqual(datasetSource.excludedObjectApiNames, ['Contact'], 'datasetSource.json excludedObjectApiNames');
+                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), readFixtureFile(RECIPE_RELATIVE_PATH), 'The recipe file');
+            });
+
+            await journey.step('Account and Visit__c are sent', () => {
+                expectEqual(insertsSent(journey).map(insert => insert.objectApiName), ['Account', 'Visit__c'], 'The objects inserted, in order');
+            });
+
+        }
+    },
+
+    {
+        name: 'unlink an object with its child ticked in the pop-up (#824): both are left out, and re-linking the object brings back only it',
+        run: async journey => {
+
+            await journey.click('button', 'Contact: Included — click to exclude');
+            await journey.click('checkbox', 'Visit__c');
+            await journey.click('button', 'Unlink');
+
+            await journey.step('Contact and Visit__c read excluded, and the card counts the object left', () => {
                 const screen = journey.screen();
                 screen.get('text', 'Contact (Account_NickName) (excluded)');
-                screen.get('text', 'Visit__c (Contact_NickName) (auto-excluded)');
-                screen.get('button', 'Contact: Excluded — click to include');
-                const visitToggle = screen.get('button', 'Visit__c: Excluded because parent Contact is excluded');
-                expectEqual(visitToggle.states.includes('disabled'), true, 'Visit__c\'s include button is disabled');
-                screen.get('text', 'auto-excluded — parent Contact excluded');
+                screen.get('text', 'Visit__c (Contact_NickName) (excluded)');
+                screen.get('button', 'Visit__c: Excluded — click to include');
                 screen.get('text', '1 of 3 objects · 51 fields');
             });
 
@@ -49,11 +92,16 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
                 expectEqual(recipeObjectNames(filteredRecipeOf(journey, datasetFolder)), ['Account'], 'The objects of the filtered recipe');
                 const datasetSource = JSON.parse(readWorkspaceFile(journey, `${datasetFolder}/BaseArtifactFiles/datasetSource.json`));
                 expectEqual(datasetSource.excludedObjectApiNames, ['Contact', 'Visit__c'], 'datasetSource.json excludedObjectApiNames');
-                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), readFixtureFile(RECIPE_RELATIVE_PATH), 'The recipe file');
             });
 
-            await journey.step('only Account is sent', () => {
-                expectEqual(insertsSent(journey).map(insert => insert.objectApiName), ['Account'], 'The objects inserted, in order');
+            await journey.click('button', 'Contact: Excluded — click to include');
+
+            await journey.step('Contact comes back with no pop-up, and Visit__c stays unlinked', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('dialog'), [], 'The dialogs on screen');
+                screen.get('button', 'Contact: Included — click to exclude');
+                screen.get('button', 'Visit__c: Excluded — click to include');
+                screen.get('text', '2 of 3 objects · 51 fields');
             });
 
         }

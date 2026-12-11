@@ -39,6 +39,7 @@ import { closeNicknameMenu, isElementWithin } from './treecipe/navigation/Nickna
 import { focusTreeInPlace } from './treecipe/navigation/StructureFilter';
 import { drawTreePickerObjectsToggle } from './treecipe/navigation/TreePicker';
 import { renderObjectRefreshState } from './treecipe/objectRefresh/ObjectRefreshDialog';
+import { renderUnlinkChildren } from './treecipe/unlinkChildren/UnlinkChildrenDialog';
 
 /*
     The Recipe Cockpit's webview starts here (#657): the shell's script is the bundle and one call
@@ -224,6 +225,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'objectSelection') {
         renderObjectSelection(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'unlinkChildren') {
+        renderUnlinkChildren(hostMessage);
         return;
     }
 

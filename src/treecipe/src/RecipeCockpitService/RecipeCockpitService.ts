@@ -111,6 +111,7 @@ import type {
     IRecipeCockpitTreeOccurrence,
     IRecipeCockpitTreeSelections,
     IRecipeCockpitTreeViewModel,
+    IRecipeCockpitUnlinkInput,
     IRecipeCockpitWorkspaceState,
     RecipeCockpitHostMessage,
     RecipeCockpitOpenFocusRequest,
@@ -306,12 +307,16 @@ export class RecipeCockpitService {
         return RecipeCockpitTreeSelectionStore.buildObjectsByApiName(recipeViewModel);
     }
 
-    static applyTreeObjectAndFieldSelection(objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>, tree: IRecipeCockpitTreeViewModel, directlyExcludedObjectApiNames: ReadonlySet<string> | undefined, storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined): void {
-        return RecipeCockpitTreeSelectionStore.applyTreeObjectAndFieldSelection(objectsByApiName, tree, directlyExcludedObjectApiNames, storedFieldsByObject);
+    static applyTreeObjectAndFieldSelection(objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>, tree: IRecipeCockpitTreeViewModel, directlyExcludedObjectApiNames: ReadonlySet<string> | undefined, storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined, chainLinkCascades?: boolean): void {
+        return RecipeCockpitTreeSelectionStore.applyTreeObjectAndFieldSelection(objectsByApiName, tree, directlyExcludedObjectApiNames, storedFieldsByObject, chainLinkCascades);
     }
 
-    static applyObjectSelections(recipeViewModel: IRecipeCockpitRecipeViewModel, excludedObjectApiNamesByFolderName: Map<string, Set<string>>, excludedFieldApiNamesByFolderName?: Map<string, Map<string, Set<string>>>, onlyFolderName?: string, objectCountsByFolderName?: Map<string, Map<string, number>>, fixedValuesByFolderName?: Map<string, Map<string, Map<string, string>>>, validationRulesOffByFolderName?: Map<string, Map<string, Set<string>>>): IRecipeCockpitTreeViewModel[] {
-        return RecipeCockpitTreeSelectionStore.applyObjectSelections(recipeViewModel, excludedObjectApiNamesByFolderName, excludedFieldApiNamesByFolderName, onlyFolderName, objectCountsByFolderName, fixedValuesByFolderName, validationRulesOffByFolderName);
+    static buildUnlinkInput(objectsByApiName: ReadonlyMap<string, IRecipeCockpitObjectViewModel>, tree: IRecipeCockpitTreeViewModel, storedFieldsByObject: ReadonlyMap<string, ReadonlySet<string>> | undefined): IRecipeCockpitUnlinkInput {
+        return RecipeCockpitTreeSelectionStore.buildUnlinkInput(objectsByApiName, tree, storedFieldsByObject);
+    }
+
+    static applyObjectSelections(recipeViewModel: IRecipeCockpitRecipeViewModel, excludedObjectApiNamesByFolderName: Map<string, Set<string>>, excludedFieldApiNamesByFolderName?: Map<string, Map<string, Set<string>>>, onlyFolderName?: string, objectCountsByFolderName?: Map<string, Map<string, number>>, fixedValuesByFolderName?: Map<string, Map<string, Map<string, string>>>, validationRulesOffByFolderName?: Map<string, Map<string, Set<string>>>, chainLinkCascadeFolderNames?: ReadonlySet<string>): IRecipeCockpitTreeViewModel[] {
+        return RecipeCockpitTreeSelectionStore.applyObjectSelections(recipeViewModel, excludedObjectApiNamesByFolderName, excludedFieldApiNamesByFolderName, onlyFolderName, objectCountsByFolderName, fixedValuesByFolderName, validationRulesOffByFolderName, chainLinkCascadeFolderNames);
     }
 
     static readFixedValueFile(fixedValueFilePath: string, workspaceRoot: string): IFixedValueFileRead {
@@ -478,7 +483,7 @@ export class RecipeCockpitService {
     }
 
     static applyTreeSelections(recipeViewModel: IRecipeCockpitRecipeViewModel, treeSelections: IRecipeCockpitTreeSelections): IRecipeCockpitTreeViewModel[] {
-        return RecipeCockpitTreeSelectionStore.applyObjectSelections(recipeViewModel, treeSelections.excludedObjectApiNamesByFolderName, treeSelections.excludedFieldApiNamesByFolderName, undefined, treeSelections.objectCountsByFolderName, treeSelections.fixedValuesByFolderName, treeSelections.validationRulesOffByFolderName);
+        return RecipeCockpitTreeSelectionStore.applyObjectSelections(recipeViewModel, treeSelections.excludedObjectApiNamesByFolderName, treeSelections.excludedFieldApiNamesByFolderName, undefined, treeSelections.objectCountsByFolderName, treeSelections.fixedValuesByFolderName, treeSelections.validationRulesOffByFolderName, treeSelections.chainLinkCascadeFolderNames);
     }
 
     /*
