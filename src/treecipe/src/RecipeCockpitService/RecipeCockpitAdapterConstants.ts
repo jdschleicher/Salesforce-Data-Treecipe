@@ -129,6 +129,50 @@ export class PrerequisiteRequiredFieldReason {
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_REQUIRED_FIELD_ADVICE = 'Give it a faker value on the Treecipe tab or in the recipe file, load the records again and generate them again.';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = 'Also fill';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = 'Generate prerequisites and records';
+// WHERE A LOOKUP OF THE NEW RECORDS GETS ITS PARENTS (#822): THE PICKER'S HEADING AND EACH SOURCE'S LABEL, THE ONE COPY THE PANEL AND BOTH CONFIRMATIONS SAY
+export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING = 'Parents';
+export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE = 'Where each lookup of the new records gets its parent: the records the last load read, new records created first, or records you choose from the org.';
+export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS = {
+    loaded: 'Loaded records',
+    createNew: 'Create new',
+    chosen: 'Choose existing records',
+    empty: 'Leave empty'
+} as const;
+export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL = 'Search';
+export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL = 'Searching…';
+export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER = 'Name or Id';
+export const RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL = 'Use ticked records';
+export const RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL = 'Clear';
+export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_NOTE = 'Searches the org the records were loaded from, by name or by Id, at most 50 records. Several chosen records are used in turn, or a count per record for the lookup the records go under.';
+// THE MOST CHARACTERS A SEARCH TAKES: A NAME FIELD HOLDS AT MOST 255, AND AN Id IS 18
+export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH = 255;
+// THE MOST RECORDS ONE LOOKUP TAKES: EACH IS SENT IN A SOQL Id LIST BEFORE THE INSERT
+export const RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT = 200;
+export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG = 'the count is per record of it';
+export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG = 'required';
+export class LookupSourceReason {
+    static describeNoChosenRecords(objectApiName: string, fieldApiName: string, parentObjectApiName: string): string {
+        return objectApiName + '.' + fieldApiName + ' is set to ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.chosen + ', and no ' + parentObjectApiName + ' record is chosen. Search for one and tick it, or pick another source.';
+    }
+    static describeLoadParentCreated(objectApiName: string, fieldApiName: string, parentObjectApiName: string): string {
+        return objectApiName + '.' + fieldApiName + ' cannot ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew.toLowerCase() + ': ' + parentObjectApiName + ' is the object step 1 loads by its WHERE, so a later load would not read new records of it. Choose existing ' + parentObjectApiName + ' records instead.';
+    }
+    // "Choose existing records: Standard Price Book, Acme Pricebook" -- AT MOST FIVE NAMES, THEN HOW MANY MORE
+    // WHAT A LOOKUP SET TO Choose existing records SAYS UNDER ITS SOURCE: THE RECORDS CHOSEN, OR THAT NONE IS YET
+    static describeChosenLine(parentObjectApiName: string, recordNames: readonly string[]): string {
+        return recordNames.length === 0 ? 'No ' + parentObjectApiName + ' record chosen yet.' : 'Chosen: ' + this.describeChosenRecords(recordNames);
+    }
+    static describeMixedParentSources(parentObjectApiName: string, loadedLookupKey: string, createNewLookupKey: string): string {
+        return loadedLookupKey + ' takes ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.loaded.toLowerCase() + ' of ' + parentObjectApiName + ' and ' + createNewLookupKey + ' is set to ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew + ', and one run uses either the loaded ' + parentObjectApiName + ' records or new ones. Set both to the same source, or choose existing ' + parentObjectApiName + ' records for one of them.';
+    }
+    static describeNoSearchMatch(parentObjectApiName: string): string {
+        return 'No ' + parentObjectApiName + ' record matches.';
+    }
+    static describeChosenRecords(recordNames: readonly string[]): string {
+        const shownNames = recordNames.slice(0, 5).join(', ');
+        return recordNames.length > 5 ? shownNames + ' and ' + String(recordNames.length - 5) + ' more' : shownNames;
+    }
+}
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = 'The preview was made for other prerequisites than the ones listed now. Generate records again.';
 export const RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = 'Update';
 export const RECIPE_COCKPIT_UPDATER_RESET_GLYPH = '↺';

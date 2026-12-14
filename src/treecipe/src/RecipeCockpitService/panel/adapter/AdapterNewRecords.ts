@@ -59,6 +59,8 @@ import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRende
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { drawLookupSources, findChosenUnderOffer, readLookupSourceInput } from './AdapterLookupSources';
+import { clearAdapterLookupRecords, readChosenRecords } from './AdapterRecordSearch';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -268,11 +270,14 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement('div', 'updaterNewRecordsPreview hidden');
+    const lookupSourcesElement = createElement('div', 'updaterLookupSources hidden');
+    lookupSourcesElement.setAttribute('role', 'group');
+    lookupSourcesElement.setAttribute('aria-label', 'Parents of new ' + objectApiName + ' records');
     const prerequisitesElement = createElement('div', 'updaterPrerequisites hidden');
     prerequisitesElement.setAttribute('role', 'group');
     prerequisitesElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ', before ' + objectApiName);
 
-    [headingElement, underRowElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
+    [headingElement, underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
         .forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
@@ -289,6 +294,11 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         prerequisiteCountTexts: Object.create(null),
         tickedOptionalLookupKeys: Object.create(null),
         drawnPrerequisitesKey: '',
+        lookupSources: Object.create(null),
+        lookupSourcesElement: lookupSourcesElement,
+        lookupSourceControlElements: [],
+        drawnLookupSourcesKey: '',
+        lookupSearches: Object.create(null),
         selectedView: 'edit',
         fieldTreeState: fieldTreeState,
         fieldStates: fieldStates,
@@ -356,7 +366,7 @@ function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUp
     // THE PARENTS ITS RECORDS NEED FIRST (#751): A RULE THAT STOPS THE CHAIN IS THE REASON; A CHAIN THAT CAN BE CREATED IS NONE, SINCE Generate records MAKES IT
     const chain = foundChain === undefined ? findPrerequisiteChain(treeState, newRecordsState) : foundChain;
     if (chain && chain.blocker) { return chain.blocker.reason; }
-    if (chain && chain.prerequisites.length > 0) { return ''; }
+    if (chain && RecipeCockpitNewRecordPrerequisites.isChainRun(chain)) { return ''; }
     if (!chosenParent.isParentRead) { return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     if (chosenParent.parentRecordCount === 0) { return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     return '';
@@ -380,7 +390,9 @@ function findPrerequisiteChain(treeState: IAdapterTreeState, newRecordsState: IU
         ...prerequisiteGraph,
         objectApiName: newRecordsState.objectApiName,
         chosenLookupFieldApiName: chosenParent.lookupFieldApiName,
-        tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
+        tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys),
+        // ALWAYS GIVEN (#822), SO THE CHAIN OFFERS EVERY LOOKUP ITS SOURCES UNDER Parents
+        ...readLookupSourceInput(treeState, newRecordsState)
     });
 }
 
@@ -539,8 +551,12 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     const hasPrerequisites = !!chain && !chain.blocker && chain.prerequisites.length > 0;
     // THE OBJECT CHOSEN IN Under MAY ITSELF BE CREATED FIRST (#751): THE RECORDS THEN GO UNDER ITS NEW ONES
     const isParentCreatedFirst = hasPrerequisites && !!chain && chain.prerequisites.some(function (prerequisite) { return prerequisite.objectApiName === parentName; });
-    const countLabel = objectApiName + ' records per ' + (isParentCreatedFirst ? 'new ' : 'loaded ') + parentName + ' record';
+    // THE READER MAY CHOOSE THE RECORDS UNDER GOES UNDER FROM THE ORG (#822): THE COUNT IS THEN PER CHOSEN RECORD
+    const chosenUnderOffer = findChosenUnderOffer(chain);
+    const chosenUnderCount = chosenUnderOffer ? readChosenRecords(treeState, objectApiName, chosenUnderOffer.fieldApiName).length : 0;
+    const countLabel = objectApiName + ' records per ' + (chosenUnderOffer ? 'chosen ' : isParentCreatedFirst ? 'new ' : 'loaded ') + parentName + ' record';
     const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
+    drawLookupSources(treeState, newRecordsState, chain);
     drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
     const reason = findNewRecordsReason(treeState, newRecordsState, chain || null);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
@@ -548,11 +564,13 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     const isInserting = runLocks.updaterRunKind === 'insertNew' && isThisObjectRunning;
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState, chain || null);
 
-    newRecordsState.headingElement.textContent = isParentCreatedFirst
-        ? 'Add new ' + objectApiName + ' records under new ' + parentName + ' records, created first.'
-        : newRecordsParent
-            ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
-            : 'Add new ' + objectApiName + ' records under the records a load read of the object above it.';
+    newRecordsState.headingElement.textContent = chosenUnderOffer
+        ? 'Add new ' + objectApiName + ' records under the ' + pluralize(chosenUnderCount, parentName + ' record', parentName + ' records') + ' chosen.'
+        : isParentCreatedFirst
+            ? 'Add new ' + objectApiName + ' records under new ' + parentName + ' records, created first.'
+            : newRecordsParent
+                ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
+                : 'Add new ' + objectApiName + ' records under the records a load read of the object above it.';
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute('aria-label', countLabel);
     newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : generateLabel;
@@ -736,7 +754,8 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     const chosenParent = findChosenParent(newRecordsState);
     vscodeApi.postMessage({
         command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : undefined, countPerParent: countPerParent,
-        ...(prerequisites.length > 0 ? { prerequisites: prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {}),
+        ...(chain && !chain.blocker && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ? { prerequisites: prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {}),
+        ...(chain && chain.lookupOffers ? { lookupSources: newRecordsState.lookupSources } : {}),
         tagWithParentName: newRecordsState.tagBoxElement.checked === true,
         fields: fields
     });
@@ -800,6 +819,7 @@ export function renderUpdaterNewRecordsPage(pageMessage: IUpdaterNewRecordsPageM
 
 // A NEW LOAD, A PARENT CHANGE OR A SPENT UPDATE LETS THE NEW RECORDS GO WITH THE LOADED ONES THEY WERE GENERATED UNDER
 export function clearUpdaterNewRecords(): void {
+    clearAdapterLookupRecords();
     treeStates.forEach(function (treeState) {
         treeState.updaterNewRecordsMessages = Object.create(null);
         listNewRecordsStates(treeState).forEach(function (newRecordsState) {

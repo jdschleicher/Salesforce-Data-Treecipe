@@ -6,9 +6,13 @@ import {
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
 import {
+    LookupSourceReason,
     NewRecordsReason,
+    RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS,
+    RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
 } from './RecipeCockpitAdapterConstants';
+import { RecipeCockpitAdapterRecordSearch } from './RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitQuery } from './RecipeCockpitQuery';
 import { RecipeCockpitRecordCreation } from './RecipeCockpitRecordCreation';
 import {
@@ -16,9 +20,12 @@ import {
     RECIPE_COCKPIT_UPDATER_TYPED_NICKNAME_REFUSAL
 } from './RecipeCockpitAdapterEdits';
 import {
+    IRecipeCockpitHeldPrerequisiteLookup,
     IRecipeCockpitHeldPrerequisiteStep,
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
+import type { INewRecordPrerequisiteChain } from './RecipeCockpitNewRecordPrerequisites';
+import type { IRecipeCockpitFoundRecord } from './RecipeCockpitAdapterRecordSearchQuery';
 import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
 import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
 import { RecipeCockpitAdapterNewRecordsTag } from './RecipeCockpitAdapterNewRecordsTag';
@@ -443,14 +450,19 @@ export class RecipeCockpitAdapterNewRecords {
             return;
         }
 
+        // THE RECORDS CHOSEN FOR EACH LOOKUP (#822) AS THEY ARE NOW: THE ONES THE ROUTER COUNTED, UNLESS A PICK CHANGED SINCE, WHICH THE CHECKS BELOW CATCH
+        const chosenRecordsByFieldApiName = RecipeCockpitAdapterRecordSearch.listChosenRecords(objectApiName);
+        const chosenRecordCounts = Object.fromEntries([...chosenRecordsByFieldApiName].map(([fieldApiName, chosenRecords]) => [fieldApiName, chosenRecords.length]));
         const prerequisiteGraph = heldRecords.prerequisiteGraph;
-        const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: generateAction.lookupFieldApiName, tickedOptionalLookupKeys: generateAction.tickedOptionalLookupKeys });
+        const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: generateAction.lookupFieldApiName, tickedOptionalLookupKeys: generateAction.tickedOptionalLookupKeys,
+            ...( generateAction.lookupSources ? { lookupSources: generateAction.lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ) });
         const steps = chain && !chain.blocker ? RecipeCockpitNewRecordPrerequisites.listSteps(objectApiName, chain) : [];
         const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps, prerequisiteGraph.objects,
-            new Map([...generateAction.prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]));
+            new Map([...generateAction.prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]), chosenRecordCounts);
 
-        if ( !chain || chain.prerequisites.length === 0 || !stepCounts || chain.underLookupFieldApiName === undefined ) {
-            refuse('the objects to create first are no longer the ones counted. Generate the records again.');
+        if ( !chain || chain.blocker || !RecipeCockpitNewRecordPrerequisites.isChainRun(chain) || !stepCounts || chain.underLookupFieldApiName === undefined
+                || chain.prerequisites.length !== generateAction.prerequisiteCounts.length ) {
+            refuse('the objects to create first, or the records chosen for a lookup, are no longer the ones counted. Generate the records again.');
             return;
         }
 
@@ -478,9 +490,14 @@ export class RecipeCockpitAdapterNewRecords {
                     ? undefined
                     : RecipeCockpitPrerequisiteRequiredFields.findUnfilledReason(step.objectApiName, requiredColumnPlans, plannedFields.map(plannedField => plannedField.fieldApiName)),
                 stepCount: stepCounts[stepIndex],
-                // THE LOOKUP THE COUNT IS PER RECORD OF FIRST, AS THE PREVIEW'S COLUMNS RUN
+                // THE LOOKUP THE COUNT IS PER RECORD OF FIRST, AS THE PREVIEW'S COLUMNS RUN; A CHOSEN ONE (#822) HOLDS ITS RECORDS, NEVER A NEW PARENT
                 lookups: [...( primaryLookup ? [primaryLookup] : [] ), ...step.lookups.filter(wiredLookup => wiredLookup !== primaryLookup)]
-                    .map(wiredLookup => ({ ...wiredLookup, isNewParent: prerequisiteObjectApiNames.has(wiredLookup.parentObjectApiName) })),
+                    .map((wiredLookup): IRecipeCockpitHeldPrerequisiteLookup => ({
+                        fieldApiName: wiredLookup.fieldApiName,
+                        parentObjectApiName: wiredLookup.parentObjectApiName,
+                        isNewParent: wiredLookup.isChosen !== true && prerequisiteObjectApiNames.has(wiredLookup.parentObjectApiName),
+                        ...( wiredLookup.isChosen ? { chosenParents: chosenRecordsByFieldApiName.get(wiredLookup.fieldApiName) ?? [] } : {} )
+                    })),
                 plannedFields: plannedFields
             };
         });
@@ -493,12 +510,14 @@ export class RecipeCockpitAdapterNewRecords {
         const totalRecordCount = stepCounts.reduce((total, stepCount) => total + stepCount.recordCount, 0);
 
         const answer = await hub.confirmInPanel(
-            `Generate ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects: ${objectApiName} and the records it needs first?`,
+            steps.length === 1
+                ? `Generate ${describeRecords(totalRecordCount, `new ${objectApiName}`)}?`
+                : `Generate ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects: ${objectApiName} and the records it needs first?`,
             {
                 summary: [
                     ...plannedSteps.map(plannedStep => `${describeRecords(plannedStep.stepCount.recordCount, plannedStep.step.objectApiName)}, ${describeCount(plannedStep.stepCount)}`),
                     '',
-                    `Created in this order, parents first. Generated by the recipe's own backend, ${fakerService}. ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOTE}`
+                    `${steps.length === 1 ? '' : 'Created in this order, parents first. '}Generated by the recipe's own backend, ${fakerService}. ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOTE}`
                 ],
                 // AN EXPRESSION TYPED HERE IS CODE THE BACKEND RUNS, SO IT STAYS ON SCREEN RATHER THAN FOLDED IN THE FIELDS SECTION
                 warnings: objectPlannedFields
@@ -511,11 +530,12 @@ export class RecipeCockpitAdapterNewRecords {
                             title: `Fields of ${plannedStep.step.objectApiName}`,
                             count: plannedStep.lookups.length + fieldLines.length,
                             lines: [
-                                ...plannedStep.lookups.map(wiredLookup => `  ${wiredLookup.fieldApiName} -- ${wiredLookup.isNewParent ? `a new ${wiredLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${wiredLookup.parentObjectApiName} record`}`),
+                                ...plannedStep.lookups.map(wiredLookup => `  ${wiredLookup.fieldApiName} -- ${this.describeHeldLookup(wiredLookup)}`),
                                 ...fieldLines
                             ]
                         };
                     }),
+                    this.buildLookupSourcesSection(objectApiName, chain, chosenRecordsByFieldApiName),
                     ...( parentNameTag ? [parentNameTag.section] : [] )
                 ]
             },
@@ -585,14 +605,16 @@ export class RecipeCockpitAdapterNewRecords {
         // A NEW RECORD'S TOP PARENT IS ITS NEW PARENT'S, SO THE TAG IS PASSED DOWN BY referenceId, EVEN THROUGH AN OBJECT THAT IS NOT TAGGED ITSELF
         const topParentNamesByNewReferenceId = new Map<string, string>();
         const findTopParentName = (parentId: string | undefined) => parentId === undefined ? undefined : parentNameTag?.topParentNamesByRecordId.get(parentId) ?? topParentNamesByNewReferenceId.get(parentId);
-        const listParentIds = (parentObjectApiName: string) => newReferenceIdsByObjectApiName.get(parentObjectApiName) ?? this.listLoadedRecordIds(parentObjectApiName);
+        const listParentIds = (wiredLookup: IRecipeCockpitHeldPrerequisiteLookup) => wiredLookup.chosenParents?.map(chosenParent => chosenParent.recordId)
+            ?? ( wiredLookup.isNewParent ? newReferenceIdsByObjectApiName.get(wiredLookup.parentObjectApiName) : undefined )
+            ?? this.listLoadedRecordIds(wiredLookup.parentObjectApiName);
 
         const heldSteps = plannedSteps.map((plannedStep, stepIndex): IRecipeCockpitHeldPrerequisiteStep | undefined => {
 
             const stepObjectApiName = plannedStep.step.objectApiName;
             const records = generatedRecordsByStep[stepIndex];
             const parentIdsByLookup = plannedStep.lookups.map((wiredLookup, lookupIndex) => {
-                const parentIds = listParentIds(wiredLookup.parentObjectApiName);
+                const parentIds = listParentIds(wiredLookup);
                 // THE FIRST LOOKUP IS THE ONE THE COUNT IS PER RECORD OF, WHEN THE STEP HAS ONE: ITS PARENTS EACH GET countPerParent IN A ROW. ANY OTHER TAKES ITS PARENTS IN TURN
                 return lookupIndex === 0 && plannedStep.step.primaryLookupFieldApiName !== undefined
                     ? RecipeCockpitRecordCreation.spreadParentIds(parentIds, plannedStep.stepCount.countPerParent) ?? []
@@ -679,6 +701,28 @@ export class RecipeCockpitAdapterNewRecords {
         VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
             `Generated ${describeRecords(totalRecordCount, 'new')}: ${plannedSteps.map(plannedStep => `${plannedStep.stepCount.recordCount} ${plannedStep.step.objectApiName}`).join(', ')}. Nothing was written to the org.`));
 
+    }
+
+    // WHAT A LOOKUP OF NEW RECORDS HOLDS, AS A CONFIRMATION SAYS IT: A NEW RECORD OF THE RUN, A CHOSEN RECORD BY NAME (#822), OR A LOADED ONE
+    static describeHeldLookup(heldLookup: IRecipeCockpitHeldPrerequisiteLookup): string {
+        if ( heldLookup.chosenParents ) {
+            return `the Id of a chosen ${heldLookup.parentObjectApiName} record: ${LookupSourceReason.describeChosenRecords(heldLookup.chosenParents.map(chosenParent => chosenParent.name))}`;
+        }
+        return heldLookup.isNewParent ? `a new ${heldLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${heldLookup.parentObjectApiName} record`;
+    }
+
+    // THE CONFIRMATION'S Parents SECTION (#822): EVERY LOOKUP OF THE OBJECT ASKED ABOUT AND ITS SOURCE, A CHOSEN ONE WITH ITS RECORDS' NAMES, AN OPTIONAL ONE LEFT EMPTY SAID SO
+    private static buildLookupSourcesSection(objectApiName: string, chain: INewRecordPrerequisiteChain, chosenRecordsByFieldApiName: ReadonlyMap<string, IRecipeCockpitFoundRecord[]>) {
+        const lookupOffers = chain.lookupOffers ?? chain.objectLookups.map(objectLookup => ({ fieldApiName: objectLookup.fieldApiName, parentObjectApiName: objectLookup.parentObjectApiName, source: objectLookup.isChosen ? 'chosen' as const : 'loaded' as const }));
+        return {
+            title: `${RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING} of ${objectApiName}`,
+            count: lookupOffers.length,
+            lines: lookupOffers.map(lookupOffer => {
+                const sourceLabel = RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS[lookupOffer.source ?? 'empty'];
+                const chosenRecords = lookupOffer.source === 'chosen' ? chosenRecordsByFieldApiName.get(lookupOffer.fieldApiName) ?? [] : [];
+                return `  ${lookupOffer.fieldApiName} → ${lookupOffer.parentObjectApiName} -- ${sourceLabel}${chosenRecords.length > 0 ? `: ${LookupSourceReason.describeChosenRecords(chosenRecords.map(chosenRecord => chosenRecord.name))}` : ''}`;
+            })
+        };
     }
 
     // THE Ids OF AN OBJECT'S LOADED RECORDS, IN LOAD ORDER

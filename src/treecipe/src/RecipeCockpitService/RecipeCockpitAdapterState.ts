@@ -29,6 +29,7 @@ import {
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
 import type { INewRecordPrerequisiteGraph } from './RecipeCockpitNewRecordPrerequisites';
+import type { IRecipeCockpitFoundRecord } from './RecipeCockpitAdapterRecordSearchQuery';
 // TYPES ONLY: THE EDITS FILE LOADS THIS ONE
 import type {
     IRecipeCockpitUpdaterColumnPlan,
@@ -57,6 +58,8 @@ export interface IRecipeCockpitHeldPrerequisiteLookup {
     parentObjectApiName: string;
     // TRUE WHEN THE PARENT'S RECORDS ARE NEW ONES OF THE SAME RUN, NOT LOADED ONES
     isNewParent: boolean;
+    // SET ONLY WHEN THE READER CHOSE THE PARENTS FROM THE ORG (#822): THEIR Ids AND NAMES, WHICH THE INSERT READS AGAIN IN THE ORG AFTER ITS CONFIRMATION
+    chosenParents?: IRecipeCockpitFoundRecord[];
 }
 
 // ONE PREREQUISITE OBJECT'S NEW RECORDS (#751), HELD WITH THE OBJECT THEY WERE GENERATED FOR
@@ -163,6 +166,23 @@ export class RecipeCockpitAdapterState {
         belongs to the records it was prepared for. Its generated records are held with every other
         object's new records (heldUpdaterNewRecords, #722).
     */
+    /*
+        "Choose existing records" (#822): the last search's records, which the panel picks from by
+        index, and the records chosen for each lookup of an object's new records, by
+        "<Object>.<Field>". Both belong to the load they were made under, so they go when it goes.
+    */
+    static heldLookupSearch: {
+        resultKey: string;
+        lookupKey: string;
+        parentObjectApiName: string;
+        records: IRecipeCockpitFoundRecord[];
+    } | undefined;
+
+    static heldChosenLookupRecords: {
+        resultKey: string;
+        byLookupKey: Map<string, { objectApiName: string; parentObjectApiName: string; records: IRecipeCockpitFoundRecord[] }>;
+    } | undefined;
+
     static heldAdapterChild: {
         // THE HELD RECORDS' resultKey IT WAS PREPARED FOR
         resultKey: string;
@@ -194,6 +214,8 @@ export class RecipeCockpitAdapterState {
         this.heldUpdaterEdits = undefined;
         this.heldUpdaterNewRecords = undefined;
         this.heldAdapterChild = undefined;
+        this.heldLookupSearch = undefined;
+        this.heldChosenLookupRecords = undefined;
     }
 
     static readHeldUpdaterRecordCount(): number {

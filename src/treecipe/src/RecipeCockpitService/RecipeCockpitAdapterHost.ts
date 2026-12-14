@@ -5,6 +5,7 @@ import {
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
+    RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH,
     NewRecordsReason
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitRecipeWriter } from '../RecipeWriter/RecipeCockpitRecipeWriter';
@@ -47,8 +48,11 @@ import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import type { IRecipeCockpitHubForDatasetsTab } from './RecipeCockpitDatasetsHost';
 import {
     INewRecordPrerequisiteGraph,
+    NewRecordLookupSource,
     RecipeCockpitNewRecordPrerequisites
 } from './RecipeCockpitNewRecordPrerequisites';
+import { RecipeCockpitAdapterRecordSearch } from './RecipeCockpitAdapterRecordSearch';
+import { RecipeCockpitAdapterRecordSearchQuery } from './RecipeCockpitAdapterRecordSearchQuery';
 // TYPES ONLY: THE HUB IMPORTS THIS FILE'S TAB, AND A HOST NEVER LOADS THE HUB'S CODE
 import type { IRecipeCockpitHubForTreecipeDataOrgs } from './RecipeCockpitTreecipeDataOrgs';
 import type { RecipeCockpitService } from './RecipeCockpitService';
@@ -371,7 +375,9 @@ export const RECIPE_COCKPIT_ADAPTER_COMMANDS = [
     'updateUpdaterRecords',
     'loadUpdaterSnapshots',
     'restoreUpdaterSnapshot',
-    'exampleAdapterFakerCatalogEntry'
+    'exampleAdapterFakerCatalogEntry',
+    'searchAdapterLookupRecords',
+    'chooseAdapterLookupRecords'
 ] as const;
 
 export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
@@ -390,7 +396,9 @@ export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
     'restoreUpdaterSnapshot',
     'refuseUpdaterLoad',
     'exampleAdapterFakerCatalogEntry',
-    'refuseAdapterFakerCatalogExample'
+    'refuseAdapterFakerCatalogExample',
+    'searchAdapterLookupRecords',
+    'chooseAdapterLookupRecords'
 ] as const;
 
 export type RecipeCockpitAdapterPanelAction =
@@ -405,6 +413,8 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; fieldRequests: IRecipeCockpitAdapterChildFieldRequest[];
         // SET ONLY WHEN THE OBJECT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH, PARENTS FIRST, AND THE OPTIONAL LOOKUPS TICKED
         prerequisiteCounts?: Array<{ objectApiName: string; countPerParent: number }>; tickedOptionalLookupKeys?: string[];
+        // SET ONLY FOR A PANEL THAT PICKS SOURCES (#822): EACH LOOKUP'S SOURCE BY FIELD; A CHOSEN LOOKUP'S RECORDS ARE THE HOST'S, READ WHEN THE RUN STARTS
+        lookupSources?: Record<string, NewRecordLookupSource>;
         // "Tag with parent name" (#820): EACH NEW RECORD'S Name STARTS WITH ITS LOADED TOP PARENT'S
         isTaggedWithParentName?: true }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
@@ -414,7 +424,10 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: RecipeCockpitUpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string; catalogEntryId?: string }
     // "Faker?" (#734): A FIELD OF THE LOAD ON SCREEN THE ADAPTER CAN SET, AND A CATALOG ENTRY THAT FILLS ITS <type>
     | { kind: 'exampleAdapterFakerCatalogEntry'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; catalogEntryId: string }
-    | { kind: 'refuseAdapterFakerCatalogExample'; hostMessage: IRecipeCockpitFakerCatalogExampleMessage };
+    | { kind: 'refuseAdapterFakerCatalogExample'; hostMessage: IRecipeCockpitFakerCatalogExampleMessage }
+    // "Choose existing records" (#822): A LOOKUP OF AN OBJECT THE LOAD CAN GENERATE RECORDS OF, THE OBJECT IT POINTS AT, AND THE TEXT TYPED; OR THE LAST SEARCH'S RECORDS TICKED, BY INDEX
+    | { kind: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; searchText: string; refusalText?: string }
+    | { kind: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; recordIndexes: number[] };
 
 export class RecipeCockpitAdapterHost {
 
@@ -764,8 +777,18 @@ export class RecipeCockpitAdapterHost {
                 if ( !Array.isArray(tickedOptionalLookupKeys) || tickedOptionalLookupKeys.some(lookupKey => typeof lookupKey !== 'string') ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
+                // THE SOURCE PICKED FOR EACH LOOKUP (#822), EACH ONE ITS LOOKUP OFFERS; A CHOSEN LOOKUP COUNTS THE RECORDS THE HOST HOLDS FOR IT, NEVER A NUMBER THE PANEL SENDS
+                const lookupSources = panelMessage.lookupSources === undefined ? undefined : RecipeCockpitNewRecordPrerequisites.readLookupSources(panelMessage.lookupSources);
+                if ( panelMessage.lookupSources !== undefined && lookupSources === undefined ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+                const chosenRecordCounts = Object.fromEntries([...RecipeCockpitAdapterRecordSearch.listChosenRecords(objectApiName)].map(([fieldApiName, chosenRecords]) => [fieldApiName, chosenRecords.length]));
                 const prerequisiteGraph = heldRecords.prerequisiteGraph;
-                const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: target.lookupFieldApiName, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] });
+                const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: target.lookupFieldApiName, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[],
+                    ...( lookupSources ? { lookupSources: lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ) });
+                if ( lookupSources && Object.entries(lookupSources).some(([fieldApiName, source]) => !chain?.lookupOffers?.some(lookupOffer => lookupOffer.fieldApiName === fieldApiName && lookupOffer.sources.includes(source))) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
                 if ( chain?.blocker ) {
                     return refuse(chain.blocker.reason);
                 }
@@ -777,7 +800,7 @@ export class RecipeCockpitAdapterHost {
 
                 let prerequisiteCounts: Array<{ objectApiName: string; countPerParent: number }> | undefined;
 
-                if ( chain && chain.prerequisites.length > 0 ) {
+                if ( chain && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ) {
 
                     const requestedCounts = new Map<string, unknown>();
                     for ( const candidatePrerequisite of Array.isArray(prerequisites) ? prerequisites as unknown[] : [] ) {
@@ -788,7 +811,9 @@ export class RecipeCockpitAdapterHost {
                     }
                     // THE PANEL DREW ANOTHER CHAIN THAN THE HOST FINDS: THE REASON IS THE CHAIN AS IT IS NOW
                     if ( requestedCounts.size !== chain.prerequisites.length || chain.prerequisites.some(prerequisite => !requestedCounts.has(prerequisite.objectApiName)) ) {
-                        return refuse(RecipeCockpitNewRecordPrerequisites.describeChain(objectApiName, chain.prerequisites));
+                        return chain.prerequisites.length > 0
+                            ? refuse(RecipeCockpitNewRecordPrerequisites.describeChain(objectApiName, chain.prerequisites))
+                            : { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                     }
                     if ( chain.prerequisites.some(prerequisite => !RecipeCockpitRecipeWriter.isRecordCount(requestedCounts.get(prerequisite.objectApiName))) ) {
                         return refuse('the count of each object to create first must be a whole number of one or more.');
@@ -796,7 +821,7 @@ export class RecipeCockpitAdapterHost {
 
                     prerequisiteCounts = chain.prerequisites.map(prerequisite => ({ objectApiName: prerequisite.objectApiName, countPerParent: requestedCounts.get(prerequisite.objectApiName) as number }));
                     const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(RecipeCockpitNewRecordPrerequisites.listSteps(objectApiName, chain), prerequisiteGraph.objects,
-                        new Map([...prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]));
+                        new Map([...prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]), chosenRecordCounts);
                     const totalRecordCount = ( stepCounts ?? [] ).reduce((total, stepCount) => total + stepCount.recordCount, 0);
                     if ( !stepCounts || totalRecordCount > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT ) {
                         return refuse(`${totalRecordCount} records in all, ${objectApiName} and the objects to create first, is more than the ${RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT} one run generates.`);
@@ -838,8 +863,63 @@ export class RecipeCockpitAdapterHost {
                 return {
                     kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests,
                     ...( prerequisiteCounts ? { prerequisiteCounts: prerequisiteCounts, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] } : {} ),
+                    ...( lookupSources ? { lookupSources: lookupSources } : {} ),
                     ...( panelMessage.tagWithParentName === true ? { isTaggedWithParentName: true as const } : {} )
                 };
+
+            }
+
+            /*
+                "Choose existing records" (#822): a lookup of an object the load on screen can
+                generate new records of, on the model on screen. The object searched is the one the
+                host's load says the lookup points at, never one the panel names, and the org is the
+                sandbox the records were loaded from. A pick names indexes of the last search of
+                that same lookup and nothing else.
+            */
+            case 'searchAdapterLookupRecords':
+            case 'chooseAdapterLookupRecords': {
+
+                const { treeKey, renderSequence, objectApiName, fieldApiName } = panelMessage;
+                const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
+                const recordsMessage = panelState.updaterRecordsMessage;
+                const parentObjectApiName = heldRecords && typeof objectApiName === 'string' && typeof fieldApiName === 'string'
+                    ? RecipeCockpitAdapterRecordSearch.findSearchableParent(heldRecords, objectApiName, fieldApiName)
+                    : undefined;
+
+                if ( typeof treeKey !== 'string'
+                        || typeof objectApiName !== 'string'
+                        || typeof fieldApiName !== 'string'
+                        || typeof renderSequence !== 'number'
+                        || !heldRecords
+                        || !recordsMessage
+                        || parentObjectApiName === undefined
+                        || recordsMessage.treeKey !== treeKey
+                        || recordsMessage.renderSequence !== renderSequence
+                        || renderSequence !== panelState.recipeDataMessage?.renderSequence
+                        || heldRecords.renderSequence !== renderSequence
+                        || heldRecords.workspaceRoot !== panelState.workspaceRoot
+                        || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
+                    return undefined;
+                }
+
+                if ( panelMessage.command === 'chooseAdapterLookupRecords' ) {
+                    const heldSearch = RecipeCockpitAdapterState.heldLookupSearch;
+                    const isLastSearch = heldSearch?.resultKey === heldRecords.resultKey && heldSearch.lookupKey === RecipeCockpitNewRecordPrerequisites.buildLookupKey(objectApiName, fieldApiName);
+                    const recordIndexes = RecipeCockpitAdapterRecordSearchQuery.readPickedIndexes(panelMessage.recordIndexes, isLastSearch ? heldSearch.records.length : 0);
+                    return recordIndexes === undefined
+                        ? undefined
+                        : { kind: 'chooseAdapterLookupRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, fieldApiName: fieldApiName, parentObjectApiName: parentObjectApiName, recordIndexes: recordIndexes };
+                }
+
+                const { searchText } = panelMessage;
+                if ( typeof searchText !== 'string' || searchText.length > RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH ) {
+                    return undefined;
+                }
+                // A SEARCH OF ANOTHER ORG IS ANSWERED, NOT DROPPED: THE PANEL WAITS FOR AN ANSWER TO EVERY SEARCH IT POSTS
+                const dataOrgSelection = panelState.dataOrgSelection;
+                const isLoadOrgSelected = dataOrgSelection?.orgTypeDetail?.isSandbox === true && dataOrgSelection.orgDetail.username === heldRecords.orgUsername;
+                return { kind: 'searchAdapterLookupRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, fieldApiName: fieldApiName, parentObjectApiName: parentObjectApiName, searchText: searchText,
+                    ...( isLoadOrgSelected ? {} : { refusalText: RecipeCockpitAdapterRecordSearch.describeLoadOrgNotSelected(heldRecords.orgUsername) } ) };
 
             }
 
@@ -1245,6 +1325,16 @@ export class RecipeCockpitAdapterHost {
             case 'refuseAdapterFakerCatalogExample':
 
                 hub.postToPanel(cockpitPanel, panelAction.hostMessage);
+                return;
+
+            case 'searchAdapterLookupRecords':
+
+                await RecipeCockpitAdapterRecordSearch.searchFromPanel(hub, cockpitPanel, panelState, panelAction);
+                return;
+
+            case 'chooseAdapterLookupRecords':
+
+                RecipeCockpitAdapterRecordSearch.chooseFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 
             case 'refuseUpdaterLoad':

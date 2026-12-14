@@ -32,6 +32,7 @@ import {
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
 import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
+import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
     RECIPE_COCKPIT_INSERT_VIEW_RESULTS_LABEL
@@ -111,8 +112,9 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
     }
 
     /*
-        Why a step's records cannot be sent, or undefined: every lookup to a loaded parent must
-        hold the Id of a record the load holds NOW, and every lookup to a new parent the
+        Why a step's records cannot be sent, or undefined: every lookup to a chosen parent (#822)
+        must hold the Id of one of the records chosen for it, every lookup to a loaded parent the
+        Id of a record the load holds NOW, and every lookup to a new parent the
         referenceId of a record of a step BEFORE it. Anything else would name another org's record,
         or one that will never exist.
     */
@@ -123,16 +125,45 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         for ( const step of steps ) {
 
             for ( const lookup of step.lookups ) {
-                const parentIds = lookup.isNewParent
-                    ? referenceIdsByObjectApiName.get(lookup.parentObjectApiName)
+                const parentIds = lookup.chosenParents ? new Set(lookup.chosenParents.map(chosenParent => chosenParent.recordId))
+                    : lookup.isNewParent ? referenceIdsByObjectApiName.get(lookup.parentObjectApiName)
                     : new Set(( heldRecords.recordsByObjectApiName.get(lookup.parentObjectApiName) ?? [] ).map(loadedRecord => RecipeCockpitQuery.readLinkedRecordId(loadedRecord, 'Id')));
                 if ( !parentIds || step.records.some(record => typeof record[lookup.fieldApiName] !== 'string' || !parentIds.has(record[lookup.fieldApiName] as string)) ) {
-                    return `a ${step.objectApiName} record's ${lookup.fieldApiName} is not ${lookup.isNewParent ? `a new ${lookup.parentObjectApiName} record of this run` : `the Id of a loaded ${lookup.parentObjectApiName} record`}. Generate the records again.`;
+                    return `a ${step.objectApiName} record's ${lookup.fieldApiName} is not ${lookup.chosenParents ? `one of the ${lookup.parentObjectApiName} records chosen for it` : lookup.isNewParent ? `a new ${lookup.parentObjectApiName} record of this run` : `the Id of a loaded ${lookup.parentObjectApiName} record`}. Generate the records again.`;
                 }
             }
 
             referenceIdsByObjectApiName.set(step.objectApiName, new Set(step.records.map((record, recordIndex) => RecipeCockpitNewRecordInsert.readReferenceId(record, recordIndex))));
 
+        }
+
+        return undefined;
+
+    }
+
+    /*
+        Why a chosen parent can no longer be named (#822), or undefined: every record chosen for a
+        lookup must still be a record of that lookup's object in the org written to, asked on the
+        connection that inserts, after the confirmation. A record deleted since it was chosen, or
+        an Id of another object, would fail the insert half-way or point at the wrong record.
+    */
+    static async findChosenParentReason(steps: readonly IRecipeCockpitHeldPrerequisiteStep[], connection: Pick<Connection, 'query'>, orgLabel: string): Promise<string | undefined> {
+
+        for ( const lookup of steps.flatMap(step => step.lookups.map(stepLookup => ({ ...stepLookup, objectApiName: step.objectApiName })))) {
+            const chosenParents = lookup.chosenParents ?? [];
+            if ( chosenParents.length === 0 ) {
+                continue;
+            }
+            let existingRecordIds: string[];
+            try {
+                existingRecordIds = await SalesforceOrgService.queryExistingRecordIds(SalesforceOrgService.toQuerySource(connection), lookup.parentObjectApiName, chosenParents.map(chosenParent => chosenParent.recordId));
+            } catch {
+                return `${orgLabel} could not be asked whether the ${lookup.parentObjectApiName} records chosen for ${lookup.objectApiName}.${lookup.fieldApiName} still exist. Try again.`;
+            }
+            const missingParent = chosenParents.find(chosenParent => !existingRecordIds.some(existingRecordId => SalesforceOrgService.isSameRecordId(existingRecordId, chosenParent.recordId)));
+            if ( missingParent ) {
+                return `the ${lookup.parentObjectApiName} record ${missingParent.name} chosen for ${lookup.objectApiName}.${lookup.fieldApiName} is no longer a ${lookup.parentObjectApiName} record in ${orgLabel}. Choose its records again, then generate the records again.`;
+            }
         }
 
         return undefined;
@@ -239,12 +270,16 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         }
 
         const answer = await hub.confirmInPanel(
-            `Insert ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects into ${orgLabel}?`,
+            steps.length === 1
+                ? `Insert ${describeRecords(totalRecordCount, `new ${objectApiName}`)} into ${orgLabel}?`
+                : `Insert ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects into ${orgLabel}?`,
             {
                 summary: [
                     ...steps.map(step => describeRecords(step.records.length, step.objectApiName)),
                     '',
-                    `Inserted in this order, parents first: ${objectApiName} last. These are the records previewed. They are not generated again.`
+                    steps.length === 1
+                        ? 'These are the records previewed. They are not generated again. Each chosen parent is read again in the org before the first request.'
+                        : `Inserted in this order, parents first: ${objectApiName} last. These are the records previewed. They are not generated again.`
                 ],
                 org: hub.buildConfirmOrg(orgDetail),
                 badge: SalesforceOrgService.buildOrgTypeLabel(dataOrgSelection.orgTypeDetail, dataOrgSelection.scratchOrgDetail),
@@ -255,7 +290,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                         lines: step.columnFieldApiNames.map(fieldApiName => {
                             const lookup = step.lookups.find(stepLookup => stepLookup.fieldApiName === fieldApiName);
                             return lookup
-                                ? `  ${fieldApiName} -- ${lookup.isNewParent ? `the Id the org gives a new ${lookup.parentObjectApiName} record of this run` : `the Id of a loaded ${lookup.parentObjectApiName} record`}`
+                                ? `  ${fieldApiName} -- ${lookup.isNewParent ? `the Id the org gives a new ${lookup.parentObjectApiName} record of this run` : RecipeCockpitAdapterNewRecords.describeHeldLookup(lookup)}`
                                 : `  ${fieldApiName}`;
                         })
                     })),
@@ -287,6 +322,12 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         const orgTypeDetail = await SalesforceOrgService.queryOrganizationType(SalesforceOrgService.toQuerySource(connection));
         if ( orgTypeDetail?.isSandbox !== true ) {
             refuse(`${orgLabel} answered ${SalesforceOrgService.buildOrgTypeLabel(orgTypeDetail)}, and the Treecipe Adapter inserts only into a sandbox or scratch org.`);
+            return;
+        }
+
+        const chosenParentReason = await this.findChosenParentReason(steps, connection, orgLabel);
+        if ( chosenParentReason ) {
+            refuse(chosenParentReason);
             return;
         }
 

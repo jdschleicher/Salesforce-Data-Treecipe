@@ -4,6 +4,7 @@ import * as path from 'path';
 import {
     INewRecordPrerequisiteLookup,
     INewRecordPrerequisiteObject,
+    NewRecordLookupSource,
     PrerequisiteLoadState,
     RecipeCockpitNewRecordPrerequisites
 } from '../RecipeCockpitNewRecordPrerequisites';
@@ -154,7 +155,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
         const objects = [treeObject('Account', 0), treeObject('Quote', 0, [lookup('AccountId', 'Account')])];
 
         expect(findChain(objects)?.blocker?.ruleName).toBe('loadParentHasRecords');
-        expect(findReason(objects)).toBe('The last load read no Account records, so there is nothing to add Quote records under. Change the parent\'s WHERE in step 1 and load again.');
+        expect(findReason(objects)).toBe('The last load read no Account records, so there is nothing to add Quote records under. Change the parent\'s WHERE in step 1 and load again, or choose existing Account records under Parents.');
 
     });
 
@@ -226,6 +227,173 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
     });
 
+    describe('the source each lookup of the object asked about gets its parents from (#822)', () => {
+
+        // QUOTE UNDER A LOADED OPPORTUNITY, A REQUIRED PRICE BOOK OUTSIDE THE TREE, AND AN OPTIONAL CONTACT THE LOAD READ
+        const pricebookLookup: INewRecordPrerequisiteLookup = { fieldApiName: 'Pricebook2Id', referenceToObjectApiName: 'Pricebook2', isRequired: true };
+        const objects = [
+            ACCOUNT,
+            treeObject('Opportunity', 3, [lookup('AccountId', 'Account')]),
+            treeObject('Contact', 4, [lookup('AccountId', 'Account')]),
+            treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), pricebookLookup, lookup('ContactId', 'Contact')])
+        ];
+        const findSourcedChain = (lookupSources: Record<string, NewRecordLookupSource>, chosenRecordCounts: Record<string, number> = {}, sourcedObjects = objects) =>
+            RecipeCockpitNewRecordPrerequisites.findChain({ objectApiName: 'Quote', loadParentObjectApiName: 'Account', objects: sourcedObjects, lookupSources: lookupSources, chosenRecordCounts: chosenRecordCounts });
+
+        it('stops at a required lookup outside the tree until its records are chosen, and says the way out', () => {
+
+            const chain = findSourcedChain({});
+
+            expect(chain?.blocker?.ruleName).toBe('parentInTree');
+            expect(chain?.blocker?.reason).toContain('Choose existing Pricebook2 records for it under Parents');
+            expect(chain?.lookupOffers).toEqual([
+                { fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity', isRequired: false, isUnder: true, sources: ['loaded', 'createNew', 'chosen'], source: 'loaded' },
+                { fieldApiName: 'Pricebook2Id', parentObjectApiName: 'Pricebook2', isRequired: true, isUnder: false, sources: ['chosen'] },
+                { fieldApiName: 'ContactId', parentObjectApiName: 'Contact', isRequired: false, isUnder: false, sources: ['loaded', 'createNew', 'chosen'] }
+            ]);
+
+        });
+
+        it('takes chosen records for a lookup outside the tree, which satisfy parentInTree, and fills nothing above them', () => {
+
+            const chain = findSourcedChain({ Pricebook2Id: 'chosen' }, { Pricebook2Id: 1 });
+
+            expect(chain?.blocker).toBeUndefined();
+            expect(chain?.prerequisites).toEqual([]);
+            expect(chain?.objectLookups).toEqual([
+                { fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' },
+                { fieldApiName: 'Pricebook2Id', parentObjectApiName: 'Pricebook2', isChosen: true }
+            ]);
+            expect(RecipeCockpitNewRecordPrerequisites.isChainRun(chain!)).toBe(true);
+
+        });
+
+        it('refuses Choose existing records with none chosen, naming the field and the object to search', () => {
+
+            const chain = findSourcedChain({ Pricebook2Id: 'chosen' });
+
+            expect(chain?.blocker).toEqual({ ruleName: 'chosenRecordsPicked', reason: 'Quote.Pricebook2Id is set to Choose existing records, and no Pricebook2 record is chosen. Search for one and tick it, or pick another source.' });
+
+        });
+
+        it('lets chosen records stand in for a parent the load read none of, or could not read', () => {
+
+            const emptyOpportunity = [ACCOUNT, treeObject('Opportunity', 0, [lookup('AccountId', 'Account')], { loadState: 'notRead' }), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity')])];
+
+            expect(findSourcedChain({}, {}, emptyOpportunity)?.blocker?.ruleName).toBe('parentReadByLoad');
+            const chain = findSourcedChain({ OpportunityId: 'chosen' }, { OpportunityId: 2 }, emptyOpportunity);
+            expect(chain?.blocker).toBeUndefined();
+            expect(chain?.underLookupFieldApiName).toBe('OpportunityId');
+            expect(chain?.objectLookups).toEqual([{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity', isChosen: true }]);
+
+        });
+
+        it('lets chosen records stand in for the load\'s own parent when its WHERE read none', () => {
+
+            const noAccounts = [treeObject('Account', 0), treeObject('Opportunity', 0, [lookup('AccountId', 'Account')])];
+            const findOpportunityChain = (lookupSources: Record<string, NewRecordLookupSource>, chosenRecordCounts: Record<string, number>) =>
+                RecipeCockpitNewRecordPrerequisites.findChain({ objectApiName: 'Opportunity', loadParentObjectApiName: 'Account', objects: noAccounts, lookupSources: lookupSources, chosenRecordCounts: chosenRecordCounts });
+
+            expect(findOpportunityChain({}, {})?.blocker?.ruleName).toBe('loadParentHasRecords');
+            expect(findOpportunityChain({ AccountId: 'chosen' }, { AccountId: 1 })?.blocker).toBeUndefined();
+            expect(findOpportunityChain({}, {})?.lookupOffers?.[0].sources).toEqual(['chosen']);
+
+        });
+
+        it('creates new parents first for a lookup whose parent has loaded records, when Create new is picked', () => {
+
+            const chain = findSourcedChain({ OpportunityId: 'createNew', Pricebook2Id: 'chosen' }, { Pricebook2Id: 1 });
+
+            expect(chain?.prerequisites.map(prerequisite => prerequisite.objectApiName)).toEqual(['Opportunity']);
+            expect(chain?.lookupOffers?.find(lookupOffer => lookupOffer.fieldApiName === 'OpportunityId')?.source).toBe('createNew');
+
+        });
+
+        it('refuses Create new for a loaded parent while another lookup to that object takes the loaded records, since a run uses one or the other', () => {
+
+            const twoContactLookups = [...objects.slice(0, 3),
+                treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), pricebookLookup, lookup('ContactId', 'Contact'), lookup('BillingContact__c', 'Contact')])];
+            const mixed = findSourcedChain({ Pricebook2Id: 'chosen', ContactId: 'loaded', BillingContact__c: 'createNew' }, { Pricebook2Id: 1 }, twoContactLookups);
+            const bothNew = findSourcedChain({ Pricebook2Id: 'chosen', ContactId: 'createNew', BillingContact__c: 'createNew' }, { Pricebook2Id: 1 }, twoContactLookups);
+
+            expect(mixed?.blocker).toEqual({ ruleName: 'oneSourcePerParentObject',
+                reason: 'Quote.ContactId takes loaded records of Contact and Quote.BillingContact__c is set to Create new, and one run uses either the loaded Contact records or new ones. Set both to the same source, or choose existing Contact records for one of them.' });
+            expect(mixed?.prerequisites).toEqual([]);
+            expect(bothNew?.blocker).toBeUndefined();
+            expect(bothNew?.prerequisites.map(prerequisite => prerequisite.objectApiName)).toEqual(['Contact']);
+
+        });
+
+        it('never offers Create new for the load\'s own parent, and refuses it if asked anyway', () => {
+
+            const accountObjects = [ACCOUNT, treeObject('Opportunity', 0, [lookup('AccountId', 'Account')])];
+            const findOpportunityChain = (lookupSources: Record<string, NewRecordLookupSource>) =>
+                RecipeCockpitNewRecordPrerequisites.findChain({ objectApiName: 'Opportunity', loadParentObjectApiName: 'Account', objects: accountObjects, lookupSources: lookupSources });
+
+            const chain = findOpportunityChain({ AccountId: 'createNew' });
+            expect(chain?.lookupOffers?.[0]).toEqual({ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: false, isUnder: true, sources: ['loaded', 'chosen'], source: 'loaded' });
+            // A SOURCE THE OFFER DOES NOT HAVE IS NOT TAKEN: THE DEFAULT HOLDS
+            expect(chain?.prerequisites).toEqual([]);
+
+        });
+
+        it('fills an optional lookup only once a source is picked, which makes Generate a chain run', () => {
+
+            const leftEmpty = findSourcedChain({ Pricebook2Id: 'chosen' }, { Pricebook2Id: 1 });
+            const filled = findSourcedChain({ Pricebook2Id: 'chosen', ContactId: 'loaded' }, { Pricebook2Id: 1 });
+
+            expect(leftEmpty?.objectLookups.map(objectLookup => objectLookup.fieldApiName)).toEqual(['OpportunityId', 'Pricebook2Id']);
+            expect(filled?.objectLookups.map(objectLookup => objectLookup.fieldApiName)).toEqual(['OpportunityId', 'Pricebook2Id', 'ContactId']);
+            expect(filled?.optionalLookups).toEqual([]);
+
+        });
+
+        it('leaves a run with every lookup at its default on the one-lookup path, as before #822', () => {
+
+            const quoteUnderLoaded = [ACCOUNT, treeObject('Opportunity', 3, [lookup('AccountId', 'Account')]), treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity')])];
+            const chain = findSourcedChain({}, {}, quoteUnderLoaded);
+
+            expect(chain?.objectLookups).toEqual(findChain(quoteUnderLoaded)?.objectLookups);
+            expect(RecipeCockpitNewRecordPrerequisites.isChainRun(chain!)).toBe(false);
+
+        });
+
+        it('offers the object asked about\'s optional lookups as sources, not ticks, while a prerequisite\'s stay ticks', () => {
+
+            const withOptional = [ACCOUNT, notInLoad('Campaign'), treeObject('Opportunity', 0, [lookup('AccountId', 'Account'), lookup('CampaignId', 'Campaign')]),
+                treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), lookup('CampaignId__c', 'Campaign')])];
+
+            expect(findChain(withOptional)?.optionalLookups.map(optionalLookup => optionalLookup.objectApiName + '.' + optionalLookup.fieldApiName)).toEqual(['Opportunity.CampaignId', 'Quote.CampaignId__c']);
+            expect(findSourcedChain({}, {}, withOptional)?.optionalLookups.map(optionalLookup => optionalLookup.objectApiName + '.' + optionalLookup.fieldApiName)).toEqual(['Opportunity.CampaignId']);
+
+        });
+
+        it('counts the records per chosen record for the lookup the count is per', () => {
+
+            const chain = findSourcedChain({ OpportunityId: 'chosen', Pricebook2Id: 'chosen' }, { OpportunityId: 2, Pricebook2Id: 1 })!;
+            const steps = RecipeCockpitNewRecordPrerequisites.listSteps('Quote', chain);
+
+            expect(RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps, objects, new Map([['Quote', 500]]), { OpportunityId: 2, Pricebook2Id: 1 }))
+                .toEqual([{ objectApiName: 'Quote', countPerParent: 500, primaryParentObjectApiName: 'Opportunity', parentRecordCount: 2, recordCount: 1000 }]);
+
+        });
+
+        it('reads posted sources as untrusted, with no prototype', () => {
+
+            const lookupSources = RecipeCockpitNewRecordPrerequisites.readLookupSources({ OpportunityId: 'chosen', ContactId: 'loaded' });
+
+            expect(lookupSources).toEqual({ OpportunityId: 'chosen', ContactId: 'loaded' });
+            expect(Object.getPrototypeOf(lookupSources)).toBeNull();
+            expect(RecipeCockpitNewRecordPrerequisites.readLookupSources({ OpportunityId: 'upsert' })).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.readLookupSources(['chosen'])).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.readLookupSources(null)).toBeUndefined();
+            expect(RecipeCockpitNewRecordPrerequisites.findChain({ objectApiName: 'Quote', loadParentObjectApiName: 'Account', objects: objects,
+                lookupSources: JSON.parse('{"__proto__": "chosen"}') })?.blocker?.ruleName).toBe('parentInTree');
+
+        });
+
+    });
+
     describe('readGraph', () => {
 
         it('reads the load\'s parent and its objects, and answers undefined for a message with no graph', () => {
@@ -245,7 +413,7 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         it('keeps a well-formed graph as it is', () => {
 
-            const objects = [ACCOUNT, treeObject('Quote', 0, [lookup('AccountId', 'Account'), lookup('Region__c', undefined, true)])];
+            const objects = [ACCOUNT, treeObject('Quote', 0, [lookup('AccountId', 'Account'), lookup('Region__c', undefined, true), { fieldApiName: 'Pricebook2Id', referenceToObjectApiName: 'Pricebook2', isRequired: true }])];
 
             expect(RecipeCockpitNewRecordPrerequisites.readObjects(JSON.parse(JSON.stringify(objects)))).toEqual(objects);
 

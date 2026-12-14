@@ -227,51 +227,164 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
         });
 
-        it('offers an optional lookup as a box, unticked, and adds its object to the list once ticked', () => {
+        // Parents (#822): EVERY LOOKUP OF THE OBJECT WITH A SELECT OF ITS SOURCES, AS THE RULE OFFERS THEM
+        const sourceRowsOf = (panel: any, contactObject: any) => panel.findAll(contactObject, 'updaterLookupSource').map((rowElement: any) => {
+            const selectElement = panel.findAll(rowElement, 'updaterLookupSourceSelect')[0];
+            return [panel.findAll(rowElement, 'updaterLookupSourceName')[0].textContent,
+                selectElement.children.map((optionElement: any) => (optionElement.selected ? '*' : '') + optionElement.textContent).join(' | ')];
+        });
+        const pickSource = (panel: any, contactObject: any, fieldApiName: string, source: string) => {
+            const selectElement = panel.findAll(contactObject, 'updaterLookupSourceSelect').find((candidate: any) => candidate.attributes['aria-label'] === 'Parents of Contact.' + fieldApiName);
+            selectElement.value = source;
+            selectElement.dispatch('change');
+        };
+
+        it('lists every lookup under Parents in a bordered box, an optional one left empty, and adds its object to the list once set to Create new (#822)', () => {
 
             const { panel, contactObject, rowsOf, blockOf } = openContact();
             panel.postToPanel(loadedWithGraph(graphObjects({}, false)));
 
             expect(rowsOf()).toEqual([]);
-            expect(panel.isHidden(blockOf())).toBe(false);
-            const optionalBox = panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0];
-            expect(optionalBox.checked).toBe(false);
-            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalText')[0].textContent).toBe('Contact.Campaign__c → new Campaign records');
+            expect(panel.isHidden(blockOf())).toBe(true);
+            expect(panel.findAll(contactObject, 'updaterLookupSourcesBox')[0].className.split(' ')).toContain('treeFieldsBox');
+            // THE ROW PRESENTATION STANDARD'S BORDERED ROW BOX (#558): ONE treeField PER LOOKUP, ITS NAME AND SOURCE ON THE FIRST LINE
+            panel.findAll(contactObject, 'updaterLookupSourcesBox')[0].children.forEach((rowElement: any) => {
+                expect(rowElement.className.split(' ')).toContain('treeField');
+                expect(rowElement.children[0].className).toBe('updaterLookupSourceLine');
+            });
+            // Account IS THE OBJECT STEP 1 LOADS, SO NO NEW ONE IS OFFERED; Campaign HAS NONE LOADED, SO NONE IS
+            expect(sourceRowsOf(panel, contactObject)).toEqual([
+                ['AccountId → Account', '*Loaded records | Choose existing records'],
+                ['Campaign__c → Campaign', 'Create new | Choose existing records | *Leave empty']
+            ]);
 
-            optionalBox.checked = true;
-            optionalBox.dispatch('change');
+            pickSource(panel, contactObject, 'Campaign__c', 'createNew');
             expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records']]);
-            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(true);
+            expect(sourceRowsOf(panel, contactObject)[1]).toEqual(['Campaign__c → Campaign', '*Create new | Choose existing records | Leave empty']);
 
             generateOf(panel, contactObject).dispatch('click');
-            expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ prerequisites: [{ objectApiName: 'Campaign', countPerParent: 1 }], optionalLookupKeys: ['Contact.Campaign__c'] });
+            expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ prerequisites: [{ objectApiName: 'Campaign', countPerParent: 1 }], optionalLookupKeys: [], lookupSources: { Campaign__c: 'createNew' } });
+
+            // THE RUN POSTED HOLDS EVERY CONTROL UNTIL THE HOST SAYS IT ENDED
+            expect(panel.findAll(contactObject, 'updaterLookupSourceSelect').every((selectElement: any) => selectElement.disabled)).toBe(true);
+            panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: 'Account-thru-OtherChildObject__c', runKind: 'generateNew' });
+            pickSource(panel, contactObject, 'Campaign__c', '');
+            expect(rowsOf()).toEqual([]);
 
         });
 
-        it('keeps a ticked box on screen with the reason when what it adds cannot be created, and takes the reason away when it is unticked', () => {
+        it('gives the reason when what Create new adds cannot be created, and takes it away when the lookup is left empty again (#822)', () => {
 
-            const { panel, contactObject, reasonOf, rowsOf, blockOf } = openContact();
+            const { panel, contactObject, reasonOf, rowsOf } = openContact();
             // Campaign ITSELF REQUIRES A LOOKUP TO AN OBJECT THE TREECIPE DOES NOT HOLD
             panel.postToPanel(loadedWithGraph(graphObjects({ lookups: [{ fieldApiName: 'Region__c', isRequired: true }] }, false)));
             expect(reasonOf()).toEqual([false, '']);
 
-            const tick = (isTicked: boolean) => {
-                const optionalBox = panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0];
-                optionalBox.checked = isTicked;
-                optionalBox.dispatch('change');
-            };
-
-            tick(true);
+            pickSource(panel, contactObject, 'Campaign__c', 'createNew');
             expect(reasonOf()).toEqual([true, 'Campaign.Region__c is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object\'s metadata and generate the Treecipe again.']);
-            expect(panel.isHidden(blockOf())).toBe(false);
             expect(rowsOf()).toEqual([]);
-            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(true);
             generateOf(panel, contactObject).dispatch('click');
             expect(posted(panel, 'generateUpdaterNewRecords')).toEqual([]);
 
-            tick(false);
+            pickSource(panel, contactObject, 'Campaign__c', '');
             expect(reasonOf()).toEqual([false, '']);
-            expect(panel.findAll(contactObject, 'updaterPrerequisitesOptionalBox')[0].checked).toBe(false);
+
+        });
+
+        describe('Choose existing records (#822)', () => {
+
+            const foundContactParents = [{ recordId: '701000000000001AAA', name: 'Spring Launch' }, { recordId: '701000000000002AAA', name: 'Autumn Fair' }];
+            const searchAnswer = (overrides: Record<string, unknown> = {}) => ({ command: 'adapterLookupSearch', renderSequence: 1, treeKey: 'Account-thru-OtherChildObject__c', objectApiName: 'Contact', fieldApiName: 'Campaign__c', parentObjectApiName: 'Campaign', records: foundContactParents, ...overrides });
+            const choicesAnswer = (records: unknown[]) => ({ command: 'adapterLookupChoices', renderSequence: 1, treeKey: 'Account-thru-OtherChildObject__c', choices: [{ objectApiName: 'Contact', fieldApiName: 'Campaign__c', parentObjectApiName: 'Campaign', records: records }] });
+
+            const openChosen = () => {
+                const opened = openContact();
+                opened.panel.postToPanel(loadedWithGraph(graphObjects({}, false)));
+                pickSource(opened.panel, opened.contactObject, 'Campaign__c', 'chosen');
+                return opened;
+            };
+
+            it('searches by the text typed, names nothing but the lookup, and says why Generate waits until a record is chosen', () => {
+
+                const { panel, contactObject, reasonOf } = openChosen();
+                expect(reasonOf()).toEqual([true, 'Contact.Campaign__c is set to Choose existing records, and no Campaign record is chosen. Search for one and tick it, or pick another source.']);
+                expect(panel.findAll(contactObject, 'updaterLookupSourceChosen')[0].textContent).toBe('No Campaign record chosen yet.');
+
+                const searchInput = panel.findAll(contactObject, 'updaterRecordSearchInput')[0];
+                expect(searchInput.attributes['aria-label']).toBe('Search Campaign records for Contact.Campaign__c');
+                searchInput.value = 'Spring';
+                searchInput.dispatch('input');
+                panel.findAll(contactObject, 'updaterRecordSearchButton')[0].dispatch('click');
+
+                expect(posted(panel, 'searchAdapterLookupRecords')).toEqual([{ command: 'searchAdapterLookupRecords', treeKey: 'Account-thru-OtherChildObject__c', renderSequence: 1, objectApiName: 'Contact', fieldApiName: 'Campaign__c', searchText: 'Spring' }]);
+                expect(panel.findAll(contactObject, 'updaterRecordSearchButton')[0].textContent).toBe('Searching…');
+                // A SECOND PRESS WHILE THE FIRST IS OUT ASKS NOTHING MORE
+                panel.findAll(contactObject, 'updaterRecordSearchButton')[0].dispatch('click');
+                expect(posted(panel, 'searchAdapterLookupRecords')).toHaveLength(1);
+
+            });
+
+            it('lists what the search found with a tick each in a bordered box, and posts the ticks as indexes, never an Id', () => {
+
+                const { panel, contactObject } = openChosen();
+                panel.postToPanel(searchAnswer({ records: [...foundContactParents, { recordId: 42, name: 'dropped' }, 'dropped'] }));
+
+                const results = panel.findAll(contactObject, 'updaterRecordSearchResults')[0];
+                expect(results.className.split(' ')).toContain('treeFieldsBox');
+                expect(results.attributes['aria-label']).toBe('Campaign records found');
+                expect(panel.findAll(contactObject, 'updaterRecordSearchResult').map((rowElement: any) => rowElement.className.split(' ').includes('treeField'))).toEqual([true, true]);
+                // EACH ROW: ITS TICK FIRST, THEN THE NAME AND THE Id
+                expect(panel.findAll(contactObject, 'updaterRecordSearchResult')[0].children.map((childElement: any) => childElement.className.split(' ')[0])).toEqual(['updaterRecordSearchBox', 'updaterRecordSearchName', 'updaterRecordSearchId']);
+                expect(panel.findAll(contactObject, 'updaterRecordSearchName').map((nameElement: any) => nameElement.textContent)).toEqual(['Spring Launch', 'Autumn Fair']);
+
+                const secondBox = panel.findAll(contactObject, 'updaterRecordSearchBox')[1];
+                secondBox.checked = true;
+                secondBox.dispatch('change');
+                panel.findAll(contactObject, 'updaterRecordChoose')[0].dispatch('click');
+                expect(posted(panel, 'chooseAdapterLookupRecords')).toEqual([{ command: 'chooseAdapterLookupRecords', treeKey: 'Account-thru-OtherChildObject__c', renderSequence: 1, objectApiName: 'Contact', fieldApiName: 'Campaign__c', recordIndexes: [1] }]);
+
+            });
+
+            it('shows why a search found nothing, as the host says it', () => {
+
+                const { panel, contactObject } = openChosen();
+                panel.postToPanel(searchAnswer({ records: [], failureText: 'Campaign has no name field to search, so type a record Id.' }));
+                expect(panel.findAll(contactObject, 'updaterRecordSearchFailure')[0].textContent).toBe('Campaign has no name field to search, so type a record Id.');
+                expect(panel.findAll(contactObject, 'updaterRecordSearchResults')).toEqual([]);
+
+                panel.postToPanel(searchAnswer({ records: [] }));
+                expect(panel.findAll(contactObject, 'updaterRecordSearchEmpty')[0].textContent).toBe('No Campaign record matches.');
+
+            });
+
+            it('names the records the host holds as chosen, lets Generate run, posts the source, and Clear asks the host to let them go', () => {
+
+                const { panel, contactObject, reasonOf } = openChosen();
+                panel.postToPanel(choicesAnswer(foundContactParents));
+
+                expect(panel.findAll(contactObject, 'updaterLookupSourceChosen')[0].textContent).toBe('Chosen: Spring Launch, Autumn Fair');
+                expect(reasonOf()).toEqual([false, '']);
+                generateOf(panel, contactObject).dispatch('click');
+                expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({ lookupSources: { Campaign__c: 'chosen' }, prerequisites: [] });
+
+                panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: 'Account-thru-OtherChildObject__c', runKind: 'generateNew' });
+                panel.findAll(contactObject, 'updaterRecordClear')[0].dispatch('click');
+                expect(posted(panel, 'chooseAdapterLookupRecords').at(-1)).toMatchObject({ fieldApiName: 'Campaign__c', recordIndexes: [] });
+
+            });
+
+            it('lets the chosen records go with a new load, as the host does', () => {
+
+                const { panel, contactObject } = openChosen();
+                panel.postToPanel(choicesAnswer(foundContactParents));
+                panel.postToPanel({ command: 'updaterLoadState', isRunning: true, treeKey: 'Account-thru-OtherChildObject__c', runKind: 'load' });
+                panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: 'Account-thru-OtherChildObject__c', runKind: 'load' });
+                panel.postToPanel(loadedWithGraph(graphObjects({}, false)));
+                pickSource(panel, contactObject, 'Campaign__c', 'chosen');
+
+                expect(panel.findAll(contactObject, 'updaterLookupSourceChosen')[0].textContent).toBe('No Campaign record chosen yet.');
+
+            });
 
         });
 

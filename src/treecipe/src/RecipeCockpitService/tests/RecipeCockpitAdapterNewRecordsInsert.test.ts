@@ -1121,6 +1121,66 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
             no Contact, so OtherChildObject__c needs Contacts created first. One Contact per
             Account and one child per new Contact: 3 and 3, each object in one request.
         */
+        describe('an object generated under existing records the reader chose (#822)', () => {
+
+            const CHILD = 'OtherChildObject__c';
+            const chosenContactIds = () => [0, 1].map(recordIndex => fakeRecordId('Contact', recordIndex));
+            const lookupMessage = (command: string, overrides: Record<string, unknown>) => ({
+                command: command, treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: CHILD, fieldApiName: 'Contact__c', ...overrides
+            });
+
+            const openLoadChooseAndGenerate = async () => {
+                recordCountByObject = { Account: 3, Contact: 2, OtherChildObject__c: 0 };
+                describeAnswers.Contact = { name: 'Contact', createable: true, fields: [{ name: 'LastName', type: 'string', createable: true, nameField: true }] };
+                describeAnswers[CHILD] = { name: CHILD, createable: true, fields: [{ name: 'Contact__c', type: 'reference', referenceTo: ['Contact'], nillable: true, createable: true }] };
+                confirmationAnswers['Generate '] = 'Generate records';
+                confirmationAnswers['Insert '] = RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+                await openCockpitAndLoad();
+                await send(lookupMessage('searchAdapterLookupRecords', { searchText: '' }));
+                await send(lookupMessage('chooseAdapterLookupRecords', { recordIndexes: [0, 1] }));
+                await generate(CHILD, 2, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
+                expect(heldNewRecords(CHILD)!.records.map(record => record.Contact__c)).toEqual(chosenContactIds().flatMap(contactId => [contactId, contactId]));
+                (vscode.window.showInformationMessage as jest.Mock).mockClear();
+            };
+
+            it('asks the writing org that every chosen record still exists, then inserts the records under them, naming the chosen records in the confirmation', async () => {
+
+                await openLoadChooseAndGenerate();
+                await insert(CHILD);
+
+                expect(insertConfirmations()).toHaveLength(1);
+                expect(insertConfirmations()[0][1].detail).toContain(`Contact__c -- the Id of a chosen Contact record: Old 0, Old 1`);
+                expect(queries.some(soql => /FROM Contact WHERE Id IN/.test(soql))).toBe(true);
+                expect(insertCalls.map(insertCall => [insertCall.objectApiName, insertCall.records.map(record => record.Contact__c)])).toEqual([[CHILD, chosenContactIds().flatMap(contactId => [contactId, contactId])]]);
+
+            });
+
+            it('sends nothing when a chosen record is gone from the org by the time of the insert, naming it', async () => {
+
+                await openLoadChooseAndGenerate();
+                recordCountByObject.Contact = 1;
+                await insert(CHILD);
+
+                expect(insertCalls).toEqual([]);
+                expect(warnings().at(-1)).toContain(`the Contact record Old 1 chosen for ${CHILD}.Contact__c is no longer a Contact record in qa · qa@example.com.qa.`);
+                expect(findResultsFilePaths()).toEqual([]);
+
+            });
+
+            it('never deletes a chosen record when the run is refused and rolled back: it deletes only what it inserted', async () => {
+
+                await openLoadChooseAndGenerate();
+                insertAnswer = records => records.map(() => ({ success: false, errors: [{ statusCode: 'FIELD_CUSTOM_VALIDATION_EXCEPTION', message: 'No', fields: [] }] }));
+                await insert(CHILD);
+
+                expect(insertCalls.map(insertCall => insertCall.objectApiName)).toEqual([CHILD]);
+                expect(deleteCalls).toEqual([]);
+                expect(errors().at(-1)).toContain('Nothing had been inserted.');
+
+            });
+
+        });
+
         describe('an object generated with the parents it needs first (#751)', () => {
 
             const CHILD = 'OtherChildObject__c';

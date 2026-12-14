@@ -151,6 +151,7 @@ export class RecipeCockpitAdapterRecords {
         panelState.updaterRecordsMessage = undefined;
         panelState.adapterChildBlockMessage = undefined;
         panelState.updaterNewRecordsMessages = undefined;
+        panelState.adapterLookupChoicesMessage = undefined;
         RecipeCockpitAdapterState.setUpdaterLoadState(hub, { command: 'updaterLoadState', isRunning: true, treeKey: loadAction.treeKey });
 
         try {
@@ -230,6 +231,7 @@ export class RecipeCockpitAdapterRecords {
         const readRequests: IRecipeCockpitUpdaterObjectRequest[] = [];
         let queryRefusal: string | undefined;
         let isConnectionFailed = false;
+        let referenceToObjectApiNamesByLookupKey = new Map<string, string>();
         let isCancelled = false;
         let isTruncated = false;
 
@@ -247,7 +249,9 @@ export class RecipeCockpitAdapterRecords {
                 return;
             }
 
-            const describedFieldApiNamesByObjectApiName = await this.describeLoadedObjects(orgUsername, connection, requests.map(request => request.objectApiName), () => cancellationToken.isCancellationRequested);
+            const loadedDescribes = await this.describeLoadedObjects(orgUsername, connection, requests.map(request => request.objectApiName), () => cancellationToken.isCancellationRequested);
+            const describedFieldApiNamesByObjectApiName = loadedDescribes.fieldApiNamesByObjectApiName;
+            referenceToObjectApiNamesByLookupKey = loadedDescribes.referenceToObjectApiNamesByLookupKey;
 
             if ( cancellationToken.isCancellationRequested ) {
                 isCancelled = true;
@@ -510,7 +514,7 @@ export class RecipeCockpitAdapterRecords {
                     nameFieldApiNames => RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName, nameFieldApiNames, RecipeCockpitPrerequisiteRequiredFields.findLockReason))] as const)),
             prerequisiteGraph: {
                 loadParentObjectApiName: requests[0].objectApiName,
-                objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName)
+                objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName, referenceToObjectApiNamesByLookupKey)
             }
         };
         RecipeCockpitAdapterState.heldUpdaterRecords = heldUpdaterRecords;
@@ -599,13 +603,16 @@ export class RecipeCockpitAdapterRecords {
     /*
         Every object of the tree as this load left it (#751): how many of it were loaded, the lookup
         its records were narrowed by, and each lookup to a tree parent with whether the metadata
-        requires it (#745). A required lookup field that is no tree lookup points outside the tree,
-        so it is listed with no parent. An object the load skipped because nothing was loaded above
-        it holds no records under this load's parent, so it counts as read with none.
+        requires it (#745). A lookup field of the recipe that is no tree lookup points outside the
+        tree, so it is listed with no parent, required or not. Each lookup the load's describe says
+        points at one object carries it (#822), so its records can be searched for. An object the
+        load skipped because nothing was loaded above it holds no records under this load's parent,
+        so it counts as read with none.
     */
     static listPrerequisiteObjects(recipe: IRecipeCockpitRecipeViewModel, tree: IRecipeCockpitTreeViewModel, treeObjects: readonly IRecipeCockpitUpdaterTreeObject[],
                                    requests: readonly IRecipeCockpitUpdaterObjectRequest[],
-                                   recordsByObjectApiName: ReadonlyMap<string, readonly unknown[]>): INewRecordPrerequisiteObject[] {
+                                   recordsByObjectApiName: ReadonlyMap<string, readonly unknown[]>,
+                                   referenceToObjectApiNamesByLookupKey: ReadonlyMap<string, string> = new Map()): INewRecordPrerequisiteObject[] {
 
         const excludedObjectApiNames = new Set(( tree.objectSelection?.exclusions ?? [] ).map(objectExclusion => objectExclusion.objectApiName));
         // requests RUN PARENTS FIRST, SO AN OBJECT'S NARROWING PARENT IS DECIDED BEFORE IT
@@ -623,11 +630,16 @@ export class RecipeCockpitAdapterRecords {
             const request = requests.find(candidateRequest => candidateRequest.objectApiName === treeObject.objectApiName);
             const loadedRecords = recordsByObjectApiName.get(treeObject.objectApiName);
             const recipeFields = recipe.objects.find(recipeObject => recipeObject.objectApiName === treeObject.objectApiName)?.fields ?? [];
-            const requiredLookupFieldApiNames = recipeFields
+            const lookupRecipeFields = recipeFields.filter(recipeField => RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(recipeField.fieldType)));
+            const requiredLookupFieldApiNames = lookupRecipeFields
                 // "layout" (#746) IS LEFT OUT: A PAGE LAYOUT'S Required HOLDS A PERSON AT THE FORM, NOT AN INSERT THROUGH THE API
-                .filter(recipeField => ( recipeField.requiredBy === 'field' || recipeField.requiredBy === 'standard' ) && RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(recipeField.fieldType)))
+                .filter(recipeField => recipeField.requiredBy === 'field' || recipeField.requiredBy === 'standard')
                 .map(recipeField => recipeField.fieldApiName);
             const treeLookupFieldApiNames = new Set(treeObject.treeLookups.map(treeLookup => treeLookup.fieldApiName));
+            const referenceToOf = (fieldApiName: string) => {
+                const referenceToObjectApiName = referenceToObjectApiNamesByLookupKey.get(`${treeObject.objectApiName}.${fieldApiName}`);
+                return referenceToObjectApiName === undefined ? {} : { referenceToObjectApiName: referenceToObjectApiName };
+            };
 
             return {
                 objectApiName: treeObject.objectApiName,
@@ -636,8 +648,9 @@ export class RecipeCockpitAdapterRecords {
                 ...( request?.narrowingLookup ? { narrowingLookupFieldApiName: request.narrowingLookup.fieldApiName } : {} ),
                 isExcluded: excludedObjectApiNames.has(treeObject.objectApiName),
                 lookups: [
-                    ...treeObject.treeLookups.map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName, isRequired: requiredLookupFieldApiNames.includes(treeLookup.fieldApiName) })),
-                    ...requiredLookupFieldApiNames.filter(fieldApiName => !treeLookupFieldApiNames.has(fieldApiName)).map(fieldApiName => ({ fieldApiName: fieldApiName, isRequired: true }))
+                    ...treeObject.treeLookups.map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName, ...referenceToOf(treeLookup.fieldApiName), isRequired: requiredLookupFieldApiNames.includes(treeLookup.fieldApiName) })),
+                    ...lookupRecipeFields.filter(recipeField => !treeLookupFieldApiNames.has(recipeField.fieldApiName))
+                        .map(recipeField => ({ fieldApiName: recipeField.fieldApiName, ...referenceToOf(recipeField.fieldApiName), isRequired: requiredLookupFieldApiNames.includes(recipeField.fieldApiName) }))
                 ]
             };
 
@@ -651,9 +664,11 @@ export class RecipeCockpitAdapterRecords {
         described -- the org lacks it, or the describe failed -- and its query says why.
     */
     private static async describeLoadedObjects(orgUsername: string, connection: Connection, objectApiNames: string[],
-                                               isCancellationRequested: () => boolean): Promise<Map<string, string[]>> {
+                                               isCancellationRequested: () => boolean): Promise<{ fieldApiNamesByObjectApiName: Map<string, string[]>; referenceToObjectApiNamesByLookupKey: Map<string, string> }> {
 
         const describedFieldApiNamesByObjectApiName = new Map<string, string[]>();
+        // "<Object>.<Field>" OF A LOOKUP THAT POINTS AT ONE OBJECT ONLY, AND THAT OBJECT (#822): WHAT Choose existing records SEARCHES, IN THE TREE OR NOT
+        const referenceToObjectApiNamesByLookupKey = new Map<string, string>();
         objectApiNames.forEach(objectApiName => SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName));
 
         try {
@@ -661,13 +676,16 @@ export class RecipeCockpitAdapterRecords {
             describeResult.outcomes.forEach(describeOutcome => {
                 if ( describeOutcome.describe ) {
                     describedFieldApiNamesByObjectApiName.set(describeOutcome.objectApiName, describeOutcome.describe.fields.map(describedField => describedField.fieldApiName));
+                    describeOutcome.describe.fields
+                        .filter(describedField => describedField.referenceTo.length === 1)
+                        .forEach(describedField => referenceToObjectApiNamesByLookupKey.set(`${describeOutcome.objectApiName}.${describedField.fieldApiName}`, describedField.referenceTo[0]));
                 }
             });
         } catch {
-            return new Map();
+            return { fieldApiNamesByObjectApiName: new Map(), referenceToObjectApiNamesByLookupKey: new Map() };
         }
 
-        return describedFieldApiNamesByObjectApiName;
+        return { fieldApiNamesByObjectApiName: describedFieldApiNamesByObjectApiName, referenceToObjectApiNamesByLookupKey: referenceToObjectApiNamesByLookupKey };
 
     }
 
@@ -748,6 +766,7 @@ export class RecipeCockpitAdapterRecords {
             panelState.updaterRecordsMessage = undefined;
             panelState.adapterChildBlockMessage = undefined;
             panelState.updaterNewRecordsMessages = undefined;
+            panelState.adapterLookupChoicesMessage = undefined;
     
         }
 
@@ -791,6 +810,7 @@ export class RecipeCockpitAdapterRecords {
                 panelState.updaterRecordsMessage = undefined;
                 panelState.adapterChildBlockMessage = undefined;
                 panelState.updaterNewRecordsMessages = undefined;
+                panelState.adapterLookupChoicesMessage = undefined;
                     }
             RecipeCockpitAdapterState.setUpdaterLoadState(hub, isRecordsSpent ? { ...notRunning, isRecordsSpent: true } : notRunning);
             // AN UPDATE THAT SAVED A SNAPSHOT LISTS IT FOR RESTORE (#419)
@@ -1214,6 +1234,7 @@ export class RecipeCockpitAdapterRecords {
                 panelState.updaterRecordsMessage = undefined;
                 panelState.adapterChildBlockMessage = undefined;
                 panelState.updaterNewRecordsMessages = undefined;
+                panelState.adapterLookupChoicesMessage = undefined;
                     }
             RecipeCockpitAdapterState.setUpdaterLoadState(hub, isRecordsSpent ? { ...notRunning, isRecordsSpent: true } : notRunning);
             // THE RESTORE SAVED A SNAPSHOT OF ITS OWN, WHICH IS LISTED TOO: A RESTORE CAN BE UNDONE THE SAME WAY

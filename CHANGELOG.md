@@ -1,5 +1,24 @@
 # Change Log
 
+## [3.251.0] - Treecipe Adapter: choose existing org records as the parents of new records (#822)
+
+Before, every lookup of a record made by **Generate new records** went to the records the last load read, or to new records created first. A parent the load did not read, such as a Pricebook2 or an Account outside step 1's WHERE, could not be used. A required lookup to an object outside the tree stopped the run.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **Parents lists every lookup of the object, each with where its parent comes from:** Loaded records, Create new, or Choose existing records. An optional lookup can also be left empty. A lookup offers only the sources that can work: Create new is not offered for step 1's object, since a later load would not read new records of it.
+- **Choose existing records** opens a search of the org the records were loaded from, by name or by Id, at most 50 records, each with its Name and Id. Tick the records and press **Use ticked records**; **Clear** lets them go. Several chosen records are used in turn. For the lookup the records go under, the count is per chosen record: 500 per chosen Account under two Accounts makes 1,000.
+- **A chosen record counts as the parent** for a lookup to an object outside the tree, one the load did not read, or one with no loaded records.
+- **One run uses either the loaded records of an object or new ones.** Create new for a lookup stops Generate, with the reason, while another lookup to the same object takes Loaded records. Set both to the same source, or choose existing records for one.
+- **The confirmation names each lookup's source** and the chosen records' names.
+- **Insert records checks the chosen records again** after its confirmation, in the org it writes to. A record deleted since it was chosen stops the run before anything is sent, naming it. A run that does not finish deletes only the records it inserted, never a chosen one.
+
+### What does not change
+
+- A reader who picks no source gets the same records as before.
+- Searches and inserts reach only a sandbox or scratch org. The panel never names an Id: it picks from the host's search by position.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
 ## [3.250.0] - Recipe Cockpit: unlinking an object no longer leaves out its children; a pop-up asks which go with it (#824)
 
 Before, clicking an object's chain link on the Treecipe tab left out the object and every object under it, even a child with children of its own that you meant to keep.

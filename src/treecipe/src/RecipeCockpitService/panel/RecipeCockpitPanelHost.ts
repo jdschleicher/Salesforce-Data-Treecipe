@@ -2,6 +2,7 @@ import { connectConfirmDialog, renderConfirmRequest } from '../../CockpitKit/pan
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../RecipeCockpitPanelConstants';
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
+import { renderAdapterLookupChoices, renderAdapterLookupSearch } from './adapter/AdapterRecordSearch';
 import { clearUpdaterRecords, drawUpdaterLoadButtons, renderUpdaterParentChange, renderUpdaterRecords, renderUpdaterRecordsPage, renderUpdaterSnapshots } from './adapter/AdapterLoadAndUpdate';
 import { renderBranchParentQuery } from './adapter/AdapterParentQueryHandOff';
 import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
@@ -360,6 +361,16 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'updaterNewRecords') {
         renderUpdaterNewRecords(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterLookupSearch') {
+        renderAdapterLookupSearch(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterLookupChoices') {
+        renderAdapterLookupChoices(hostMessage);
         return;
     }
 

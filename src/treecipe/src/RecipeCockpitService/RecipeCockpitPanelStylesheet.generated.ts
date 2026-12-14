@@ -928,6 +928,22 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterPrerequisitesOptional { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
     .updaterPrerequisitesOptionalLookup { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
     .updaterPrerequisiteSummary { margin-top: 0.4rem; }
+    /* Parents (#822): A SOURCE PER LOOKUP, AND THE SEARCH UNDER ONE SET TO Choose existing records */
+    .updaterLookupSources { margin: 0.35rem 0; }
+    .updaterLookupSourcesHeading { font-weight: 600; }
+    .updaterLookupSourcesNote { overflow-wrap: anywhere; }
+    .updaterLookupSourcesBox { margin: 0.35rem 0; }
+    .updaterLookupSourceLine { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterLookupSourceName { font-weight: 600; overflow-wrap: anywhere; }
+    .updaterLookupSourceSelect { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterLookupSourceChosen { margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .updaterRecordSearch { margin: 0.3rem 0 0.2rem; }
+    .updaterRecordSearchRow, .updaterRecordChooseRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.25rem 0; }
+    .updaterRecordSearchInput { min-width: 12rem; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterRecordSearchResults { margin: 0.3rem 0; }
+    .updaterRecordSearchResult { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterRecordSearchName { overflow-wrap: anywhere; }
+    .updaterRecordSearchId { font-size: 0.85em; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }
     .updaterFieldHeader .fieldType { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border-radius: 0.6rem; }
