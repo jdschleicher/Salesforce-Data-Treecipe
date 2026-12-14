@@ -36,6 +36,8 @@ export const RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE = 'Only in the org: this
 // THE CARD'S RECORD TABLE HAS NO SAMPLE DIE FOR SUCH A FIELD (#721), SO ITS ROW SAYS WHY
 export const RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = 'No sample die in the record table: this recipe\'s faker backend writes no expression for its type in the org. Type a value with the cell\'s pencil.';
 // A LOADED TABLE'S HEADER MARK FOR A FIELD ONLY THE ORG HOLDS (#829): ITS TOOLTIP ENDS WITH WHAT THE SAMPLE DIE RUNS
+export const RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX = 'New in org, with no column in the table: ';
+export const RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON = 'press Load records to read it';
 export const RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX = 'Its sample die runs ';
 // WHAT AN OBJECT'S SECTION SAYS BEFORE A LOAD (#829): ITS LOADED TABLE IS THE ONLY PLACE ITS FIELDS ARE LISTED
 export const RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE = 'No records loaded. Press Load records.';

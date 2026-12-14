@@ -46,6 +46,7 @@ import { RecipeCockpitService } from '../RecipeCockpitService';
 import {
     RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX,
     RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL,
+    RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX,
     RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE,
     RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE,
     RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
@@ -872,13 +873,14 @@ describe('RecipeCockpitService, the Treecipe Adapter fills fields only the org h
             panel.findAll(accountObject.children[0], 'updaterObjectToggle')[0].dispatch('click');
             // A FIELD ONLY THE ORG HOLDS IS A COLUMN OF THE LOADED TABLE (#829): ITS MARK IS ON THE COLUMN'S HEADER, ONE MARK PER COLUMN IN ORDER
             panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [
-                { objectApiName: 'Account', totalSize: 1, recordCount: 1, isTruncated: false, columns: LOADED_COLUMNS, rows: [['001A', 'abc', 'north', '7', 'x']], hiddenColumnCount: 0, pageCount: 1 }
+                { objectApiName: 'Account', totalSize: 1, recordCount: 1, isTruncated: false, columns: LOADED_COLUMNS, rows: [['001A', 'abc', 'north', 'x']], hiddenColumnCount: 0, pageCount: 1 }
             ] });
             const markOf = (fieldApiName: string) => panel.findAll(accountObject, 'updaterColumnOrgMark')[LOADED_COLUMNS.indexOf(fieldApiName)];
             return { card: updaterPanel, accountObject: accountObject, markOf: markOf };
         };
 
-        const LOADED_COLUMNS = ['Id', 'Legacy_Code__c', 'Region_Code__c', 'Score_Formula__c', 'Hologram__c'];
+        // AS THE HOST LOADS THEM: A LOCKED FIELD ONLY THE ORG HOLDS (Score_Formula__c) IS NEVER READ, SO IT IS NO COLUMN
+        const LOADED_COLUMNS = ['Id', 'Legacy_Code__c', 'Region_Code__c', 'Hologram__c'];
 
         const postedNamed = (panel: any, command: string) => panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === command);
 
@@ -895,10 +897,14 @@ describe('RecipeCockpitService, the Treecipe Adapter fills fields only the org h
             expect(panel.isHidden(regionMark)).toBe(false);
             expect(regionMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
             expect(regionMark.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}. ${RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE} ${RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX}\${{fake.text(max_nb_chars=80)}}`);
-            expect(regionMark.attributes['aria-label']).toBe('Region_Code__c ' + regionMark.attributes.title);
+            expect(regionMark.attributes['aria-label']).toBe(regionMark.attributes.title);
 
-            // A LOCKED ONE SAYS ONLY THAT THE PROJECT HAS NO FILE: WHY IT IS LOCKED IS THE COLUMN'S OWN LOCK
-            expect(markOf('Score_Formula__c').attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}. ${RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE}`);
+            // A LOCKED ONE HAS NO COLUMN: THE OBJECT'S COUNT NAMES IT WITH WHY, AND NAMES NO FIELD THAT HAS A COLUMN
+            const objectChipTitle = panel.findAll(accountObject.children[0], 'updaterOrgChangeChip')[0].attributes.title;
+            expect(objectChipTitle.startsWith(RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX)).toBe(true);
+            expect(objectChipTitle).toContain(`Score_Formula__c (${RECIPE_COCKPIT_UPDATER_FORMULA_REASON})`);
+            expect(objectChipTitle).not.toContain('Region_Code__c');
+            expect(objectChipTitle).not.toContain('Hologram__c');
             expect(markOf('Hologram__c').attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}. ${RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE} ${RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE}`);
 
             for ( const unmarkedColumn of ['Id', 'Legacy_Code__c'] ) {

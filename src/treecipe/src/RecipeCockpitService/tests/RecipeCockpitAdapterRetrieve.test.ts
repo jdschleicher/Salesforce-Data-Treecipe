@@ -54,6 +54,8 @@ import {
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL,
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE,
     RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL,
+    RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON,
+    RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX,
     RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL,
     RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE,
     RECIPE_COCKPIT_UPDATER_RETRIEVING_METADATA_LABEL
@@ -1170,7 +1172,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
             expect(panel.isHidden(legacyMark)).toBe(false);
             expect(legacyMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
             expect(legacyMark.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}: length: 50 → 255`);
-            expect(legacyMark.attributes['aria-label']).toBe(`Legacy_Code__c ${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}: length: 50 → 255`);
+            expect(legacyMark.attributes['aria-label']).toBe(legacyMark.attributes.title);
             expect(panel.isHidden(markOf(panel, accountObject, 'Rating__c'))).toBe(true);
             expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
             expect(chipOf(panel, accountObject.children[0]).textContent).toBe(`1 ${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL} · 1 ${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}`);
@@ -1200,6 +1202,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
                 expect(panel.isHidden(priorityMark)).toBe(false);
                 expect(priorityMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
                 expect(priorityMark.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}. ${RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE}`);
+                expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
                 expect(panel.findAll(accountObject, 'updaterOrgOnlyField')).toEqual([]);
                 expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
             });
@@ -1216,6 +1219,46 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
             expect(chipOf(panel, accountObject.children[0]).textContent).toContain(`1 ${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}`);
             expect(panel.findAll(accountObject, 'updaterColumnOrgMark')).toEqual([]);
             expect(panel.findAll(accountObject, 'updaterOrgOnlyField')).toEqual([]);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX + 'Is_Priority__c');
+
+        });
+
+        it('names a field retrieved after the load on the object\'s count, as read by the next Load records, until a load makes it a column', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            expand(panel, accountObject);
+            const columnsBeforeRetrieve = ['Id', 'Legacy_Code__c'];
+            loadAccount(panel, columnsBeforeRetrieve);
+
+            const changes = changesMessage(1);
+            changes.objects[0].fieldChanges.push({ fieldApiName: 'Region_Code__c', status: 'new', fieldType: 'Text', fieldLabel: 'Region Code', differences: [], orgOnly: { fieldTypeWithSize: 'Text(80)', expression: 'x' } } as any);
+            panel.postToPanel(changes);
+
+            expect(chipOf(panel, accountObject.children[0]).attributes.title)
+                .toBe(`${RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX}Is_Priority__c; Region_Code__c (${RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON})`);
+
+            // THE ORG ANSWERS A COLUMN IN ITS OWN CASE: THE MARK IS FOUND AS SALESFORCE READS A NAME
+            const columnsAfterRetrieve = ['Id', 'Legacy_Code__c', 'region_code__c', 'IS_PRIORITY__C'];
+            loadAccount(panel, columnsAfterRetrieve);
+            expect(markOf(panel, accountObject, 'region_code__c', columnsAfterRetrieve).textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
+
+        });
+
+        it('lets go of a table\'s marks when the next load reads no table, and names its fields on the count again', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            expand(panel, accountObject);
+            loadAccount(panel);
+            panel.postToPanel(changesMessage(1));
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
+
+            panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [{ objectApiName: 'Account', failureMessage: 'INVALID_SESSION_ID' }] });
+
+            expect(panel.findAll(accountObject, 'updaterColumnOrgMark')).toEqual([]);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX + 'Is_Priority__c');
 
         });
 
@@ -1338,7 +1381,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
             const hostileMark = markOf(panel, accountObject, '<img src=x onerror=alert(1)>__c', hostileColumns);
             expect(hostileMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
-            expect(hostileMark.attributes['aria-label']).toContain('<img src=x onerror=alert(1)>__c');
+            expect(hostileMark.attributes['aria-label']).toBe(hostileMark.attributes.title);
             expect(hostileMark.children).toEqual([]);
             expect(panel.findAll(accountObject, 'img')).toEqual([]);
 

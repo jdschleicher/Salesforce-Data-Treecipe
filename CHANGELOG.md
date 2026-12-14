@@ -7,7 +7,7 @@ Before, step 2 of the Treecipe Adapter listed every field of every object as a r
 ### Recipe Cockpit: Treecipe Adapter tab, step 2
 
 - **An object's section holds its loaded table and nothing per field.** Its fields are the table's columns, and the rows of **Generate new records**. Opened before a load, an object says **No records loaded. Press Load records.**
-- **A field's new in org or changed in org mark is on its column header**, with what changed in its tooltip. For a field only the org holds, the tooltip also shows the faker expression its sample die runs, or says the table has no sample die for it. A retrieve marks a table already on screen.
+- **A field's new in org or changed in org mark is on its column header**, with what changed in its tooltip. For a field only the org holds, the tooltip also shows the faker expression its sample die runs, or says the table has no sample die for it. A retrieve marks a table already on screen. A new field with no column (a locked one is never loaded; another was retrieved after the load) is named in the tooltip of the object's **new in org** count, with why it is locked or that the next **Load records** reads it.
 - **Before a load, the object's header still counts** the fields new in org and changed in org, and the filter still finds an object by a field's name, label, type, faker expression or mark.
 - **Recent changes in the org is removed**, and a retrieve no longer asks the org for source tracking or the setup audit trail.
 - **The paragraph under the filter is removed.** The **?** help and the guide say what it said.

@@ -1,3 +1,4 @@
+import { drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { createButton, createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_ADAPTER_APPLYING_LABEL,
@@ -397,6 +398,7 @@ export function drawUpdaterObjectRecords(treeState: IAdapterTreeState, updaterOb
     updaterObjectState.recordsPagerElements = null;
     // THE MARKS BELONG TO THE TABLE JUST EMPTIED; A DRAW THAT BUILDS NO TABLE MUST NOT KEEP IT ALIVE THROUGH THEM
     updaterObjectState.columnOrgMarks = [];
+    drawColumnOrgMarks(updaterObjectState);
     const loadedRecords = updaterObjectState.loadedRecords;
 
     // THE TABLE IS ALL AN OBJECT'S SECTION LISTS (#829), SO WITH NO LOAD IT SAYS HOW TO GET ONE
