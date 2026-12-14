@@ -99,7 +99,7 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
     });
 
-    it('opens a closed section on the generate view, and switches between the two views with each field on screen once', () => {
+    it('opens a closed section on the generate view, and switches between the two views with each field a row only in the generate view (#829)', () => {
 
         const { panel, objectNamed } = openAdapter();
         const contactObject = objectNamed('Contact');
@@ -118,9 +118,7 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
         expect(panel.isHidden(newPanelOf(panel, contactObject))).toBe(true);
         expect(panel.isHidden(editViewOf(panel, contactObject))).toBe(false);
         expect(contactButton.attributes['aria-pressed']).toBe('false');
-        const editFieldNames = shownFieldNamesOf(panel, contactObject);
-        expect(editFieldNames).toContain('LastName');
-        expect(new Set(editFieldNames).size).toBe(editFieldNames.length);
+        expect(shownFieldNamesOf(panel, contactObject)).toEqual([]);
 
     });
 

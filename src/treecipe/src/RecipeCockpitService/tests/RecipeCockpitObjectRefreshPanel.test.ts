@@ -216,7 +216,7 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
             expect(RecipeCockpitService.isApplyingObjectRefresh(panelState)).toBe(true);
             expect(RecipeCockpitService.findRetrievedFilesApplyRefusal(panelState)).toBe(RECIPE_COCKPIT_OBJECT_REFRESH_APPLY_RUNNING_REFUSAL);
 
-            panelState.adapterMetadataChangesMessage = { command: 'adapterMetadataChanges', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [], hints: {} as any };
+            panelState.adapterMetadataChangesMessage = { command: 'adapterMetadataChanges', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [] };
             panelState.adapterRetrieveStagingFolderPath = '/workspace/staging';
             expect(RecipeCockpitService.routePanelMessage({ command: 'applyAdapterRetrievedFiles', treeKey: ACCOUNT_TREE_KEY, renderSequence: 3 }, panelState))
                 .toMatchObject({ kind: 'refuseUpdaterLoad', refusalText: RECIPE_COCKPIT_ADAPTER_APPLY_BUSY_REFUSAL });

@@ -6,7 +6,7 @@ import {
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX} from '../../RecipeCockpitAdapterConstants';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildNewRecordsPanel } from './AdapterNewRecords';
-import { drawAdapterObjectOrgOnlyFields } from './AdapterRetrieve';
+import { drawAdapterObjectNewChildObjects } from './AdapterRetrieve';
 import { updaterFieldKeyOf } from './AdapterTab';
 import type {
     AdapterPanelMessage,
@@ -118,7 +118,7 @@ export function clearAdapterChildren(): void {
         treeState.adapterChild = null;
         // ITS PARENT'S ROWS ARE DRAWN AGAIN, NOW WITHOUT IT
         (treeState.updaterObjectStates || []).forEach(function (updaterObjectState) {
-            if (updaterObjectState.object.objectApiName === adapterChild.parentObjectApiName) { drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState); }
+            if (updaterObjectState.object.objectApiName === adapterChild.parentObjectApiName) { drawAdapterObjectNewChildObjects(treeState, updaterObjectState); }
         });
     });
 
@@ -214,7 +214,7 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
     };
 
     const parentObjectState = (treeState.updaterObjectStates || []).find(function (updaterObjectState) { return updaterObjectState.object.objectApiName === parentObjectApiName; });
-    if (parentObjectState) { drawAdapterObjectOrgOnlyFields(treeState, parentObjectState); }
+    if (parentObjectState) { drawAdapterObjectNewChildObjects(treeState, parentObjectState); }
     drawUpdaterLoadButtons();
 
 }

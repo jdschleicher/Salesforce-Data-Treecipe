@@ -865,7 +865,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .actionCardWhy, .actionCardDetail { -webkit-line-clamp: 2; }
     .actionCardReason { -webkit-line-clamp: 1; }
     .actionCardReason { font-style: italic; }
-    .treeQueryIntro, .updaterIntro { margin: 0.25rem 0.6rem 0.5rem; }
+    .treeQueryIntro { margin: 0.25rem 0.6rem 0.5rem; }
     /* THE BRANCHES TAB (#765): TWO HEADED SECTIONS OF COLUMN TABLES; A BRANCH IS ITS NAME, ITS COUNT, THEN ITS TABLE */
     .treeBranchesIntro, .treeBranchesShared, .treeBranchesList { margin: 0.25rem 0.6rem 0.5rem; }
     .treeBranchesHeading { font-weight: 600; margin-top: 0.5rem; }
@@ -1033,12 +1033,6 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterFilterRow .updaterRetrieveMetadata { margin-right: 0.6rem; }
     .updaterOrgChangesNote { margin: 0 0.6rem 0.25rem; overflow-wrap: anywhere; }
     .updaterApplyRetrieved { margin: 0 0.6rem 0.4rem; }
-    .updaterOrgHints { margin: 0 0.6rem 0.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--sdt-border); border-radius: 4px; }
-    .updaterOrgHintsHeading { font-weight: 600; margin-bottom: 0.2rem; }
-    .updaterOrgHintList { margin-top: 0.25rem; }
-    .updaterOrgHintListHeading { font-weight: 600; font-size: 0.92em; }
-    .updaterOrgHint { display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
-    .updaterOrgHintObject { font-weight: 600; }
     .updaterOrgChangeChip { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border: 1px dashed var(--sdt-accent); border-radius: 0.6rem; }
     .adapterChildAdd { margin-left: auto; }
     .adapterChildEditor { margin: 0.35rem 0 0.25rem 2.1rem; padding: 0.4rem 0.6rem; border: 1px solid var(--sdt-border); border-left: 3px solid var(--sdt-accent); border-radius: 4px; }

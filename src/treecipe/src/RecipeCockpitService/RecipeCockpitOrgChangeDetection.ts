@@ -62,14 +62,6 @@ export interface IOrgObjectChanges {
     moreNewChildObjectCount?: number;
 }
 
-/*
-    The two hints read beside the file diff (#445): source tracking's SourceMember (Tooling API) and
-    the last 180 days of SetupAuditTrail. Each is context, never the marks: a failed or unavailable
-    one is a note, and an empty one says nothing about the files.
-*/
-export const ORG_CHANGE_SOURCE_MEMBER_QUERY = "SELECT MemberType, MemberName, RevisionCounter, LastModifiedDate FROM SourceMember WHERE MemberType IN ('CustomObject', 'CustomField', 'RecordType', 'ValidationRule') ORDER BY RevisionCounter DESC LIMIT 2000";
-export const ORG_CHANGE_SETUP_AUDIT_TRAIL_QUERY = 'SELECT Action, Section, Display, CreatedDate, CreatedBy.Name FROM SetupAuditTrail WHERE CreatedDate = LAST_N_DAYS:180 ORDER BY CreatedDate DESC LIMIT 2000';
-export const ORG_CHANGE_HINT_ROW_LIMIT = 50;
 // HOW MANY NEW CHILD OBJECTS ONE OBJECT LISTS; A LARGER ORG'S REST ARE COUNTED
 export const ORG_CHANGE_CHILD_OBJECT_LIMIT = 100;
 
@@ -81,44 +73,7 @@ export const ORG_CHANGE_CHILD_OBJECT_LIMIT = 100;
 */
 export type OrgNewFieldScope = 'customFields' | 'everyField';
 
-const SOURCE_MEMBER_TYPES = new Set(['CustomObject', 'CustomField', 'RecordType', 'ValidationRule']);
-const HINT_TEXT_MAX_LENGTH = 200;
-const ORG_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})$/;
 const ORG_ERROR_CODE_PATTERN = /^[A-Z][A-Z_]{1,63}$/;
-
-export interface IOrgChangeHintRow {
-    objectApiName: string;
-    text: string;
-    // THE ORG'S DATE-TIME AS IT SENT IT, OR '' WHEN IT SENT NONE THAT READS AS ONE
-    changedAt: string;
-}
-
-export interface IOrgChangeHintList {
-    rows: IOrgChangeHintRow[];
-    // ROWS NAMING A TREE OBJECT PAST ORG_CHANGE_HINT_ROW_LIMIT
-    moreCount: number;
-    // ROWS THAT COULD NOT BE READ AS ONE
-    skippedCount: number;
-    // SET WHEN THE HINT COULD NOT BE READ AT ALL; rows IS THEN EMPTY
-    note?: string;
-}
-
-export interface IOrgChangeHints {
-    sourceTracking: IOrgChangeHintList;
-    auditTrail: IOrgChangeHintList;
-}
-
-// THE TWO QUERIES THE HINTS NEED, SO A TEST CAN HAND IN ANYTHING THAT ANSWERS THEM
-export interface IOrgChangeHintQuerySource {
-    query(soql: string): Promise<unknown>;
-    toolingQuery(soql: string): Promise<unknown>;
-}
-
-// AN OBJECT AN AUDIT TRAIL LINE IS MATCHED BY: ITS API NAME, AND ITS LABEL WHEN THE ORG'S DESCRIBE GAVE ONE
-export interface IOrgChangeObjectName {
-    objectApiName: string;
-    objectLabel?: string;
-}
 
 export interface IOrgNewChildObject {
     childObjectApiName: string;
@@ -665,119 +620,6 @@ export class RecipeCockpitOrgChangeDetection {
     }
 
     /*
-        Both hints, each on its own: a query that throws or answers with no records list is that
-        hint's note, never "no change", and the other is still read.
-    */
-    static async readChangeHints(querySource: IOrgChangeHintQuerySource, objectNames: readonly IOrgChangeObjectName[]): Promise<IOrgChangeHints> {
-
-        const readHint = async (runQuery: () => Promise<unknown>, parse: (queryResult: unknown) => IOrgChangeHintList, describeFailure: (queryError: unknown) => string): Promise<IOrgChangeHintList> => {
-            try {
-                return parse(await runQuery());
-            } catch (queryError) {
-                return { rows: [], moreCount: 0, skippedCount: 0, note: describeFailure(queryError) };
-            }
-        };
-
-        const [sourceTracking, auditTrail] = await Promise.all([
-            readHint(() => querySource.toolingQuery(ORG_CHANGE_SOURCE_MEMBER_QUERY), queryResult => this.parseSourceMembers(queryResult, objectNames),
-                queryError => this.readErrorCode(queryError) === 'INVALID_TYPE'
-                    ? 'This org does not track source, so source tracking lists nothing. The marks come from the files alone.'
-                    : `Source tracking could not be read${this.describeErrorCode(queryError)}. The marks come from the files alone.`),
-            readHint(() => querySource.query(ORG_CHANGE_SETUP_AUDIT_TRAIL_QUERY), queryResult => this.parseSetupAuditTrail(queryResult, objectNames),
-                queryError => `The setup audit trail could not be read${this.describeErrorCode(queryError)}. The user may lack View Setup and Configuration.`)
-        ]);
-
-        return { sourceTracking: sourceTracking, auditTrail: auditTrail };
-
-    }
-
-    /*
-        SourceMember rows naming a tree object, untrusted: a member type of the four asked for, a
-        member name whose object half and member half are api names, the object half a tree object
-        as Salesforce reads names. An answer with no records list throws.
-    */
-    static parseSourceMembers(queryResult: unknown, objectNames: readonly IOrgChangeObjectName[]): IOrgChangeHintList {
-
-        const treeObjectApiNameByLowerName = new Map(objectNames.map(objectName => [objectName.objectApiName.toLowerCase(), objectName.objectApiName] as const));
-        const matchedRows: IOrgChangeHintRow[] = [];
-        let skippedCount = 0;
-
-        this.readQueryRecords(queryResult, 'source tracking').forEach(queryRecord => {
-
-            const sourceMember = this.asRecord(queryRecord);
-            const memberType = sourceMember?.MemberType;
-            const memberName = sourceMember?.MemberName;
-
-            if ( typeof memberType !== 'string' || !SOURCE_MEMBER_TYPES.has(memberType) || typeof memberName !== 'string' ) {
-                skippedCount++;
-                return;
-            }
-
-            const dotIndex = memberName.indexOf('.');
-            const objectHalf = dotIndex < 0 ? memberName : memberName.slice(0, dotIndex);
-            const memberHalf = dotIndex < 0 ? undefined : memberName.slice(dotIndex + 1);
-
-            if ( !SalesforceApiName.isApiName(objectHalf) || ( memberHalf !== undefined && !SalesforceApiName.isApiName(memberHalf) ) ) {
-                skippedCount++;
-                return;
-            }
-
-            const treeObjectApiName = treeObjectApiNameByLowerName.get(objectHalf.toLowerCase());
-            if ( treeObjectApiName ) {
-                matchedRows.push({ objectApiName: treeObjectApiName, text: `${memberType} ${memberName}`, changedAt: this.readDateTime(sourceMember.LastModifiedDate) });
-            }
-
-        });
-
-        return this.toHintList(matchedRows, skippedCount);
-
-    }
-
-    /*
-        SetupAuditTrail rows whose Display names a tree object, by api name or by the label the
-        org's describe gave it, as a whole word whatever its case. Display is the org's text, so it
-        is cut to one short line; a row with none is skipped. An answer with no records list throws.
-    */
-    static parseSetupAuditTrail(queryResult: unknown, objectNames: readonly IOrgChangeObjectName[]): IOrgChangeHintList {
-
-        const objectMatchers = objectNames.map(objectName => ({
-            objectApiName: objectName.objectApiName,
-            patterns: [objectName.objectApiName, ...( objectName.objectLabel?.trim() ? [objectName.objectLabel.trim()] : [] )]
-                .map(name => new RegExp(`(^|[^A-Za-z0-9_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^A-Za-z0-9_])`, 'i'))
-        }));
-        const matchedRows: IOrgChangeHintRow[] = [];
-        let skippedCount = 0;
-
-        this.readQueryRecords(queryResult, 'the setup audit trail').forEach(queryRecord => {
-
-            const auditRow = this.asRecord(queryRecord);
-            const display = typeof auditRow?.Display === 'string' ? this.toSingleLine(auditRow.Display) : '';
-
-            if ( !display ) {
-                skippedCount++;
-                return;
-            }
-
-            const objectMatcher = objectMatchers.find(candidate => candidate.patterns.some(pattern => pattern.test(display)));
-            if ( !objectMatcher ) {
-                return;
-            }
-
-            const changedBy = this.asRecord(auditRow.CreatedBy)?.Name;
-            const changedByText = typeof changedBy === 'string' && this.toSingleLine(changedBy) ? ` · ${this.toSingleLine(changedBy)}` : '';
-            matchedRows.push({
-                objectApiName: objectMatcher.objectApiName,
-                text: `${display}${changedByText}`.slice(0, HINT_TEXT_MAX_LENGTH),
-                changedAt: this.readDateTime(auditRow.CreatedDate)
-            });
-
-        });
-
-        return this.toHintList(matchedRows, skippedCount);
-
-    }
-
-    /*
         Each object's CUSTOM child objects the tree does not hold, from the describe's child
         relationships: by object, sorted with "<", each child and field once, at most
         ORG_CHANGE_CHILD_OBJECT_LIMIT, and an object with none left out.
@@ -817,39 +659,10 @@ export class RecipeCockpitOrgChangeDetection {
 
     }
 
-    private static readQueryRecords(queryResult: unknown, hintName: string): unknown[] {
-
-        const queryRecords = this.asRecord(queryResult)?.records;
-
-        if ( !Array.isArray(queryRecords) ) {
-            throw new Error(`The org answered ${hintName} with no records list.`);
-        }
-
-        return queryRecords;
-
-    }
-
-    private static toHintList(matchedRows: IOrgChangeHintRow[], skippedCount: number): IOrgChangeHintList {
-        return {
-            rows: matchedRows.slice(0, ORG_CHANGE_HINT_ROW_LIMIT),
-            moreCount: Math.max(matchedRows.length - ORG_CHANGE_HINT_ROW_LIMIT, 0),
-            skippedCount: skippedCount
-        };
-    }
-
-    private static readDateTime(candidate: unknown): string {
-        return typeof candidate === 'string' && ORG_DATE_TIME_PATTERN.test(candidate) ? candidate : '';
-    }
-
     // ONLY A PLAIN ERROR CODE IS SHOWN: AN ERROR'S MESSAGE IS THE ORG'S OR THE CONNECTION'S TEXT
     static readErrorCode(queryError: unknown): string | undefined {
         const errorCode = this.asRecord(queryError)?.errorCode;
         return typeof errorCode === 'string' && ORG_ERROR_CODE_PATTERN.test(errorCode) ? errorCode : undefined;
-    }
-
-    private static describeErrorCode(queryError: unknown): string {
-        const errorCode = this.readErrorCode(queryError);
-        return errorCode ? ` (${errorCode})` : '';
     }
 
     // WHAT DIFFERS BETWEEN THE PROJECT'S FIELD AND THE ORG'S, ONE LINE EACH, IN A FIXED ORDER

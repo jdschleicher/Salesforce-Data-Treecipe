@@ -1,29 +1,24 @@
 import { createButton, createElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL,
-    RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING,
     RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL,
-    RECIPE_COCKPIT_ADAPTER_HINTS_HEADING,
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL,
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE,
     RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL,
     RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL,
-    RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE,
-    RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING
+    RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE
 } from '../../RecipeCockpitAdapterConstants';
 import { drawAdapterChildAddButton, isAdapterChildOf, requestAdapterChild } from './AdapterChild';
+import { describeAdapterFieldChange, drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
-import { applyUpdaterFilter, buildUpdaterFieldRow, drawUpdaterObjectCount, drawUpdaterSummary, isChoosableOrgOnlyRow, listUpdaterChoosableFieldStates, updaterFieldKeyOf } from './AdapterTab';
+import { applyUpdaterFilter, drawUpdaterObjectCount, drawUpdaterSummary, updaterFieldKeyOf } from './AdapterTab';
 import type {
     AdapterOrgOnlyRowState,
     AdapterPanelMessage,
     IAdapterChangesMessage,
     IAdapterField,
     IAdapterFieldChange,
-    IAdapterHintList,
-    IAdapterHintRow,
     IAdapterObjectChanges,
-    IAdapterOrgHints,
     IAdapterOrgOnlyFieldState,
     IAdapterTreeState,
     IUpdaterObjectState
@@ -39,15 +34,15 @@ const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVs
 
 /*
     The Treecipe Adapter's "Retrieve latest metadata" (#445), "Apply retrieved files to project",
-    the fields only the org holds (#446) and the org's recent changes (#641). The run locks are
+    and the fields only the org holds (#446). The run locks are
     runLocks', also set by the host's updaterLoadState message.
 */
 
 /*
     "Retrieve latest metadata" (#445): posts the card and the parent step 1 chose, nothing
-    else; the host plans the objects and picks the org. What comes back marks each drawn row
-    "new in org" or "changed in org", counts them on the object, and draws a field only the org
-    holds as a row of its own -- every value written with textContent.
+    else; the host plans the objects and picks the org. What comes back counts the fields "new
+    in org" and "changed in org" on each object and marks each on its column of the loaded table
+    (#829, AdapterColumnOrgMark) -- every value written with textContent.
 */
 export function requestAdapterMetadataRetrieve(treeState: IAdapterTreeState): void {
 
@@ -137,10 +132,9 @@ export function applyAdapterMetadataChanges(treeState: IAdapterTreeState): void 
             const lowerFieldName = fieldState.field.fieldApiName.toLowerCase();
             fieldState.orgChange = hasOwnKey(fieldChangesByLowerName, lowerFieldName) ? fieldChangesByLowerName[lowerFieldName] : null;
             fieldState.orgSearchText = fieldState.orgChange ? describeAdapterFieldChange(fieldState.orgChange).toLowerCase() : '';
-            drawAdapterFieldOrgChip(fieldState);
         });
 
-        // A NEW FIELD THE RECIPE DOES NOT LIST IS A ROW OF ITS OWN; ONE IT LISTS IS MARKED ON ITS ROW
+        // A NEW FIELD THE RECIPE DOES NOT LIST IS KEPT APART FROM ONE IT LISTS; EACH IS MARKED ON ITS COLUMN OF THE LOADED TABLE (#829)
         const modelFieldNames: Record<string, true> = Object.create(null);
         updaterObjectState.fieldStates.forEach(function (fieldState) { modelFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true; });
         const newChildObjects = objectChanges && Array.isArray(objectChanges.newChildObjects) ? objectChanges.newChildObjects : [];
@@ -177,7 +171,8 @@ export function applyAdapterMetadataChanges(treeState: IAdapterTreeState): void 
         updaterObjectState.orgChangesChipElement.textContent = chipParts.join(' · ');
         setShown(updaterObjectState.orgChangesChipElement, chipParts.length > 0);
 
-        drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
+        drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
+        drawColumnOrgMarks(updaterObjectState);
 
     });
 
@@ -187,16 +182,10 @@ export function applyAdapterMetadataChanges(treeState: IAdapterTreeState): void 
     if (changesMessage.childObjectsNote) { orgChangesNoteElement.textContent += ' ' + String(changesMessage.childObjectsNote); }
     setShown(orgChangesNoteElement, true);
     if (treeState.updaterApplyRetrievedElement) { setShown(treeState.updaterApplyRetrievedElement, true); }
-    drawAdapterOrgHints(treeState, changesMessage.hints);
     drawUpdaterLoadButtons();
 
     if (treeState.searchQueries.updater) { applyUpdaterFilter(treeState); }
 
-}
-
-function describeAdapterFieldChange(fieldChange: IAdapterFieldChange): string {
-    const differences: string[] = Array.isArray(fieldChange.differences) ? fieldChange.differences.map(String) : [];
-    return (fieldChange.status === 'new' ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL) + (differences.length > 0 ? ': ' + differences.join('; ') : '');
 }
 
 export function drawAdapterFieldOrgChip(fieldState: { orgChipElement: HTMLElement | null; orgChange: IAdapterFieldChange | null }): void {
@@ -262,68 +251,42 @@ function buildAdapterOrgOnlyFieldState(updaterObjectState: IUpdaterObjectState, 
 
 }
 
-export function drawAdapterObjectOrgOnlyFields(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): void {
+// A CUSTOM CHILD OBJECT ONLY THE ORG HOLDS (#447): A ROW UNDER ITS PARENT'S TABLE WITH "Add to data set"
+export function drawAdapterObjectNewChildObjects(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): void {
 
-    const containerElement = updaterObjectState.orgOnlyFieldsElement;
+    const containerElement = updaterObjectState.newChildObjectsElement;
     if (!containerElement) { return; }
 
     containerElement.textContent = '';
     updaterObjectState.orgOnlyFieldStates.forEach(function (orgOnlyFieldState) {
 
-        if (orgOnlyFieldState.childObject) {
-            const childObject = orgOnlyFieldState.childObject;
-            const childRowElement = createElement('div', 'updaterField updaterOrgOnlyObject');
-            const childHeaderElement = createElement('div', 'updaterFieldHeader');
-            childHeaderElement.appendChild(createElement('span', 'updaterFieldName', String(childObject.childObjectApiName)));
-            childHeaderElement.appendChild(createElement('span', 'updaterFieldLabel muted', 'via ' + String(childObject.fieldApiName)));
-            childHeaderElement.appendChild(createElement('span', 'updaterOrgChangeChip', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
-            childHeaderElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
-            const addElement = createButton('secondary', 'adapterChildAdd', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, 'compact');
-            addElement.setAttribute('aria-label', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + ' of ' + String(childObject.childObjectApiName));
-            addElement.addEventListener('click', function () {
-                if (addElement.disabled) { return; }
-                requestAdapterChild(treeState, updaterObjectState, childObject);
-            });
-            orgOnlyFieldState.addElement = addElement;
-            childHeaderElement.appendChild(addElement);
-            childRowElement.appendChild(childHeaderElement);
-            // A REDRAW OF THE ROWS PUTS THE OPEN BLOCK BACK UNDER ITS ROW, AS IT WAS
-            const adapterChild = treeState.adapterChild;
-            if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
-                childRowElement.appendChild(adapterChild.editorElement);
-            }
-            drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
-            orgOnlyFieldState.rowElement = childRowElement;
-            setShown(childRowElement, orgOnlyFieldState.isMatch);
-            containerElement.appendChild(childRowElement);
-            return;
-        }
+        if (!orgOnlyFieldState.childObject) { return; }
 
-        if (isChoosableOrgOnlyRow(orgOnlyFieldState)) {
-            const fieldRowElement = buildUpdaterFieldRow(treeState, updaterObjectState, orgOnlyFieldState);
-            setShown(fieldRowElement, orgOnlyFieldState.isMatch);
-            containerElement.appendChild(fieldRowElement);
-            return;
+        const childObject = orgOnlyFieldState.childObject;
+        const childRowElement = createElement('div', 'updaterField updaterOrgOnlyObject');
+        const childHeaderElement = createElement('div', 'updaterFieldHeader');
+        childHeaderElement.appendChild(createElement('span', 'updaterFieldName', String(childObject.childObjectApiName)));
+        childHeaderElement.appendChild(createElement('span', 'updaterFieldLabel muted', 'via ' + String(childObject.fieldApiName)));
+        childHeaderElement.appendChild(createElement('span', 'updaterOrgChangeChip', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
+        childHeaderElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
+        const addElement = createButton('secondary', 'adapterChildAdd', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, 'compact');
+        addElement.setAttribute('aria-label', RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + ' of ' + String(childObject.childObjectApiName));
+        addElement.addEventListener('click', function () {
+            if (addElement.disabled) { return; }
+            requestAdapterChild(treeState, updaterObjectState, childObject);
+        });
+        orgOnlyFieldState.addElement = addElement;
+        childHeaderElement.appendChild(addElement);
+        childRowElement.appendChild(childHeaderElement);
+        // A REDRAW OF THE ROWS PUTS THE OPEN BLOCK BACK UNDER ITS ROW, AS IT WAS
+        const adapterChild = treeState.adapterChild;
+        if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
+            childRowElement.appendChild(adapterChild.editorElement);
         }
-
-        const fieldChange = orgOnlyFieldState.fieldChange;
-        const rowElement = createElement('div', 'updaterField updaterOrgOnlyField');
-        const headerElement = createElement('div', 'updaterFieldHeader');
-
-        headerElement.appendChild(createElement('span', 'updaterFieldName', String(fieldChange.fieldApiName)));
-        if (fieldChange.fieldLabel && fieldChange.fieldLabel !== fieldChange.fieldApiName) {
-            headerElement.appendChild(createElement('span', 'updaterFieldLabel muted', String(fieldChange.fieldLabel)));
-        }
-        if (fieldChange.fieldType) {
-            headerElement.appendChild(createElement('span', 'fieldType', String(fieldChange.fieldType)));
-        }
-        headerElement.appendChild(createElement('span', 'updaterOrgChangeChip', RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL));
-        headerElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE));
-
-        rowElement.appendChild(headerElement);
-        orgOnlyFieldState.rowElement = rowElement;
-        setShown(rowElement, orgOnlyFieldState.isMatch);
-        containerElement.appendChild(rowElement);
+        drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
+        orgOnlyFieldState.rowElement = childRowElement;
+        setShown(childRowElement, orgOnlyFieldState.isMatch);
+        containerElement.appendChild(childRowElement);
 
     });
 
@@ -331,60 +294,5 @@ export function drawAdapterObjectOrgOnlyFields(treeState: IAdapterTreeState, upd
     if (moreNewChildObjectCount > 0) {
         containerElement.appendChild(createElement('div', 'updaterOrgOnlyMore muted', moreNewChildObjectCount + ' more ' + RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace('object', 'objects') + ' not listed'));
     }
-
-}
-
-/*
-    "Recent changes in the org" (#445): source tracking and the setup audit trail as the host read
-    them, each a short list or the note saying why it is empty. They are hints beside the marks,
-    never what decides one.
-*/
-function drawAdapterOrgHints(treeState: IAdapterTreeState, hints: IAdapterOrgHints | null | undefined): void {
-
-    const hintsElement = treeState.updaterOrgHintsElement;
-    if (!hintsElement) { return; }
-
-    hintsElement.textContent = '';
-    if (!hints) {
-        setShown(hintsElement, false);
-        return;
-    }
-
-    hintsElement.appendChild(createElement('div', 'updaterOrgHintsHeading', RECIPE_COCKPIT_ADAPTER_HINTS_HEADING));
-    const hintParts: Array<[string, IAdapterHintList | null | undefined, string]> = [
-        [RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING, hints.sourceTracking, 'updaterOrgHintsSourceTracking'],
-        [RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING, hints.auditTrail, 'updaterOrgHintsAuditTrail']
-    ];
-    hintParts.forEach(function (hintPart) {
-
-        const hintList: IAdapterHintList = hintPart[1] || {};
-        const rows: IAdapterHintRow[] = Array.isArray(hintList.rows) ? hintList.rows : [];
-        const listElement = createElement('div', 'updaterOrgHintList ' + hintPart[2]);
-        listElement.appendChild(createElement('div', 'updaterOrgHintListHeading', hintPart[0]));
-
-        if (hintList.note) {
-            listElement.appendChild(createElement('div', 'updaterOrgHintNote muted', String(hintList.note)));
-        } else if (rows.length === 0) {
-            listElement.appendChild(createElement('div', 'updaterOrgHintNote muted', 'Nothing listed for these objects.'));
-        }
-
-        rows.forEach(function (hintRow) {
-            const rowElement = createElement('div', 'updaterOrgHint');
-            if (hintRow.changedAt) { rowElement.appendChild(createElement('span', 'updaterOrgHintTime muted', String(hintRow.changedAt).slice(0, 16).replace('T', ' '))); }
-            rowElement.appendChild(createElement('span', 'updaterOrgHintObject', String(hintRow.objectApiName)));
-            rowElement.appendChild(createElement('span', 'updaterOrgHintText', String(hintRow.text)));
-            listElement.appendChild(rowElement);
-        });
-
-        const moreCount = Number(hintList.moreCount) || 0;
-        const skippedCount = Number(hintList.skippedCount) || 0;
-        if (moreCount > 0) { listElement.appendChild(createElement('div', 'updaterOrgHintNote muted', moreCount + ' more not shown.')); }
-        if (skippedCount > 0) { listElement.appendChild(createElement('div', 'updaterOrgHintNote muted', pluralize(skippedCount, 'row', 'rows') + ' could not be read.')); }
-
-        hintsElement.appendChild(listElement);
-
-    });
-
-    setShown(hintsElement, true);
 
 }

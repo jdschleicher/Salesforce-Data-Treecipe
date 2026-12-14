@@ -4,7 +4,6 @@
     the webview can reach vscode or Node; every importer reads its names here (#671).
 */
 
-export const RECIPE_COCKPIT_UPDATER_INTRO = 'Load records reads the parent records and only the records under them, with every field this treecipe lists, from the sandbox or scratch org chosen in Target Org Manager. Mark the rows to change with the pencil at the start of each row, then the sample die makes a new value for a cell or a whole column from the field\'s faker expression, a cell\'s pencil takes a value you type, and ↺ puts a loaded value back. Update records writes only the changed cells of the marked rows, by Id, after saving their old values to RunArtifacts in the tree folder, and Restore previous values… puts saved ones back.';
 export const RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER = 'Filter by fields & objects to add';
 
 /*
@@ -36,6 +35,10 @@ export const RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL = 'not retrieved from th
 export const RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE = 'Only in the org: this project has no file for it yet.';
 // THE CARD'S RECORD TABLE HAS NO SAMPLE DIE FOR SUCH A FIELD (#721), SO ITS ROW SAYS WHY
 export const RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = 'No sample die in the record table: this recipe\'s faker backend writes no expression for its type in the org. Type a value with the cell\'s pencil.';
+// A LOADED TABLE'S HEADER MARK FOR A FIELD ONLY THE ORG HOLDS (#829): ITS TOOLTIP ENDS WITH WHAT THE SAMPLE DIE RUNS
+export const RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX = 'Its sample die runs ';
+// WHAT AN OBJECT'S SECTION SAYS BEFORE A LOAD (#829): ITS LOADED TABLE IS THE ONLY PLACE ITS FIELDS ARE LISTED
+export const RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE = 'No records loaded. Press Load records.';
 // A CHILD OBJECT ONLY THE ORG HOLDS IS DRAWN, NOT ADDED: ADDING IT IS #447
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL = 'new child object in org';
 export const RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE = 'Only in the org: this treecipe has no block for it yet.';
@@ -44,9 +47,6 @@ export const RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL = 'Generate new records';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON = 'Load records first: new child records are added under the parent records the last load read.';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON = 'The last load read no records of the parent object, so there is nothing to add under.';
 export const RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX = 'The parent object is excluded on the Treecipe tab: ';
-export const RECIPE_COCKPIT_ADAPTER_HINTS_HEADING = 'Recent changes in the org';
-export const RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING = 'Source tracking';
-export const RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING = 'Setup audit trail, last 180 days';
 export const RECIPE_COCKPIT_ADAPTER_APPLY_LABEL = 'Apply retrieved files to project';
 export const RECIPE_COCKPIT_ADAPTER_APPLYING_LABEL = 'Applying…';
 export const RECIPE_COCKPIT_ADAPTER_APPLY_TITLE = 'Copy the field files the org changed or added into this project: a changed field over its project file, a new field into the default package directory. Asks first.';

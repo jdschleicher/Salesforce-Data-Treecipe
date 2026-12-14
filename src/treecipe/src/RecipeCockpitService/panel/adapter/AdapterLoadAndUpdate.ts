@@ -10,6 +10,7 @@ import {
     RECIPE_COCKPIT_UPDATER_LOAD_LABEL,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON,
+    RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE,
     RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NO_ROW_MARKED_REASON,
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
@@ -396,8 +397,11 @@ export function drawUpdaterObjectRecords(treeState: IAdapterTreeState, updaterOb
     updaterObjectState.recordsPagerElements = null;
     const loadedRecords = updaterObjectState.loadedRecords;
 
+    // THE TABLE IS ALL AN OBJECT'S SECTION LISTS (#829), SO WITH NO LOAD IT SAYS HOW TO GET ONE
     if (!loadedRecords) {
-        recordsElement.classList.add('hidden');
+        updaterObjectState.columnOrgMarks = [];
+        recordsElement.appendChild(createElement('div', 'updaterRecordsNotLoaded muted', RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE));
+        recordsElement.classList.remove('hidden');
         return;
     }
 

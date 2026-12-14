@@ -48,8 +48,6 @@ import {
 } from '../RecipeCockpitShellConstants';
 import {
     RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_TITLE,
-    RECIPE_COCKPIT_UPDATER_INTRO,
-    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
     RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED,
     RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON,
@@ -58,6 +56,8 @@ import {
     RECIPE_COCKPIT_UPDATER_PARENT_STEP_HEADING,
     RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE,
     RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_TITLE,
     RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_STRUCTURE_STEP_HEADING_PREFIX
@@ -99,10 +99,25 @@ const updaterObjectNamed = (panel: Panel, treeCard: any, objectApiName: string) 
 
 const expandUpdaterObject = (panel: Panel, objectElement: any) => panel.findAll(objectElement.children[0], 'updaterObjectToggle')[0].dispatch('click');
 
-const updaterRowNamed = (panel: Panel, objectElement: any, fieldApiName: string) => panel.findAll(objectElement, 'updaterField')
-    .find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === fieldApiName);
-
 const chooseBoxOf = (panel: Panel, rowElement: any) => panel.findAll(rowElement, 'updaterFieldChoose')[0];
+
+// AN OBJECT BELOW THE PARENT LISTS ITS FIELDS ONLY IN ITS Generate new records VIEW (#829)
+const openGenerateView = (panel: Panel, objectElement: any) => {
+    panel.findAll(objectElement.children[0], 'updaterObjectNewRecords')[0].dispatch('click');
+    return panel.findAll(objectElement, 'updaterObjectView-new')[0];
+};
+
+const generateRowNamed = (panel: Panel, generateView: any, fieldApiName: string) => panel.findAll(generateView, 'updaterNewRecordsField')
+    .filter((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === fieldApiName).pop();
+
+const modelOf = (recipe: any, objectApiName: string): any => recipe.objects.find((object: any) => object.objectApiName === objectApiName);
+
+const openUpdaterOn = (recipe: any) => {
+    const panel = drawRecipe(recipe);
+    const accountCard = accountCardOf(panel);
+    panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
+    return { panel, accountCard };
+};
 
 const commandsOf = (panel: Panel) => panel.postedHostMessages.map((hostMessage: any) => hostMessage.command);
 
@@ -136,7 +151,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
 
             expect(panel.isHidden(updaterPanelOf(panel, accountCard))).toBe(false);
-            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterIntro')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_INTRO);
+            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterIntro')).toEqual([]);
             expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterSummary')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED);
 
         });
@@ -173,43 +188,28 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
         });
 
-        it('builds an object\'s rows on its first expand, each with its sized type and its faker expression', () => {
+        it('lists no field of an object it opens before a load, and says how to load its records (#829)', () => {
 
             const { panel, accountCard } = openUpdater();
             const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
+            const toggleElement = panel.findAll(accountObject.children[0], 'updaterObjectToggle')[0];
 
-            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            expect(toggleElement.attributes['aria-label']).toBe('Show or hide the records of Account');
 
             expandUpdaterObject(panel, accountObject);
 
-            const legacyCodeRow = updaterRowNamed(panel, accountObject, 'Legacy_Code__c');
-            expect(panel.findAll(legacyCodeRow, 'fieldType')[0].textContent).toMatch(/^Text/);
-            expect(panel.findAll(legacyCodeRow, 'expression')).toHaveLength(1);
-            expect(panel.findAll(accountObject.children[0], 'updaterObjectToggle')[0].attributes['aria-expanded']).toBe('true');
+            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            expect(panel.findAll(accountObject, 'expression')).toEqual([]);
+            expect(panel.findAll(accountObject, 'updaterRecordsNotLoaded').map((noteElement: any) => noteElement.textContent)).toEqual([RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE]);
+            expect(toggleElement.attributes['aria-expanded']).toBe('true');
 
         });
 
     });
 
-    describe('a field\'s row (#721: fields are changed in the record table, so a row only describes its field)', () => {
+    describe('an object\'s fields (#829: listed only as its loaded table\'s columns and as the rows of Generate new records)', () => {
 
-        it('draws no box to tick and no editor on a field\'s row, and says no row is marked until one is', () => {
-
-            const { panel, accountCard } = openUpdater();
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
-            const legacyRow = updaterRowNamed(panel, accountObject, 'Legacy_Code__c');
-
-            expect(chooseBoxOf(panel, legacyRow)).toBeUndefined();
-            expect(panel.findAll(legacyRow, 'updaterFieldEdit')).toEqual([]);
-            expect(panel.findAll(legacyRow, 'expression').map((expressionElement: any) => expressionElement.textContent)).toEqual(['${{fake.Word}}']);
-            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterSummary')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED);
-            expect(panel.findAll(accountObject.children[0], 'updaterObjectCount')[0].textContent).not.toMatch(/chosen/);
-
-        });
-
-
-        it('says on its row why a lookup, a dependent picklist and a field read only from the recipe file cannot be changed', () => {
+        it('draws no field row beside the loaded table, for the parent or in an object\'s Edit existing records view', () => {
 
             const { panel, accountCard } = openUpdater();
             const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
@@ -217,97 +217,102 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             expandUpdaterObject(panel, accountObject);
             expandUpdaterObject(panel, contactObject);
 
-            const expectLocked = (rowElement: any, reason: string) => {
-                expect(chooseBoxOf(panel, rowElement)).toBeUndefined();
-                expect(panel.findAll(rowElement, 'updaterFieldNote')[0].textContent).toBe(reason);
+            panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [
+                { objectApiName: 'Account', totalSize: 1, recordCount: 1, isTruncated: false, columns: ['Id', 'Legacy_Code__c'], rows: [['001A', 'abc']], hiddenColumnCount: 0, pageCount: 1 },
+                { objectApiName: 'Contact', totalSize: 1, recordCount: 1, isTruncated: false, columns: ['Id', 'AccountId'], rows: [['003A', '001A']], hiddenColumnCount: 0, pageCount: 1 }
+            ] });
+
+            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            expect(panel.findAll(accountObject, 'updaterRecordsNotLoaded')).toEqual([]);
+            expect(panel.findAll(accountObject, 'treeQueryTable')).toHaveLength(1);
+            const contactEditView = panel.findAll(contactObject, 'updaterObjectView-edit')[0];
+            expect(panel.findAll(contactEditView, 'updaterField')).toEqual([]);
+            expect(panel.findAll(contactEditView, 'treeQueryTable')).toHaveLength(1);
+            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterSummary')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED);
+            expect(panel.findAll(accountObject.children[0], 'updaterObjectCount')[0].textContent).not.toMatch(/chosen/);
+
+        });
+
+        it('says only the reason on an object the load could not read, or skipped', () => {
+
+            const { panel, accountCard } = openUpdater();
+            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
+            const contactObject = updaterObjectNamed(panel, accountCard, 'Contact');
+            expandUpdaterObject(panel, accountObject);
+            expandUpdaterObject(panel, contactObject);
+
+            panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [
+                { objectApiName: 'Account', failureMessage: 'INVALID_FIELD' },
+                { objectApiName: 'Contact', skippedReason: 'Its parent could not be read.' }
+            ] });
+
+            expect(panel.findAll(accountObject, 'updaterRecordsFailure').map((noteElement: any) => noteElement.textContent)).toEqual(['Could not be read: INVALID_FIELD']);
+            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            expect(panel.findAll(accountObject, 'treeQueryTable')).toEqual([]);
+            const contactEditView = panel.findAll(contactObject, 'updaterObjectView-edit')[0];
+            expect(panel.findAll(contactEditView, 'updaterRecordsSkipped').map((noteElement: any) => noteElement.textContent)).toEqual(['Its parent could not be read.']);
+            expect(panel.findAll(contactEditView, 'updaterField')).toEqual([]);
+            expect(panel.findAll(contactEditView, 'treeQueryTable')).toEqual([]);
+
+        });
+
+        it('says on a Generate new records row why a lookup, a dependent picklist, a field Salesforce sets, RecordTypeId and a field read only from the recipe file cannot be chosen', () => {
+
+            const recipe = loadTreeRecipe();
+            const contactModel = modelOf(recipe, 'Contact');
+            contactModel.fields.push({ fieldApiName: 'Sub_Tier__c', fieldType: 'Picklist', fieldLabel: 'Sub tier', fieldTypeWithSize: 'Picklist', recipeValue: '', controllingField: 'Tier__c', isOnlyInRecipeFile: false });
+            contactModel.fields.push({ fieldApiName: 'Contact_Number__c', fieldType: 'AutoNumber', fieldLabel: 'Contact Number', fieldTypeWithSize: 'AutoNumber', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            contactModel.fields.push({ fieldApiName: 'Total_Score__c', fieldType: 'Summary', fieldLabel: 'Total Score', fieldTypeWithSize: 'Summary', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            contactModel.fields.push({ fieldApiName: 'Recipe_Only__c', fieldType: 'Text', fieldLabel: '', fieldTypeWithSize: 'Text', recipeValue: 'x', controllingField: '', isOnlyInRecipeFile: true });
+            contactModel.fields.push({ fieldApiName: 'RecordTypeId', fieldType: 'Text', lineNumber: 1 });
+
+            const { panel, accountCard } = openUpdaterOn(recipe);
+            const generateView = openGenerateView(panel, updaterObjectNamed(panel, accountCard, 'Contact'));
+
+            const lockReasonOf = (fieldApiName: string) => {
+                const rowElement = generateRowNamed(panel, generateView, fieldApiName);
+                expect(chooseBoxOf(panel, rowElement).disabled).toBe(true);
+                return panel.findAll(rowElement, 'updaterFieldNote')[0].textContent;
             };
 
-            expectLocked(updaterRowNamed(panel, accountObject, 'ParentId'), RECIPE_COCKPIT_UPDATER_LOOKUP_REASON);
-            expectLocked(updaterRowNamed(panel, accountObject, 'OwnerId'), RECIPE_COCKPIT_UPDATER_LOOKUP_REASON);
-            expectLocked(updaterRowNamed(panel, contactObject, 'AccountId'), RECIPE_COCKPIT_UPDATER_LOOKUP_REASON);
-            expectLocked(updaterRowNamed(panel, accountObject, 'Sub_Rating__c'), RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + 'Rating__c');
-
-            const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            const recipeOnlyField = accountModel.fields.find((field: any) => field.isOnlyInRecipeFile && field.fieldApiName !== 'RecordTypeId');
-            expect(recipeOnlyField).toBeDefined();
-            expectLocked(updaterRowNamed(panel, accountObject, recipeOnlyField.fieldApiName), RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON);
+            expect(lockReasonOf('AccountId')).toBe(RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON);
+            expect(lockReasonOf('Sub_Tier__c')).toBe(RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + 'Tier__c');
+            expect(lockReasonOf('Contact_Number__c')).toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
+            expect(lockReasonOf('Total_Score__c')).toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
+            expect(lockReasonOf('Recipe_Only__c')).toBe(RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON);
+            expect(lockReasonOf('RecordTypeId')).toBe(RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON);
 
         });
 
-        it('locks an auto number and a roll-up summary, whose values Salesforce sets', () => {
+        it('draws a field\'s label beside its name on a Generate new records row when the two differ, and the filter finds its object by the label', () => {
 
             const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            accountModel.fields.push({ fieldApiName: 'Account_Number__c', fieldType: 'AutoNumber', fieldLabel: 'Account Number', fieldTypeWithSize: 'AutoNumber', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
-            accountModel.fields.push({ fieldApiName: 'Total_Score__c', fieldType: 'Summary', fieldLabel: 'Total Score', fieldTypeWithSize: 'Summary', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            const contactModel = modelOf(recipe, 'Contact');
+            contactModel.fields.push({ fieldApiName: 'Region_Code__c', fieldType: 'Text', fieldLabel: 'Region code', fieldTypeWithSize: 'Text(10)', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            contactModel.fields.push({ fieldApiName: 'Same', fieldType: 'Text', fieldLabel: 'Same', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
 
-            const panel = drawRecipe(recipe);
-            const accountCard = accountCardOf(panel);
-            panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
+            const { panel, accountCard } = openUpdaterOn(recipe);
+            const contactObject = updaterObjectNamed(panel, accountCard, 'Contact');
+            const generateView = openGenerateView(panel, contactObject);
 
-            ['Account_Number__c', 'Total_Score__c'].forEach(fieldApiName => {
-                const rowElement = updaterRowNamed(panel, accountObject, fieldApiName);
-                expect(panel.findAll(rowElement, 'updaterFieldNote')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
-            });
-
-        });
-
-        it('draws a field\'s label beside its name when the two differ', () => {
-
-            const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            accountModel.fields.push({ fieldApiName: 'Region_Code__c', fieldType: 'Text', fieldLabel: 'Region code', fieldTypeWithSize: 'Text(10)', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
-            accountModel.fields.push({ fieldApiName: 'Same', fieldType: 'Text', fieldLabel: 'Same', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
-
-            const panel = drawRecipe(recipe);
-            const accountCard = accountCardOf(panel);
-            panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
-
-            expect(panel.findAll(updaterRowNamed(panel, accountObject, 'Region_Code__c'), 'updaterFieldLabel').map((labelElement: any) => labelElement.textContent)).toEqual(['Region code']);
-            expect(panel.findAll(updaterRowNamed(panel, accountObject, 'Same'), 'updaterFieldLabel')).toEqual([]);
+            expect(panel.findAll(generateRowNamed(panel, generateView, 'Region_Code__c'), 'updaterFieldLabel').map((labelElement: any) => labelElement.textContent)).toEqual(['Region code']);
+            expect(panel.findAll(generateRowNamed(panel, generateView, 'Same'), 'updaterFieldLabel')).toEqual([]);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'region code');
-            expect(panel.isHidden(updaterRowNamed(panel, accountObject, 'Region_Code__c'))).toBe(false);
-
-        });
-
-        it('locks RecordTypeId as the record type, even where the wrapper lists it', () => {
-
-            const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            accountModel.fields.push({ fieldApiName: 'RecordTypeId', fieldType: 'Text', lineNumber: 1 });
-
-            const panel = drawRecipe(recipe);
-            const accountCard = accountCardOf(panel);
-            panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
-
-            const recordTypeRows = panel.findAll(accountObject, 'updaterField')
-                .filter((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === 'RecordTypeId');
-            const wrapperRecordTypeRow = recordTypeRows[recordTypeRows.length - 1];
-            expect(panel.findAll(wrapperRecordTypeRow, 'updaterFieldNote')[0].textContent).toBe(RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON);
+            expect(panel.isHidden(contactObject)).toBe(false);
+            expect(panel.isHidden(updaterObjectNamed(panel, accountCard, 'Account'))).toBe(true);
 
         });
 
         it('writes a field name from the model as text, never as markup', () => {
 
             const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            accountModel.fields.push({ fieldApiName: '<img src=x onerror=alert(1)>', fieldType: 'Text', recipeValue: '<script>x</script>' });
+            modelOf(recipe, 'Contact').fields.push({ fieldApiName: '<img src=x onerror=alert(1)>', fieldType: 'Text', recipeValue: '<script>x</script>' });
 
-            const panel = drawRecipe(recipe);
-            const accountCard = accountCardOf(panel);
-            panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
+            const { panel, accountCard } = openUpdaterOn(recipe);
+            const generateView = openGenerateView(panel, updaterObjectNamed(panel, accountCard, 'Contact'));
 
-            const hostileRow = updaterRowNamed(panel, accountObject, '<img src=x onerror=alert(1)>');
+            const hostileRow = generateRowNamed(panel, generateView, '<img src=x onerror=alert(1)>');
             expect(panel.findAll(hostileRow, 'expression')[0].textContent).toBe('<script>x</script>');
             expect(panel.findAll(hostileRow, 'img')).toEqual([]);
 
@@ -317,27 +322,24 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
     describe('names from a hand-edited wrapper or a saved place', () => {
 
-        it('keeps an object or field named __proto__ or constructor an ordinary name, chosen, saved and restored', () => {
+        it('keeps an object or field named __proto__ or constructor an ordinary name, drawn, saved and restored', () => {
 
             const recipe = loadTreeRecipe();
-            const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
-            accountModel.fields.push({ fieldApiName: '__proto__', fieldType: 'Text', fieldLabel: '', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
-            accountModel.fields.push({ fieldApiName: 'constructor', fieldType: 'Text', fieldLabel: '', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            const contactModel = modelOf(recipe, 'Contact');
+            contactModel.fields.push({ fieldApiName: '__proto__', fieldType: 'Text', fieldLabel: '', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
+            contactModel.fields.push({ fieldApiName: 'constructor', fieldType: 'Text', fieldLabel: '', fieldTypeWithSize: 'Text', recipeValue: '', controllingField: '', isOnlyInRecipeFile: false });
 
-            const panel = drawRecipe(recipe);
-            const accountCard = accountCardOf(panel);
-            panel.openAdapterStructure(accountCard, RECIPE_COCKPIT_UPDATER_TAB_LABEL);
-            const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expandUpdaterObject(panel, accountObject);
+            const { panel, accountCard } = openUpdaterOn(recipe);
+            const generateView = openGenerateView(panel, updaterObjectNamed(panel, accountCard, 'Contact'));
 
             // EACH IS A ROW OF ITS OWN, NAMED AS TEXT, AND THE PLACE SAVES THE OPENED OBJECT WITH NOTHING ADDED
             ['__proto__', 'constructor'].forEach(fieldApiName => {
-                expect(panel.findAll(updaterRowNamed(panel, accountObject, fieldApiName), 'updaterFieldName')[0].textContent).toBe(fieldApiName);
+                expect(panel.findAll(generateRowNamed(panel, generateView, fieldApiName), 'updaterFieldName')[0].textContent).toBe(fieldApiName);
             });
             expect(({} as any).polluted).toBeUndefined();
 
             const savedTree = panel.savedState().trees.find((treePlace: any) => treePlace.treeKey === ACCOUNT_TREE_KEY);
-            expect(savedTree.updaterExpandedObjectKeys).toEqual(['Account']);
+            expect(savedTree.updaterExpandedObjectKeys).toEqual(['Contact']);
             expect(savedTree).not.toHaveProperty('updaterChosenFieldKeys');
 
         });
@@ -346,7 +348,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
     describe('its search', () => {
 
-        it('narrows rows by field name, label or type, hides an object with no matching row (#762), and counts what matches', () => {
+        it('finds objects by field name, label or type, hides an object with no matching field (#762), and counts what matches', () => {
 
             const { panel, accountCard } = openUpdater();
             const updaterPanel = updaterPanelOf(panel, accountCard);
@@ -357,15 +359,14 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             const otherObject = updaterObjectNamed(panel, accountCard, 'OtherChildObject__c');
             const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
             expect(panel.isHidden(otherObject.children[1])).toBe(false);
-            expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Score__c'))).toBe(false);
-            expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Ratio__c'))).toBe(true);
             expect(panel.isHidden(accountObject)).toBe(true);
             expect(panel.isHidden(otherObject)).toBe(false);
             expect(panel.isHidden(panel.findAll(updaterPanel, 'treeNoObjectsMatch')[0])).toBe(true);
             expect(panel.findAll(updaterPanel, 'tabMatchCount')[0].textContent).toMatch(/^1 of \d+ fields$/);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'percent');
-            expect(panel.isHidden(updaterRowNamed(panel, otherObject, 'Ratio__c'))).toBe(false);
+            expect(panel.isHidden(otherObject)).toBe(false);
+            expect(panel.isHidden(accountObject)).toBe(true);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'nothing like it');
             expect(updaterObjectsOf(panel, accountCard).every((objectElement: any) => panel.isHidden(objectElement))).toBe(true);
@@ -399,7 +400,7 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
 
         });
 
-        it('matches the faker expression the row draws', () => {
+        it('matches a field\'s faker expression', () => {
 
             const recipe = loadTreeRecipe();
             const accountModel: any = recipe.objects.find((object: any) => object.objectApiName === 'Account');
@@ -412,8 +413,8 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'catchphrase');
 
             const accountObject = updaterObjectNamed(panel, accountCard, 'Account');
-            expect(panel.isHidden(updaterRowNamed(panel, accountObject, 'Motto__c'))).toBe(false);
-            expect(panel.isHidden(updaterRowNamed(panel, accountObject, 'Legacy_Code__c'))).toBe(true);
+            expect(panel.isHidden(accountObject)).toBe(false);
+            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'tabMatchCount')[0].textContent).toMatch(/^1 of \d+ fields$/);
 
         });
 

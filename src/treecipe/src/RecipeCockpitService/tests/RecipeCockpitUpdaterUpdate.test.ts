@@ -1539,7 +1539,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s update (#418)', () => {
             expect(updateButton.disabled).toBe(false);
 
             panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY, runKind: 'update', isRecordsSpent: true });
-            expect(panel.isHidden(recordsElement)).toBe(true);
+            // THE TABLE GOES, AND THE SECTION SAYS HOW TO LOAD AGAIN (#829)
+            expect(panel.findAll(recordsElement, 'treeQueryTable')).toEqual([]);
+            expect(panel.findAll(recordsElement, 'updaterRecordsNotLoaded')).toHaveLength(1);
             expect(updateButton.disabled).toBe(true);
             expect(panel.cardTitleOf(updateButton)).toBe(RECIPE_COCKPIT_UPDATER_UPDATE_LABEL);
 
