@@ -150,6 +150,17 @@ export const RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH = 255;
 export const RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT = 200;
 export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG = 'the count is per record of it';
 export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG = 'required';
+// STEP 1'S "Or start from one record" (#822): ONE PARENT RECORD BY NAME OR Id, AND THE ONE OBJECT UNDER IT TO GENERATE NEW RECORDS OF
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING = 'Or start from one record';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE = 'Search the parent object for one record, pick the object to make new records of, and Load and generate reads only that record and the objects on the way down to that object. No WHERE to type.';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME = 'Search the parent object for one record';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME = 'Search for one parent record';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL = 'Generate records of';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL = 'Load and generate';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL = 'Loading…';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON = 'Search for a record and pick one first.';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON = 'The parent object has no object under it in this tree to make records of.';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON = 'Not loaded by this quick start: it read only the record picked and the objects on the way down to the object to generate. Load records reads them all.';
 export class LookupSourceReason {
     static describeNoChosenRecords(objectApiName: string, fieldApiName: string, parentObjectApiName: string): string {
         return objectApiName + '.' + fieldApiName + ' is set to ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.chosen + ', and no ' + parentObjectApiName + ' record is chosen. Search for one and tick it, or pick another source.';

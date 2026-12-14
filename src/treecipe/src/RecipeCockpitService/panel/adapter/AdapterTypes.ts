@@ -164,6 +164,45 @@ export interface IAdapterLookupChoicesMessage {
     choices?: unknown;
 }
 
+// WHAT STEP 1'S QUICK START SEARCH FOUND (#822), AND THAT ITS LOAD LANDED, READ AS UNTRUSTED
+export interface IAdapterQuickStartSearchMessage {
+    command: 'adapterQuickStartSearch';
+    renderSequence: unknown;
+    treeKey: unknown;
+    parentObjectApiName: unknown;
+    records?: unknown;
+    failureText?: unknown;
+}
+
+export interface IAdapterQuickStartReadyMessage {
+    command: 'adapterQuickStartReady';
+    renderSequence: unknown;
+    treeKey: unknown;
+    parentObjectApiName: unknown;
+    objectApiName: unknown;
+    parentWhereClause: unknown;
+}
+
+// STEP 1'S "Or start from one record" ON SCREEN (#822): THE SEARCH OF ONE PARENT OBJECT, THE RECORD PICKED BY INDEX, THE OBJECT TO GENERATE, AND THE ELEMENTS A REDRAW FILLS
+export interface IAdapterQuickStartState {
+    parentObjectApiName: string;
+    search: IAdapterLookupSearchState;
+    pickedIndex: number | null;
+    objectApiName: string;
+    resultsElement: HTMLElement;
+    failureElement: HTMLElement;
+    inputElement: HTMLInputElement;
+    searchButtonElement: HTMLButtonElement;
+    objectSelectElement: HTMLSelectElement;
+    loadButtonElement: HTMLButtonElement;
+    reasonElement: HTMLElement;
+    pickElements: HTMLInputElement[];
+    // WHAT THE OBJECT SELECT AND THE RESULTS LAST DREW, SO A REDRAW REBUILDS NEITHER WHEN NOTHING CHANGED
+    drawnOptionsKey: string | null;
+    drawnResultsKey: string;
+    pickGroupPrefix: string;
+}
+
 // ONE LOOKUP'S SEARCH ON SCREEN (#822): THE TEXT TYPED, THE LAST ANSWER AND THE RECORDS TICKED IN IT, BY INDEX
 export interface IAdapterLookupSearchState {
     searchText: string;
@@ -524,6 +563,7 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterNewRecordsMessages: Record<string, IUpdaterNewRecordsMessage>;
     // THE RECORDS THE HOST HOLDS AS CHOSEN FOR EACH LOOKUP (#822), BY "Object.Field", WITH NO PROTOTYPE
     adapterLookupChoices: Record<string, IAdapterFoundRecord[]>;
+    adapterQuickStart: IAdapterQuickStartState | null;
     adapterChangesMessage: IAdapterChangesMessage | null;
     adapterChild: IAdapterChild | null;
     adapterChildBlockMessage: IAdapterChildBlockMessage | null;
@@ -580,5 +620,7 @@ export type AdapterPanelMessage =
     | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; lookupSources?: Record<string, NewRecordLookupSource>; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
     | { command: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; searchText: string }
     | { command: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; recordIndexes: number[] }
+    | { command: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string }
+    | { command: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; recordIndex: number; objectApiName: string }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

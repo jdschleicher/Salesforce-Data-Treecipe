@@ -519,6 +519,12 @@ export class RecipeCockpitAdapterRecords {
         };
         RecipeCockpitAdapterState.heldUpdaterRecords = heldUpdaterRecords;
 
+        // A QUICK START (#822) READS ONLY ITS PATH: EVERY OTHER OBJECT STEP 2 DRAWS SAYS SO, WITH NO TABLE AND NO Generate new records
+        ( loadAction.offPathObjects?.objectApiNames ?? [] ).forEach(offPathObjectApiName => objectViewModels.push({
+            objectApiName: offPathObjectApiName, totalSize: 0, recordCount: 0, isTruncated: false, columns: [], rows: [], hiddenColumnCount: 0, pageCount: 0,
+            skippedReason: ( loadAction.offPathObjects as { skippedReason: string } ).skippedReason
+        }));
+
         // "Generate new records" (#722, #735) IS OFFERED FOR EVERY OBJECT BELOW THE PARENT, WHETHER OR NOT ITS OWN QUERY READ ANYTHING: EACH LOOKUP TO AN OBJECT OF THE LOAD, AND HOW MANY OF THAT OBJECT WERE LOADED
         objectViewModels.forEach(objectViewModel => {
             const newRecordsTarget = heldUpdaterRecords.newRecordsTargetsByObjectApiName.get(objectViewModel.objectApiName);

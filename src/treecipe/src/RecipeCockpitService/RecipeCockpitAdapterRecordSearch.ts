@@ -133,7 +133,7 @@ export class RecipeCockpitAdapterRecordSearch {
     }
 
     // THE ORG'S RECORDS OF ONE OBJECT BY NAME OR Id: ITS NAME FIELD FROM A DESCRIBE ON THE SAME CONNECTION. AN ERROR IS NEVER QUOTED: IT CAN CARRY AUTH TEXT
-    private static async searchOrg(orgUsername: string, parentObjectApiName: string, searchText: string): Promise<{ records: IRecipeCockpitFoundRecord[]; failureText?: string }> {
+    static async searchOrg(orgUsername: string, parentObjectApiName: string, searchText: string): Promise<{ records: IRecipeCockpitFoundRecord[]; failureText?: string }> {
 
         let connection: Connection;
         try {

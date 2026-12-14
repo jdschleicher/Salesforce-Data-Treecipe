@@ -53,7 +53,8 @@ import {
 import { RecipeCockpitAdapterRecordSearch, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_NO_NAME_TEXT } from '../RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { NewRecordsReason } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL } from '../RecipeCockpitAdapterHost';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
@@ -589,6 +590,129 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                     expect(searchQueries).toEqual([]);
                     expect(contactSearches().at(-1)).toMatchObject({ fieldApiName: 'Contact__c', records: [],
                         failureText: `The records were loaded from ${SANDBOX_ORG.username}. Select that sandbox in Target Org Manager, then search again.` });
+
+                });
+
+                describe('step 1\'s quick start: one record searched for, then only the path to one object loaded', () => {
+
+                    let allQueries: string[];
+                    const quickSearch = (searchText: unknown = 'Ac', overrides: Record<string, unknown> = {}) => send({
+                        command: 'searchAdapterQuickStart', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), parentObjectApiName: 'Account', searchText: searchText, ...overrides
+                    });
+                    const quickLoad = (recordIndex: unknown, objectApiName: unknown, overrides: Record<string, unknown> = {}) => send({
+                        command: 'quickStartAdapterLoad', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), parentObjectApiName: 'Account', recordIndex: recordIndex, objectApiName: objectApiName, ...overrides
+                    });
+                    const openCockpit = async () => {
+                        await RecipeCockpitService.openRecipeCockpitPanel(workspaceRoot, workspaceState);
+                        await receivedMessageHandler({ command: 'ready' });
+                        await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
+                        selectOrg(SANDBOX_ORG);
+                    };
+
+                    beforeEach(() => {
+                        accountNames = ['Acme', 'Acorn', 'Ace'];
+                        describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, nameField: true }, { name: 'Legacy_Code__c', type: 'string', updateable: true }] };
+                        allQueries = [];
+                        const getConnection = SalesforceOrgService.getConnection as jest.Mock;
+                        const fakedConnection = getConnection.getMockImplementation()!;
+                        getConnection.mockImplementation(async (...connectionArguments: unknown[]) => {
+                            const connection = await fakedConnection(...connectionArguments);
+                            return { ...connection, query: async (soql: string) => { if ( !/FROM Organization/.test(soql) ) { allQueries.push(soql); } return await connection.query(soql); } };
+                        });
+                    });
+
+                    it('searches the parent object in the sandbox selected with nothing loaded, and holds the answer for the pick', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+
+                        expect(allQueries).toEqual(["SELECT Id, Name FROM Account WHERE Name LIKE '%Ac%' ORDER BY Name LIMIT 50"]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ treeKey: ACCOUNT_TREE_KEY, parentObjectApiName: 'Account',
+                            records: [{ recordId: fakeRecordId('Account', 0), name: 'Acme' }, { recordId: fakeRecordId('Account', 1), name: 'Acorn' }, { recordId: fakeRecordId('Account', 2), name: 'Ace' }] });
+                        expect(RecipeCockpitAdapterState.heldQuickStartSearch?.orgUsername).toBe(SANDBOX_ORG.username);
+
+                    });
+
+                    it('answers a search with why when no sandbox is selected, and searches nothing for a parent the card does not list, a stale render or text too long', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac', { parentObjectApiName: 'Opportunity' });
+                        await quickSearch('Ac', { renderSequence: -1 });
+                        await quickSearch('x'.repeat(256));
+                        expect(postedNamed('adapterQuickStartSearch')).toEqual([]);
+
+                        selectOrg(SANDBOX_ORG, false);
+                        await quickSearch('Ac');
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ records: [],
+                            failureText: 'Select a sandbox or scratch org in Target Org Manager, then search again: the Treecipe Adapter reads only from one.' });
+
+                    });
+
+                    it('loads the record picked by index under the host\'s WHERE and only the objects down to the one asked about, then opens its Generate new records', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+                        allQueries = [];
+                        await quickLoad(1, 'Contact');
+
+                        expect(allQueries.filter(soql => !/LIMIT 50$/.test(soql)).map(soql => /FROM (\w+)/.exec(soql)![1])).toEqual(['Account', 'Contact']);
+                        expect(allQueries.find(soql => /FROM Account /.test(soql))).toContain(`WHERE Id = '${fakeRecordId('Account', 1)}'`);
+                        expect(loadedObject('OtherChildObject__c')).toMatchObject({ recordCount: 0, skippedReason: RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON });
+                        expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true }]);
+                        expect(postedNamed('updaterRecords').at(-1).prerequisiteGraph.objects.find((graphObject: any) => graphObject.objectApiName === 'OtherChildObject__c').loadState).toBe('notInLoad');
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([{ command: 'adapterQuickStartReady', renderSequence: lastRenderSequence(), treeKey: ACCOUNT_TREE_KEY,
+                            parentObjectApiName: 'Account', objectApiName: 'Contact', parentWhereClause: `Id = '${fakeRecordId('Account', 1)}'` }]);
+
+                    });
+
+                    it('refuses a pick that is not an index of the last search in the org selected, or an object not under the parent, and loads nothing', async () => {
+
+                        await openCockpit();
+                        await quickLoad(0, 'Contact');
+                        await quickSearch('Ac');
+                        allQueries = [];
+                        await quickLoad(fakeRecordId('Account', 0), 'Contact');
+                        await quickLoad(3, 'Contact');
+                        await quickLoad(0, 'Account');
+                        await quickLoad(0, 'Lead');
+                        selectOrg({ ...SANDBOX_ORG, username: 'other@example.com.qa' });
+                        await quickLoad(0, 'Contact');
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([]);
+                        expect(warnings().filter(warningText => warningText === RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL)).toHaveLength(6);
+                        expect(postedNamed('updaterLoadState').at(-1)).toMatchObject({ isRunning: false, treeKey: ACCOUNT_TREE_KEY });
+
+                    });
+
+                    it('answers a search while another runs with why, and searches nothing', async () => {
+
+                        await openCockpit();
+                        RecipeCockpitAdapterRecordSearch.isSearchInFlight = true;
+                        try {
+                            await quickSearch('Ac');
+                        } finally {
+                            RecipeCockpitAdapterRecordSearch.isSearchInFlight = false;
+                        }
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ records: [], failureText: RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT });
+
+                    });
+
+                    it('opens no Generate new records when the load of the record picked cannot reach the org', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+                        (SalesforceOrgService.getConnection as jest.Mock).mockRejectedValue(new Error('INVALID_SESSION_ID'));
+                        await quickLoad(0, 'Contact');
+
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([]);
+                        expect(postedNamed('updaterLoadState').at(-1)).toMatchObject({ isRunning: false, treeKey: ACCOUNT_TREE_KEY });
+
+                    });
 
                 });
 

@@ -178,6 +178,19 @@ export class RecipeCockpitAdapterState {
         records: IRecipeCockpitFoundRecord[];
     } | undefined;
 
+    /*
+        Step 1's "Or start from one record" (#822): the last search of a parent object, made with no
+        load held. The panel picks the record from it by index, under the render and org it was made
+        in; a quick start reads that record's Id from here, never from the panel.
+    */
+    static heldQuickStartSearch: {
+        treeKey: string;
+        renderSequence: number;
+        parentObjectApiName: string;
+        orgUsername: string;
+        records: IRecipeCockpitFoundRecord[];
+    } | undefined;
+
     static heldChosenLookupRecords: {
         resultKey: string;
         byLookupKey: Map<string, { objectApiName: string; parentObjectApiName: string; records: IRecipeCockpitFoundRecord[] }>;

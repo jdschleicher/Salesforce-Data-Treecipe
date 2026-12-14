@@ -767,6 +767,12 @@
     .updaterStepHeading { font-weight: 600; overflow-wrap: anywhere; }
     .updaterParentStep .updaterStepHeading { margin-bottom: 0.4rem; }
     .updaterParentFields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    /* STEP 1'S "Or start from one record" (#822): BELOW THE WHERE ROW, SET APART BY A RULE */
+    .updaterQuickStart { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--sdt-border); }
+    .updaterQuickStartHeading { font-weight: 600; }
+    .updaterQuickStartNote, .updaterQuickStartReason { overflow-wrap: anywhere; }
+    .updaterQuickStartObjectRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+    .updaterQuickStartObject { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .updaterParentSelectLabel { font-weight: 600; }
     .updaterParentSelect {
         color: var(--sdt-text);

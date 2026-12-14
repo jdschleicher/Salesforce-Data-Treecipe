@@ -3,6 +3,7 @@ import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_V
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
 import { renderAdapterLookupChoices, renderAdapterLookupSearch } from './adapter/AdapterRecordSearch';
+import { renderAdapterQuickStartReady, renderAdapterQuickStartSearch } from './adapter/AdapterQuickStart';
 import { clearUpdaterRecords, drawUpdaterLoadButtons, renderUpdaterParentChange, renderUpdaterRecords, renderUpdaterRecordsPage, renderUpdaterSnapshots } from './adapter/AdapterLoadAndUpdate';
 import { renderBranchParentQuery } from './adapter/AdapterParentQueryHandOff';
 import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
@@ -366,6 +367,16 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'adapterLookupSearch') {
         renderAdapterLookupSearch(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterQuickStartSearch') {
+        renderAdapterQuickStartSearch(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterQuickStartReady') {
+        renderAdapterQuickStartReady(hostMessage);
         return;
     }
 
