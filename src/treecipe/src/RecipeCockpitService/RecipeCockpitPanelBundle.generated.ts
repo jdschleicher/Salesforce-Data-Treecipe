@@ -18403,9 +18403,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     recordsElement.textContent = "";
     updaterObjectState.recordsPagerElements = null;
+    updaterObjectState.columnOrgMarks = [];
     const loadedRecords = updaterObjectState.loadedRecords;
     if (!loadedRecords) {
-      updaterObjectState.columnOrgMarks = [];
       recordsElement.appendChild(createElement("div", "updaterRecordsNotLoaded muted", RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE));
       recordsElement.classList.remove("hidden");
       return;

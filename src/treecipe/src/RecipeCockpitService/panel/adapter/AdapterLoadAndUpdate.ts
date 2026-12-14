@@ -395,11 +395,12 @@ export function drawUpdaterObjectRecords(treeState: IAdapterTreeState, updaterOb
 
     recordsElement.textContent = '';
     updaterObjectState.recordsPagerElements = null;
+    // THE MARKS BELONG TO THE TABLE JUST EMPTIED; A DRAW THAT BUILDS NO TABLE MUST NOT KEEP IT ALIVE THROUGH THEM
+    updaterObjectState.columnOrgMarks = [];
     const loadedRecords = updaterObjectState.loadedRecords;
 
     // THE TABLE IS ALL AN OBJECT'S SECTION LISTS (#829), SO WITH NO LOAD IT SAYS HOW TO GET ONE
     if (!loadedRecords) {
-        updaterObjectState.columnOrgMarks = [];
         recordsElement.appendChild(createElement('div', 'updaterRecordsNotLoaded muted', RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE));
         recordsElement.classList.remove('hidden');
         return;
