@@ -94,6 +94,33 @@ describe('step 1\'s "Or start from one record" in the panel (#822)', () => {
 
     });
 
+    it('names each card\'s radio group for its tree, so two cards on the same parent object never clear each other\'s pick', () => {
+
+        const { search, answer, picks } = openStepOne();
+        search('Ac');
+        answer();
+
+        expect(picks().map((pickElement: any) => pickElement.attributes.name)).toEqual(['updaterQuickStartPick-Account-thru-OtherChildObject__c-Account', 'updaterQuickStartPick-Account-thru-OtherChildObject__c-Account']);
+
+    });
+
+    it('keeps the WHERE typed in step 1 when the host refuses the quick start\'s load', () => {
+
+        const { panel, updaterPanel, search, answer, picks, loadButton } = openStepOne();
+        const whereInput = panel.findAll(updaterPanel, 'updaterParentWhereInput')[0];
+        whereInput.value = "Name LIKE 'Ac%'";
+        whereInput.dispatch('input');
+        search('Ac');
+        answer();
+        picks()[0].dispatch('click');
+        loadButton.dispatch('click');
+        panel.postToPanel({ command: 'updaterLoadState', isRunning: false, treeKey: ACCOUNT_TREE_KEY });
+
+        expect(whereInput.value).toBe("Name LIKE 'Ac%'");
+        expect(panel.findAll(updaterPanel, 'updaterParentChip')[0].textContent).toContain("Name LIKE 'Ac%'");
+
+    });
+
     it('lists only the objects under the parent to make records of, and lets a search go when the parent changes', () => {
 
         const { panel, updaterPanel, search, answer, picks, objectSelect } = openStepOne();

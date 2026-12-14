@@ -69,7 +69,8 @@ export function buildAdapterQuickStart(treeState: IAdapterTreeState): HTMLElemen
     quickStartElement.appendChild(resultsElement);
 
     const objectRowElement = createElement('div', 'updaterQuickStartObjectRow');
-    const selectId = 'updaterQuickStartObject-' + treeKey.replace(/[^A-Za-z0-9_-]/g, '_');
+    const cardIdPart = treeKey.replace(/[^A-Za-z0-9_-]/g, '_');
+    const selectId = 'updaterQuickStartObject-' + cardIdPart;
     const objectLabelElement = createElement('label', 'updaterQuickStartObjectLabel', RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
     objectLabelElement.setAttribute('for', selectId);
     const objectSelectElement = createElement('select', 'updaterQuickStartObject');
@@ -96,7 +97,9 @@ export function buildAdapterQuickStart(treeState: IAdapterTreeState): HTMLElemen
         reasonElement: reasonElement,
         pickElements: [],
         drawnOptionsKey: null,
-        drawnResultsKey: ''
+        drawnResultsKey: '',
+        // ONE RADIO GROUP PER CARD: TWO CARDS ON THE SAME PARENT OBJECT MUST NOT CLEAR EACH OTHER'S PICK
+        pickGroupPrefix: 'updaterQuickStartPick-' + cardIdPart + '-'
     };
     treeState.adapterQuickStart = quickStart;
 
@@ -187,7 +190,7 @@ function drawQuickStartResults(quickStart: IAdapterQuickStartState, isBusy: bool
                 const rowElement = createElement('label', 'treeField updaterRecordSearchResult');
                 const radioElement = createElement('input', 'updaterQuickStartPick');
                 radioElement.setAttribute('type', 'radio');
-                radioElement.setAttribute('name', 'updaterQuickStartPick-' + quickStart.parentObjectApiName);
+                radioElement.setAttribute('name', quickStart.pickGroupPrefix + quickStart.parentObjectApiName);
                 radioElement.setAttribute('aria-label', foundRecord.name + ' (' + foundRecord.recordId + ')');
                 radioElement.checked = quickStart.pickedIndex === recordIndex;
                 // click, NOT change: A CLICK IS WHAT EVERY COCKPIT CONTROL LISTENS FOR, AND A RADIO'S IS FIRED ONCE IT IS CHECKED
@@ -233,8 +236,7 @@ function requestQuickStartSearch(treeState: IAdapterTreeState, quickStart: IAdap
 function requestQuickStartLoad(treeState: IAdapterTreeState, quickStart: IAdapterQuickStartState): void {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || quickStart.pickedIndex === null || quickStart.objectApiName === '') { return; }
     const parentObjectApiName = quickStart.parentObjectApiName;
-    treeState.updaterParentWhereText = '';
-    treeState.updaterParentWhereInputElement.value = '';
+    // THE TYPED WHERE STAYS UNTIL adapterQuickStartReady REPLACES IT: A REFUSED LOAD LEAVES IT AS IT WAS
     showUpdaterStructureStep(treeState, parentObjectApiName);
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = 'load';

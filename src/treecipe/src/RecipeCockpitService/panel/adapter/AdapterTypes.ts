@@ -200,6 +200,7 @@ export interface IAdapterQuickStartState {
     // WHAT THE OBJECT SELECT AND THE RESULTS LAST DREW, SO A REDRAW REBUILDS NEITHER WHEN NOTHING CHANGED
     drawnOptionsKey: string | null;
     drawnResultsKey: string;
+    pickGroupPrefix: string;
 }
 
 // ONE LOOKUP'S SEARCH ON SCREEN (#822): THE TEXT TYPED, THE LAST ANSWER AND THE RECORDS TICKED IN IT, BY INDEX

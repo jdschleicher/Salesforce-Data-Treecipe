@@ -5505,7 +5505,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const resultsElement = createElement("div", "updaterQuickStartResults");
     quickStartElement.appendChild(resultsElement);
     const objectRowElement = createElement("div", "updaterQuickStartObjectRow");
-    const selectId = "updaterQuickStartObject-" + treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const cardIdPart = treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const selectId = "updaterQuickStartObject-" + cardIdPart;
     const objectLabelElement = createElement("label", "updaterQuickStartObjectLabel", RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
     objectLabelElement.setAttribute("for", selectId);
     const objectSelectElement = createElement("select", "updaterQuickStartObject");
@@ -5531,7 +5532,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       reasonElement,
       pickElements: [],
       drawnOptionsKey: null,
-      drawnResultsKey: ""
+      drawnResultsKey: "",
+      // ONE RADIO GROUP PER CARD: TWO CARDS ON THE SAME PARENT OBJECT MUST NOT CLEAR EACH OTHER'S PICK
+      pickGroupPrefix: "updaterQuickStartPick-" + cardIdPart + "-"
     };
     treeState.adapterQuickStart = quickStart;
     const requestSearch = function() {
@@ -5615,7 +5618,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           const rowElement = createElement("label", "treeField updaterRecordSearchResult");
           const radioElement = createElement("input", "updaterQuickStartPick");
           radioElement.setAttribute("type", "radio");
-          radioElement.setAttribute("name", "updaterQuickStartPick-" + quickStart.parentObjectApiName);
+          radioElement.setAttribute("name", quickStart.pickGroupPrefix + quickStart.parentObjectApiName);
           radioElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
           radioElement.checked = quickStart.pickedIndex === recordIndex;
           radioElement.addEventListener("click", function() {
@@ -5664,8 +5667,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     const parentObjectApiName = quickStart.parentObjectApiName;
-    treeState.updaterParentWhereText = "";
-    treeState.updaterParentWhereInputElement.value = "";
     showUpdaterStructureStep(treeState, parentObjectApiName);
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "load";
