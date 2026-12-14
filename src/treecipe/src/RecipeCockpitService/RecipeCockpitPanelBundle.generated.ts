@@ -629,6 +629,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT = 200;
   var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG = "the count is per record of it";
   var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG = "required";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING = "Or start from one record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE = "Search the parent object for one record, pick the object to make new records of, and Load and generate reads only that record and the objects on the way down to that object. No WHERE to type.";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME = "Search the parent object for one record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME = "Search for one parent record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL = "Generate records of";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL = "Load and generate";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL = "Loading…";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON = "Search for a record and pick one first.";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON = "The parent object has no object under it in this tree to make records of.";
   var LookupSourceReason = class {
     static describeNoChosenRecords(objectApiName, fieldApiName, parentObjectApiName) {
       return objectApiName + "." + fieldApiName + " is set to " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.chosen + ", and no " + parentObjectApiName + " record is chosen. Search for one and tick it, or pick another source.";
@@ -5469,6 +5478,244 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterQuickStart.ts
+  var vscodeApi6 = vscodeApi;
+  var QUICK_START_RECORD_LIMIT = 50;
+  function buildAdapterQuickStart(treeState) {
+    const treeKey = treeState.tree.treeKey;
+    const quickStartElement = createElement("div", "updaterQuickStart");
+    quickStartElement.setAttribute("role", "group");
+    quickStartElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING);
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartHeading", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING));
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartNote muted", RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE));
+    const searchRowElement = createElement("div", "updaterRecordSearchRow");
+    const inputElement = createElement("input", "updaterRecordSearchInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
+    inputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME);
+    const searchButtonElement = createButton("secondary", "updaterQuickStartSearch", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
+    searchButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME);
+    searchRowElement.appendChild(inputElement);
+    searchRowElement.appendChild(searchButtonElement);
+    quickStartElement.appendChild(searchRowElement);
+    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal");
+    failureElement.setAttribute("role", "alert");
+    quickStartElement.appendChild(failureElement);
+    const resultsElement = createElement("div", "updaterQuickStartResults");
+    quickStartElement.appendChild(resultsElement);
+    const objectRowElement = createElement("div", "updaterQuickStartObjectRow");
+    const selectId = "updaterQuickStartObject-" + treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const objectLabelElement = createElement("label", "updaterQuickStartObjectLabel", RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
+    objectLabelElement.setAttribute("for", selectId);
+    const objectSelectElement = createElement("select", "updaterQuickStartObject");
+    objectSelectElement.setAttribute("id", selectId);
+    const loadButtonElement = createButton("secondary", "updaterQuickStartLoad", RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL, "compact");
+    objectRowElement.appendChild(objectLabelElement);
+    objectRowElement.appendChild(objectSelectElement);
+    objectRowElement.appendChild(loadButtonElement);
+    quickStartElement.appendChild(objectRowElement);
+    const reasonElement = createElement("div", "updaterQuickStartReason muted");
+    quickStartElement.appendChild(reasonElement);
+    const quickStart = {
+      parentObjectApiName: "",
+      search: { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) },
+      pickedIndex: null,
+      objectApiName: "",
+      resultsElement,
+      failureElement,
+      inputElement,
+      searchButtonElement,
+      objectSelectElement,
+      loadButtonElement,
+      reasonElement,
+      pickElements: [],
+      drawnOptionsKey: null,
+      drawnResultsKey: ""
+    };
+    treeState.adapterQuickStart = quickStart;
+    const requestSearch = function() {
+      requestQuickStartSearch(treeState, quickStart);
+    };
+    inputElement.addEventListener("input", function() {
+      quickStart.search.searchText = inputElement.value;
+    });
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        requestSearch();
+      }
+    });
+    searchButtonElement.addEventListener("click", requestSearch);
+    objectSelectElement.addEventListener("change", function() {
+      quickStart.objectApiName = String(objectSelectElement.value || "");
+      drawAdapterQuickStart(treeState);
+    });
+    loadButtonElement.addEventListener("click", function() {
+      requestQuickStartLoad(treeState, quickStart);
+    });
+    drawAdapterQuickStart(treeState);
+    return quickStartElement;
+  }
+  function drawAdapterQuickStart(treeState) {
+    const quickStart = treeState.adapterQuickStart;
+    if (!quickStart) {
+      return;
+    }
+    const parentObjectApiName = readUpdaterParentChoice(treeState);
+    if (parentObjectApiName !== quickStart.parentObjectApiName) {
+      quickStart.parentObjectApiName = parentObjectApiName;
+      quickStart.search = { searchText: quickStart.search.searchText, isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
+      quickStart.pickedIndex = null;
+    }
+    const objectApiNames = listUpdaterObjectsUnder(treeState, parentObjectApiName);
+    if (objectApiNames.indexOf(quickStart.objectApiName) === -1) {
+      quickStart.objectApiName = objectApiNames[0] || "";
+    }
+    const optionsKey = objectApiNames.join(",");
+    if (quickStart.drawnOptionsKey !== optionsKey) {
+      quickStart.objectSelectElement.textContent = "";
+      objectApiNames.forEach(function(objectApiName) {
+        const optionElement = createElement("option", "", objectApiName);
+        optionElement.value = objectApiName;
+        quickStart.objectSelectElement.appendChild(optionElement);
+      });
+      quickStart.drawnOptionsKey = optionsKey;
+    }
+    quickStart.objectSelectElement.value = quickStart.objectApiName;
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const isThisLoading = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterRunKind === "load";
+    quickStart.inputElement.disabled = isBusy;
+    quickStart.searchButtonElement.disabled = isBusy;
+    quickStart.searchButtonElement.textContent = quickStart.search.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL;
+    quickStart.objectSelectElement.disabled = isBusy || objectApiNames.length === 0;
+    quickStart.failureElement.textContent = quickStart.search.failureText;
+    setShown(quickStart.failureElement, quickStart.search.failureText !== "");
+    drawQuickStartResults(quickStart, isBusy);
+    const loadReason = objectApiNames.length === 0 ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : quickStart.pickedIndex === null ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.loadButtonElement.textContent = isThisLoading ? RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL : RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL;
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function drawQuickStartResults(quickStart, isBusy) {
+    const search = quickStart.search;
+    const resultsKey = JSON.stringify([quickStart.parentObjectApiName, search.hasAnswer, search.failureText, search.records, quickStart.pickedIndex]);
+    if (quickStart.drawnResultsKey !== resultsKey) {
+      quickStart.resultsElement.textContent = "";
+      quickStart.drawnResultsKey = resultsKey;
+      quickStart.pickElements = [];
+      if (search.hasAnswer && search.failureText === "" && search.records.length === 0) {
+        quickStart.resultsElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(quickStart.parentObjectApiName)));
+      } else if (search.hasAnswer && search.records.length > 0) {
+        const boxElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
+        boxElement.setAttribute("role", "radiogroup");
+        boxElement.setAttribute("aria-label", quickStart.parentObjectApiName + " records found");
+        search.records.forEach(function(foundRecord, recordIndex) {
+          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
+          const radioElement = createElement("input", "updaterQuickStartPick");
+          radioElement.setAttribute("type", "radio");
+          radioElement.setAttribute("name", "updaterQuickStartPick-" + quickStart.parentObjectApiName);
+          radioElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
+          radioElement.checked = quickStart.pickedIndex === recordIndex;
+          radioElement.addEventListener("click", function() {
+            quickStart.pickedIndex = recordIndex;
+            quickStart.pickElements.forEach(function(pickElement, pickIndex) {
+              pickElement.checked = pickIndex === recordIndex;
+            });
+            drawQuickStartLoadReason(quickStart);
+          });
+          quickStart.pickElements.push(radioElement);
+          rowElement.appendChild(radioElement);
+          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
+          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
+          boxElement.appendChild(rowElement);
+        });
+        quickStart.resultsElement.appendChild(boxElement);
+      }
+    }
+    quickStart.pickElements.forEach(function(radioElement) {
+      radioElement.disabled = isBusy;
+    });
+  }
+  function drawQuickStartLoadReason(quickStart) {
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const loadReason = quickStart.objectApiName === "" ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function requestQuickStartSearch(treeState, quickStart) {
+    if (renderedSequence === null || quickStart.search.isSearching || runLocks.updaterLoadRunningTreeKey !== null || quickStart.parentObjectApiName === "") {
+      return;
+    }
+    quickStart.search.isSearching = true;
+    drawAdapterQuickStart(treeState);
+    vscodeApi6.postMessage({
+      command: "searchAdapterQuickStart",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName: quickStart.parentObjectApiName,
+      searchText: quickStart.search.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
+    });
+  }
+  function requestQuickStartLoad(treeState, quickStart) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || quickStart.pickedIndex === null || quickStart.objectApiName === "") {
+      return;
+    }
+    const parentObjectApiName = quickStart.parentObjectApiName;
+    treeState.updaterParentWhereText = "";
+    treeState.updaterParentWhereInputElement.value = "";
+    showUpdaterStructureStep(treeState, parentObjectApiName);
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "load";
+    drawAdapterQuickStart(treeState);
+    vscodeApi6.postMessage({
+      command: "quickStartAdapterLoad",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName,
+      recordIndex: quickStart.pickedIndex,
+      objectApiName: quickStart.objectApiName
+    });
+  }
+  function readFoundRecords(candidateRecords) {
+    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, QUICK_START_RECORD_LIMIT) : [];
+    return candidates.flatMap(function(candidateRecord) {
+      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
+      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
+    });
+  }
+  function renderAdapterQuickStartSearch(searchMessage) {
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(searchMessage.treeKey);
+    const quickStart = treeState ? treeState.adapterQuickStart : null;
+    if (!treeState || !quickStart || searchMessage.parentObjectApiName !== quickStart.parentObjectApiName) {
+      return;
+    }
+    quickStart.search.isSearching = false;
+    quickStart.search.hasAnswer = true;
+    quickStart.search.records = readFoundRecords(searchMessage.records);
+    quickStart.search.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
+    quickStart.pickedIndex = null;
+    drawAdapterQuickStart(treeState);
+  }
+  function renderAdapterQuickStartReady(readyMessage) {
+    if (renderedSequence === null || readyMessage.renderSequence !== renderedSequence || typeof readyMessage.objectApiName !== "string" || typeof readyMessage.parentWhereClause !== "string") {
+      return;
+    }
+    const treeState = findTreeState(readyMessage.treeKey);
+    if (!treeState || readyMessage.parentObjectApiName !== treeState.updaterParentObjectApiName) {
+      return;
+    }
+    treeState.updaterParentWhereText = readyMessage.parentWhereClause;
+    treeState.updaterParentWhereInputElement.value = readyMessage.parentWhereClause;
+    drawUpdaterParentChip(treeState);
+    openUpdaterNewRecordsView(treeState, readyMessage.objectApiName);
+  }
+
   // src/treecipe/src/RelationshipService/ReferenceIdRequiredTodo.ts
   var REFERENCE_ID_REQUIRED_TODO = "### TODO -- REFERENCE ID REQUIRED";
 
@@ -5976,7 +6223,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldScope.ts
-  var vscodeApi6 = vscodeApi;
+  var vscodeApi7 = vscodeApi;
   function drawObjectFieldSelection(treeObjectState) {
     const tree = treeObjectState.tree;
     const objectApiName = treeObjectState.object.objectApiName;
@@ -6052,7 +6299,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (fieldScope) {
         message.fieldScope = fieldScope;
       }
-      vscodeApi6.postMessage(message);
+      vscodeApi7.postMessage(message);
     });
   }
   function isStandardFieldApiName(fieldApiName) {
@@ -9014,16 +9261,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     nextElement.disabled = objectApiNames.length === 0;
     nextElement.addEventListener("click", function() {
-      const optionIndex = /^[0-9]+$/.test(String(selectElement.value)) ? Number(selectElement.value) : -1;
-      const objectApiName = objectApiNames[optionIndex];
+      const objectApiName = readUpdaterParentChoice(treeState);
       if (!objectApiName) {
         return;
       }
-      treeState.updaterParentObjectApiName = objectApiName;
-      treeState.updaterStep = "structure";
-      drawUpdaterStructure(treeState);
-      drawUpdaterStep(treeState);
-      savePanelPlace();
+      showUpdaterStructureStep(treeState, objectApiName);
     });
     fieldsElement.appendChild(labelElement);
     fieldsElement.appendChild(selectElement);
@@ -9035,7 +9277,41 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     treeState.updaterParentSelectElement = selectElement;
     treeState.updaterParentWhereInputElement = whereInputElement;
+    if (objectApiNames.length > 0) {
+      stepElement.appendChild(buildAdapterQuickStart(treeState));
+      selectElement.addEventListener("change", function() {
+        drawAdapterQuickStart(treeState);
+      });
+    }
     return stepElement;
+  }
+  function readUpdaterParentChoice(treeState) {
+    const optionIndex = /^[0-9]+$/.test(String(treeState.updaterParentSelectElement.value)) ? Number(treeState.updaterParentSelectElement.value) : -1;
+    return treeState.updaterCardObjectApiNames[optionIndex] || "";
+  }
+  function showUpdaterStructureStep(treeState, parentObjectApiName) {
+    treeState.updaterParentObjectApiName = parentObjectApiName;
+    treeState.updaterStep = "structure";
+    drawUpdaterStructure(treeState);
+    drawUpdaterStep(treeState);
+    savePanelPlace();
+  }
+  function listUpdaterObjectsUnder(treeState, parentObjectApiName) {
+    const subtreeObjectApiNames = indexUpdaterSubtree(treeState, parentObjectApiName);
+    return treeState.updaterCardObjectApiNames.filter(function(objectApiName) {
+      return objectApiName !== parentObjectApiName && hasOwnKey(subtreeObjectApiNames, objectApiName);
+    });
+  }
+  function openUpdaterNewRecordsView(treeState, objectApiName) {
+    openUpdaterObject(treeState, objectApiName);
+    const updaterObjectState = (treeState.updaterObjectStates || []).find(function(candidateObjectState) {
+      return candidateObjectState.object.objectApiName === objectApiName;
+    });
+    if (!updaterObjectState || !updaterObjectState.newRecords) {
+      return;
+    }
+    selectUpdaterObjectView(updaterObjectState.newRecords, "new");
+    savePanelPlace();
   }
   function drawUpdaterStep(treeState) {
     const isStructure = treeState.updaterStep === "structure";
@@ -9461,7 +9737,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_QUERY_MAX_LENGTH = 1e5;
 
   // src/treecipe/src/RecipeCockpitService/panel/query/QueryTab.ts
-  var vscodeApi7 = vscodeApi;
+  var vscodeApi8 = vscodeApi;
   function buildQueryTab(treeState, panelElement) {
     const querySearch = buildTabSearch(treeState, "query", "Search queries", applyQueryFilter);
     treeState.querySearch = querySearch;
@@ -9480,7 +9756,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isTreeQueriesWanted = false;
-    vscodeApi7.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi8.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderTreeQueries(queriesMessage) {
     if (renderedSequence === null || queriesMessage.renderSequence !== renderedSequence) {
@@ -9577,7 +9853,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return;
       }
       queryState.savedText = textElement.value;
-      vscodeApi7.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
+      vscodeApi8.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
     };
     textElement.addEventListener("input", function() {
       drawEdited();
@@ -9601,7 +9877,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       saveEdit();
       runLocks.isTreeQueryRunning = true;
       drawTreeQueryButtons();
-      vscodeApi7.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
+      vscodeApi8.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
     });
     resetButtonElement.addEventListener("click", function() {
       if (resetButtonElement.disabled) {
@@ -9620,7 +9896,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (exportButtonElement.disabled || renderedSequence === null) {
           return;
         }
-        vscodeApi7.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
+        vscodeApi8.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
       });
     });
     controlsElement.appendChild(resetButtonElement);
@@ -10043,7 +10319,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, the cell's pencil asks Hard-coded value or Faker function first when the column has faker functions (an expression changed by hand is refused, and it says so before you save), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (they start as the Treecipe tab ticks them, copied, and Reset to Treecipe selection ticks them that way again; All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. Tag with parent name, off until you tick it, starts each new record's Name with the Name of the loaded parent record from step 1 it sits under (Acme Corp – Quote 000123), for the object and every object created first, cut to the Name's length; an object whose Name is read only, or that the recipe writes no Name for, is not tagged, and the confirmation says which are. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. A prerequisite always gets every field its metadata requires, such as Account.Name, even one the project has no field file for; when such a field has no faker value in the recipe, nothing is generated and the notification names the field. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as Adapter with Updated as its status, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. Or start from one record, under it, needs no WHERE: search the parent object by name or Id, pick one record, choose the object to make records of, and Load and generate reads only that record and the objects on the way down to that object, then opens that object's Generate new records; the objects off that path say they were not loaded by it. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, the cell's pencil asks Hard-coded value or Faker function first when the column has faker functions (an expression changed by hand is refused, and it says so before you save), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (they start as the Treecipe tab ticks them, copied, and Reset to Treecipe selection ticks them that way again; All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, choose under Parents where each lookup of the new records gets its parent (Loaded records, Create new, Choose existing records or Leave empty; Choose existing records searches the org the records were loaded from by name or Id, and Use ticked records keeps the records you tick, each read again in the org before the insert), set how many to create per loaded or chosen record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. Tag with parent name, off until you tick it, starts each new record's Name with the Name of the loaded parent record from step 1 it sits under (Acme Corp – Quote 000123), for the object and every object created first, cut to the Name's length; an object whose Name is read only, or that the recipe writes no Name for, is not tagged, and the confirmation says which are. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. A prerequisite always gets every field its metadata requires, such as Account.Name, even one the project has no field file for; when such a field has no faker value in the recipe, nothing is generated and the notification names the field. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as Adapter with Updated as its status, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
         "Create Treecipe from loaded records, under Load records on the Treecipe Adapter tab, turns the last load into a new recipe. It is on once a load read parent records, and says why when it is off. It opens Customize and create new recipe with each object the load read no records of removed, and each field it read that no loaded record fills removed. A field the load did not read, and an object it never reached (one its limit stopped, or one it could not read), are kept, as are required fields, locked fields and the lookups a kept object needs. ↺ brings any of them back. If the load stopped at its limit, the box says the start was made from a sample of that many records. Save as new Treecipe copies the tree's recipe as Customize always does, with each kept object's count from the load: the records loaded, or, for a friend, the records loaded per loaded parent record, rounded up (150 Contacts under 50 Accounts give 3 per Account). No value read from the org is written, the original recipe is not changed, and nothing is asked of the org. If the load was let go (the panel reopened, another load, another org chosen), a notification asks you to load again.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
         "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. Count from here, on any object's row, starts a count from that object instead, with no WHERE: the objects above it and in other branches say Not under it, and the WHERE box and Count records then use it until you press Count from here on the first shared object again. The WHERE box is cleared whenever the root moves. With no WHERE, each object's count is every record the org holds that is linked up to the object it starts from through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
@@ -10453,6 +10729,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterRecordsMessage: null,
       updaterNewRecordsMessages: /* @__PURE__ */ Object.create(null),
       adapterLookupChoices: /* @__PURE__ */ Object.create(null),
+      // STEP 1'S "Or start from one record" (#822), BUILT WITH THE ADAPTER TAB
+      adapterQuickStart: null,
       // WHAT THE LAST "Retrieve latest metadata" FOUND (#445), DRAWN ON STEP 2 WHENEVER IT IS BUILT
       adapterChangesMessage: null,
       // THE NEW CHILD OBJECT BEING ADDED UNDER THE LOADED RECORDS (#447), ITS BLOCK'S STATE AND ELEMENTS
@@ -12169,7 +12447,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RecipeCockpitFakerValueExample = _RecipeCockpitFakerValueExample;
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFakerValueTest.ts
-  var vscodeApi8 = vscodeApi;
+  var vscodeApi9 = vscodeApi;
   var shownEditByButton = /* @__PURE__ */ new WeakMap();
   var pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
   function buildExampleKey(treeKey, objectApiName, nickname, fieldApiName) {
@@ -12225,7 +12503,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi8.postMessage(message);
+      vscodeApi9.postMessage(message);
     });
     return { buttonElement, exampleElement };
   }
@@ -12289,7 +12567,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRow.ts
-  var vscodeApi9 = vscodeApi;
+  var vscodeApi10 = vscodeApi;
   var fieldSearchTexts = /* @__PURE__ */ new Map();
   function resetFieldSearchTexts() {
     fieldSearchTexts = /* @__PURE__ */ new Map();
@@ -12389,7 +12667,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi9.postMessage(message);
+      vscodeApi10.postMessage(message);
     });
     fieldState.includeElement = includeElement;
     return includeElement;
@@ -12614,7 +12892,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/SelectionCascade.ts
-  var vscodeApi10 = vscodeApi;
+  var vscodeApi11 = vscodeApi;
   function buildIncludeElement(treeObjectState, treeKey) {
     const includeElement = createButton("icon", "treeObjectInclude");
     const object = treeObjectState.object;
@@ -12629,7 +12907,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi10.postMessage(message);
+      vscodeApi11.postMessage(message);
     });
   }
   var exclusionIndexesBySelection = /* @__PURE__ */ new WeakMap();
@@ -13060,7 +13338,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/PicklistTiles.ts
-  var vscodeApi11 = vscodeApi;
+  var vscodeApi12 = vscodeApi;
   var pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
   function resetPicklistValueRequests() {
     pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
@@ -13087,7 +13365,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (nickname) {
       message.nickname = nickname;
     }
-    vscodeApi11.postMessage(message);
+    vscodeApi12.postMessage(message);
   }
   function renderPicklistValues(picklistValuesMessage) {
     if (picklistValuesMessage.renderSequence !== renderedSequence || typeof picklistValuesMessage.treeKey !== "string") {
@@ -13210,7 +13488,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawChoice();
       fieldState.isPicklistExpanded = false;
       savePanelPlace();
-      vscodeApi11.postMessage(message);
+      vscodeApi12.postMessage(message);
     });
     if (resetElement) {
       resetElement.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
@@ -13234,7 +13512,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         drawChoice();
         fieldState.isPicklistExpanded = false;
         savePanelPlace();
-        vscodeApi11.postMessage(message);
+        vscodeApi12.postMessage(message);
       });
     }
     cancelElement.addEventListener("click", function(event) {
@@ -13295,7 +13573,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldEditor.ts
-  var vscodeApi12 = vscodeApi;
+  var vscodeApi13 = vscodeApi;
   function toggleFieldEditor(treeObjectState, fieldState, edit) {
     const isSameEditOpen = fieldState.editorEdit === edit;
     closeFieldEditor(fieldState);
@@ -13432,7 +13710,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       refusalElement.textContent = "";
       refusalElement.classList.add("hidden");
-      vscodeApi12.postMessage(message);
+      vscodeApi13.postMessage(message);
     };
     const actionsElement = createElement("div", "fieldEditorActions");
     const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
@@ -13669,12 +13947,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchesTab.ts
-  var vscodeApi13 = vscodeApi;
+  var vscodeApi14 = vscodeApi;
   function buildBranchesTab(treeState, panelElement) {
     const sharedObjectsElement = buildSharedObjectsSection();
     const branchListElement = buildBranchList();
     const heatControls = buildBranchHeatControls(function(rootWhereClause) {
-      vscodeApi13.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
+      vscodeApi14.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
     });
     panelElement.appendChild(createElement("div", "treeBranchesIntro muted", RECIPE_COCKPIT_BRANCHES_INTRO));
     panelElement.appendChild(heatControls.controlsElement);
@@ -13705,7 +13983,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isBranchChoicesWanted = false;
-    vscodeApi13.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi14.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderTreeBranchChoices(choicesMessage) {
     const treeState = findDrawnTreeState(choicesMessage);
@@ -13796,13 +14074,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const treeKey = treeState.tree.treeKey;
     const markObjectShared = function(objectApiName, isShared) {
       branchesTab.markedObjectApiName = objectApiName;
-      vscodeApi13.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
+      vscodeApi14.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
     };
     const findPermissionSet = function(objectApiName) {
-      vscodeApi13.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
+      vscodeApi14.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
     };
     const useParentQuery = function(valueFieldIndex, valueIndex) {
-      vscodeApi13.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
+      vscodeApi14.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
     };
     const cardTreeState = treeStates.find(function(candidateTreeState) {
       return candidateTreeState.tree.treeKey === treeKey;
@@ -13820,7 +14098,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     })[0];
     const countRootView = {
       countFromHere: function(objectApiName) {
-        vscodeApi13.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
+        vscodeApi14.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
       },
       buttonsByObjectApiName: /* @__PURE__ */ new Map()
     };
@@ -13838,7 +14116,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (branchesTab.markedObjectApiName !== null) {
           return;
         }
-        vscodeApi13.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
+        vscodeApi14.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
       } : null
     };
     const redraw = function(toggledObjectApiName) {
@@ -14105,7 +14383,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/unlinkChildren/UnlinkChildrenDialog.ts
-  var vscodeApi14 = vscodeApi;
+  var vscodeApi15 = vscodeApi;
   var unlinkOverlayElement = null;
   var unlinkOpenerElement = null;
   var isStringList2 = (postedValue) => Array.isArray(postedValue) && postedValue.every(function(listedValue) {
@@ -14214,7 +14492,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         unlinkMessage.nickname = nickname;
       }
       closeUnlinkChildrenDialog(true);
-      vscodeApi14.postMessage(unlinkMessage);
+      vscodeApi15.postMessage(unlinkMessage);
     });
     cancelElement.addEventListener("click", function() {
       closeUnlinkChildrenDialog(true);
@@ -15955,7 +16233,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRecordTable.ts
-  var vscodeApi15 = vscodeApi;
+  var vscodeApi16 = vscodeApi;
   function buildRecordTable(columns, rows, recordLinks, recordLinkSequence, objectApiName, tablePage) {
     const links = recordLinks;
     const linkColumnIndex = links && typeof recordLinkSequence === "number" && Number.isInteger(links.columnIndex) ? links.columnIndex : -1;
@@ -16016,7 +16294,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (position.columnIndex !== void 0) {
         openMessage.columnIndex = position.columnIndex;
       }
-      vscodeApi15.postMessage(openMessage);
+      vscodeApi16.postMessage(openMessage);
     });
     return recordLinkElement;
   }
@@ -16024,7 +16302,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || previewMessage.renderSequence !== renderedSequence || typeof previewMessage.recordLinkSequence !== "number") {
       return;
     }
-    vscodeApi15.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
+    vscodeApi16.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecordsStartingTicks.ts
@@ -16390,7 +16668,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordSearch.ts
-  var vscodeApi16 = vscodeApi;
+  var vscodeApi17 = vscodeApi;
   var ONE_LOOKUP_SEARCH = { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
   function readLookupSearch(newRecordsState, fieldApiName) {
     if (!hasOwnKey(newRecordsState.lookupSearches, fieldApiName)) {
@@ -16453,12 +16731,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           boxElement.setAttribute("type", "checkbox");
           boxElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
           boxElement.checked = hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
-          boxElement.addEventListener("change", function() {
-            if (boxElement.checked) {
+          boxElement.addEventListener("click", function() {
+            const isTicked = !hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
+            if (isTicked) {
               lookupSearch.tickedIndexes[String(recordIndex)] = true;
             } else {
               delete lookupSearch.tickedIndexes[String(recordIndex)];
             }
+            boxElement.checked = isTicked;
           });
           controlElements.push(boxElement);
           rowElement.appendChild(boxElement);
@@ -16503,7 +16783,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     lookupSearch.isSearching = true;
     drawUpdaterLoadButtons();
-    vscodeApi16.postMessage({
+    vscodeApi17.postMessage({
       command: "searchAdapterLookupRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -16516,9 +16796,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
       return;
     }
-    vscodeApi16.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName, recordIndexes });
+    vscodeApi17.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName, recordIndexes });
   }
-  function readFoundRecords(candidateRecords) {
+  function readFoundRecords2(candidateRecords) {
     const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT) : [];
     return candidates.flatMap(function(candidateRecord) {
       const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
@@ -16539,7 +16819,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const lookupSearch = readLookupSearch(newRecordsState, searchMessage.fieldApiName);
     lookupSearch.isSearching = false;
     lookupSearch.hasAnswer = true;
-    lookupSearch.records = readFoundRecords(searchMessage.records);
+    lookupSearch.records = readFoundRecords2(searchMessage.records);
     lookupSearch.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
     lookupSearch.tickedIndexes = /* @__PURE__ */ Object.create(null);
     drawUpdaterLoadButtons();
@@ -16559,7 +16839,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (typeof lookupChoice.objectApiName !== "string" || typeof lookupChoice.fieldApiName !== "string") {
         return;
       }
-      const chosenRecords = readFoundRecords(lookupChoice.records);
+      const chosenRecords = readFoundRecords2(lookupChoice.records);
       if (chosenRecords.length > 0) {
         adapterLookupChoices[RecipeCockpitNewRecordPrerequisites.buildLookupKey(lookupChoice.objectApiName, lookupChoice.fieldApiName)] = chosenRecords;
       }
@@ -16681,7 +16961,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
-  var vscodeApi17 = vscodeApi;
+  var vscodeApi18 = vscodeApi;
   function readLoadedParents(updaterObjectState) {
     const loadedRecords = updaterObjectState.loadedRecords;
     const candidateParents = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
@@ -17337,7 +17617,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi17.postMessage({
+    vscodeApi18.postMessage({
       command: "generateUpdaterNewRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -17358,7 +17638,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "insertNew";
     runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
+    vscodeApi18.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -17469,7 +17749,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         newRecordsState.isPageRequested = true;
         drawNewRecordsControls(treeState, newRecordsState);
-        vscodeApi17.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
+        vscodeApi18.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
       };
       previousElement.addEventListener("click", function() {
         requestPage(pageIndex - 1);
@@ -17490,7 +17770,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
-  var vscodeApi18 = vscodeApi;
+  var vscodeApi19 = vscodeApi;
   function readColumnEdits(candidateColumnEdits, columnCount) {
     const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function(_unused, columnIndex) {
@@ -17518,7 +17798,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
       position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
     ).join(":");
-    vscodeApi18.postMessage({
+    vscodeApi19.postMessage({
       command: "editUpdaterRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -17856,7 +18136,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLoadAndUpdate.ts
-  var vscodeApi19 = vscodeApi;
+  var vscodeApi20 = vscodeApi;
   function requestUpdaterRecords(treeState) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterObjectStates) {
       return;
@@ -17874,7 +18154,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "load";
     drawUpdaterLoadButtons();
-    vscodeApi19.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
+    vscodeApi20.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
   }
   function requestUpdaterParentChange(treeState) {
     if (runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17884,7 +18164,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       showUpdaterParentStep(treeState);
       return;
     }
-    vscodeApi19.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi20.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterParentChange(changeMessage) {
     if (renderedSequence === null || changeMessage.renderSequence !== renderedSequence) {
@@ -17907,7 +18187,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "update";
     drawUpdaterLoadButtons();
-    vscodeApi19.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
+    vscodeApi20.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
   }
   function requestUpdaterSnapshots(treeState) {
     if (renderedSequence === null) {
@@ -17915,7 +18195,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isUpdaterSnapshotsWanted = false;
-    vscodeApi19.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi20.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterSnapshots(snapshotsMessage) {
     if (renderedSequence === null || snapshotsMessage.renderSequence !== renderedSequence) {
@@ -17952,7 +18232,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listElement.appendChild(createElement("div", "updaterSnapshotsNote muted", hiddenSnapshotCount + " older not shown: they are in RunArtifacts/UpdateAttempts in the tree folder, or in treecipe/UpdateAttempts for updates made before it."));
     }
     drawUpdaterLoadButtons();
-    vscodeApi19.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
+    vscodeApi20.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
   }
   function requestUpdaterRestore(treeState, snapshotName) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17962,7 +18242,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "restore";
     runLocks.updaterRestoringSnapshotName = snapshotName;
     drawUpdaterLoadButtons();
-    vscodeApi19.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
+    vscodeApi20.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
   }
   function sumUpdaterEdits(treeState) {
     const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
@@ -18017,6 +18297,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         drawNewRecordsControls(treeState, newRecordsState);
       });
       drawAdapterCreateTreecipeButton(treeState);
+      drawAdapterQuickStart(treeState);
       if (!treeState.updaterUpdateCard) {
         return;
       }
@@ -18100,7 +18381,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterObjectState.recordsPagerElements.previousElement.disabled = true;
       updaterObjectState.recordsPagerElements.nextElement.disabled = true;
     }
-    vscodeApi19.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
+    vscodeApi20.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
   }
   function renderUpdaterRecordsPage(pageMessage) {
     if (renderedSequence === null || pageMessage.renderSequence !== renderedSequence) {
@@ -18213,7 +18494,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterChild.ts
-  var vscodeApi20 = vscodeApi;
+  var vscodeApi21 = vscodeApi;
   function isAdapterChildOf(adapterChild, parentObjectApiName, childObject) {
     return !!adapterChild && !!childObject && adapterChild.parentObjectApiName === parentObjectApiName && adapterChild.childObjectApiName === String(childObject.childObjectApiName) && adapterChild.lookupFieldApiName === String(childObject.fieldApiName);
   }
@@ -18265,7 +18546,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "prepareChild";
     runLocks.adapterChildPreparingKey = adapterChildKeyOf(updaterObjectState.object.objectApiName, childObject);
     drawUpdaterLoadButtons();
-    vscodeApi20.postMessage({
+    vscodeApi21.postMessage({
       command: "prepareAdapterChild",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -18722,6 +19003,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "adapterLookupSearch") {
       renderAdapterLookupSearch(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterQuickStartSearch") {
+      renderAdapterQuickStartSearch(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterQuickStartReady") {
+      renderAdapterQuickStartReady(hostMessage);
       return;
     }
     if (hostMessage.command === "adapterLookupChoices") {

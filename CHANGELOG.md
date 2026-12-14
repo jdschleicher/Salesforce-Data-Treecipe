@@ -1,5 +1,30 @@
 # Change Log
 
+## [3.252.0] - Treecipe Adapter: start from one record, with no WHERE to type (#822)
+
+Before, step 1 of the Treecipe Adapter needed a WHERE for the parent records, and Load records then read every object of the tree under them. To add 1,000 Quotes under one Opportunity you had to write a WHERE that found its Account, load the whole tree, and find the Quote section.
+
+### Recipe Cockpit: Treecipe Adapter tab, step 1
+
+- **Or start from one record**, under step 1's WHERE, searches the parent object by name or by Id. Pick one record, choose the object to make records of under **Generate records of**, and press **Load and generate**.
+- **It reads only that record and the objects on the way down** to the object chosen: Account, then its Opportunities, then their Quotes, however wide the tree. Each object off that path says it was not loaded by the quick start; **Load records** reads them all.
+- **It opens that object's Generate new records** with the loaded records as parents, and step 1's WHERE box and chip show `Id = '…'` for the record picked.
+- **The record is picked by its place in the search**: the cockpit builds the WHERE itself, and refuses, naming why, a pick from a search made for another parent, render or org.
+
+### Recipe Cockpit: Choose existing records
+
+- **The search results' boxes now tick with a click**, as every other cockpit control does.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and the guide describe **Parents** and **Choose existing records** (3.251.0) and **Or start from one record**.
+
+### What does not change
+
+- A load from a typed WHERE, and the Branches tab's **Use as the Adapter's parent query**, read what they read before.
+- Searches and loads reach only a sandbox or scratch org.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
 ## [3.251.0] - Treecipe Adapter: choose existing org records as the parents of new records (#822)
 
 Before, every lookup of a record made by **Generate new records** went to the records the last load read, or to new records created first. A parent the load did not read, such as a Pricebook2 or an Account outside step 1's WHERE, could not be used. A required lookup to an object outside the tree stopped the run.

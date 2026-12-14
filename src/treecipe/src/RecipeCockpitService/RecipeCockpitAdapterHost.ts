@@ -51,6 +51,7 @@ import {
     NewRecordLookupSource,
     RecipeCockpitNewRecordPrerequisites
 } from './RecipeCockpitNewRecordPrerequisites';
+import { RecipeCockpitAdapterQuickStart } from './RecipeCockpitAdapterQuickStart';
 import { RecipeCockpitAdapterRecordSearch } from './RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitAdapterRecordSearchQuery } from './RecipeCockpitAdapterRecordSearchQuery';
 // TYPES ONLY: THE HUB IMPORTS THIS FILE'S TAB, AND A HOST NEVER LOADS THE HUB'S CODE
@@ -355,6 +356,7 @@ export const RECIPE_COCKPIT_ADAPTER_RETRIEVE_BUSY_REFUSAL = 'Nothing was retriev
 // HOW MANY NEW CHILD RECORDS ONE BLOCK GENERATES AT MOST: AS MANY AS A LOAD READS
 export const RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT = 50000;
 export const RECIPE_COCKPIT_UPDATER_BUSY_REFUSAL = 'Records were not loaded: another run is changing the org selection. Try again when it ends.';
+export const RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL = 'Records were not loaded: the record picked is not one of the last search\'s in the sandbox selected now, or the object is not under its parent. Search again and pick a record.';
 export const RECIPE_COCKPIT_UPDATER_UPDATE_BUSY_REFUSAL = 'Nothing was updated: another run is using the org selection. Try again when it ends.';
 // "Faker?" (#734): AN EXAMPLE ASKED FOR A FIELD THE RECORDS HELD NOW DO NOT SET -- A LOAD, Change parent OR AN UPDATE LET THEM GO SINCE THE LIST OPENED
 export const RECIPE_COCKPIT_ADAPTER_FAKER_EXAMPLE_STALE_REFUSAL = 'the loaded records changed since this list opened. Load records, then open the list again.';
@@ -377,7 +379,9 @@ export const RECIPE_COCKPIT_ADAPTER_COMMANDS = [
     'restoreUpdaterSnapshot',
     'exampleAdapterFakerCatalogEntry',
     'searchAdapterLookupRecords',
-    'chooseAdapterLookupRecords'
+    'chooseAdapterLookupRecords',
+    'searchAdapterQuickStart',
+    'quickStartAdapterLoad'
 ] as const;
 
 export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
@@ -398,11 +402,15 @@ export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
     'exampleAdapterFakerCatalogEntry',
     'refuseAdapterFakerCatalogExample',
     'searchAdapterLookupRecords',
-    'chooseAdapterLookupRecords'
+    'chooseAdapterLookupRecords',
+    'searchAdapterQuickStart',
+    'quickStartAdapterLoad'
 ] as const;
 
 export type RecipeCockpitAdapterPanelAction =
-    | { kind: 'loadUpdaterRecords'; treeKey: string; renderSequence: number; requests: IRecipeCockpitUpdaterObjectRequest[]; isOrgPrompted: boolean }
+    | { kind: 'loadUpdaterRecords'; treeKey: string; renderSequence: number; requests: IRecipeCockpitUpdaterObjectRequest[]; isOrgPrompted: boolean;
+        // A QUICK START'S LOAD (#822): THE OBJECTS STEP 2 DRAWS THAT IT DOES NOT READ, EACH SAID SO WITH THIS REASON
+        offPathObjects?: { objectApiNames: string[]; skippedReason: string } }
     | { kind: 'postUpdaterRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { kind: 'changeUpdaterParent'; treeKey: string; renderSequence: number }
     | { kind: 'refuseUpdaterLoad'; refusalText?: string; hostMessage: IRecipeCockpitUpdaterLoadStateMessage }
@@ -427,7 +435,10 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'refuseAdapterFakerCatalogExample'; hostMessage: IRecipeCockpitFakerCatalogExampleMessage }
     // "Choose existing records" (#822): A LOOKUP OF AN OBJECT THE LOAD CAN GENERATE RECORDS OF, THE OBJECT IT POINTS AT, AND THE TEXT TYPED; OR THE LAST SEARCH'S RECORDS TICKED, BY INDEX
     | { kind: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; searchText: string; refusalText?: string }
-    | { kind: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; recordIndexes: number[] };
+    | { kind: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; recordIndexes: number[] }
+    // STEP 1'S "Or start from one record" (#822): A PARENT OBJECT OF THE CARD AND THE TEXT TYPED, IN THE SANDBOX SELECTED; THEN A RECORD OF THAT SEARCH BY INDEX AND AN OBJECT UNDER THE PARENT
+    | { kind: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string; orgUsername?: string; refusalText?: string }
+    | { kind: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; objectApiName: string; requests: IRecipeCockpitUpdaterObjectRequest[]; offPathObjectApiNames: string[]; parentWhereClause: string };
 
 export class RecipeCockpitAdapterHost {
 
@@ -503,6 +514,69 @@ export class RecipeCockpitAdapterHost {
                 }
 
                 return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+
+            }
+
+            /*
+                Step 1's "Or start from one record" (#822). A search names a parent object the card's
+                Adapter lists and the text typed; it runs in the sandbox selected, and is answered
+                with why when none is, since the panel waits for an answer. A quick start names a
+                record of that search by index and an object under the parent: the WHERE, the path
+                and the record's Id are the host's, planned from what it holds.
+            */
+            case 'searchAdapterQuickStart':
+            case 'quickStartAdapterLoad': {
+
+                const { treeKey, renderSequence, parentObjectApiName } = panelMessage;
+                const recipeDataMessage = panelState.recipeDataMessage;
+                const tree = typeof treeKey === 'string' ? recipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey) : undefined;
+                const isCardParent = !!recipeDataMessage && !!tree && typeof parentObjectApiName === 'string'
+                    && RecipeCockpitAdapterState.listUpdaterTreeObjects(recipeDataMessage.recipe, tree, RecipeCockpitAdapterState.readAdapterOrgOnlyFieldApiNames(panelState, treeKey as string))
+                        .some(treeObject => treeObject.objectApiName === parentObjectApiName);
+
+                if ( typeof treeKey !== 'string'
+                        || typeof parentObjectApiName !== 'string'
+                        || typeof renderSequence !== 'number'
+                        || !recipeDataMessage
+                        || renderSequence !== recipeDataMessage.renderSequence
+                        || !isCardParent
+                        || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
+                    return panelMessage.command === 'quickStartAdapterLoad'
+                        ? { kind: 'refuseUpdaterLoad', hostMessage: { command: 'updaterLoadState', isRunning: false, treeKey: typeof treeKey === 'string' ? treeKey : '' } }
+                        : undefined;
+                }
+
+                if ( panelMessage.command === 'searchAdapterQuickStart' ) {
+                    const { searchText } = panelMessage;
+                    if ( typeof searchText !== 'string' || searchText.length > RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH ) {
+                        return undefined;
+                    }
+                    const dataOrgSelection = panelState.dataOrgSelection;
+                    return { kind: 'searchAdapterQuickStart', treeKey: treeKey, renderSequence: renderSequence, parentObjectApiName: parentObjectApiName, searchText: searchText,
+                        ...( dataOrgSelection?.orgTypeDetail?.isSandbox === true ? { orgUsername: dataOrgSelection.orgDetail.username } : { refusalText: RecipeCockpitAdapterQuickStart.describeQuickStartOrgNotSandbox() } ) };
+                }
+
+                const notRunning: IRecipeCockpitUpdaterLoadStateMessage = { command: 'updaterLoadState', isRunning: false, treeKey: treeKey };
+                if ( panelState.updaterLoadStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: panelState.updaterLoadStateMessage };
+                }
+                if ( panelState.insertStateMessage
+                        || panelState.isQueryOrgPromptOpen
+                        || panelState.isOrgPromptOpen
+                        || panelState.scratchOrgStateMessage?.isRunning
+                        || panelState.permissionSetAssignStateMessage?.isRunning
+                        || panelState.metadataDeployStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: RECIPE_COCKPIT_UPDATER_BUSY_REFUSAL, hostMessage: notRunning };
+                }
+
+                const { objectApiName, recordIndex } = panelMessage;
+                const quickStartPlan = typeof objectApiName === 'string'
+                    ? RecipeCockpitAdapterQuickStart.planQuickStart(panelState, treeKey, renderSequence, parentObjectApiName, recordIndex, objectApiName)
+                    : undefined;
+                if ( !quickStartPlan || typeof objectApiName !== 'string' ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL, hostMessage: notRunning };
+                }
+                return { kind: 'quickStartAdapterLoad', treeKey: treeKey, renderSequence: renderSequence, parentObjectApiName: parentObjectApiName, objectApiName: objectApiName, ...quickStartPlan };
 
             }
 
@@ -1335,6 +1409,16 @@ export class RecipeCockpitAdapterHost {
             case 'chooseAdapterLookupRecords':
 
                 RecipeCockpitAdapterRecordSearch.chooseFromPanel(hub, cockpitPanel, panelState, panelAction);
+                return;
+
+            case 'searchAdapterQuickStart':
+
+                await RecipeCockpitAdapterQuickStart.searchFromPanel(hub, cockpitPanel, panelState, panelAction);
+                return;
+
+            case 'quickStartAdapterLoad':
+
+                await RecipeCockpitAdapterQuickStart.loadFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 
             case 'refuseUpdaterLoad':

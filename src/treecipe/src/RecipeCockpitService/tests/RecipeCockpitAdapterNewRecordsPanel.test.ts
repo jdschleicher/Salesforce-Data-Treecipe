@@ -338,8 +338,8 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
                 expect(panel.findAll(contactObject, 'updaterRecordSearchName').map((nameElement: any) => nameElement.textContent)).toEqual(['Spring Launch', 'Autumn Fair']);
 
                 const secondBox = panel.findAll(contactObject, 'updaterRecordSearchBox')[1];
-                secondBox.checked = true;
-                secondBox.dispatch('change');
+                secondBox.dispatch('click');
+                expect(secondBox.checked).toBe(true);
                 panel.findAll(contactObject, 'updaterRecordChoose')[0].dispatch('click');
                 expect(posted(panel, 'chooseAdapterLookupRecords')).toEqual([{ command: 'chooseAdapterLookupRecords', treeKey: 'Account-thru-OtherChildObject__c', renderSequence: 1, objectApiName: 'Contact', fieldApiName: 'Campaign__c', recordIndexes: [1] }]);
 

@@ -44,6 +44,10 @@ import type {
     IRecipeCockpitAdapterLookupSearchMessage
 } from './RecipeCockpitAdapterRecordSearch';
 import type {
+    IRecipeCockpitAdapterQuickStartReadyMessage,
+    IRecipeCockpitAdapterQuickStartSearchMessage
+} from './RecipeCockpitAdapterQuickStart';
+import type {
     IRecipeCockpitTreeBranchChoicesMessage,
     RecipeCockpitBranchesPanelAction
 } from './RecipeCockpitBranchesHost';
@@ -830,6 +834,8 @@ export interface IRecipeCockpitPanelMessage {
     lookupSources?: unknown;
     searchText?: unknown;
     recordIndexes?: unknown;
+    // STEP 1'S QUICK START (#822): THE INDEX OF THE LAST SEARCH'S RECORD PICKED
+    recordIndex?: unknown;
     // "Tag with parent name" (#820), TICKED OR NOT
     tagWithParentName?: unknown;
     fields?: unknown;
@@ -1248,6 +1254,8 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitUpdaterNewRecordsMessage
                                         | IRecipeCockpitAdapterLookupSearchMessage
                                         | IRecipeCockpitAdapterLookupChoicesMessage
+                                        | IRecipeCockpitAdapterQuickStartSearchMessage
+                                        | IRecipeCockpitAdapterQuickStartReadyMessage
                                         | IRecipeCockpitUpdaterNewRecordsPageMessage
                                         | IRecipeCockpitUpdaterParentChangeMessage
                                         | IRecipeCockpitAdapterMetadataChangesMessage

@@ -59,6 +59,7 @@ import { ReadOnlyFields } from '../../../ObjectInfoWrapper/ReadOnlyFields';
 import { StandardDerivedFields } from '../../../ObjectInfoWrapper/StandardDerivedFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../../RecipeCockpitFieldRowsConstants';
 import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
+import { buildAdapterQuickStart, drawAdapterQuickStart } from './AdapterQuickStart';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
 import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
 import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../../RecipeCockpitNavigationConstants';
@@ -289,14 +290,9 @@ function buildUpdaterParentStep(treeState: IAdapterTreeState): HTMLElement {
 
     nextElement.disabled = objectApiNames.length === 0;
     nextElement.addEventListener('click', function () {
-        const optionIndex = /^[0-9]+$/.test(String(selectElement.value)) ? Number(selectElement.value) : -1;
-        const objectApiName = objectApiNames[optionIndex];
+        const objectApiName = readUpdaterParentChoice(treeState);
         if (!objectApiName) { return; }
-        treeState.updaterParentObjectApiName = objectApiName;
-        treeState.updaterStep = 'structure';
-        drawUpdaterStructure(treeState);
-        drawUpdaterStep(treeState);
-        savePanelPlace();
+        showUpdaterStructureStep(treeState, objectApiName);
     });
 
     fieldsElement.appendChild(labelElement);
@@ -312,8 +308,43 @@ function buildUpdaterParentStep(treeState: IAdapterTreeState): HTMLElement {
     treeState.updaterParentSelectElement = selectElement;
     treeState.updaterParentWhereInputElement = whereInputElement;
 
+    if (objectApiNames.length > 0) {
+        stepElement.appendChild(buildAdapterQuickStart(treeState));
+        selectElement.addEventListener('change', function () { drawAdapterQuickStart(treeState); });
+    }
+
     return stepElement;
 
+}
+
+// THE PARENT OBJECT STEP 1'S SELECT NAMES NOW, OR '' FOR A CARD WITH NONE
+export function readUpdaterParentChoice(treeState: IAdapterTreeState): string {
+    const optionIndex = /^[0-9]+$/.test(String(treeState.updaterParentSelectElement.value)) ? Number(treeState.updaterParentSelectElement.value) : -1;
+    return treeState.updaterCardObjectApiNames[optionIndex] || '';
+}
+
+// STEP 2 FOR A PARENT: NEXT, AND A QUICK START BEFORE IT LOADS (#822)
+export function showUpdaterStructureStep(treeState: IAdapterTreeState, parentObjectApiName: string): void {
+    treeState.updaterParentObjectApiName = parentObjectApiName;
+    treeState.updaterStep = 'structure';
+    drawUpdaterStructure(treeState);
+    drawUpdaterStep(treeState);
+    savePanelPlace();
+}
+
+// THE OBJECTS STEP 2 DRAWS UNDER A PARENT, IN THE CARD'S ORDER, WITHOUT THE PARENT: WHAT A QUICK START CAN MAKE RECORDS OF (#822)
+export function listUpdaterObjectsUnder(treeState: IAdapterTreeState, parentObjectApiName: string): string[] {
+    const subtreeObjectApiNames = indexUpdaterSubtree(treeState, parentObjectApiName);
+    return treeState.updaterCardObjectApiNames.filter(function (objectApiName) { return objectApiName !== parentObjectApiName && hasOwnKey(subtreeObjectApiNames, objectApiName); });
+}
+
+// AN OBJECT'S SECTION OPENED ON ITS Generate new records VIEW, AS ITS HEADER BUTTON OPENS IT (#822)
+export function openUpdaterNewRecordsView(treeState: IAdapterTreeState, objectApiName: string): void {
+    openUpdaterObject(treeState, objectApiName);
+    const updaterObjectState = (treeState.updaterObjectStates || []).find(function (candidateObjectState) { return candidateObjectState.object.objectApiName === objectApiName; });
+    if (!updaterObjectState || !updaterObjectState.newRecords) { return; }
+    selectUpdaterObjectView(updaterObjectState.newRecords, 'new');
+    savePanelPlace();
 }
 
 function drawUpdaterStep(treeState: IAdapterTreeState): void {

@@ -100,8 +100,11 @@ export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState:
                 boxElement.setAttribute('type', 'checkbox');
                 boxElement.setAttribute('aria-label', foundRecord.name + ' (' + foundRecord.recordId + ')');
                 boxElement.checked = hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
-                boxElement.addEventListener('change', function () {
-                    if (boxElement.checked) { lookupSearch.tickedIndexes[String(recordIndex)] = true; } else { delete lookupSearch.tickedIndexes[String(recordIndex)]; }
+                // click, NOT change, AS EVERY COCKPIT CONTROL: THE TICK IS THE STATE'S, TOGGLED HERE AND DRAWN ON THE BOX
+                boxElement.addEventListener('click', function () {
+                    const isTicked = !hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
+                    if (isTicked) { lookupSearch.tickedIndexes[String(recordIndex)] = true; } else { delete lookupSearch.tickedIndexes[String(recordIndex)]; }
+                    boxElement.checked = isTicked;
                 });
                 controlElements.push(boxElement);
                 rowElement.appendChild(boxElement);
