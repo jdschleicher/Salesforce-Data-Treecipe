@@ -309,6 +309,21 @@ describe('RecipeCockpitNewRecordPrerequisites, the parents an object\'s new reco
 
         });
 
+        it('refuses Create new for a loaded parent while another lookup to that object takes the loaded records, since a run uses one or the other', () => {
+
+            const twoContactLookups = [...objects.slice(0, 3),
+                treeObject('Quote', 0, [lookup('OpportunityId', 'Opportunity'), pricebookLookup, lookup('ContactId', 'Contact'), lookup('BillingContact__c', 'Contact')])];
+            const mixed = findSourcedChain({ Pricebook2Id: 'chosen', ContactId: 'loaded', BillingContact__c: 'createNew' }, { Pricebook2Id: 1 }, twoContactLookups);
+            const bothNew = findSourcedChain({ Pricebook2Id: 'chosen', ContactId: 'createNew', BillingContact__c: 'createNew' }, { Pricebook2Id: 1 }, twoContactLookups);
+
+            expect(mixed?.blocker).toEqual({ ruleName: 'oneSourcePerParentObject',
+                reason: 'Quote.ContactId takes loaded records of Contact and Quote.BillingContact__c is set to Create new, and one run uses either the loaded Contact records or new ones. Set both to the same source, or choose existing Contact records for one of them.' });
+            expect(mixed?.prerequisites).toEqual([]);
+            expect(bothNew?.blocker).toBeUndefined();
+            expect(bothNew?.prerequisites.map(prerequisite => prerequisite.objectApiName)).toEqual(['Contact']);
+
+        });
+
         it('never offers Create new for the load\'s own parent, and refuses it if asked anyway', () => {
 
             const accountObjects = [ACCOUNT, treeObject('Opportunity', 0, [lookup('AccountId', 'Account')])];

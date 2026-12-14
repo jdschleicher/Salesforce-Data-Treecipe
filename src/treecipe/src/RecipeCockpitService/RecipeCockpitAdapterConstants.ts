@@ -162,6 +162,9 @@ export class LookupSourceReason {
     static describeChosenLine(parentObjectApiName: string, recordNames: readonly string[]): string {
         return recordNames.length === 0 ? 'No ' + parentObjectApiName + ' record chosen yet.' : 'Chosen: ' + this.describeChosenRecords(recordNames);
     }
+    static describeMixedParentSources(parentObjectApiName: string, loadedLookupKey: string, createNewLookupKey: string): string {
+        return loadedLookupKey + ' takes ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.loaded.toLowerCase() + ' of ' + parentObjectApiName + ' and ' + createNewLookupKey + ' is set to ' + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew + ', and one run uses either the loaded ' + parentObjectApiName + ' records or new ones. Set both to the same source, or choose existing ' + parentObjectApiName + ' records for one of them.';
+    }
     static describeNoSearchMatch(parentObjectApiName: string): string {
         return 'No ' + parentObjectApiName + ' record matches.';
     }

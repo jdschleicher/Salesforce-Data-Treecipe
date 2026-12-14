@@ -566,7 +566,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 });
 
-                it('searches nothing for an object outside the load, a field that is no lookup, a stale render, text too long, or an org that is no sandbox', async () => {
+                it('searches nothing for an object outside the load, a field that is no lookup, a stale render, or text too long', async () => {
 
                     await openCockpitAndLoad();
                     await searchContacts('Old', { objectApiName: 'Opportunity' });
@@ -574,11 +574,21 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                     await searchContacts('Old', { renderSequence: -1 });
                     await searchContacts('x'.repeat(256));
                     await searchContacts(42);
+
+                    expect(searchQueries).toEqual([]);
+                    expect(postedNamed('adapterLookupSearch')).toEqual([]);
+
+                });
+
+                it('answers a search while the load\'s sandbox is not the org selected, so the panel stops waiting, and searches nothing', async () => {
+
+                    await openCockpitAndLoad();
                     selectOrg(SANDBOX_ORG, false);
                     await searchContacts('Old');
 
                     expect(searchQueries).toEqual([]);
-                    expect(postedNamed('adapterLookupSearch')).toEqual([]);
+                    expect(contactSearches().at(-1)).toMatchObject({ fieldApiName: 'Contact__c', records: [],
+                        failureText: `The records were loaded from ${SANDBOX_ORG.username}. Select that sandbox in Target Org Manager, then search again.` });
 
                 });
 

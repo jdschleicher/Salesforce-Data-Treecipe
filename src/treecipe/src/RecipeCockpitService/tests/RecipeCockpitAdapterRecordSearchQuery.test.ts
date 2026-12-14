@@ -9,6 +9,14 @@ describe('RecipeCockpitAdapterRecordSearchQuery: what "Choose existing records" 
                 .toBe(`SELECT Id, Name FROM Pricebook2 WHERE Name LIKE '%Standard%' ORDER BY Name LIMIT ${RECIPE_COCKPIT_RECORD_SEARCH_LIMIT}`);
         });
 
+        it('searches 18 letters and digits by name alone when their last three are not an Id\'s suffix, since the org refuses such an Id', () => {
+            expect(RecipeCockpitAdapterRecordSearchQuery.buildSearchQuery('Account', 'Name', 'ABCDEFGHIJKLMNOPQR'))
+                .toBe(`SELECT Id, Name FROM Account WHERE Name LIKE '%ABCDEFGHIJKLMNOPQR%' ORDER BY Name LIMIT ${RECIPE_COCKPIT_RECORD_SEARCH_LIMIT}`);
+            expect(RecipeCockpitAdapterRecordSearchQuery.hasValidIdSuffix('0015g00000AbCdEFGH')).toBe(false);
+            expect(RecipeCockpitAdapterRecordSearchQuery.hasValidIdSuffix('0015g00000AbCdEAAV')).toBe(true);
+            expect(RecipeCockpitAdapterRecordSearchQuery.hasValidIdSuffix('0015g00000AbCdEaav')).toBe(true);
+        });
+
         it('also matches the record with that Id when the text could be one, 15 or 18 characters', () => {
             expect(RecipeCockpitAdapterRecordSearchQuery.buildSearchQuery('Account', 'Name', '001000000000001AAA'))
                 .toBe(`SELECT Id, Name FROM Account WHERE Id = '001000000000001AAA' OR Name LIKE '%001000000000001AAA%' ORDER BY Name LIMIT ${RECIPE_COCKPIT_RECORD_SEARCH_LIMIT}`);

@@ -221,6 +221,7 @@ export class RecipeCockpitNewRecordPrerequisites {
         const chain: INewRecordPrerequisiteChain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
         const placedObjectApiNames = new Set<string>();
         const objectApiNamesAbove: string[] = [];
+        const treeWiredLookups: { objectApiName: string; fieldApiName: string; parentObject: INewRecordPrerequisiteObject; isCreateNew: boolean }[] = [];
         const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
         const isPickingSources = prerequisiteInput.lookupSources !== undefined;
         const lookupOffers = isPickingSources ? this.listLookupOffers(prerequisiteInput, askedObject, objectsByApiName, underLookupFieldApiName) : [];
@@ -269,15 +270,17 @@ export class RecipeCockpitNewRecordPrerequisites {
                     }
                 }
 
-                // A CHOSEN LOOKUP HAS AN OFFER, SO IT HAS AN OBJECT TO POINT AT, IN THE TREE OR NOT; NOTHING ABOVE IT IS FOLLOWED
-                if ( isChosen ) {
-                    wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: ( lookup.parentObjectApiName ?? lookup.referenceToObjectApiName ) as string, isChosen: true });
+                // ONLY AN OFFERED SOURCE IS PICKED, SO A CHOSEN LOOKUP'S OFFER NAMES THE OBJECT IT POINTS AT, IN THE TREE OR NOT; NOTHING ABOVE IT IS FOLLOWED
+                const chosenOffer = isChosen ? lookupOffers.find(lookupOffer => lookupOffer.fieldApiName === lookup.fieldApiName) : undefined;
+                if ( chosenOffer ) {
+                    wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: chosenOffer.parentObjectApiName, isChosen: true });
                     continue;
                 }
 
                 // EVERY RULE PASSED, SO THE PARENT IS A TREE OBJECT
                 const neededParent = parentObject as INewRecordPrerequisiteObject;
                 wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
+                treeWiredLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObject: neededParent, isCreateNew: source === 'createNew' });
 
                 if ( ( source !== 'createNew' && hasLoadedRecords(neededParent) ) || placedObjectApiNames.has(neededParent.objectApiName) ) {
                     continue;
@@ -299,6 +302,12 @@ export class RecipeCockpitNewRecordPrerequisites {
         };
 
         chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
+        if ( !chain.blocker ) {
+            const mixedSourceReason = this.findMixedParentSourceReason(treeWiredLookups);
+            if ( mixedSourceReason !== undefined ) {
+                chain.blocker = { ruleName: 'oneSourcePerParentObject', reason: mixedSourceReason };
+            }
+        }
         if ( underLookupFieldApiName !== undefined && chain.objectLookups.some(objectLookup => objectLookup.fieldApiName === underLookupFieldApiName) ) {
             chain.underLookupFieldApiName = underLookupFieldApiName;
         }
@@ -317,6 +326,24 @@ export class RecipeCockpitNewRecordPrerequisites {
 
         return chain;
 
+    }
+
+    /*
+        A run's records of one object are either the loaded ones or new ones, never both (#822): a
+        parent with loaded records that one lookup creates new is a step of the chain, and every
+        other lookup to it would then point at the new records too. So a lookup that creates new
+        records of a loaded object stops the run while another lookup to it takes the loaded ones.
+    */
+    private static findMixedParentSourceReason(
+        treeWiredLookups: readonly { objectApiName: string; fieldApiName: string; parentObject: INewRecordPrerequisiteObject; isCreateNew: boolean }[]): string | undefined {
+        for ( const createNewLookup of treeWiredLookups.filter(wiredLookup => wiredLookup.isCreateNew && hasLoadedRecords(wiredLookup.parentObject)) ) {
+            const loadedLookup = treeWiredLookups.find(wiredLookup => !wiredLookup.isCreateNew && wiredLookup.parentObject === createNewLookup.parentObject);
+            if ( loadedLookup ) {
+                return LookupSourceReason.describeMixedParentSources(createNewLookup.parentObject.objectApiName,
+                    this.buildLookupKey(loadedLookup.objectApiName, loadedLookup.fieldApiName), this.buildLookupKey(createNewLookup.objectApiName, createNewLookup.fieldApiName));
+            }
+        }
+        return undefined;
     }
 
     /*

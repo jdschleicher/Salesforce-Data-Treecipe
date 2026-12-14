@@ -46,7 +46,7 @@ export class RecipeCockpitAdapterRecordSearchQuery {
         }
 
         const normalizedText = this.normalizeSearchText(searchText);
-        const isIdShaped = RECORD_ID_PATTERN.test(normalizedText);
+        const isIdShaped = RECORD_ID_PATTERN.test(normalizedText) && this.hasValidIdSuffix(normalizedText);
         const conditions = [
             ...( isIdShaped ? [`Id = '${normalizedText}'`] : [] ),
             ...( nameFieldApiName !== undefined && normalizedText !== '' ? [`${nameFieldApiName} LIKE '%${this.escapeLikePattern(normalizedText)}%'`] : [] )
@@ -60,6 +60,29 @@ export class RecipeCockpitAdapterRecordSearchQuery {
         const whereClause = conditions.length === 0 ? '' : ` WHERE ${conditions.join(' OR ')}`;
         return `SELECT ${selectedFields} FROM ${objectApiName}${whereClause} ORDER BY ${nameFieldApiName ?? 'Id'} LIMIT ${RECIPE_COCKPIT_RECORD_SEARCH_LIMIT}`;
 
+    }
+
+    /*
+        An 18-character Id ends in three characters that spell where its first 15 have capitals, and
+        the org refuses a whole query whose Id is not one: a name of 18 letters and digits that is
+        no Id is searched by name alone. A 15-character text has no suffix to check.
+    */
+    static hasValidIdSuffix(idText: string): boolean {
+        if ( idText.length !== 18 ) {
+            return true;
+        }
+        const suffixAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
+        const expectedSuffix = [0, 5, 10].map(chunkStart => {
+            let capitalBits = 0;
+            for ( let charIndex = 0; charIndex < 5; charIndex++ ) {
+                const idCharacter = idText[chunkStart + charIndex];
+                if ( idCharacter >= 'A' && idCharacter <= 'Z' ) {
+                    capitalBits |= 1 << charIndex;
+                }
+            }
+            return suffixAlphabet[capitalBits];
+        }).join('');
+        return idText.slice(15).toUpperCase() === expectedSuffix;
     }
 
     // A SOQL STRING HOLDS \ AND ' ESCAPED; IN A LIKE PATTERN % AND _ ARE WILDCARDS, SO THE READER'S OWN ARE ESCAPED TOO

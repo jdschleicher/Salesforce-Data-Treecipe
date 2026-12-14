@@ -641,6 +641,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     static describeChosenLine(parentObjectApiName, recordNames) {
       return recordNames.length === 0 ? "No " + parentObjectApiName + " record chosen yet." : "Chosen: " + this.describeChosenRecords(recordNames);
     }
+    static describeMixedParentSources(parentObjectApiName, loadedLookupKey, createNewLookupKey) {
+      return loadedLookupKey + " takes " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.loaded.toLowerCase() + " of " + parentObjectApiName + " and " + createNewLookupKey + " is set to " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew + ", and one run uses either the loaded " + parentObjectApiName + " records or new ones. Set both to the same source, or choose existing " + parentObjectApiName + " records for one of them.";
+    }
     static describeNoSearchMatch(parentObjectApiName) {
       return "No " + parentObjectApiName + " record matches.";
     }
@@ -16123,6 +16126,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const chain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
       const placedObjectApiNames = /* @__PURE__ */ new Set();
       const objectApiNamesAbove = [];
+      const treeWiredLookups = [];
       const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
       const isPickingSources = prerequisiteInput.lookupSources !== void 0;
       const lookupOffers = isPickingSources ? this.listLookupOffers(prerequisiteInput, askedObject, objectsByApiName, underLookupFieldApiName) : [];
@@ -16163,12 +16167,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
               return void 0;
             }
           }
-          if (isChosen) {
-            wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName ?? lookup.referenceToObjectApiName, isChosen: true });
+          const chosenOffer = isChosen ? lookupOffers.find((lookupOffer) => lookupOffer.fieldApiName === lookup.fieldApiName) : void 0;
+          if (chosenOffer) {
+            wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: chosenOffer.parentObjectApiName, isChosen: true });
             continue;
           }
           const neededParent = parentObject;
           wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
+          treeWiredLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObject: neededParent, isCreateNew: source === "createNew" });
           if (source !== "createNew" && hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName)) {
             continue;
           }
@@ -16188,6 +16194,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return wiredLookups;
       };
       chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
+      if (!chain.blocker) {
+        const mixedSourceReason = this.findMixedParentSourceReason(treeWiredLookups);
+        if (mixedSourceReason !== void 0) {
+          chain.blocker = { ruleName: "oneSourcePerParentObject", reason: mixedSourceReason };
+        }
+      }
       if (underLookupFieldApiName !== void 0 && chain.objectLookups.some((objectLookup) => objectLookup.fieldApiName === underLookupFieldApiName)) {
         chain.underLookupFieldApiName = underLookupFieldApiName;
       }
@@ -16202,6 +16214,25 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         });
       }
       return chain;
+    }
+    /*
+        A run's records of one object are either the loaded ones or new ones, never both (#822): a
+        parent with loaded records that one lookup creates new is a step of the chain, and every
+        other lookup to it would then point at the new records too. So a lookup that creates new
+        records of a loaded object stops the run while another lookup to it takes the loaded ones.
+    */
+    static findMixedParentSourceReason(treeWiredLookups) {
+      for (const createNewLookup of treeWiredLookups.filter((wiredLookup) => wiredLookup.isCreateNew && hasLoadedRecords(wiredLookup.parentObject))) {
+        const loadedLookup = treeWiredLookups.find((wiredLookup) => !wiredLookup.isCreateNew && wiredLookup.parentObject === createNewLookup.parentObject);
+        if (loadedLookup) {
+          return LookupSourceReason.describeMixedParentSources(
+            createNewLookup.parentObject.objectApiName,
+            this.buildLookupKey(loadedLookup.objectApiName, loadedLookup.fieldApiName),
+            this.buildLookupKey(createNewLookup.objectApiName, createNewLookup.fieldApiName)
+          );
+        }
+      }
+      return void 0;
     }
     /*
         Every lookup of the object asked about that a source can be picked for (#822), in the order

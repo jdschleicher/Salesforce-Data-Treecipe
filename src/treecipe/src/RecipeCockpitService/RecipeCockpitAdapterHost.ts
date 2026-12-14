@@ -426,7 +426,7 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'exampleAdapterFakerCatalogEntry'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; catalogEntryId: string }
     | { kind: 'refuseAdapterFakerCatalogExample'; hostMessage: IRecipeCockpitFakerCatalogExampleMessage }
     // "Choose existing records" (#822): A LOOKUP OF AN OBJECT THE LOAD CAN GENERATE RECORDS OF, THE OBJECT IT POINTS AT, AND THE TEXT TYPED; OR THE LAST SEARCH'S RECORDS TICKED, BY INDEX
-    | { kind: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; searchText: string }
+    | { kind: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; searchText: string; refusalText?: string }
     | { kind: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; parentObjectApiName: string; recordIndexes: number[] };
 
 export class RecipeCockpitAdapterHost {
@@ -897,6 +897,7 @@ export class RecipeCockpitAdapterHost {
                         || recordsMessage.renderSequence !== renderSequence
                         || renderSequence !== panelState.recipeDataMessage?.renderSequence
                         || heldRecords.renderSequence !== renderSequence
+                        || heldRecords.workspaceRoot !== panelState.workspaceRoot
                         || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey) ) {
                     return undefined;
                 }
@@ -911,14 +912,14 @@ export class RecipeCockpitAdapterHost {
                 }
 
                 const { searchText } = panelMessage;
-                const dataOrgSelection = panelState.dataOrgSelection;
-                if ( typeof searchText !== 'string'
-                        || searchText.length > RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH
-                        || dataOrgSelection?.orgTypeDetail?.isSandbox !== true
-                        || dataOrgSelection.orgDetail.username !== heldRecords.orgUsername ) {
+                if ( typeof searchText !== 'string' || searchText.length > RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH ) {
                     return undefined;
                 }
-                return { kind: 'searchAdapterLookupRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, fieldApiName: fieldApiName, parentObjectApiName: parentObjectApiName, searchText: searchText };
+                // A SEARCH OF ANOTHER ORG IS ANSWERED, NOT DROPPED: THE PANEL WAITS FOR AN ANSWER TO EVERY SEARCH IT POSTS
+                const dataOrgSelection = panelState.dataOrgSelection;
+                const isLoadOrgSelected = dataOrgSelection?.orgTypeDetail?.isSandbox === true && dataOrgSelection.orgDetail.username === heldRecords.orgUsername;
+                return { kind: 'searchAdapterLookupRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, fieldApiName: fieldApiName, parentObjectApiName: parentObjectApiName, searchText: searchText,
+                    ...( isLoadOrgSelected ? {} : { refusalText: RecipeCockpitAdapterRecordSearch.describeLoadOrgNotSelected(heldRecords.orgUsername) } ) };
 
             }
 

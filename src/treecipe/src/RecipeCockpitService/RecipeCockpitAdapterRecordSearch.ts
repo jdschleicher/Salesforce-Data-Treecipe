@@ -56,6 +56,10 @@ export class RecipeCockpitAdapterRecordSearch {
 
     static isSearchInFlight = false;
 
+    static describeLoadOrgNotSelected(orgUsername: string): string {
+        return `The records were loaded from ${orgUsername}. Select that sandbox in Target Org Manager, then search again.`;
+    }
+
     /*
         The object a lookup of the object asked about points at, when the reader may search for
         its records: a lookup the load's tree lists for an object it can generate new records of,
@@ -87,7 +91,7 @@ export class RecipeCockpitAdapterRecordSearch {
 
     static async searchFromPanel(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel, panelState: IRecipeCockpitPanelState, searchAction: SearchLookupAction) {
 
-        const { treeKey, renderSequence, objectApiName, fieldApiName, parentObjectApiName, searchText } = searchAction;
+        const { treeKey, renderSequence, objectApiName, fieldApiName, parentObjectApiName, searchText, refusalText } = searchAction;
         const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
         const answer = (records: IRecipeCockpitFoundRecord[], failureText?: string) => {
             if ( hub.recipeCockpitPanel !== cockpitPanel || hub.recipeCockpitPanelState !== panelState ) {
@@ -101,6 +105,10 @@ export class RecipeCockpitAdapterRecordSearch {
         };
 
         if ( !heldRecords ) {
+            return;
+        }
+        if ( refusalText !== undefined ) {
+            answer([], refusalText);
             return;
         }
         if ( this.isSearchInFlight ) {
