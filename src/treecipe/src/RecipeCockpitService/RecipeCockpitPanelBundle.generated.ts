@@ -611,6 +611,44 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = "Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked and every field it requires.";
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = "Also fill";
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = "Generate prerequisites and records";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING = "Parents";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE = "Where each lookup of the new records gets its parent: the records the last load read, new records created first, or records you choose from the org.";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS = {
+    loaded: "Loaded records",
+    createNew: "Create new",
+    chosen: "Choose existing records",
+    empty: "Leave empty"
+  };
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL = "Search";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL = "Searching…";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER = "Name or Id";
+  var RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL = "Use ticked records";
+  var RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL = "Clear";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_NOTE = "Searches the org the records were loaded from, by name or by Id, at most 50 records. Several chosen records are used in turn, or a count per record for the lookup the records go under.";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH = 255;
+  var RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT = 200;
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG = "the count is per record of it";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG = "required";
+  var LookupSourceReason = class {
+    static describeNoChosenRecords(objectApiName, fieldApiName, parentObjectApiName) {
+      return objectApiName + "." + fieldApiName + " is set to " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.chosen + ", and no " + parentObjectApiName + " record is chosen. Search for one and tick it, or pick another source.";
+    }
+    static describeLoadParentCreated(objectApiName, fieldApiName, parentObjectApiName) {
+      return objectApiName + "." + fieldApiName + " cannot " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew.toLowerCase() + ": " + parentObjectApiName + " is the object step 1 loads by its WHERE, so a later load would not read new records of it. Choose existing " + parentObjectApiName + " records instead.";
+    }
+    // "Choose existing records: Standard Price Book, Acme Pricebook" -- AT MOST FIVE NAMES, THEN HOW MANY MORE
+    // WHAT A LOOKUP SET TO Choose existing records SAYS UNDER ITS SOURCE: THE RECORDS CHOSEN, OR THAT NONE IS YET
+    static describeChosenLine(parentObjectApiName, recordNames) {
+      return recordNames.length === 0 ? "No " + parentObjectApiName + " record chosen yet." : "Chosen: " + this.describeChosenRecords(recordNames);
+    }
+    static describeNoSearchMatch(parentObjectApiName) {
+      return "No " + parentObjectApiName + " record matches.";
+    }
+    static describeChosenRecords(recordNames) {
+      const shownNames = recordNames.slice(0, 5).join(", ");
+      return recordNames.length > 5 ? shownNames + " and " + String(recordNames.length - 5) + " more" : shownNames;
+    }
+  };
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = "The preview was made for other prerequisites than the ones listed now. Generate records again.";
   var RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = "Update";
   var RECIPE_COCKPIT_UPDATER_RESET_GLYPH = "↺";
@@ -10411,6 +10449,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterWhereTexts: /* @__PURE__ */ Object.create(null),
       updaterRecordsMessage: null,
       updaterNewRecordsMessages: /* @__PURE__ */ Object.create(null),
+      adapterLookupChoices: /* @__PURE__ */ Object.create(null),
       // WHAT THE LAST "Retrieve latest metadata" FOUND (#445), DRAWN ON STEP 2 WHENEVER IT IS BUILT
       adapterChangesMessage: null,
       // THE NEW CHILD OBJECT BEING ADDED UNDER THE LOADED RECORDS (#447), ITS BLOCK'S STATE AND ELEMENTS
@@ -16028,27 +16067,40 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitNewRecordPrerequisites.ts
   var PREREQUISITE_LOAD_STATES = ["read", "notRead", "notInLoad"];
+  var NEW_RECORD_LOOKUP_SOURCES = ["loaded", "createNew", "chosen"];
   var hasLoadedRecords = (object) => object !== void 0 && object.loadState === "read" && object.loadedRecordCount > 0;
+  var isUsingLoadedRecords = ({ parentObject, source }) => source !== "createNew" && hasLoadedRecords(parentObject);
   var PREREQUISITE_LOOKUP_RULES = [
     {
-      name: "parentInTree",
-      findReason: ({ object, lookup, parentObject }) => parentObject !== void 0 ? void 0 : \`\${object.objectApiName}.\${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object's metadata and generate the Treecipe again.\`
+      // A CHOSEN RECORD EXISTS IN THE ORG (#822): IT STANDS IN FOR EVERY RULE BELOW, ONCE ONE IS CHOSEN
+      name: "chosenRecordsPicked",
+      isForChosenRecords: true,
+      findReason: ({ object, lookup, parentObject, source, chosenRecordCount }) => source === "chosen" && chosenRecordCount === 0 ? LookupSourceReason.describeNoChosenRecords(object.objectApiName, lookup.fieldApiName, parentObject?.objectApiName ?? lookup.referenceToObjectApiName ?? "parent") : void 0
     },
     {
+      name: "parentInTree",
+      findReason: ({ object, lookup, parentObject }) => parentObject !== void 0 ? void 0 : \`\${object.objectApiName}.\${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. \${lookup.referenceToObjectApiName === void 0 ? "Retrieve that object's metadata and generate the Treecipe again." : \`Choose existing \${lookup.referenceToObjectApiName} records for it under Parents, or retrieve that object's metadata and generate the Treecipe again.\`}\`
+    },
+    {
+      // A NEW RECORD THE READER ASKED FOR IS MADE WHATEVER THE ORG HOLDS, SO A PARENT THE LOAD COULD NOT READ STOPS ONLY THE DEFAULT
       name: "parentReadByLoad",
-      findReason: ({ object, parentObject }) => parentObject?.loadState === "notRead" ? NewRecordsReason.describeParentNotRead(object.objectApiName, parentObject.objectApiName) : void 0
+      findReason: ({ object, parentObject, source }) => parentObject?.loadState === "notRead" && source !== "createNew" ? NewRecordsReason.describeParentNotRead(object.objectApiName, parentObject.objectApiName) : void 0
     },
     {
       name: "loadParentHasRecords",
-      findReason: ({ object, parentObject, loadParentObjectApiName }) => parentObject?.objectApiName === loadParentObjectApiName && !hasLoadedRecords(parentObject) ? \`\${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again.\` : void 0
+      findReason: ({ object, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source !== "createNew" && !hasLoadedRecords(parentObject) ? \`\${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again, or choose existing \${loadParentObjectApiName} records under Parents.\` : void 0
+    },
+    {
+      name: "loadParentNotCreated",
+      findReason: ({ object, lookup, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source === "createNew" ? LookupSourceReason.describeLoadParentCreated(object.objectApiName, lookup.fieldApiName, loadParentObjectApiName) : void 0
     },
     {
       name: "parentNotExcluded",
-      findReason: ({ object, parentObject }) => parentObject?.isExcluded === true && !hasLoadedRecords(parentObject) ? \`\${object.objectApiName} needs \${parentObject.objectApiName} records, and \${parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.\` : void 0
+      findReason: (lookupCheck) => lookupCheck.parentObject?.isExcluded === true && !isUsingLoadedRecords(lookupCheck) ? \`\${lookupCheck.object.objectApiName} needs \${lookupCheck.parentObject.objectApiName} records, and \${lookupCheck.parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.\` : void 0
     },
     {
       name: "noCycle",
-      findReason: ({ object, parentObject, objectApiNamesAbove }) => parentObject !== void 0 && !hasLoadedRecords(parentObject) && objectApiNamesAbove.includes(parentObject.objectApiName) ? \`\${object.objectApiName} and \${parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one \${parentObject.objectApiName} record in the org, then load again.\` : void 0
+      findReason: (lookupCheck) => lookupCheck.parentObject !== void 0 && !isUsingLoadedRecords(lookupCheck) && lookupCheck.objectApiNamesAbove.includes(lookupCheck.parentObject.objectApiName) ? \`\${lookupCheck.object.objectApiName} and \${lookupCheck.parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one \${lookupCheck.parentObject.objectApiName} record in the org, then load again.\` : void 0
     }
   ];
   var LOAD_STATE_LABELS = {
@@ -16071,30 +16123,53 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const chain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
       const placedObjectApiNames = /* @__PURE__ */ new Set();
       const objectApiNamesAbove = [];
+      const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
+      const isPickingSources = prerequisiteInput.lookupSources !== void 0;
+      const lookupOffers = isPickingSources ? this.listLookupOffers(prerequisiteInput, askedObject, objectsByApiName, underLookupFieldApiName) : [];
+      const findPickedSource = (object, fieldApiName) => {
+        const pickedSource = object === askedObject ? this.readOwnValue(prerequisiteInput.lookupSources, fieldApiName) : void 0;
+        const lookupOffer = lookupOffers.find((offer) => offer.fieldApiName === fieldApiName);
+        return pickedSource !== void 0 && lookupOffer?.sources.includes(pickedSource) ? pickedSource : void 0;
+      };
       const followLookups = (object, underLookupFieldApiName2) => {
         objectApiNamesAbove.push(object.objectApiName);
         const wiredLookups = [];
         for (const lookup of object.lookups.filter((objectLookup) => objectLookup.parentObjectApiName !== object.objectApiName)) {
           const parentObject = lookup.parentObjectApiName === void 0 ? void 0 : objectsByApiName.get(lookup.parentObjectApiName);
-          const isTicked = tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
-          const isNeeded = lookup.fieldApiName === underLookupFieldApiName2 || lookup.isRequired || isTicked;
-          if (!lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName2 && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
+          const isPickedHere = isPickingSources && object === askedObject;
+          const isTicked = !isPickedHere && tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
+          const source = findPickedSource(object, lookup.fieldApiName);
+          const isNeeded = lookup.fieldApiName === underLookupFieldApiName2 || lookup.isRequired || isTicked || source !== void 0;
+          if (!isPickedHere && !lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName2 && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
             chain.optionalLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: parentObject.objectApiName, isTicked });
           }
           if (!isNeeded) {
             continue;
           }
-          const lookupCheck = { object, lookup, parentObject, objectApiNamesAbove, loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName };
-          for (const lookupRule of PREREQUISITE_LOOKUP_RULES) {
+          const lookupCheck = {
+            object,
+            lookup,
+            parentObject,
+            objectApiNamesAbove,
+            loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName,
+            ...source === void 0 ? {} : { source },
+            chosenRecordCount: object === askedObject ? this.readOwnValue(prerequisiteInput.chosenRecordCounts, lookup.fieldApiName) ?? 0 : 0
+          };
+          const isChosen = source === "chosen";
+          for (const lookupRule of PREREQUISITE_LOOKUP_RULES.filter((candidateRule) => candidateRule.isForChosenRecords === true === isChosen)) {
             const reason = lookupRule.findReason(lookupCheck);
             if (reason !== void 0) {
               chain.blocker = { ruleName: lookupRule.name, reason };
               return void 0;
             }
           }
+          if (isChosen) {
+            wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName ?? lookup.referenceToObjectApiName, isChosen: true });
+            continue;
+          }
           const neededParent = parentObject;
           wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
-          if (hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName)) {
+          if (source !== "createNew" && hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName)) {
             continue;
           }
           const parentWiredLookups = followLookups(neededParent, neededParent.narrowingLookupFieldApiName);
@@ -16112,7 +16187,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         objectApiNamesAbove.pop();
         return wiredLookups;
       };
-      const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
       chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
       if (underLookupFieldApiName !== void 0 && chain.objectLookups.some((objectLookup) => objectLookup.fieldApiName === underLookupFieldApiName)) {
         chain.underLookupFieldApiName = underLookupFieldApiName;
@@ -16121,7 +16195,49 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         chain.prerequisites = [];
         chain.optionalLookups = chain.optionalLookups.filter((optionalLookup) => optionalLookup.isTicked);
       }
+      if (isPickingSources) {
+        chain.lookupOffers = lookupOffers.map((lookupOffer) => {
+          const source = findPickedSource(askedObject, lookupOffer.fieldApiName) ?? this.findDefaultSource(lookupOffer);
+          return source === void 0 ? lookupOffer : { ...lookupOffer, source };
+        });
+      }
       return chain;
+    }
+    /*
+        Every lookup of the object asked about that a source can be picked for (#822), in the order
+        its metadata lists them: one with an object to point at, never a self-lookup. Loaded records
+        only where the load has some; Create new only for a tree object step 1 does not load by its
+        WHERE and the Treecipe tab includes; Choose existing records for any.
+    */
+    static listLookupOffers(prerequisiteInput, askedObject, objectsByApiName, underLookupFieldApiName) {
+      return askedObject.lookups.flatMap((lookup) => {
+        const parentObject = lookup.parentObjectApiName === void 0 ? void 0 : objectsByApiName.get(lookup.parentObjectApiName);
+        const parentObjectApiName = parentObject?.objectApiName ?? lookup.referenceToObjectApiName;
+        if (parentObjectApiName === void 0 || parentObjectApiName === askedObject.objectApiName) {
+          return [];
+        }
+        const sources = NEW_RECORD_LOOKUP_SOURCES.filter((source) => source === "chosen" || source === "loaded" && hasLoadedRecords(parentObject) || source === "createNew" && parentObject !== void 0 && !parentObject.isExcluded && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName);
+        return [{ fieldApiName: lookup.fieldApiName, parentObjectApiName, isRequired: lookup.isRequired, isUnder: lookup.fieldApiName === underLookupFieldApiName, sources }];
+      });
+    }
+    // WHAT A NEEDED LOOKUP USES WHEN NOTHING IS PICKED, AS BEFORE #822: THE LOADED RECORDS, ELSE NEW ONES CREATED FIRST. AN OPTIONAL ONE IS LEFT EMPTY
+    static findDefaultSource(lookupOffer) {
+      if (!lookupOffer.isRequired && !lookupOffer.isUnder) {
+        return void 0;
+      }
+      return lookupOffer.sources.includes("loaded") ? "loaded" : lookupOffer.sources.includes("createNew") ? "createNew" : void 0;
+    }
+    // A PICKED VALUE BY FIELD, OWN KEYS ONLY: THE PANEL'S MAPS ARE KEYED BY FIELD NAMES FROM A WORKSPACE FILE
+    static readOwnValue(valuesByFieldApiName, fieldApiName) {
+      return valuesByFieldApiName !== void 0 && Object.prototype.hasOwnProperty.call(valuesByFieldApiName, fieldApiName) ? valuesByFieldApiName[fieldApiName] : void 0;
+    }
+    /*
+        Whether Generate records runs the chain's own path (#751) rather than one lookup's: when it
+        creates parents first, when a lookup's parents were chosen from the org, or when an optional
+        lookup of the object asked about is filled (#822). The default fills only the Under lookup.
+    */
+    static isChainRun(chain) {
+      return chain.prerequisites.length > 0 || chain.objectLookups.some((objectLookup) => objectLookup.isChosen === true) || (chain.lookupOffers ?? []).some((lookupOffer) => lookupOffer.source !== void 0 && !lookupOffer.isRequired && !lookupOffer.isUnder);
     }
     static findPrimaryLookup(wiredLookups, narrowingLookupFieldApiName) {
       const primaryLookup = wiredLookups.find((wiredLookup) => wiredLookup.fieldApiName === narrowingLookupFieldApiName) ?? wiredLookups[0];
@@ -16141,7 +16257,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         records planned for it. Undefined when a step has no count, or one that is not a whole
         number of one or more.
     */
-    static planRecordCounts(steps, objects, countsPerParentByObjectApiName) {
+    static planRecordCounts(steps, objects, countsPerParentByObjectApiName, chosenRecordCounts) {
       const recordCountsByObjectApiName = new Map(objects.map((object) => [object.objectApiName, object.loadedRecordCount]));
       const stepCounts = [];
       for (const step of steps) {
@@ -16149,8 +16265,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (countPerParent === void 0 || !Number.isSafeInteger(countPerParent) || countPerParent < 1) {
           return void 0;
         }
-        const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
-        const parentRecordCount = primaryParentObjectApiName === void 0 ? void 0 : recordCountsByObjectApiName.get(primaryParentObjectApiName) ?? 0;
+        const primaryLookup = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+        const primaryParentObjectApiName = primaryLookup?.parentObjectApiName;
+        const parentRecordCount = primaryLookup === void 0 ? void 0 : primaryLookup.isChosen ? this.readOwnValue(chosenRecordCounts, primaryLookup.fieldApiName) ?? 0 : recordCountsByObjectApiName.get(primaryLookup.parentObjectApiName) ?? 0;
         const recordCount = parentRecordCount === void 0 ? countPerParent : countPerParent * parentRecordCount;
         recordCountsByObjectApiName.set(step.objectApiName, recordCount);
         stepCounts.push({
@@ -16185,6 +16302,25 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       return chain && chain.prerequisites.length > 0 ? this.describeChain(prerequisiteInput.objectApiName, chain.prerequisites) : void 0;
     }
+    /*
+        The sources a panel posted, by field (#822), read as untrusted: undefined for anything but an
+        object of known sources, so the router refuses it whole. A map with no prototype, since its
+        keys are field names from a workspace file.
+    */
+    static readLookupSources(candidateSources) {
+      if (!candidateSources || typeof candidateSources !== "object" || Array.isArray(candidateSources)) {
+        return void 0;
+      }
+      const lookupSources = /* @__PURE__ */ Object.create(null);
+      for (const [fieldApiName, candidateSource] of Object.entries(candidateSources)) {
+        const source = NEW_RECORD_LOOKUP_SOURCES.find((knownSource) => knownSource === candidateSource);
+        if (source === void 0) {
+          return void 0;
+        }
+        lookupSources[fieldApiName] = source;
+      }
+      return lookupSources;
+    }
     // THE GRAPH AS A PANEL READS IT FROM A MESSAGE, OR UNDEFINED FOR A MESSAGE WITHOUT ONE
     static readGraph(candidateGraph) {
       const graphRecord = candidateGraph && typeof candidateGraph === "object" ? candidateGraph : {};
@@ -16213,6 +16349,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
             return typeof lookupRecord.fieldApiName === "string" ? [{
               fieldApiName: lookupRecord.fieldApiName,
               ...typeof lookupRecord.parentObjectApiName === "string" ? { parentObjectApiName: lookupRecord.parentObjectApiName } : {},
+              ...typeof lookupRecord.referenceToObjectApiName === "string" ? { referenceToObjectApiName: lookupRecord.referenceToObjectApiName } : {},
               isRequired: lookupRecord.isRequired === true
             }] : [];
           })
@@ -16221,8 +16358,299 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
 
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordSearch.ts
   var vscodeApi16 = vscodeApi;
+  var ONE_LOOKUP_SEARCH = { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
+  function readLookupSearch(newRecordsState, fieldApiName) {
+    if (!hasOwnKey(newRecordsState.lookupSearches, fieldApiName)) {
+      newRecordsState.lookupSearches[fieldApiName] = { ...ONE_LOOKUP_SEARCH, tickedIndexes: /* @__PURE__ */ Object.create(null) };
+    }
+    return newRecordsState.lookupSearches[fieldApiName];
+  }
+  function readChosenRecords(treeState, objectApiName, fieldApiName) {
+    const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(objectApiName, fieldApiName);
+    return hasOwnKey(treeState.adapterLookupChoices, lookupKey) ? treeState.adapterLookupChoices[lookupKey] : [];
+  }
+  function buildRecordSearch(treeState, newRecordsState, lookupOffer) {
+    const objectApiName = newRecordsState.objectApiName;
+    const fieldApiName = lookupOffer.fieldApiName;
+    const parentObjectApiName = lookupOffer.parentObjectApiName;
+    const lookupSearch = readLookupSearch(newRecordsState, fieldApiName);
+    const controlElements = newRecordsState.lookupSourceControlElements;
+    const searchElement = createElement("div", "updaterRecordSearch");
+    const searchRowElement = createElement("div", "updaterRecordSearchRow");
+    const inputElement = createElement("input", "updaterRecordSearchInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
+    inputElement.setAttribute("aria-label", "Search " + parentObjectApiName + " records for " + objectApiName + "." + fieldApiName);
+    inputElement.value = lookupSearch.searchText;
+    const searchButtonElement = createButton("secondary", "updaterRecordSearchButton", lookupSearch.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
+    searchButtonElement.setAttribute("aria-label", "Search " + parentObjectApiName + " records");
+    const requestSearch = function() {
+      requestLookupSearch(treeState, newRecordsState, fieldApiName);
+    };
+    inputElement.addEventListener("input", function() {
+      lookupSearch.searchText = inputElement.value;
+    });
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        requestSearch();
+      }
+    });
+    searchButtonElement.addEventListener("click", requestSearch);
+    searchRowElement.appendChild(inputElement);
+    searchRowElement.appendChild(searchButtonElement);
+    controlElements.push(inputElement, searchButtonElement);
+    searchElement.appendChild(searchRowElement);
+    searchElement.appendChild(createElement("div", "updaterRecordSearchNote muted", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_NOTE));
+    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal", lookupSearch.failureText);
+    failureElement.setAttribute("role", "alert");
+    setShown(failureElement, lookupSearch.failureText !== "");
+    searchElement.appendChild(failureElement);
+    if (lookupSearch.hasAnswer && lookupSearch.failureText === "") {
+      if (lookupSearch.records.length === 0) {
+        searchElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(parentObjectApiName)));
+      } else {
+        const resultsElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
+        resultsElement.setAttribute("role", "group");
+        resultsElement.setAttribute("aria-label", parentObjectApiName + " records found");
+        lookupSearch.records.forEach(function(foundRecord, recordIndex) {
+          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
+          const boxElement = createElement("input", "updaterRecordSearchBox");
+          boxElement.setAttribute("type", "checkbox");
+          boxElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
+          boxElement.checked = hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
+          boxElement.addEventListener("change", function() {
+            if (boxElement.checked) {
+              lookupSearch.tickedIndexes[String(recordIndex)] = true;
+            } else {
+              delete lookupSearch.tickedIndexes[String(recordIndex)];
+            }
+          });
+          controlElements.push(boxElement);
+          rowElement.appendChild(boxElement);
+          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
+          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
+          resultsElement.appendChild(rowElement);
+        });
+        searchElement.appendChild(resultsElement);
+      }
+    }
+    const chooseRowElement = createElement("div", "updaterRecordChooseRow");
+    if (lookupSearch.hasAnswer && lookupSearch.records.length > 0) {
+      const chooseElement = createButton("secondary", "updaterRecordChoose", RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL, "compact");
+      chooseElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL + " for " + objectApiName + "." + fieldApiName);
+      chooseElement.addEventListener("click", function() {
+        const recordIndexes = Object.keys(lookupSearch.tickedIndexes).map(Number).sort(function(left, right) {
+          return left - right;
+        }).slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT);
+        requestLookupChoice(treeState, newRecordsState, fieldApiName, recordIndexes);
+      });
+      controlElements.push(chooseElement);
+      chooseRowElement.appendChild(chooseElement);
+    }
+    if (readChosenRecords(treeState, objectApiName, fieldApiName).length > 0) {
+      const clearElement = createButton("secondary", "updaterRecordClear", RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL, "compact");
+      clearElement.setAttribute("aria-label", "Clear the " + parentObjectApiName + " records chosen for " + objectApiName + "." + fieldApiName);
+      clearElement.addEventListener("click", function() {
+        requestLookupChoice(treeState, newRecordsState, fieldApiName, []);
+      });
+      controlElements.push(clearElement);
+      chooseRowElement.appendChild(clearElement);
+    }
+    if (chooseRowElement.children.length > 0) {
+      searchElement.appendChild(chooseRowElement);
+    }
+    return searchElement;
+  }
+  function requestLookupSearch(treeState, newRecordsState, fieldApiName) {
+    const lookupSearch = readLookupSearch(newRecordsState, fieldApiName);
+    if (renderedSequence === null || lookupSearch.isSearching || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    lookupSearch.isSearching = true;
+    drawUpdaterLoadButtons();
+    vscodeApi16.postMessage({
+      command: "searchAdapterLookupRecords",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      objectApiName: newRecordsState.objectApiName,
+      fieldApiName,
+      searchText: lookupSearch.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
+    });
+  }
+  function requestLookupChoice(treeState, newRecordsState, fieldApiName, recordIndexes) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    vscodeApi16.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName, recordIndexes });
+  }
+  function readFoundRecords(candidateRecords) {
+    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT) : [];
+    return candidates.flatMap(function(candidateRecord) {
+      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
+      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
+    });
+  }
+  function renderAdapterLookupSearch(searchMessage) {
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence || typeof searchMessage.fieldApiName !== "string") {
+      return;
+    }
+    const treeState = findTreeState(searchMessage.treeKey);
+    const newRecordsState = treeState ? listNewRecordsStates(treeState).find(function(candidateState) {
+      return candidateState.objectApiName === searchMessage.objectApiName;
+    }) : void 0;
+    if (!newRecordsState) {
+      return;
+    }
+    const lookupSearch = readLookupSearch(newRecordsState, searchMessage.fieldApiName);
+    lookupSearch.isSearching = false;
+    lookupSearch.hasAnswer = true;
+    lookupSearch.records = readFoundRecords(searchMessage.records);
+    lookupSearch.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
+    lookupSearch.tickedIndexes = /* @__PURE__ */ Object.create(null);
+    drawUpdaterLoadButtons();
+  }
+  function renderAdapterLookupChoices(choicesMessage) {
+    if (renderedSequence === null || choicesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(choicesMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    const adapterLookupChoices = /* @__PURE__ */ Object.create(null);
+    const candidateChoices = Array.isArray(choicesMessage.choices) ? choicesMessage.choices : [];
+    candidateChoices.forEach(function(candidateChoice) {
+      const lookupChoice = candidateChoice && typeof candidateChoice === "object" ? candidateChoice : {};
+      if (typeof lookupChoice.objectApiName !== "string" || typeof lookupChoice.fieldApiName !== "string") {
+        return;
+      }
+      const chosenRecords = readFoundRecords(lookupChoice.records);
+      if (chosenRecords.length > 0) {
+        adapterLookupChoices[RecipeCockpitNewRecordPrerequisites.buildLookupKey(lookupChoice.objectApiName, lookupChoice.fieldApiName)] = chosenRecords;
+      }
+    });
+    treeState.adapterLookupChoices = adapterLookupChoices;
+    drawUpdaterLoadButtons();
+  }
+  function clearAdapterLookupRecords() {
+    treeStates.forEach(function(treeState) {
+      treeState.adapterLookupChoices = /* @__PURE__ */ Object.create(null);
+      listNewRecordsStates(treeState).forEach(function(newRecordsState) {
+        newRecordsState.lookupSearches = /* @__PURE__ */ Object.create(null);
+      });
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLookupSources.ts
+  var LEAVE_EMPTY_VALUE = "";
+  function readLookupSourceInput(treeState, newRecordsState) {
+    const chosenRecordCounts = /* @__PURE__ */ Object.create(null);
+    const lookupKeyPrefix = newRecordsState.objectApiName + ".";
+    Object.keys(treeState.adapterLookupChoices).forEach(function(lookupKey) {
+      if (lookupKey.indexOf(lookupKeyPrefix) === 0) {
+        chosenRecordCounts[lookupKey.slice(lookupKeyPrefix.length)] = treeState.adapterLookupChoices[lookupKey].length;
+      }
+    });
+    return { lookupSources: newRecordsState.lookupSources, chosenRecordCounts };
+  }
+  function drawLookupSources(treeState, newRecordsState, chain) {
+    const lookupOffers = chain && chain.lookupOffers ? chain.lookupOffers : [];
+    const lookupSourcesElement = newRecordsState.lookupSourcesElement;
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    Object.keys(newRecordsState.lookupSources).forEach(function(fieldApiName) {
+      const lookupOffer = lookupOffers.find(function(candidateOffer) {
+        return candidateOffer.fieldApiName === fieldApiName;
+      });
+      if (!lookupOffer || lookupOffer.sources.indexOf(newRecordsState.lookupSources[fieldApiName]) === -1) {
+        delete newRecordsState.lookupSources[fieldApiName];
+      }
+    });
+    setShown(lookupSourcesElement, lookupOffers.length > 0);
+    const lookupSourcesKey = JSON.stringify(lookupOffers.map(function(lookupOffer) {
+      const lookupSearch = readLookupSearch(newRecordsState, lookupOffer.fieldApiName);
+      return [lookupOffer, readChosenRecords(treeState, newRecordsState.objectApiName, lookupOffer.fieldApiName), lookupSearch.isSearching, lookupSearch.hasAnswer, lookupSearch.records, lookupSearch.failureText];
+    }));
+    if (lookupSourcesKey !== newRecordsState.drawnLookupSourcesKey) {
+      newRecordsState.drawnLookupSourcesKey = lookupSourcesKey;
+      newRecordsState.lookupSourceControlElements = [];
+      lookupSourcesElement.textContent = "";
+      if (lookupOffers.length > 0) {
+        lookupSourcesElement.appendChild(createElement("div", "updaterLookupSourcesHeading", RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING));
+        lookupSourcesElement.appendChild(createElement("div", "updaterLookupSourcesNote muted", RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE));
+        const boxElement = createElement("div", "treeFieldsBox updaterLookupSourcesBox");
+        lookupOffers.forEach(function(lookupOffer) {
+          boxElement.appendChild(buildLookupSourceRow(treeState, newRecordsState, lookupOffer));
+        });
+        lookupSourcesElement.appendChild(boxElement);
+      }
+    }
+    newRecordsState.lookupSourceControlElements.forEach(function(controlElement) {
+      controlElement.disabled = isHeld;
+    });
+  }
+  function buildLookupSourceRow(treeState, newRecordsState, lookupOffer) {
+    const objectApiName = newRecordsState.objectApiName;
+    const rowElement = createElement("div", "treeField updaterLookupSource");
+    const lineElement = createElement("div", "updaterLookupSourceLine");
+    lineElement.appendChild(createElement("span", "updaterLookupSourceName", lookupOffer.fieldApiName + " → " + lookupOffer.parentObjectApiName));
+    if (lookupOffer.isUnder || lookupOffer.isRequired) {
+      lineElement.appendChild(createElement("span", "updaterLookupSourceTag muted", lookupOffer.isUnder ? RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG : RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG));
+    }
+    const selectElement = createElement("select", "updaterLookupSourceSelect");
+    selectElement.setAttribute("aria-label", "Parents of " + objectApiName + "." + lookupOffer.fieldApiName);
+    const options = lookupOffer.sources.map(function(source) {
+      return { value: source, label: RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS[source] };
+    });
+    if (!lookupOffer.isRequired && !lookupOffer.isUnder) {
+      options.push({ value: LEAVE_EMPTY_VALUE, label: RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.empty });
+    }
+    const sourceInUse = lookupOffer.source === void 0 ? LEAVE_EMPTY_VALUE : lookupOffer.source;
+    options.forEach(function(option) {
+      const optionElement = createElement("option", "", option.label);
+      optionElement.value = option.value;
+      optionElement.selected = option.value === sourceInUse;
+      selectElement.appendChild(optionElement);
+    });
+    selectElement.addEventListener("change", function() {
+      const pickedSource = lookupOffer.sources.find(function(source) {
+        return source === selectElement.value;
+      });
+      if (pickedSource) {
+        newRecordsState.lookupSources[lookupOffer.fieldApiName] = pickedSource;
+      } else {
+        delete newRecordsState.lookupSources[lookupOffer.fieldApiName];
+      }
+      drawUpdaterLoadButtons();
+    });
+    newRecordsState.lookupSourceControlElements.push(selectElement);
+    lineElement.appendChild(selectElement);
+    rowElement.appendChild(lineElement);
+    if (lookupOffer.source === "chosen") {
+      const chosenRecords = readChosenRecords(treeState, objectApiName, lookupOffer.fieldApiName);
+      rowElement.appendChild(createElement(
+        "div",
+        "updaterLookupSourceChosen" + (chosenRecords.length === 0 ? " muted" : ""),
+        LookupSourceReason.describeChosenLine(lookupOffer.parentObjectApiName, chosenRecords.map(function(chosenRecord) {
+          return chosenRecord.name;
+        }))
+      ));
+      rowElement.appendChild(buildRecordSearch(treeState, newRecordsState, lookupOffer));
+    }
+    return rowElement;
+  }
+  function findChosenUnderOffer(chain) {
+    const lookupOffers = chain && chain.lookupOffers ? chain.lookupOffers : [];
+    return lookupOffers.find(function(lookupOffer) {
+      return lookupOffer.isUnder && lookupOffer.source === "chosen";
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
+  var vscodeApi17 = vscodeApi;
   function readLoadedParents(updaterObjectState) {
     const loadedRecords = updaterObjectState.loadedRecords;
     const candidateParents = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
@@ -16401,10 +16829,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement("div", "updaterNewRecordsPreview hidden");
+    const lookupSourcesElement = createElement("div", "updaterLookupSources hidden");
+    lookupSourcesElement.setAttribute("role", "group");
+    lookupSourcesElement.setAttribute("aria-label", "Parents of new " + objectApiName + " records");
     const prerequisitesElement = createElement("div", "updaterPrerequisites hidden");
     prerequisitesElement.setAttribute("role", "group");
     prerequisitesElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ", before " + objectApiName);
-    [headingElement, underRowElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+    [headingElement, underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
       panelOptions.containerElement.appendChild(childElement);
     });
     const newRecordsState = {
@@ -16421,6 +16852,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       prerequisiteCountTexts: /* @__PURE__ */ Object.create(null),
       tickedOptionalLookupKeys: /* @__PURE__ */ Object.create(null),
       drawnPrerequisitesKey: "",
+      lookupSources: /* @__PURE__ */ Object.create(null),
+      lookupSourcesElement,
+      lookupSourceControlElements: [],
+      drawnLookupSourcesKey: "",
+      lookupSearches: /* @__PURE__ */ Object.create(null),
       selectedView: "edit",
       fieldTreeState,
       fieldStates,
@@ -16501,7 +16937,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (chain && chain.blocker) {
       return chain.blocker.reason;
     }
-    if (chain && chain.prerequisites.length > 0) {
+    if (chain && RecipeCockpitNewRecordPrerequisites.isChainRun(chain)) {
       return "";
     }
     if (!chosenParent.isParentRead) {
@@ -16529,7 +16965,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       ...prerequisiteGraph,
       objectApiName: newRecordsState.objectApiName,
       chosenLookupFieldApiName: chosenParent.lookupFieldApiName,
-      tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
+      tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys),
+      // ALWAYS GIVEN (#822), SO THE CHAIN OFFERS EVERY LOOKUP ITS SOURCES UNDER Parents
+      ...readLookupSourceInput(treeState, newRecordsState)
     });
   }
   function drawNewRecordsPrerequisites(treeState, newRecordsState, chain) {
@@ -16690,15 +17128,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const isParentCreatedFirst = hasPrerequisites && !!chain && chain.prerequisites.some(function(prerequisite) {
       return prerequisite.objectApiName === parentName;
     });
-    const countLabel = objectApiName + " records per " + (isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
+    const chosenUnderOffer = findChosenUnderOffer(chain);
+    const chosenUnderCount = chosenUnderOffer ? readChosenRecords(treeState, objectApiName, chosenUnderOffer.fieldApiName).length : 0;
+    const countLabel = objectApiName + " records per " + (chosenUnderOffer ? "chosen " : isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
     const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
+    drawLookupSources(treeState, newRecordsState, chain);
     drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
     const reason = findNewRecordsReason(treeState, newRecordsState, chain || null);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
     const isGenerating = runLocks.updaterRunKind === "generateNew" && isThisObjectRunning;
     const isInserting = runLocks.updaterRunKind === "insertNew" && isThisObjectRunning;
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState, chain || null);
-    newRecordsState.headingElement.textContent = isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
+    newRecordsState.headingElement.textContent = chosenUnderOffer ? "Add new " + objectApiName + " records under the " + pluralize(chosenUnderCount, parentName + " record", parentName + " records") + " chosen." : isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute("aria-label", countLabel);
     newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : generateLabel;
@@ -16865,14 +17306,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi16.postMessage({
+    vscodeApi17.postMessage({
       command: "generateUpdaterNewRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
       objectApiName,
       lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : void 0,
       countPerParent,
-      ...prerequisites.length > 0 ? { prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {},
+      ...chain && !chain.blocker && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ? { prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {},
+      ...chain && chain.lookupOffers ? { lookupSources: newRecordsState.lookupSources } : {},
       tagWithParentName: newRecordsState.tagBoxElement.checked === true,
       fields
     });
@@ -16885,7 +17327,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "insertNew";
     runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi16.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
+    vscodeApi17.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -16927,6 +17369,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     focusElement(pressedElement.disabled ? isMovingForward ? pagerElements.previousElement : pagerElements.nextElement : pressedElement);
   }
   function clearUpdaterNewRecords() {
+    clearAdapterLookupRecords();
     treeStates.forEach(function(treeState) {
       treeState.updaterNewRecordsMessages = /* @__PURE__ */ Object.create(null);
       listNewRecordsStates(treeState).forEach(function(newRecordsState) {
@@ -16995,7 +17438,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         newRecordsState.isPageRequested = true;
         drawNewRecordsControls(treeState, newRecordsState);
-        vscodeApi16.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
+        vscodeApi17.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
       };
       previousElement.addEventListener("click", function() {
         requestPage(pageIndex - 1);
@@ -17016,7 +17459,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
-  var vscodeApi17 = vscodeApi;
+  var vscodeApi18 = vscodeApi;
   function readColumnEdits(candidateColumnEdits, columnCount) {
     const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function(_unused, columnIndex) {
@@ -17044,7 +17487,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
       position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
     ).join(":");
-    vscodeApi17.postMessage({
+    vscodeApi18.postMessage({
       command: "editUpdaterRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -17382,7 +17825,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLoadAndUpdate.ts
-  var vscodeApi18 = vscodeApi;
+  var vscodeApi19 = vscodeApi;
   function requestUpdaterRecords(treeState) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterObjectStates) {
       return;
@@ -17400,7 +17843,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "load";
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
+    vscodeApi19.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
   }
   function requestUpdaterParentChange(treeState) {
     if (runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17410,7 +17853,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       showUpdaterParentStep(treeState);
       return;
     }
-    vscodeApi18.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi19.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterParentChange(changeMessage) {
     if (renderedSequence === null || changeMessage.renderSequence !== renderedSequence) {
@@ -17433,7 +17876,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "update";
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
+    vscodeApi19.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
   }
   function requestUpdaterSnapshots(treeState) {
     if (renderedSequence === null) {
@@ -17441,7 +17884,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isUpdaterSnapshotsWanted = false;
-    vscodeApi18.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi19.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterSnapshots(snapshotsMessage) {
     if (renderedSequence === null || snapshotsMessage.renderSequence !== renderedSequence) {
@@ -17478,7 +17921,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listElement.appendChild(createElement("div", "updaterSnapshotsNote muted", hiddenSnapshotCount + " older not shown: they are in RunArtifacts/UpdateAttempts in the tree folder, or in treecipe/UpdateAttempts for updates made before it."));
     }
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
+    vscodeApi19.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
   }
   function requestUpdaterRestore(treeState, snapshotName) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
@@ -17488,7 +17931,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "restore";
     runLocks.updaterRestoringSnapshotName = snapshotName;
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
+    vscodeApi19.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
   }
   function sumUpdaterEdits(treeState) {
     const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
@@ -17626,7 +18069,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterObjectState.recordsPagerElements.previousElement.disabled = true;
       updaterObjectState.recordsPagerElements.nextElement.disabled = true;
     }
-    vscodeApi18.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
+    vscodeApi19.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
   }
   function renderUpdaterRecordsPage(pageMessage) {
     if (renderedSequence === null || pageMessage.renderSequence !== renderedSequence) {
@@ -17739,7 +18182,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterChild.ts
-  var vscodeApi19 = vscodeApi;
+  var vscodeApi20 = vscodeApi;
   function isAdapterChildOf(adapterChild, parentObjectApiName, childObject) {
     return !!adapterChild && !!childObject && adapterChild.parentObjectApiName === parentObjectApiName && adapterChild.childObjectApiName === String(childObject.childObjectApiName) && adapterChild.lookupFieldApiName === String(childObject.fieldApiName);
   }
@@ -17791,7 +18234,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "prepareChild";
     runLocks.adapterChildPreparingKey = adapterChildKeyOf(updaterObjectState.object.objectApiName, childObject);
     drawUpdaterLoadButtons();
-    vscodeApi19.postMessage({
+    vscodeApi20.postMessage({
       command: "prepareAdapterChild",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -18244,6 +18687,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "updaterNewRecords") {
       renderUpdaterNewRecords(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterLookupSearch") {
+      renderAdapterLookupSearch(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterLookupChoices") {
+      renderAdapterLookupChoices(hostMessage);
       return;
     }
     if (hostMessage.command === "updaterNewRecordsPage") {

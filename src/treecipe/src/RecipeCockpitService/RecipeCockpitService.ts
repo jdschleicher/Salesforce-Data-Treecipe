@@ -1195,6 +1195,7 @@ export class RecipeCockpitService {
         panelState.updaterRecordsMessage = undefined;
         panelState.adapterChildBlockMessage = undefined;
         panelState.updaterNewRecordsMessages = undefined;
+        panelState.adapterLookupChoicesMessage = undefined;
         panelState.adapterMetadataChangesMessage = undefined;
         panelState.adapterRetrieveStagingFolderPath = undefined;
         panelState.adapterOrgOnlyFields = undefined;
@@ -2600,6 +2601,10 @@ export class RecipeCockpitService {
         }
 
         replayMessages.push(...( panelState.updaterNewRecordsMessages ?? [] ).filter(newRecordsMessage => newRecordsMessage.renderSequence === panelState.recipeDataMessage?.renderSequence));
+
+        if ( panelState.adapterLookupChoicesMessage && panelState.adapterLookupChoicesMessage.renderSequence === panelState.recipeDataMessage?.renderSequence ) {
+            replayMessages.push(panelState.adapterLookupChoicesMessage);
+        }
 
         if ( panelState.permissionSetAssignStateMessage ) {
             replayMessages.push(panelState.permissionSetAssignStateMessage);

@@ -1,4 +1,4 @@
-import { NewRecordsReason } from './RecipeCockpitAdapterConstants';
+import { LookupSourceReason, NewRecordsReason } from './RecipeCockpitAdapterConstants';
 
 /*
     Which parent records an object's new records need that the last load does not have (#751), in
@@ -14,10 +14,16 @@ export const PREREQUISITE_LOAD_STATES = ['read', 'notRead', 'notInLoad'] as cons
 // read: THE LOAD QUERIED IT; notRead: ITS QUERY FAILED OR WAS SKIPPED, SO THE ORG MAY HOLD RECORDS; notInLoad: A TREE OBJECT NOT BELOW THE LOAD'S PARENT
 export type PrerequisiteLoadState = typeof PREREQUISITE_LOAD_STATES[number];
 
+// WHERE A LOOKUP OF THE OBJECT ASKED ABOUT GETS ITS PARENTS (#822): THE LOAD'S RECORDS, NEW RECORDS CREATED FIRST, OR RECORDS THE READER CHOSE FROM THE ORG
+export const NEW_RECORD_LOOKUP_SOURCES = ['loaded', 'createNew', 'chosen'] as const;
+export type NewRecordLookupSource = typeof NEW_RECORD_LOOKUP_SOURCES[number];
+
 export interface INewRecordPrerequisiteLookup {
     fieldApiName: string;
     // ABSENT FOR A LOOKUP TO AN OBJECT THE TREE DOES NOT HOLD
     parentObjectApiName?: string;
+    // THE ONE OBJECT THE ORG'S DESCRIBE SAYS IT POINTS AT, IN THE TREE OR NOT (#822): WHAT Choose existing records SEARCHES
+    referenceToObjectApiName?: string;
     isRequired: boolean;
 }
 
@@ -34,6 +40,20 @@ export interface INewRecordPrerequisiteObject {
 export interface INewRecordPrerequisiteWiredLookup {
     fieldApiName: string;
     parentObjectApiName: string;
+    // ITS PARENTS ARE RECORDS THE READER CHOSE FROM THE ORG (#822), NOT LOADED OR NEW ONES
+    isChosen?: true;
+}
+
+// ONE LOOKUP OF THE OBJECT ASKED ABOUT AND THE SOURCES ITS PARENTS CAN COME FROM (#822): A ROW OF THE Parents PICKER
+export interface INewRecordLookupOffer {
+    fieldApiName: string;
+    parentObjectApiName: string;
+    isRequired: boolean;
+    // THE LOOKUP CHOSEN IN Under, WHICH THE COUNT IS PER RECORD OF
+    isUnder: boolean;
+    sources: NewRecordLookupSource[];
+    // THE SOURCE IN USE; ABSENT FOR AN OPTIONAL LOOKUP LEFT EMPTY
+    source?: NewRecordLookupSource;
 }
 
 // ONE OBJECT TO CREATE RECORDS OF FIRST, AND THE LOOKUPS THOSE RECORDS ARE GIVEN
@@ -70,6 +90,8 @@ export interface INewRecordPrerequisiteChain {
     // THE ONE OF THEM ITS RECORDS GO UNDER: THE LOOKUP CHOSEN IN Under
     underLookupFieldApiName?: string;
     optionalLookups: INewRecordPrerequisiteOptionalLookup[];
+    // SET ONLY WHEN THE INPUT NAMES lookupSources (#822): EVERY LOOKUP OF THE OBJECT ASKED ABOUT, A SELF-LOOKUP AND ONE WITH NO OBJECT TO POINT AT LEFT OUT
+    lookupOffers?: INewRecordLookupOffer[];
     // WHY THE CHAIN CANNOT BE CREATED AT ALL: THE FIRST RULE BROKEN
     blocker?: { ruleName: string; reason: string };
 }
@@ -87,6 +109,14 @@ export interface INewRecordPrerequisiteInput extends INewRecordPrerequisiteGraph
     chosenLookupFieldApiName?: string;
     // "<Object>.<Field>" OF EACH OPTIONAL LOOKUP TICKED
     tickedOptionalLookupKeys?: readonly string[];
+    /*
+        THE SOURCE THE READER PICKED FOR A LOOKUP OF THE OBJECT ASKED ABOUT, BY FIELD (#822). GIVEN AT
+        ALL, EVEN EMPTY, ITS OPTIONAL LOOKUPS ARE OFFERED AS lookupOffers AND NOT AS optionalLookups,
+        AND ONE WITH NO SOURCE IS LEFT EMPTY. A NEEDED LOOKUP WITH NO SOURCE TAKES ITS DEFAULT.
+    */
+    lookupSources?: Readonly<Record<string, NewRecordLookupSource>>;
+    // HOW MANY RECORDS THE READER CHOSE FOR EACH LOOKUP OF THE OBJECT ASKED ABOUT, BY FIELD
+    chosenRecordCounts?: Readonly<Record<string, number>>;
 }
 
 interface IPrerequisiteLookupCheck {
@@ -96,48 +126,72 @@ interface IPrerequisiteLookupCheck {
     // THE OBJECTS WHOSE NEEDS ARE BEING FOLLOWED, THE OBJECT ASKED ABOUT FIRST
     objectApiNamesAbove: readonly string[];
     loadParentObjectApiName: string;
+    // THE READER'S PICK FOR A LOOKUP OF THE OBJECT ASKED ABOUT (#822); ABSENT ELSEWHERE AND WHEN THE DEFAULT HOLDS
+    source?: NewRecordLookupSource;
+    chosenRecordCount: number;
 }
 
 interface IPrerequisiteLookupRule {
     name: string;
+    // A RULE OF A LOOKUP WHOSE PARENTS THE READER CHOSE FROM THE ORG (#822): ONLY THESE HOLD OF IT, SINCE ITS RECORDS EXIST ALREADY
+    isForChosenRecords?: true;
     findReason: (lookupCheck: IPrerequisiteLookupCheck) => string | undefined;
 }
 
 const hasLoadedRecords = (object: INewRecordPrerequisiteObject | undefined) => object !== undefined && object.loadState === 'read' && object.loadedRecordCount > 0;
+// A PARENT THE LOAD'S RECORDS STAND IN FOR: LOADED, AND NOT ONE THE READER ASKED TO CREATE NEW (#822)
+const isUsingLoadedRecords = ({ parentObject, source }: IPrerequisiteLookupCheck) => source !== 'createNew' && hasLoadedRecords(parentObject);
 
 /*
     What must hold of each lookup a new record needs, in order; the first rule broken is why the
-    chain cannot be created. A parent with loaded records breaks none of the last three.
+    chain cannot be created. A parent with loaded records breaks none of the last three. A lookup
+    whose parents the reader chose from the org (#822) is held only to the rules for chosen
+    records: they exist already, so the tree, the load and the Treecipe tab do not matter.
 */
 const PREREQUISITE_LOOKUP_RULES: readonly IPrerequisiteLookupRule[] = [
+    {
+        // A CHOSEN RECORD EXISTS IN THE ORG (#822): IT STANDS IN FOR EVERY RULE BELOW, ONCE ONE IS CHOSEN
+        name: 'chosenRecordsPicked',
+        isForChosenRecords: true,
+        findReason: ({ object, lookup, parentObject, source, chosenRecordCount }) => source === 'chosen' && chosenRecordCount === 0
+            ? LookupSourceReason.describeNoChosenRecords(object.objectApiName, lookup.fieldApiName, parentObject?.objectApiName ?? lookup.referenceToObjectApiName ?? 'parent')
+            : undefined
+    },
     {
         name: 'parentInTree',
         findReason: ({ object, lookup, parentObject }) => parentObject !== undefined
             ? undefined
-            : `${object.objectApiName}.${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object's metadata and generate the Treecipe again.`
+            : `${object.objectApiName}.${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. ${lookup.referenceToObjectApiName === undefined ? 'Retrieve that object\'s metadata and generate the Treecipe again.' : `Choose existing ${lookup.referenceToObjectApiName} records for it under Parents, or retrieve that object's metadata and generate the Treecipe again.`}`
     },
     {
+        // A NEW RECORD THE READER ASKED FOR IS MADE WHATEVER THE ORG HOLDS, SO A PARENT THE LOAD COULD NOT READ STOPS ONLY THE DEFAULT
         name: 'parentReadByLoad',
-        findReason: ({ object, parentObject }) => parentObject?.loadState === 'notRead'
+        findReason: ({ object, parentObject, source }) => parentObject?.loadState === 'notRead' && source !== 'createNew'
             ? NewRecordsReason.describeParentNotRead(object.objectApiName, parentObject.objectApiName)
             : undefined
     },
     {
         name: 'loadParentHasRecords',
-        findReason: ({ object, parentObject, loadParentObjectApiName }) => parentObject?.objectApiName === loadParentObjectApiName && !hasLoadedRecords(parentObject)
-            ? `${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again.`
+        findReason: ({ object, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source !== 'createNew' && !hasLoadedRecords(parentObject)
+            ? `${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again, or choose existing ${loadParentObjectApiName} records under Parents.`
+            : undefined
+    },
+    {
+        name: 'loadParentNotCreated',
+        findReason: ({ object, lookup, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source === 'createNew'
+            ? LookupSourceReason.describeLoadParentCreated(object.objectApiName, lookup.fieldApiName, loadParentObjectApiName)
             : undefined
     },
     {
         name: 'parentNotExcluded',
-        findReason: ({ object, parentObject }) => parentObject?.isExcluded === true && !hasLoadedRecords(parentObject)
-            ? `${object.objectApiName} needs ${parentObject.objectApiName} records, and ${parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.`
+        findReason: (lookupCheck) => lookupCheck.parentObject?.isExcluded === true && !isUsingLoadedRecords(lookupCheck)
+            ? `${lookupCheck.object.objectApiName} needs ${lookupCheck.parentObject.objectApiName} records, and ${lookupCheck.parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.`
             : undefined
     },
     {
         name: 'noCycle',
-        findReason: ({ object, parentObject, objectApiNamesAbove }) => parentObject !== undefined && !hasLoadedRecords(parentObject) && objectApiNamesAbove.includes(parentObject.objectApiName)
-            ? `${object.objectApiName} and ${parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one ${parentObject.objectApiName} record in the org, then load again.`
+        findReason: (lookupCheck) => lookupCheck.parentObject !== undefined && !isUsingLoadedRecords(lookupCheck) && lookupCheck.objectApiNamesAbove.includes(lookupCheck.parentObject.objectApiName)
+            ? `${lookupCheck.object.objectApiName} and ${lookupCheck.parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one ${lookupCheck.parentObject.objectApiName} record in the org, then load again.`
             : undefined
     }
 ];
@@ -167,6 +221,15 @@ export class RecipeCockpitNewRecordPrerequisites {
         const chain: INewRecordPrerequisiteChain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
         const placedObjectApiNames = new Set<string>();
         const objectApiNamesAbove: string[] = [];
+        const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
+        const isPickingSources = prerequisiteInput.lookupSources !== undefined;
+        const lookupOffers = isPickingSources ? this.listLookupOffers(prerequisiteInput, askedObject, objectsByApiName, underLookupFieldApiName) : [];
+        // THE READER'S PICK FOR A LOOKUP OF THE OBJECT ASKED ABOUT, ONLY WHEN ITS OFFER HAS THAT SOURCE: ANY OTHER LEAVES THE DEFAULT
+        const findPickedSource = (object: INewRecordPrerequisiteObject, fieldApiName: string): NewRecordLookupSource | undefined => {
+            const pickedSource = object === askedObject ? this.readOwnValue(prerequisiteInput.lookupSources, fieldApiName) : undefined;
+            const lookupOffer = lookupOffers.find(offer => offer.fieldApiName === fieldApiName);
+            return pickedSource !== undefined && lookupOffer?.sources.includes(pickedSource) ? pickedSource : undefined;
+        };
 
         // ANSWERS THE LOOKUPS THE OBJECT'S NEW RECORDS ARE GIVEN, OR UNDEFINED ONCE A RULE IS BROKEN
         const followLookups = (object: INewRecordPrerequisiteObject, underLookupFieldApiName: string | undefined): INewRecordPrerequisiteWiredLookup[] | undefined => {
@@ -178,10 +241,13 @@ export class RecipeCockpitNewRecordPrerequisites {
             for ( const lookup of object.lookups.filter(objectLookup => objectLookup.parentObjectApiName !== object.objectApiName) ) {
 
                 const parentObject = lookup.parentObjectApiName === undefined ? undefined : objectsByApiName.get(lookup.parentObjectApiName);
-                const isTicked = tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
-                const isNeeded = lookup.fieldApiName === underLookupFieldApiName || lookup.isRequired || isTicked;
+                // THE OBJECT ASKED ABOUT PICKS ITS OWN SOURCES (#822): ITS OPTIONAL LOOKUPS ARE THE PICKER'S, NOT TICKS
+                const isPickedHere = isPickingSources && object === askedObject;
+                const isTicked = !isPickedHere && tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
+                const source = findPickedSource(object, lookup.fieldApiName);
+                const isNeeded = lookup.fieldApiName === underLookupFieldApiName || lookup.isRequired || isTicked || source !== undefined;
 
-                if ( !lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName && parentObject && parentObject.loadState !== 'notRead'
+                if ( !isPickedHere && !lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName && parentObject && parentObject.loadState !== 'notRead'
                         && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName ) {
                     chain.optionalLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: parentObject.objectApiName, isTicked: isTicked });
                 }
@@ -189,8 +255,13 @@ export class RecipeCockpitNewRecordPrerequisites {
                     continue;
                 }
 
-                const lookupCheck: IPrerequisiteLookupCheck = { object: object, lookup: lookup, parentObject: parentObject, objectApiNamesAbove: objectApiNamesAbove, loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName };
-                for ( const lookupRule of PREREQUISITE_LOOKUP_RULES ) {
+                const lookupCheck: IPrerequisiteLookupCheck = {
+                    object: object, lookup: lookup, parentObject: parentObject, objectApiNamesAbove: objectApiNamesAbove, loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName,
+                    ...( source === undefined ? {} : { source: source } ),
+                    chosenRecordCount: object === askedObject ? this.readOwnValue(prerequisiteInput.chosenRecordCounts, lookup.fieldApiName) ?? 0 : 0
+                };
+                const isChosen = source === 'chosen';
+                for ( const lookupRule of PREREQUISITE_LOOKUP_RULES.filter(candidateRule => ( candidateRule.isForChosenRecords === true ) === isChosen) ) {
                     const reason = lookupRule.findReason(lookupCheck);
                     if ( reason !== undefined ) {
                         chain.blocker = { ruleName: lookupRule.name, reason: reason };
@@ -198,11 +269,17 @@ export class RecipeCockpitNewRecordPrerequisites {
                     }
                 }
 
+                // A CHOSEN LOOKUP HAS AN OFFER, SO IT HAS AN OBJECT TO POINT AT, IN THE TREE OR NOT; NOTHING ABOVE IT IS FOLLOWED
+                if ( isChosen ) {
+                    wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: ( lookup.parentObjectApiName ?? lookup.referenceToObjectApiName ) as string, isChosen: true });
+                    continue;
+                }
+
                 // EVERY RULE PASSED, SO THE PARENT IS A TREE OBJECT
                 const neededParent = parentObject as INewRecordPrerequisiteObject;
                 wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
 
-                if ( hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName) ) {
+                if ( ( source !== 'createNew' && hasLoadedRecords(neededParent) ) || placedObjectApiNames.has(neededParent.objectApiName) ) {
                     continue;
                 }
 
@@ -221,7 +298,6 @@ export class RecipeCockpitNewRecordPrerequisites {
 
         };
 
-        const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
         chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
         if ( underLookupFieldApiName !== undefined && chain.objectLookups.some(objectLookup => objectLookup.fieldApiName === underLookupFieldApiName) ) {
             chain.underLookupFieldApiName = underLookupFieldApiName;
@@ -231,9 +307,63 @@ export class RecipeCockpitNewRecordPrerequisites {
             // THE TICKED ONES STAY: A TICK CAN BE WHAT BROKE THE RULE, AND THE READER NEEDS ITS BOX TO TAKE IT BACK
             chain.optionalLookups = chain.optionalLookups.filter(optionalLookup => optionalLookup.isTicked);
         }
+        if ( isPickingSources ) {
+            // EACH OFFER SAYS THE SOURCE IN USE: THE ONE PICKED, ELSE THE DEFAULT A NEEDED LOOKUP TAKES
+            chain.lookupOffers = lookupOffers.map(lookupOffer => {
+                const source = findPickedSource(askedObject, lookupOffer.fieldApiName) ?? this.findDefaultSource(lookupOffer);
+                return source === undefined ? lookupOffer : { ...lookupOffer, source: source };
+            });
+        }
 
         return chain;
 
+    }
+
+    /*
+        Every lookup of the object asked about that a source can be picked for (#822), in the order
+        its metadata lists them: one with an object to point at, never a self-lookup. Loaded records
+        only where the load has some; Create new only for a tree object step 1 does not load by its
+        WHERE and the Treecipe tab includes; Choose existing records for any.
+    */
+    private static listLookupOffers(prerequisiteInput: INewRecordPrerequisiteInput, askedObject: INewRecordPrerequisiteObject,
+                                    objectsByApiName: ReadonlyMap<string, INewRecordPrerequisiteObject>, underLookupFieldApiName: string | undefined): INewRecordLookupOffer[] {
+
+        return askedObject.lookups.flatMap((lookup): INewRecordLookupOffer[] => {
+            const parentObject = lookup.parentObjectApiName === undefined ? undefined : objectsByApiName.get(lookup.parentObjectApiName);
+            const parentObjectApiName = parentObject?.objectApiName ?? lookup.referenceToObjectApiName;
+            if ( parentObjectApiName === undefined || parentObjectApiName === askedObject.objectApiName ) {
+                return [];
+            }
+            const sources = NEW_RECORD_LOOKUP_SOURCES.filter(source => source === 'chosen'
+                || ( source === 'loaded' && hasLoadedRecords(parentObject) )
+                || ( source === 'createNew' && parentObject !== undefined && !parentObject.isExcluded && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName ));
+            return [{ fieldApiName: lookup.fieldApiName, parentObjectApiName: parentObjectApiName, isRequired: lookup.isRequired, isUnder: lookup.fieldApiName === underLookupFieldApiName, sources: sources }];
+        });
+
+    }
+
+    // WHAT A NEEDED LOOKUP USES WHEN NOTHING IS PICKED, AS BEFORE #822: THE LOADED RECORDS, ELSE NEW ONES CREATED FIRST. AN OPTIONAL ONE IS LEFT EMPTY
+    private static findDefaultSource(lookupOffer: INewRecordLookupOffer): NewRecordLookupSource | undefined {
+        if ( !lookupOffer.isRequired && !lookupOffer.isUnder ) {
+            return undefined;
+        }
+        return lookupOffer.sources.includes('loaded') ? 'loaded' : lookupOffer.sources.includes('createNew') ? 'createNew' : undefined;
+    }
+
+    // A PICKED VALUE BY FIELD, OWN KEYS ONLY: THE PANEL'S MAPS ARE KEYED BY FIELD NAMES FROM A WORKSPACE FILE
+    private static readOwnValue<T>(valuesByFieldApiName: Readonly<Record<string, T>> | undefined, fieldApiName: string): T | undefined {
+        return valuesByFieldApiName !== undefined && Object.prototype.hasOwnProperty.call(valuesByFieldApiName, fieldApiName) ? valuesByFieldApiName[fieldApiName] : undefined;
+    }
+
+    /*
+        Whether Generate records runs the chain's own path (#751) rather than one lookup's: when it
+        creates parents first, when a lookup's parents were chosen from the org, or when an optional
+        lookup of the object asked about is filled (#822). The default fills only the Under lookup.
+    */
+    static isChainRun(chain: INewRecordPrerequisiteChain): boolean {
+        return chain.prerequisites.length > 0
+            || chain.objectLookups.some(objectLookup => objectLookup.isChosen === true)
+            || ( chain.lookupOffers ?? [] ).some(lookupOffer => lookupOffer.source !== undefined && !lookupOffer.isRequired && !lookupOffer.isUnder);
     }
 
     private static findPrimaryLookup(wiredLookups: readonly INewRecordPrerequisiteWiredLookup[], narrowingLookupFieldApiName: string | undefined): { primaryLookupFieldApiName?: string } {
@@ -257,7 +387,8 @@ export class RecipeCockpitNewRecordPrerequisites {
         number of one or more.
     */
     static planRecordCounts(steps: readonly INewRecordPrerequisiteStep[], objects: readonly INewRecordPrerequisiteObject[],
-                            countsPerParentByObjectApiName: ReadonlyMap<string, number>): INewRecordPrerequisiteStepCount[] | undefined {
+                            countsPerParentByObjectApiName: ReadonlyMap<string, number>,
+                            chosenRecordCounts?: Readonly<Record<string, number>>): INewRecordPrerequisiteStepCount[] | undefined {
 
         const recordCountsByObjectApiName = new Map(objects.map(object => [object.objectApiName, object.loadedRecordCount] as const));
         const stepCounts: INewRecordPrerequisiteStepCount[] = [];
@@ -269,10 +400,14 @@ export class RecipeCockpitNewRecordPrerequisites {
                 return undefined;
             }
 
-            const primaryParentObjectApiName = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
-            const parentRecordCount = primaryParentObjectApiName === undefined ? undefined : recordCountsByObjectApiName.get(primaryParentObjectApiName) ?? 0;
+            const primaryLookup = step.lookups.find(wiredLookup => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+            const primaryParentObjectApiName = primaryLookup?.parentObjectApiName;
+            // A COUNT PER CHOSEN RECORD (#822) IS PER RECORD THE READER CHOSE, NOT PER RECORD THE LOAD READ OF THAT OBJECT
+            const parentRecordCount = primaryLookup === undefined ? undefined
+                : primaryLookup.isChosen ? this.readOwnValue(chosenRecordCounts, primaryLookup.fieldApiName) ?? 0
+                : recordCountsByObjectApiName.get(primaryLookup.parentObjectApiName) ?? 0;
             const recordCount = parentRecordCount === undefined ? countPerParent : countPerParent * parentRecordCount;
-            // THE RECORDS PLANNED ARE WHAT A STEP BELOW GOES UNDER; A PREREQUISITE HAD NONE LOADED
+            // THE RECORDS PLANNED ARE WHAT A STEP BELOW GOES UNDER; A PREREQUISITE HAD NONE LOADED, OR NONE THAT ARE USED
             recordCountsByObjectApiName.set(step.objectApiName, recordCount);
             stepCounts.push({
                 objectApiName: step.objectApiName,
@@ -314,6 +449,26 @@ export class RecipeCockpitNewRecordPrerequisites {
         return chain && chain.prerequisites.length > 0 ? this.describeChain(prerequisiteInput.objectApiName, chain.prerequisites) : undefined;
     }
 
+    /*
+        The sources a panel posted, by field (#822), read as untrusted: undefined for anything but an
+        object of known sources, so the router refuses it whole. A map with no prototype, since its
+        keys are field names from a workspace file.
+    */
+    static readLookupSources(candidateSources: unknown): Record<string, NewRecordLookupSource> | undefined {
+        if ( !candidateSources || typeof candidateSources !== 'object' || Array.isArray(candidateSources) ) {
+            return undefined;
+        }
+        const lookupSources: Record<string, NewRecordLookupSource> = Object.create(null);
+        for ( const [fieldApiName, candidateSource] of Object.entries(candidateSources as Record<string, unknown>) ) {
+            const source = NEW_RECORD_LOOKUP_SOURCES.find(knownSource => knownSource === candidateSource);
+            if ( source === undefined ) {
+                return undefined;
+            }
+            lookupSources[fieldApiName] = source;
+        }
+        return lookupSources;
+    }
+
     // THE GRAPH AS A PANEL READS IT FROM A MESSAGE, OR UNDEFINED FOR A MESSAGE WITHOUT ONE
     static readGraph(candidateGraph: unknown): INewRecordPrerequisiteGraph | undefined {
         const graphRecord = ( candidateGraph && typeof candidateGraph === 'object' ? candidateGraph : {} ) as Record<string, unknown>;
@@ -350,6 +505,7 @@ export class RecipeCockpitNewRecordPrerequisites {
                         ? [{
                             fieldApiName: lookupRecord.fieldApiName,
                             ...( typeof lookupRecord.parentObjectApiName === 'string' ? { parentObjectApiName: lookupRecord.parentObjectApiName } : {} ),
+                            ...( typeof lookupRecord.referenceToObjectApiName === 'string' ? { referenceToObjectApiName: lookupRecord.referenceToObjectApiName } : {} ),
                             isRequired: lookupRecord.isRequired === true
                         }]
                         : [];

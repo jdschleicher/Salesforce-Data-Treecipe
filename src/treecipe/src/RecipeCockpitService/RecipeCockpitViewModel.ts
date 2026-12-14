@@ -40,6 +40,10 @@ import type {
 } from './RecipeCockpitBranchFieldHeatRun';
 import type { IRecipeCockpitBranchParentQueryMessage } from './RecipeCockpitBranchParentQuery';
 import type {
+    IRecipeCockpitAdapterLookupChoicesMessage,
+    IRecipeCockpitAdapterLookupSearchMessage
+} from './RecipeCockpitAdapterRecordSearch';
+import type {
     IRecipeCockpitTreeBranchChoicesMessage,
     RecipeCockpitBranchesPanelAction
 } from './RecipeCockpitBranchesHost';
@@ -822,6 +826,10 @@ export interface IRecipeCockpitPanelMessage {
     // "Generate new records" FOR AN OBJECT THAT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH OBJECT TO CREATE FIRST, AND THE OPTIONAL LOOKUPS TICKED AS "<Object>.<Field>"
     prerequisites?: unknown;
     optionalLookupKeys?: unknown;
+    // "Generate new records" (#822): THE SOURCE PICKED FOR EACH LOOKUP, BY FIELD; A SEARCH'S TEXT; AND THE INDEXES OF THE LAST SEARCH'S RECORDS TICKED
+    lookupSources?: unknown;
+    searchText?: unknown;
+    recordIndexes?: unknown;
     // "Tag with parent name" (#820), TICKED OR NOT
     tagWithParentName?: unknown;
     fields?: unknown;
@@ -1238,6 +1246,8 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitUpdaterRecordsMessage
                                         | IRecipeCockpitUpdaterRecordsPageMessage
                                         | IRecipeCockpitUpdaterNewRecordsMessage
+                                        | IRecipeCockpitAdapterLookupSearchMessage
+                                        | IRecipeCockpitAdapterLookupChoicesMessage
                                         | IRecipeCockpitUpdaterNewRecordsPageMessage
                                         | IRecipeCockpitUpdaterParentChangeMessage
                                         | IRecipeCockpitAdapterMetadataChangesMessage
@@ -1561,6 +1571,8 @@ export interface IRecipeCockpitPanelState {
     adapterChildBlockMessage?: IRecipeCockpitAdapterChildBlockMessage;
     // EACH OBJECT'S NEW RECORDS (#722) AS LAST POSTED, PAGE 0, FOR A REOPENED PANEL
     updaterNewRecordsMessages?: IRecipeCockpitUpdaterNewRecordsMessage[];
+    // THE RECORDS CHOSEN FOR EACH LOOKUP OF NEW RECORDS (#822) AS LAST POSTED, FOR A REOPENED PANEL; LET GO WITH THE LOAD
+    adapterLookupChoicesMessage?: IRecipeCockpitAdapterLookupChoicesMessage;
     /*
         A record Id opened from a preview (#556): the previews whose rows link a record, by
         recordLinkSequence, a pending/active pair holding at most one preview of each kind. PENDING is

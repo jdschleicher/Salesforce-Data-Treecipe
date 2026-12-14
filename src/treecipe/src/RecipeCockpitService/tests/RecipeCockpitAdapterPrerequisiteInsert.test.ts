@@ -7,6 +7,7 @@ jest.mock('vscode', () => ({
 
 import { RecipeCockpitAdapterPrerequisiteInsert } from '../RecipeCockpitAdapterPrerequisiteInsert';
 import { IRecipeCockpitHeldPrerequisiteStep, RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
+import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
 
 /*
     The rules of the insert of an object with the parents it needs first (#751): the order of its
@@ -89,6 +90,66 @@ describe('RecipeCockpitAdapterPrerequisiteInsert, the rules of inserting an obje
             expect(findReason([visitStep(), contactStep()])).toBe(reason);
             // A LOADED Id WHERE A REFERENCE GOES WOULD PUT THE RECORD UNDER A PARENT THE RUN DID NOT MAKE
             expect(findReason([contactStep(), visitStep([ACCOUNT_IDS[0], 'Contact_Adapter_Reference_2'])])).toBe(reason);
+
+        });
+
+    });
+
+    describe('a lookup set to existing records the reader chose (#822)', () => {
+
+        const PRICEBOOK_IDS = ['01s000000000001AAA', '01s000000000002AAA'];
+        const chosenPricebooks = PRICEBOOK_IDS.map((recordId, index) => ({ recordId: recordId, name: `Price Book ${index + 1}` }));
+        const quoteStep = (pricebookIds: unknown[] = PRICEBOOK_IDS): IRecipeCockpitHeldPrerequisiteStep => ({
+            objectApiName: 'Quote',
+            countPerParent: 1,
+            lookups: [{ fieldApiName: 'Pricebook2Id', parentObjectApiName: 'Pricebook2', isNewParent: false, chosenParents: chosenPricebooks }],
+            columnFieldApiNames: ['Pricebook2Id', 'Name'],
+            records: pricebookIds.map((pricebookId, recordIndex) => newRecord('Quote', recordIndex + 1, { Pricebook2Id: pricebookId, Name: `Quote ${recordIndex + 1}` })),
+            adaptedRecipeFields: []
+        });
+
+        it('takes a chosen record\'s Id for the lookup, though the load holds no record of that object', () => {
+
+            expect(RecipeCockpitAdapterPrerequisiteInsert.findLookupReason([quoteStep()], heldRecords)).toBeUndefined();
+
+        });
+
+        it('refuses an Id that is not one of the records chosen for the lookup', () => {
+
+            expect(RecipeCockpitAdapterPrerequisiteInsert.findLookupReason([quoteStep([PRICEBOOK_IDS[0], ACCOUNT_IDS[0]])], heldRecords))
+                .toBe('a Quote record\'s Pricebook2Id is not one of the Pricebook2 records chosen for it. Generate the records again.');
+
+        });
+
+        it('asks the writing org whether every chosen record is still a record of the lookup\'s object, and names one that is not', async () => {
+
+            const querySpy = jest.spyOn(SalesforceOrgService, 'queryExistingRecordIds').mockResolvedValue([PRICEBOOK_IDS[0].slice(0, 15)]);
+            const connection = { query: jest.fn() };
+
+            expect(await RecipeCockpitAdapterPrerequisiteInsert.findChosenParentReason([quoteStep()], connection as any, 'sandbox@example.com'))
+                .toBe('the Pricebook2 record Price Book 2 chosen for Quote.Pricebook2Id is no longer a Pricebook2 record in sandbox@example.com. Choose its records again, then generate the records again.');
+            expect(querySpy).toHaveBeenCalledWith(expect.anything(), 'Pricebook2', PRICEBOOK_IDS);
+
+            querySpy.mockResolvedValue(PRICEBOOK_IDS);
+            expect(await RecipeCockpitAdapterPrerequisiteInsert.findChosenParentReason([quoteStep()], connection as any, 'sandbox@example.com')).toBeUndefined();
+
+        });
+
+        it('asks nothing for steps with no chosen records, and never quotes an org\'s failure', async () => {
+
+            const querySpy = jest.spyOn(SalesforceOrgService, 'queryExistingRecordIds').mockRejectedValue(new Error('INVALID_SESSION_ID secret detail'));
+
+            expect(await RecipeCockpitAdapterPrerequisiteInsert.findChosenParentReason([contactStep(), visitStep()], { query: jest.fn() } as any, 'org')).toBeUndefined();
+            expect(querySpy).not.toHaveBeenCalled();
+
+            const reason = await RecipeCockpitAdapterPrerequisiteInsert.findChosenParentReason([quoteStep()], { query: jest.fn() } as any, 'sandbox@example.com');
+            expect(reason).toBe('sandbox@example.com could not be asked whether the Pricebook2 records chosen for Quote.Pricebook2Id still exist. Try again.');
+
+        });
+
+        it('sends a step under chosen records as it is held: a chosen record is already an Id', () => {
+
+            expect(RecipeCockpitAdapterPrerequisiteInsert.swapNewParentIds(quoteStep(), new Map())).toEqual(quoteStep().records);
 
         });
 
