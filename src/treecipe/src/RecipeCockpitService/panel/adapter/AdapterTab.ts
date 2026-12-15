@@ -1,8 +1,6 @@
 import { createButton, createElement, drawToggle, setShown, setShownWithMotion } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_ADAPTER_APPLY_LABEL,
-    RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE,
-    RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE,
     RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_LABEL,
     RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED,
     RECIPE_COCKPIT_UPDATER_LOAD_LABEL,
@@ -31,7 +29,7 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE
 } from '../../RecipeCockpitAdapterConstants';
 import { buildActionCard, buildTabSearch, buildToggleElement } from '../RecipeCockpitPanelBuilders';
-import { applyAdapterMetadataChanges, drawAdapterFieldOrgChip, drawAdapterObjectNewChildObjects, requestAdapterMetadataRetrieve, requestAdapterRetrievedFilesApply } from './AdapterRetrieve';
+import { applyAdapterMetadataChanges, drawAdapterObjectNewChildObjects, requestAdapterMetadataRetrieve, requestAdapterRetrievedFilesApply } from './AdapterRetrieve';
 import { buildAdapterChildBlock } from './AdapterChild';
 import { buildAdapterCreateTreecipeElement } from './AdapterCreateTreecipe';
 import { buildUpdaterFieldEditElement, drawUpdaterFieldEdit } from './AdapterFieldEditor';
@@ -40,7 +38,6 @@ import { applyUpdaterRecords, drawUpdaterLoadButtons, drawUpdaterObjectRecords, 
 import type {
     IAdapterField,
     IAdapterTree,
-    IAdapterTreeObject,
     IAdapterTreeObjectState,
     IAdapterTreeState,
     IUpdaterFieldObjectState,
@@ -58,7 +55,7 @@ import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_
 import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
 import { buildAdapterQuickStart, drawAdapterQuickStart } from './AdapterQuickStart';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
-import { expandMatchesWithinBudget } from '../treecipe/navigation/StructureFilter';
+import { applyUpdaterFilter } from './AdapterFilter';
 import { RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE } from '../../RecipeCockpitNavigationConstants';
 import { savePanelPlace } from '../shell/PanelPlace';
 import { buildSourceLink, pluralize } from '../RecipeCockpitPanelShared';
@@ -66,7 +63,7 @@ import { RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH } from '../../RecipeCockpitAdap
 
 /*
     The Treecipe Adapter tab (#415, #443, #641): its two steps, the objects of step 2, the summary
-    and the filter. An object's fields are listed only where they are acted on (#829): as the
+    (the filter is AdapterFilter.ts, #830). An object's fields are listed only where they are acted on (#829): as the
     columns of its loaded table, and as the rows of Generate new records.
 */
 // THE TREECIPE TAB'S FIXED-VALUE RULES, WHICH ITS SLICE (#643) MOVES
@@ -460,6 +457,9 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
         newChildObjectsElement: null,
         orgOnlyFieldStates: [],
         columnOrgMarks: [],
+        narrowedToLowerFieldNames: null,
+        drawnNarrowingKey: null,
+        recordColumns: [],
         objectSearchText: object.objectApiName.toLowerCase(),
         isBodyBuilt: false,
         isExpanded: false,
@@ -478,7 +478,6 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
                 fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
                 lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
                 orgChange: null,
-                orgChipElement: null,
                 orgSearchText: '',
                 // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
                 searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join('\n').toLowerCase(),
@@ -557,7 +556,7 @@ export function openUpdaterObject(treeState: IAdapterTreeState, objectApiName: s
     setUpdaterObjectExpanded(treeState, updaterObjectState, true, false);
 }
 
-function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, isExpanded: boolean, isAnimated: boolean): void {
+export function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, isExpanded: boolean, isAnimated: boolean): void {
 
     if (isExpanded && !updaterObjectState.isBodyBuilt) {
         // THE PARENT'S RECORDS ARE STEP 1'S WHERE, SO ONLY ITS DESCENDANTS TAKE ONE OF THEIR OWN
@@ -586,13 +585,11 @@ function setUpdaterObjectExpanded(treeState: IAdapterTreeState, updaterObjectSta
 
 }
 
-// A ROW WITH A BOX: A RECIPE FIELD, A FIELD ONLY THE ORG HOLDS THAT THE HOST OFFERED (#446), OR A NEW CHILD'S FIELD (#447)
+// A ROW WITH A BOX: A FIELD OF Generate new records, OR A NEW CHILD'S FIELD (#447)
 export function buildUpdaterFieldRow(treeState: IUpdaterFieldTreeState, updaterObjectState: IUpdaterFieldObjectState, fieldState: IUpdaterFieldRowState): HTMLElement {
 
     const field = fieldState.field;
-    // A FIELD ONLY THE ORG HOLDS (#446) CARRIES THE FIELD CHANGE THE RETRIEVE FOUND
-    const isOrgOnlyField = !!fieldState.fieldChange;
-    const rowElement = createElement('div', isOrgOnlyField ? 'updaterField updaterOrgOnlyField' : 'updaterField');
+    const rowElement = createElement('div', 'updaterField');
     const headerElement = createElement('div', 'updaterFieldHeader');
     // false ONLY FOR THE CARD'S OWN STATE, WHOSE FIELDS ARE CHANGED IN ITS RECORD TABLE (#721) AND DRAWN AS NO ROW (#829)
     const isFieldChoiceOffered = treeState.isFieldChoiceOffered;
@@ -640,15 +637,6 @@ export function buildUpdaterFieldRow(treeState: IUpdaterFieldTreeState, updaterO
 
     fieldState.editBadgeElement = createElement('span', 'fixedValueBadge hidden');
     headerElement.appendChild(fieldState.editBadgeElement);
-    fieldState.orgChipElement = createElement('span', 'updaterOrgChangeChip hidden');
-    headerElement.appendChild(fieldState.orgChipElement);
-    drawAdapterFieldOrgChip(fieldState);
-
-    if (isOrgOnlyField) {
-        headerElement.appendChild(createElement('span', 'updaterFieldNote muted', RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE));
-        if (fieldState.orgOnlyNote) { headerElement.appendChild(createElement('span', 'updaterFieldNote updaterOrgOnlyFixedNote muted', isFieldChoiceOffered ? fieldState.orgOnlyNote : RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE)); }
-    }
-
     rowElement.appendChild(headerElement);
 
     if (field.recipeValue) {
@@ -685,20 +673,6 @@ export function drawUpdaterFieldChoice(treeState: IUpdaterFieldTreeState, update
     chooseElement.setAttribute('title', title);
     chooseElement.setAttribute('aria-label', fieldName + ': ' + title);
 
-}
-
-// "<object>\n<field>" OF EVERY FIELD ONLY THE ORG HOLDS THAT THE CARD'S LAST RETRIEVE OFFERED UNLOCKED (#446)
-function listAdapterChoosableOrgOnlyFieldKeys(treeState: IAdapterTreeState): Record<string, true> {
-    const fieldKeys: Record<string, true> = Object.create(null);
-    const changesMessage = treeState.adapterChangesMessage;
-    (changesMessage && Array.isArray(changesMessage.objects) ? changesMessage.objects : []).forEach(function (objectChanges) {
-        (objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges : []).forEach(function (fieldChange) {
-            if (fieldChange && fieldChange.orgOnly && typeof fieldChange.orgOnly === 'object' && !fieldChange.orgOnly.lockReason) {
-                fieldKeys[updaterFieldKeyOf(String(objectChanges?.objectApiName), String(fieldChange.fieldApiName))] = true;
-            }
-        });
-    });
-    return fieldKeys;
 }
 
 export function drawUpdaterObjectCount(updaterObjectState: IUpdaterFieldObjectState): void {
@@ -755,71 +729,5 @@ export function drawUpdaterSummary(treeState: IUpdaterFieldTreeState): void {
     treeState.updaterSummaryElement.textContent = chosenFieldCount === 0
         ? RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN
         : pluralize(chosenFieldCount, 'field', 'fields') + ' chosen on ' + pluralize(chosenObjectCount, 'object', 'objects');
-
-}
-
-// THE TREECIPE TAB'S RULE (#762): AN OBJECT WITH NO MATCHING ROW IS HIDDEN, AND A SEARCH OPENS ITS MATCHES WITHIN THE SAME BUDGET
-export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
-
-    const updaterSearch = treeState.updaterSearch;
-    const updaterObjectStates = treeState.updaterObjectStates;
-    if (!updaterSearch || !updaterObjectStates) { return; }
-
-    const searchQuery = treeState.searchQueries.updater;
-    let totalFieldCount = 0;
-    let matchingFieldCount = 0;
-    let shownObjectCount = 0;
-
-    updaterObjectStates.forEach(function (updaterObjectState) {
-
-        const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
-        let objectMatchingFieldCount = 0;
-        let hasMatchingOrgOnlyField = false;
-
-        updaterObjectState.fieldStates.forEach(function (fieldState) {
-            fieldState.isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || (fieldState.orgSearchText !== '' && fieldState.orgSearchText.indexOf(searchQuery) !== -1);
-            if (fieldState.isMatch) { objectMatchingFieldCount++; }
-        });
-
-        // A FIELD ONLY THE ORG HOLDS (#445) IS FOUND BY THE SAME SEARCH, AND COUNTED APART FROM THE RECIPE'S FIELDS; A NEW CHILD OBJECT'S ROW IS SHOWN OR HIDDEN BY IT
-        updaterObjectState.orgOnlyFieldStates.forEach(function (orgOnlyFieldState) {
-            orgOnlyFieldState.isMatch = !searchQuery || isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
-            if (orgOnlyFieldState.rowElement) { setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch); }
-            if (orgOnlyFieldState.isMatch) { hasMatchingOrgOnlyField = true; }
-        });
-
-        const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
-        setShown(updaterObjectState.element, isObjectShown);
-        if (isObjectShown) { shownObjectCount++; }
-
-        const objectFieldCount = updaterObjectState.fieldStates.length;
-        updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
-        totalFieldCount += objectFieldCount;
-        matchingFieldCount += objectMatchingFieldCount;
-
-        updaterObjectState.countText = !searchQuery || isObjectNameMatch
-            ? pluralize(objectFieldCount, 'field', 'fields')
-            : objectMatchingFieldCount > 0 ? objectMatchingFieldCount + ' of ' + pluralize(objectFieldCount, 'field', 'fields') : 'no matching fields';
-        drawUpdaterObjectCount(updaterObjectState);
-
-    });
-
-    updaterSearch.matchCountElement.textContent = !searchQuery
-        ? pluralize(totalFieldCount, 'field', 'fields')
-        : matchingFieldCount > 0 ? matchingFieldCount + ' of ' + pluralize(totalFieldCount, 'field', 'fields') : 'no matches';
-
-    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
-
-    if (!searchQuery) {
-        updaterObjectStates.forEach(function (updaterObjectState) {
-            setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
-        });
-        return;
-    }
-
-    expandMatchesWithinBudget(updaterObjectStates,
-        function (updaterObjectState) { return updaterObjectState.matchingFieldCount; },
-        function (updaterObjectState) { return updaterObjectState.fieldStates.length; },
-        function (updaterObjectState, isExpanded) { setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, false); });
 
 }

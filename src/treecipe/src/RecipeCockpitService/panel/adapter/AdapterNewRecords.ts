@@ -142,7 +142,7 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
             const fieldState: IUpdaterFieldRowState = {
                 fieldChange: null, childObject: null, field: recipeFieldState.field, fieldKey: recipeFieldState.fieldKey,
                 lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
-                orgChange: null, orgChipElement: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
+                orgChange: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
                 editedValueElement: null, expressionRowElement: null, editorElement: null, isEditorOpen: false
             };
             return { fieldState: fieldState, isTicked: isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState) };
@@ -163,6 +163,8 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
     newRecordsState.headerButtonElement = headerButtonElement;
     newRecordsState.viewElements = { edit: editViewElement, new: newViewElement };
     updaterObjectState.newRecords = newRecordsState;
+    // A SECTION THE FILTER OPENED IS BUILT NARROWED
+    narrowNewRecords(newRecordsState, updaterObjectState.narrowedToLowerFieldNames);
     selectUpdaterObjectView(newRecordsState, 'edit');
 
     return newViewElement;
@@ -277,8 +279,12 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     prerequisitesElement.setAttribute('role', 'group');
     prerequisitesElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ', before ' + objectApiName);
 
-    [headingElement, underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
-        .forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
+    // WHAT COMES BEFORE THE ROWS AND WHAT COMES AFTER ARE A GROUP EACH, SO THE FILTER HIDES AND SHOWS THEM WITHOUT TOUCHING WHAT EACH PART SHOWS ITSELF (#830)
+    const setupElement = createElement('div', 'updaterNewRecordsSetup');
+    [underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement].forEach(function (childElement) { setupElement.appendChild(childElement); });
+    const runElement = createElement('div', 'updaterNewRecordsRun');
+    [refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function (childElement) { runElement.appendChild(childElement); });
+    [headingElement, setupElement, fieldsElement, emptyNoteElement, runElement].forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
         objectApiName: objectApiName,
@@ -287,6 +293,9 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         chosenLookupFieldApiName: null,
         underRowElement: underRowElement,
         underSelectElement: underSelectElement,
+        narrowedToLowerFieldNames: null,
+        setupElement: setupElement,
+        runElement: runElement,
         tagBoxElement: tagBoxElement,
         drawnParentsKey: '',
         prerequisitesElement: prerequisitesElement,
@@ -660,6 +669,19 @@ function chooseFieldScope(newRecordsState: IUpdaterNewRecordsState, fieldScope: 
 }
 
 /*
+    The Adapter's filter narrows the panel to the rows of the fields it found (#830). Everything
+    around the rows is hidden meanwhile, Generate records and Insert records included, so nothing
+    acts on a row that is not on screen; each part keeps what it held, and is back when the
+    filter is cleared.
+*/
+export function narrowNewRecords(newRecordsState: IUpdaterNewRecordsState, narrowedToLowerFieldNames: Record<string, true> | null): void {
+    newRecordsState.narrowedToLowerFieldNames = narrowedToLowerFieldNames;
+    setShown(newRecordsState.setupElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.runElement, !narrowedToLowerFieldNames);
+    drawNewRecordsFieldTable(newRecordsState);
+}
+
+/*
     The controls row's boxes and which rows show (#748): All fields and Standard fields read this
     panel's ticks; Required, VR and Formula widen each other and Hide unselected then narrows them,
     as on the Treecipe tab. A locked row is not the reader's to untick, so Hide unselected keeps it.
@@ -692,15 +714,19 @@ function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): voi
 
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
+    const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
     let shownFieldCount = 0;
     newRecordsState.fieldStates.forEach(function (fieldState) {
-        const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field)
-            && ( !newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey) );
+        // WHILE THE ADAPTER'S FILTER NARROWS THE VIEW, ITS OWN BOXES ARE HIDDEN AND DO NOT APPLY: A ROW THE FILTER FOUND IS NEVER HIDDEN BY A BOX THE READER CANNOT SEE
+        const isShown = narrowedToLowerFieldNames
+            ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase())
+            : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field)
+                && ( !newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey) );
         if (fieldState.rowElement) { setShown(fieldState.rowElement, isShown); }
         if (isShown) { shownFieldCount++; }
     });
 
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
+    const isEmpty = !narrowedToLowerFieldNames && activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
     newRecordsState.emptyNoteElement.textContent = isEmpty
         ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : [])
         : '';

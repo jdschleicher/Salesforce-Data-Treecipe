@@ -181,7 +181,7 @@ export function buildAdapterChildBlock(treeState: IAdapterTreeState): void {
                 fieldKey: updaterFieldKeyOf(childObjectApiName, fieldApiName),
                 lockReason: typeof childField.lockReason === 'string' ? childField.lockReason : '',
                 orgOnlyNote: typeof childField.note === 'string' ? childField.note : '',
-                orgChange: null, orgChipElement: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
+                orgChange: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
                 editedValueElement: null, expressionRowElement: null, editorElement: null, isEditorOpen: false
             };
             return {

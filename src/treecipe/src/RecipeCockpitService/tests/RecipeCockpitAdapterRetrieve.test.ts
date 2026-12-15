@@ -1280,6 +1280,23 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
         });
 
+        it('shows an object the filter found only by a field the org holds with its whole table (#830)', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            panel.postToPanel(changesMessage(1));
+            loadAccount(panel);
+            const headersOnScreen = () => panel.findAll(accountObject, 'treeQueryTable')[0].children[0].children[0].children.filter((headerElement: any) => !panel.isHidden(headerElement)).length;
+            const everyHeaderCount = headersOnScreen();
+            expect(everyHeaderCount).toBeGreaterThan(2);
+
+            panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'is_priority__c');
+
+            expect(panel.isHidden(accountObject)).toBe(false);
+            expect(headersOnScreen()).toBe(everyHeaderCount);
+
+        });
+
         it('draws only on the model it was found on, and again when step 2 is drawn for another parent', () => {
 
             const { panel, accountCard } = drawAdapter();

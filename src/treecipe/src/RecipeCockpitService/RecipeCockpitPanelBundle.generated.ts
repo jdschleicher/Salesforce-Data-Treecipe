@@ -855,7 +855,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = "What the search reads";
   var RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = "The search has to read at least one of Field, Object and Faker";
   var RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the search or a filter to see every object.";
-  var RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the filter to see every object.";
+  var RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = "No object or field matches. Clear the filter to see every object.";
   var RECIPE_COCKPIT_FRIEND_EMOJI = "👥";
   var RECIPE_COCKPIT_PARENT_NICKNAME_EMOJI = "🌳";
   var RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT = "Click to go to a child reference";
@@ -4463,1270 +4463,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     vscodeApi.postMessage({ command: "partialRendered", renderSequence: renderedSequence, updateSequence: lastInsertMessage.updateSequence });
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRetrieve.ts
-  var vscodeApi4 = vscodeApi;
-  function requestAdapterMetadataRetrieve(treeState) {
-    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterParentObjectApiName) {
-      return;
-    }
-    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = "retrieve";
-    drawUpdaterLoadButtons();
-    vscodeApi4.postMessage({ command: "retrieveAdapterMetadata", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName });
-  }
-  function requestAdapterRetrievedFilesApply(treeState) {
-    if (renderedSequence === null || !treeState.adapterChangesMessage || runLocks.updaterLoadRunningTreeKey !== null) {
-      return;
-    }
-    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = "apply";
-    drawUpdaterLoadButtons();
-    vscodeApi4.postMessage({ command: "applyAdapterRetrievedFiles", treeKey: treeState.tree.treeKey, renderSequence: treeState.adapterChangesMessage.renderSequence });
-  }
-  function countAdapterFileChanges(treeState) {
-    const changesMessage = treeState.adapterChangesMessage;
-    if (!changesMessage || !Array.isArray(changesMessage.objects)) {
-      return 0;
-    }
-    return changesMessage.objects.reduce(function(total, objectChanges) {
-      return total + (objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges.length : 0);
-    }, 0);
-  }
-  function renderAdapterMetadataChanges(changesMessage) {
-    if (renderedSequence === null || changesMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = findTreeState(changesMessage.treeKey);
-    if (!treeState) {
-      return;
-    }
-    treeStates.forEach(function(otherTreeState) {
-      if (otherTreeState !== treeState && otherTreeState.adapterChangesMessage) {
-        clearAdapterMetadataChanges(otherTreeState);
-      }
-    });
-    treeState.adapterChangesMessage = changesMessage;
-    applyAdapterMetadataChanges(treeState);
-  }
-  function clearAdapterMetadataChanges(treeState) {
-    treeState.adapterChangesMessage = { objects: [], orgLabel: "" };
-    applyAdapterMetadataChanges(treeState);
-    treeState.adapterChangesMessage = null;
-    if (treeState.updaterOrgChangesNoteElement) {
-      setShown(treeState.updaterOrgChangesNoteElement, false);
-    }
-    if (treeState.updaterApplyRetrievedElement) {
-      setShown(treeState.updaterApplyRetrievedElement, false);
-    }
-    drawUpdaterLoadButtons();
-  }
-  function applyAdapterMetadataChanges(treeState) {
-    const changesMessage = treeState.adapterChangesMessage;
-    const orgChangesNoteElement = treeState.updaterOrgChangesNoteElement;
-    if (!changesMessage || !treeState.updaterObjectStates || !orgChangesNoteElement) {
-      return;
-    }
-    const objectChangesByName = /* @__PURE__ */ Object.create(null);
-    (Array.isArray(changesMessage.objects) ? changesMessage.objects : []).forEach(function(objectChanges) {
-      if (objectChanges && typeof objectChanges.objectApiName === "string") {
-        objectChangesByName[objectChanges.objectApiName] = objectChanges;
-      }
-    });
-    let newCount = 0;
-    let changedCount = 0;
-    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
-      const objectChanges = hasOwnKey(objectChangesByName, updaterObjectState.object.objectApiName) ? objectChangesByName[updaterObjectState.object.objectApiName] : null;
-      const fieldChanges = objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges : [];
-      const fieldChangesByLowerName = /* @__PURE__ */ Object.create(null);
-      fieldChanges.forEach(function(fieldChange) {
-        if (fieldChange && typeof fieldChange.fieldApiName === "string") {
-          fieldChangesByLowerName[fieldChange.fieldApiName.toLowerCase()] = fieldChange;
-        }
-      });
-      updaterObjectState.orgChanges = objectChanges;
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        const lowerFieldName = fieldState.field.fieldApiName.toLowerCase();
-        fieldState.orgChange = hasOwnKey(fieldChangesByLowerName, lowerFieldName) ? fieldChangesByLowerName[lowerFieldName] : null;
-        fieldState.orgSearchText = fieldState.orgChange ? describeAdapterFieldChange(fieldState.orgChange).toLowerCase() : "";
-      });
-      const modelFieldNames = /* @__PURE__ */ Object.create(null);
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        modelFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
-      });
-      const newChildObjects = objectChanges && Array.isArray(objectChanges.newChildObjects) ? objectChanges.newChildObjects : [];
-      const orgOnlyFieldStates = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "new" && !hasOwnKey(modelFieldNames, String(fieldChange.fieldApiName).toLowerCase());
-      }).map(function(fieldChange) {
-        return buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange);
-      });
-      updaterObjectState.orgOnlyFieldStates = orgOnlyFieldStates.concat(newChildObjects.map(function(childObject) {
-        return {
-          fieldChange: null,
-          childObject,
-          searchText: [childObject.childObjectApiName, childObject.fieldApiName, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL].join("\\n").toLowerCase(),
-          isMatch: true,
-          rowElement: null
-        };
-      }));
-      const moreNewChildObjectCount = objectChanges ? Number(objectChanges.moreNewChildObjectCount) || 0 : 0;
-      updaterObjectState.moreNewChildObjectCount = moreNewChildObjectCount;
-      drawUpdaterObjectCount(updaterObjectState);
-      const objectNewCount = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "new";
-      }).length;
-      const objectChangedCount = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "changed";
-      }).length;
-      newCount += objectNewCount;
-      changedCount += objectChangedCount;
-      const chipParts = [];
-      if (objectChanges && objectChanges.isRetrieved === false) {
-        chipParts.push(RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL);
-      }
-      if (objectNewCount > 0) {
-        chipParts.push(objectNewCount + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
-      }
-      if (objectChangedCount > 0) {
-        chipParts.push(objectChangedCount + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
-      }
-      const childObjectCount = newChildObjects.length + moreNewChildObjectCount;
-      if (childObjectCount > 0) {
-        chipParts.push(pluralize(childObjectCount, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects")));
-      }
-      updaterObjectState.orgChangesChipElement.textContent = chipParts.join(" · ");
-      setShown(updaterObjectState.orgChangesChipElement, chipParts.length > 0);
-      drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
-      drawColumnOrgMarks(updaterObjectState);
-    });
-    drawUpdaterSummary(treeState);
-    orgChangesNoteElement.textContent = "Retrieved from " + String(changesMessage.orgLabel || "the org") + ": " + pluralize(newCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL + ", " + pluralize(changedCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL + ".";
-    if (changesMessage.childObjectsNote) {
-      orgChangesNoteElement.textContent += " " + String(changesMessage.childObjectsNote);
-    }
-    setShown(orgChangesNoteElement, true);
-    if (treeState.updaterApplyRetrievedElement) {
-      setShown(treeState.updaterApplyRetrievedElement, true);
-    }
-    drawUpdaterLoadButtons();
-    if (treeState.searchQueries.updater) {
-      applyUpdaterFilter(treeState);
-    }
-  }
-  function drawAdapterFieldOrgChip(fieldState) {
-    const chipElement = fieldState.orgChipElement;
-    if (!chipElement) {
-      return;
-    }
-    if (!fieldState.orgChange) {
-      chipElement.textContent = "";
-      chipElement.removeAttribute("title");
-      setShown(chipElement, false);
-      return;
-    }
-    chipElement.textContent = fieldState.orgChange.status === "new" ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL;
-    chipElement.setAttribute("title", describeAdapterFieldChange(fieldState.orgChange));
-    setShown(chipElement, true);
-  }
-  function buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange) {
-    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
-    const fieldApiName = String(fieldChange.fieldApiName);
-    const field = !orgOnly ? null : {
-      fieldApiName,
-      fieldLabel: String(fieldChange.fieldLabel || ""),
-      fieldType: String(fieldChange.fieldType || ""),
-      fieldTypeWithSize: String(orgOnly.fieldTypeWithSize || ""),
-      recipeValue: typeof orgOnly.expression === "string" ? orgOnly.expression : "",
-      controllingField: "",
-      isOnlyInRecipeFile: false
-    };
-    const orgOnlyNote = orgOnly && typeof orgOnly.note === "string" ? orgOnly.note : "";
-    return {
-      fieldChange,
-      childObject: null,
-      field,
-      fieldKey: updaterFieldKeyOf(updaterObjectState.object.objectApiName, fieldApiName),
-      lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === "string" ? orgOnly.lockReason : "",
-      orgOnlyNote,
-      orgChange: fieldChange,
-      orgChipElement: null,
-      orgSearchText: "",
-      searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : "", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join("\\n").toLowerCase(),
-      isMatch: true,
-      rowElement: null,
-      chooseElement: null,
-      editButtonElement: null,
-      editBadgeElement: null,
-      editedValueElement: null,
-      expressionRowElement: null,
-      editorElement: null,
-      isEditorOpen: false
-    };
-  }
-  function drawAdapterObjectNewChildObjects(treeState, updaterObjectState) {
-    const containerElement = updaterObjectState.newChildObjectsElement;
-    if (!containerElement) {
-      return;
-    }
-    containerElement.textContent = "";
-    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
-      if (!orgOnlyFieldState.childObject) {
-        return;
-      }
-      const childObject = orgOnlyFieldState.childObject;
-      const childRowElement = createElement("div", "updaterField updaterOrgOnlyObject");
-      const childHeaderElement = createElement("div", "updaterFieldHeader");
-      childHeaderElement.appendChild(createElement("span", "updaterFieldName", String(childObject.childObjectApiName)));
-      childHeaderElement.appendChild(createElement("span", "updaterFieldLabel muted", "via " + String(childObject.fieldApiName)));
-      childHeaderElement.appendChild(createElement("span", "updaterOrgChangeChip", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
-      childHeaderElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
-      const addElement = createButton("secondary", "adapterChildAdd", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, "compact");
-      addElement.setAttribute("aria-label", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + " of " + String(childObject.childObjectApiName));
-      addElement.addEventListener("click", function() {
-        if (addElement.disabled) {
-          return;
-        }
-        requestAdapterChild(treeState, updaterObjectState, childObject);
-      });
-      orgOnlyFieldState.addElement = addElement;
-      childHeaderElement.appendChild(addElement);
-      childRowElement.appendChild(childHeaderElement);
-      const adapterChild = treeState.adapterChild;
-      if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
-        childRowElement.appendChild(adapterChild.editorElement);
-      }
-      drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
-      orgOnlyFieldState.rowElement = childRowElement;
-      setShown(childRowElement, orgOnlyFieldState.isMatch);
-      containerElement.appendChild(childRowElement);
-    });
-    const moreNewChildObjectCount = updaterObjectState.moreNewChildObjectCount || 0;
-    if (moreNewChildObjectCount > 0) {
-      containerElement.appendChild(createElement("div", "updaterOrgOnlyMore muted", moreNewChildObjectCount + " more " + RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects") + " not listed"));
-    }
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterCreateTreecipe.ts
-  function buildAdapterCreateTreecipeElement(treeState) {
-    const rowElement = createElement("div", "adapterCreateTreecipeRow");
-    const buttonElement = createButton("secondary", "adapterCreateTreecipe", RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_LABEL);
-    const reasonElement = createElement("span", "adapterCreateTreecipeReason muted");
-    const reasonElementId = "adapterCreateTreecipeReason-" + treeState.tree.treeKey;
-    reasonElement.setAttribute("id", reasonElementId);
-    buttonElement.setAttribute("aria-describedby", reasonElementId);
-    buttonElement.addEventListener("click", function() {
-      const cardTreeState = findCardTreeState(treeState);
-      if (buttonElement.disabled || !cardTreeState) {
-        return;
-      }
-      openCustomTreecipeDialog(cardTreeState, buttonElement, "loadedRecords");
-    });
-    treeState.adapterCreateTreecipeElement = buttonElement;
-    treeState.adapterCreateTreecipeReasonElement = reasonElement;
-    rowElement.appendChild(buttonElement);
-    rowElement.appendChild(reasonElement);
-    drawAdapterCreateTreecipeButton(treeState);
-    return rowElement;
-  }
-  function findCardTreeState(treeState) {
-    return treeStates.find(function(candidateTreeState) {
-      return candidateTreeState.tree.treeKey === treeState.tree.treeKey;
-    });
-  }
-  function findAdapterCreateTreecipeReason(treeState) {
-    const cardTreeState = findCardTreeState(treeState);
-    if (!cardTreeState || !canCustomizeTree(cardTreeState.tree)) {
-      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_RECIPE_FILE_REASON;
-    }
-    if (runLocks.updaterLoadRunningTreeKey !== null) {
-      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_BUSY_REASON;
-    }
-    const recordsMessage = treeState.updaterRecordsMessage;
-    if (!recordsMessage) {
-      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_LOAD_REASON;
-    }
-    const parentObjectApiName = treeState.updaterParentObjectApiName;
-    const parentObject = (Array.isArray(recordsMessage.objects) ? recordsMessage.objects : []).find(function(loadedObject) {
-      return !!loadedObject && loadedObject.objectApiName === parentObjectApiName;
-    });
-    return parentObject && Number(parentObject.recordCount) > 0 ? "" : RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_PREFIX + parentObjectApiName + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_SUFFIX;
-  }
-  function drawAdapterCreateTreecipeButton(treeState) {
-    const buttonElement = treeState.adapterCreateTreecipeElement;
-    const reasonElement = treeState.adapterCreateTreecipeReasonElement;
-    if (!buttonElement || !reasonElement) {
-      return;
-    }
-    const reason = findAdapterCreateTreecipeReason(treeState);
-    buttonElement.disabled = reason !== "";
-    buttonElement.setAttribute("title", reason || RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_TITLE);
-    reasonElement.textContent = reason;
-  }
-
-  // src/treecipe/src/RecipeFakerCatalog/RecipeFakerCatalog.ts
-  var SHORT_TEXT_TYPES = ["Text", "TextArea", "LongTextArea"];
-  var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
-  var ANY_TEXT_TYPES = ["Text", "TextArea", "LongTextArea", "Html"];
-  var SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
-  var GEOLOCATION_COMPONENT_SUFFIXES = ["__Latitude__s", "__Longitude__s"];
-  var _RecipeFakerCatalog = class _RecipeFakerCatalog {
-    static defineEntry(entryId, label, category, fakerJsBody, snowfakeryBody, fieldTypes, keywords) {
-      return Object.freeze({
-        entryId,
-        label,
-        category,
-        expressions: Object.freeze({ "faker-js": "\${{" + fakerJsBody + "}}", snowfakery: "\${{" + snowfakeryBody + "}}" }),
-        fieldTypes: Object.freeze(fieldTypes.slice()),
-        keywords: Object.freeze(keywords.slice())
-      });
-    }
-    // AN ID THE PANEL POSTED: ONLY A STRING THAT NAMES AN ENTRY, NEVER A PROTOTYPE KEY
-    static findEntry(entryId) {
-      return typeof entryId === "string" ? this.entries.find((entry) => entry.entryId === entryId) : void 0;
-    }
-    static listEntriesForField(field) {
-      if (GEOLOCATION_COMPONENT_SUFFIXES.some((suffix) => String(field.fieldApiName).endsWith(suffix))) {
-        return [];
-      }
-      return this.entries.filter((entry) => entry.fieldTypes.includes(field.fieldType));
-    }
-    static canFillField(entry, field) {
-      return this.listEntriesForField(field).includes(entry);
-    }
-    /*
-        The words of a field's name: an api name split at "__" (namespace and suffix), "_" and each
-        lower-to-upper or acronym-to-word change, and a label at anything not a letter or digit, in
-        lower case. "ns__Billing_City__c" → ns, billing, city; "MailingPostalCode" → mailing, postal,
-        code; "URLPath" → url, path. The suffix "__c" (and "__s", "__r") is no word of the field's.
-    */
-    static splitNameIntoWords(name) {
-      return String(name ?? "").replace(/__[a-z]$/i, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter((word) => word !== "").map((word) => word.toLowerCase());
-    }
-    /*
-        Every entry for the field's type: first those whose keywords appear in its api name or label,
-        most keywords matched first, under "Suggested"; then the rest under "Other", in catalog order.
-        A keyword of several words matches only where they follow each other in one name.
-    */
-    static rankForField(field) {
-      const fieldNames = [field.fieldApiName, field.fieldLabel ?? ""].map((name) => " " + this.splitNameIntoWords(name).join(" ") + " ");
-      const countMatchedKeywords = (entry) => entry.keywords.filter((keyword) => fieldNames.some((fieldName) => fieldName.includes(" " + keyword + " "))).length;
-      const scoredEntries = this.listEntriesForField(field).map((entry, catalogIndex) => ({ entry, catalogIndex, matchCount: countMatchedKeywords(entry) }));
-      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
-      return {
-        suggestedEntries,
-        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).map((scored) => scored.entry)
-      };
-    }
-    // WHAT THE LIST'S SEARCH BOX MATCHES: LABEL, CATEGORY, KEYWORDS AND THE EXPRESSION SHOWN, WITHOUT CASE
-    static matchesSearch(entry, backend, searchText) {
-      const query = String(searchText ?? "").trim().toLowerCase();
-      if (query === "") {
-        return true;
-      }
-      return [entry.label, entry.category, entry.expressions[backend], ...entry.keywords].some((text) => text.toLowerCase().includes(query));
-    }
-  };
-  _RecipeFakerCatalog.entries = Object.freeze([
-    _RecipeFakerCatalog.defineEntry("person.firstName", "First name", "Person", "faker.person.firstName()", "fake.first_name", SHORT_TEXT_TYPES, ["first", "firstname", "given", "forename", "nickname"]),
-    _RecipeFakerCatalog.defineEntry("person.lastName", "Last name", "Person", "faker.person.lastName()", "fake.last_name", SHORT_TEXT_TYPES, ["last", "lastname", "surname", "family"]),
-    _RecipeFakerCatalog.defineEntry("person.middleName", "Middle name", "Person", "faker.person.middleName()", "fake.first_name", SHORT_TEXT_TYPES, ["middle", "middlename", "middle name"]),
-    _RecipeFakerCatalog.defineEntry("person.fullName", "Full name", "Person", "faker.person.fullName()", "fake.name", SHORT_TEXT_TYPES, ["name", "fullname", "contact", "person", "owner", "manager", "representative", "rep", "assignee", "author", "signer"]),
-    _RecipeFakerCatalog.defineEntry("person.jobTitle", "Job title", "Person", "faker.person.jobTitle()", "fake.job", SHORT_TEXT_TYPES, ["title", "job", "position", "role", "occupation", "designation"]),
-    _RecipeFakerCatalog.defineEntry("person.prefix", "Name prefix (Mr., Dr.)", "Person", "faker.person.prefix()", "fake.prefix", SHORT_TEXT_TYPES, ["salutation", "prefix", "honorific"]),
-    _RecipeFakerCatalog.defineEntry("person.suffix", "Name suffix (Jr., III)", "Person", "faker.person.suffix()", "fake.suffix", SHORT_TEXT_TYPES, ["suffix"]),
-    _RecipeFakerCatalog.defineEntry("company.name", "Company name", "Company", "faker.company.name()", "fake.company", SHORT_TEXT_TYPES, ["company", "account", "account name", "company name", "organization", "organisation", "employer", "business", "vendor", "supplier", "customer", "firm", "partner", "competitor", "brand"]),
-    _RecipeFakerCatalog.defineEntry("company.catchPhrase", "Catch phrase", "Company", "faker.company.catchPhrase()", "fake.catch_phrase", SHORT_TEXT_TYPES, ["slogan", "tagline", "catchphrase", "motto", "pitch"]),
-    _RecipeFakerCatalog.defineEntry("company.buzzPhrase", "Buzz phrase", "Company", "faker.company.buzzPhrase()", "fake.bs", SHORT_TEXT_TYPES, ["initiative", "strategy", "objective", "goal", "mission", "campaign"]),
-    _RecipeFakerCatalog.defineEntry("location.streetAddress", "Street address", "Location", "faker.location.streetAddress()", "fake.street_address", SHORT_TEXT_TYPES, ["street", "address", "line1", "address1"]),
-    _RecipeFakerCatalog.defineEntry("location.street", "Street name", "Location", "faker.location.street()", "fake.street_name", SHORT_TEXT_TYPES, ["street", "street name", "road"]),
-    _RecipeFakerCatalog.defineEntry("location.buildingNumber", "Building number", "Location", "faker.location.buildingNumber()", "fake.building_number", SHORT_TEXT_TYPES, ["building", "house number", "street number"]),
-    _RecipeFakerCatalog.defineEntry("location.secondaryAddress", "Suite or apartment", "Location", "faker.location.secondaryAddress()", "fake.secondary_address", SHORT_TEXT_TYPES, ["suite", "apartment", "apt", "unit", "floor", "line2", "address2"]),
-    _RecipeFakerCatalog.defineEntry("location.city", "City", "Location", "faker.location.city()", "fake.city", SHORT_TEXT_TYPES, ["city", "town", "municipality", "locality"]),
-    _RecipeFakerCatalog.defineEntry("location.state", "State", "Location", "faker.location.state()", "fake.state", SHORT_TEXT_TYPES, ["state", "province", "region", "territory"]),
-    _RecipeFakerCatalog.defineEntry("location.stateAbbr", "State code (OH)", "Location", "faker.location.state({ abbreviated: true })", "fake.state_abbr", SHORT_TEXT_TYPES, ["state code", "statecode", "state abbr", "abbreviation"]),
-    _RecipeFakerCatalog.defineEntry("location.zipCode", "Zip code", "Location", "faker.location.zipCode()", "fake.zipcode", SHORT_TEXT_TYPES, ["zip", "zipcode", "postal", "postcode"]),
-    _RecipeFakerCatalog.defineEntry("location.country", "Country", "Location", "faker.location.country()", "fake.country", SHORT_TEXT_TYPES, ["country", "nation", "nationality"]),
-    _RecipeFakerCatalog.defineEntry("location.countryCode", "Country code (US)", "Location", "faker.location.countryCode()", "fake.country_code", SHORT_TEXT_TYPES, ["country code", "countrycode", "iso"]),
-    _RecipeFakerCatalog.defineEntry("location.countryCode.alpha3", "Country code, 3 letters (BRA)", "Location", "faker.location.countryCode('alpha-3')", "fake.country_code(representation='alpha-3')", SHORT_TEXT_TYPES, ["alpha3", "alpha 3", "iso3", "country iso3", "country code alpha 3"]),
-    _RecipeFakerCatalog.defineEntry("location.timeZone", "Time zone", "Location", "faker.location.timeZone()", "fake.timezone", SHORT_TEXT_TYPES, ["timezone", "tz", "zone"]),
-    _RecipeFakerCatalog.defineEntry("location.language", "Language", "Location", "faker.location.language().name", "fake.language_name", SHORT_TEXT_TYPES, ["language", "lang", "locale", "tongue"]),
-    _RecipeFakerCatalog.defineEntry("location.postalAddress", "Full mailing address, on several lines", "Location", "faker.location.postalAddress()", "fake.address", ["TextArea", "LongTextArea"], ["address", "mailing address", "postal address", "shipping address", "billing address", "full address"]),
-    _RecipeFakerCatalog.defineEntry("internet.email", "Email address", "Internet", "faker.internet.email()", "fake.email", ["Email", ...SHORT_TEXT_TYPES], ["email", "mail", "e mail"]),
-    _RecipeFakerCatalog.defineEntry("internet.exampleEmail", "Example email (example.com)", "Internet", "faker.internet.exampleEmail()", "fake.safe_email", ["Email", ...SHORT_TEXT_TYPES], ["test", "sample", "example", "safe"]),
-    _RecipeFakerCatalog.defineEntry("internet.url", "Website URL", "Internet", "faker.internet.url()", "fake.url", ["Url", ...SHORT_TEXT_TYPES], ["website", "url", "site", "web", "homepage", "link", "webpage"]),
-    _RecipeFakerCatalog.defineEntry("internet.domainName", "Domain name", "Internet", "faker.internet.domainName()", "fake.domain_name", ["Url", ...SHORT_TEXT_TYPES], ["domain", "host", "hostname"]),
-    _RecipeFakerCatalog.defineEntry("image.url", "Image URL", "Internet", "faker.image.url()", "fake.image_url", ["Url", ...SHORT_TEXT_TYPES], ["image", "photo", "picture", "avatar", "logo", "thumbnail", "icon"]),
-    _RecipeFakerCatalog.defineEntry("internet.username", "User name", "Internet", "faker.internet.username()", "fake.user_name", SHORT_TEXT_TYPES, ["username", "user", "login", "handle", "alias", "screen"]),
-    _RecipeFakerCatalog.defineEntry("internet.ipv4", "IPv4 address", "Internet", "faker.internet.ipv4()", "fake.ipv4", SHORT_TEXT_TYPES, ["ip", "ipv4", "ipaddress"]),
-    _RecipeFakerCatalog.defineEntry("internet.ipv6", "IPv6 address", "Internet", "faker.internet.ipv6()", "fake.ipv6", SHORT_TEXT_TYPES, ["ipv6"]),
-    _RecipeFakerCatalog.defineEntry("internet.mac", "MAC address", "Internet", "faker.internet.mac()", "fake.mac_address", SHORT_TEXT_TYPES, ["mac", "device", "hardware"]),
-    _RecipeFakerCatalog.defineEntry("internet.userAgent", "Browser user agent", "Internet", "faker.internet.userAgent()", "fake.user_agent", SHORT_TEXT_TYPES, ["useragent", "user agent", "browser", "agent"]),
-    _RecipeFakerCatalog.defineEntry("internet.port", "Network port", "Internet", "faker.internet.port()", "fake.port_number", ["Number", ...SHORT_TEXT_TYPES], ["port"]),
-    _RecipeFakerCatalog.defineEntry("color.rgb", "Colour hex code (#a1b2c3)", "Colour", "faker.color.rgb()", "fake.hex_color", SHORT_TEXT_TYPES, ["color", "colour", "hex"]),
-    _RecipeFakerCatalog.defineEntry("color.human", "Colour name", "Colour", "faker.color.human()", "fake.color_name", SHORT_TEXT_TYPES, ["color", "colour", "shade"]),
-    _RecipeFakerCatalog.defineEntry("phone.number", "Phone number", "Phone", "faker.phone.number({ style: 'national' })", "fake.phone_number", ["Phone", ...SHORT_TEXT_TYPES], ["phone", "mobile", "fax", "telephone", "cell", "tel", "contact number"]),
-    _RecipeFakerCatalog.defineEntry("phone.digits", "Phone number, digits only", "Phone", "faker.string.numeric(10)", "fake.numerify('##########')", ["Phone", ...SHORT_TEXT_TYPES], ["digits", "raw", "msisdn", "sms"]),
-    _RecipeFakerCatalog.defineEntry("lorem.word", "One word", "Text", "faker.lorem.word()", "fake.word", SHORT_TEXT_TYPES, ["word", "tag", "keyword", "label", "category", "type", "kind"]),
-    _RecipeFakerCatalog.defineEntry("lorem.words", "Three words", "Text", "faker.lorem.words(3)", "fake.words(nb=3) | join(' ')", SHORT_TEXT_TYPES, ["tags", "keywords", "topic", "phrase"]),
-    _RecipeFakerCatalog.defineEntry("lorem.sentence", "Sentence", "Text", "faker.lorem.sentence()", "fake.sentence", ANY_TEXT_TYPES, ["subject", "summary", "headline", "sentence", "caption", "short description", "reason", "tagline"]),
-    _RecipeFakerCatalog.defineEntry("lorem.paragraph", "Paragraph", "Text", "faker.lorem.paragraph()", "fake.paragraph", LONG_TEXT_TYPES, ["description", "notes", "note", "comment", "comments", "details", "body", "about", "bio", "message", "feedback", "remarks", "instructions"]),
-    _RecipeFakerCatalog.defineEntry("lorem.paragraphs", "Three paragraphs", "Text", "faker.lorem.paragraphs(3, ' ')", "fake.paragraphs(nb=3) | join(' ')", ["LongTextArea", "Html"], ["description", "content", "body", "article", "transcript", "history", "long"]),
-    _RecipeFakerCatalog.defineEntry("lorem.slug", "URL slug", "Text", "faker.lorem.slug()", "fake.slug", SHORT_TEXT_TYPES, ["slug", "path", "permalink"]),
-    _RecipeFakerCatalog.defineEntry("finance.iban", "IBAN", "Finance", "faker.finance.iban()", "fake.iban", SHORT_TEXT_TYPES, ["iban", "bank"]),
-    _RecipeFakerCatalog.defineEntry("finance.bic", "SWIFT / BIC code", "Finance", "faker.finance.bic()", "fake.swift", SHORT_TEXT_TYPES, ["swift", "bic"]),
-    _RecipeFakerCatalog.defineEntry("finance.routingNumber", "ABA routing number", "Finance", "faker.finance.routingNumber()", "fake.aba", SHORT_TEXT_TYPES, ["routing", "routing number", "aba", "transit"]),
-    _RecipeFakerCatalog.defineEntry("finance.accountNumber", "Bank account number", "Finance", "faker.finance.accountNumber()", "fake.numerify('########')", SHORT_TEXT_TYPES, ["account number", "accountnumber", "bank account", "acct"]),
-    _RecipeFakerCatalog.defineEntry("finance.creditCardNumber", "Credit card number", "Finance", "faker.finance.creditCardNumber()", "fake.credit_card_number", SHORT_TEXT_TYPES, ["credit card", "creditcard", "card number", "pan"]),
-    _RecipeFakerCatalog.defineEntry("finance.creditCardCVV", "Card security code (3 or 4 digits)", "Finance", "faker.finance.creditCardCVV()", "fake.credit_card_security_code", SHORT_TEXT_TYPES, ["cvv", "cvc", "security code", "card code"]),
-    _RecipeFakerCatalog.defineEntry("finance.creditCardIssuer", "Card brand", "Finance", "faker.helpers.arrayElement(['Visa', 'Mastercard', 'American Express', 'Discover'])", 'random_choice("Visa", "Mastercard", "American Express", "Discover")', SHORT_TEXT_TYPES, ["card brand", "card type", "issuer"]),
-    _RecipeFakerCatalog.defineEntry("finance.pin", "PIN, 4 digits", "Finance", "faker.finance.pin()", "fake.numerify('####')", SHORT_TEXT_TYPES, ["pin", "passcode"]),
-    _RecipeFakerCatalog.defineEntry("finance.currencyCode", "Currency code (USD)", "Finance", "faker.finance.currencyCode()", "fake.currency_code", SHORT_TEXT_TYPES, ["currency", "currencycode", "iso code"]),
-    _RecipeFakerCatalog.defineEntry("finance.currencyName", "Currency name", "Finance", "faker.finance.currencyName()", "fake.currency_name", SHORT_TEXT_TYPES, ["currency", "currency name"]),
-    _RecipeFakerCatalog.defineEntry("finance.amount.small", "Amount, up to 1,000", "Finance", "faker.finance.amount({ min: 1, max: 1000, dec: 2 })", "fake.pydecimal(min_value=1, max_value=1000, right_digits=2)", ["Currency"], ["amount", "price", "cost", "fee", "total", "charge", "payment", "balance", "tax", "discount"]),
-    _RecipeFakerCatalog.defineEntry("finance.amount.large", "Amount, 1,000 to 1,000,000", "Finance", "faker.finance.amount({ min: 1000, max: 1000000, dec: 2 })", "fake.pydecimal(min_value=1000, max_value=1000000, right_digits=2)", ["Currency"], ["revenue", "budget", "salary", "income", "sales", "value", "worth", "contract", "deal", "arr", "mrr"]),
-    _RecipeFakerCatalog.defineEntry("number.int.quantity", "Whole number, 1 to 100", "Number", "faker.number.int({ min: 1, max: 100 })", "fake.random_int(min=1, max=100)", ["Number"], ["quantity", "qty", "count", "units", "items", "seats", "licenses", "licences"]),
-    _RecipeFakerCatalog.defineEntry("number.int.age", "Age, 18 to 90", "Number", "faker.number.int({ min: 18, max: 90 })", "fake.random_int(min=18, max=90)", ["Number"], ["age", "years old"]),
-    _RecipeFakerCatalog.defineEntry("number.int.rating", "Rating, 1 to 5", "Number", "faker.number.int({ min: 1, max: 5 })", "fake.random_int(min=1, max=5)", ["Number"], ["rating", "score", "stars", "priority", "rank", "level", "tier", "grade"]),
-    _RecipeFakerCatalog.defineEntry("number.int.year", "Year, 1950 to 2030", "Number", "faker.number.int({ min: 1950, max: 2030 })", "fake.random_int(min=1950, max=2030)", ["Number", ...SHORT_TEXT_TYPES], ["year", "founded", "established", "vintage"]),
-    _RecipeFakerCatalog.defineEntry("number.int.employees", "Whole number, 1 to 10,000", "Number", "faker.number.int({ min: 1, max: 10000 })", "fake.random_int(min=1, max=10000)", ["Number"], ["employees", "headcount", "size", "population", "members", "visits", "views"]),
-    _RecipeFakerCatalog.defineEntry("number.int.percent", "Whole percent, 0 to 100", "Number", "faker.number.int({ min: 0, max: 100 })", "fake.random_int(min=0, max=100)", ["Percent", "Number"], ["percent", "percentage", "pct", "rate", "probability", "discount", "completion", "progress", "share"]),
-    _RecipeFakerCatalog.defineEntry("datatype.boolean", "True or false", "Checkbox", "faker.datatype.boolean()", 'random_choice("true", "false")', ["Checkbox"], ["flag", "checkbox", "has", "opt in", "consent", "allow"]),
-    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyTrue", "Mostly true (80%)", "Checkbox", "faker.datatype.boolean({ probability: 0.8 })", 'random_choice("true", "true", "true", "true", "false")', ["Checkbox"], ["active", "enabled", "verified", "approved", "subscribed"]),
-    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyFalse", "Mostly false (20%)", "Checkbox", "faker.datatype.boolean({ probability: 0.2 })", 'random_choice("true", "false", "false", "false", "false")', ["Checkbox"], ["do not", "opt out", "inactive", "deleted", "archived", "disabled", "blocked", "exempt", "primary"]),
-    _RecipeFakerCatalog.defineEntry("string.uuid", "UUID", "Identifier", "faker.string.uuid()", "fake.uuid4", SHORT_TEXT_TYPES, ["uuid", "guid", "external id", "externalid", "key", "token"]),
-    _RecipeFakerCatalog.defineEntry("string.referenceCode", "Reference code (AB-12345)", "Identifier", "faker.string.alpha({ length: 2, casing: 'upper' }) + '-' + faker.string.numeric(5)", "fake.bothify(text='??-#####', letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ')", SHORT_TEXT_TYPES, ["code", "sku", "reference", "ref", "serial", "invoice", "order number", "ticket", "tracking", "confirmation", "case number"]),
-    _RecipeFakerCatalog.defineEntry("commerce.isbn", "ISBN-13", "Identifier", "faker.commerce.isbn(13)", "fake.isbn13", SHORT_TEXT_TYPES, ["isbn", "book"]),
-    _RecipeFakerCatalog.defineEntry("commerce.upc", "UPC barcode (12 digits)", "Identifier", "faker.commerce.upc()", "fake.upc_a", SHORT_TEXT_TYPES, ["upc", "barcode", "gtin", "ean"]),
-    _RecipeFakerCatalog.defineEntry("vehicle.vin", "Vehicle VIN", "Identifier", "faker.vehicle.vin()", "fake.vin", SHORT_TEXT_TYPES, ["vin", "chassis", "vehicle identification"]),
-    _RecipeFakerCatalog.defineEntry("vehicle.vrm", "License plate", "Identifier", "faker.vehicle.vrm()", "fake.license_plate", SHORT_TEXT_TYPES, ["plate", "license plate", "number plate", "registration number"]),
-    _RecipeFakerCatalog.defineEntry("system.semver", "Version (1.2.3)", "Identifier", "faker.system.semver()", "fake.numerify('%.#.#')", SHORT_TEXT_TYPES, ["version", "release", "firmware"]),
-    _RecipeFakerCatalog.defineEntry("system.fileName", "File name", "Identifier", "faker.system.fileName()", "fake.file_name", SHORT_TEXT_TYPES, ["file", "filename", "attachment", "document"]),
-    _RecipeFakerCatalog.defineEntry("system.fileExt", "File extension", "Identifier", "faker.system.fileExt()", "fake.file_extension", SHORT_TEXT_TYPES, ["file extension", "file ext", "file type"]),
-    _RecipeFakerCatalog.defineEntry("system.mimeType", "MIME type", "Identifier", "faker.system.mimeType()", "fake.mime_type", SHORT_TEXT_TYPES, ["mime", "content type", "contenttype", "format"]),
-    _RecipeFakerCatalog.defineEntry("date.past", "Date in the past year", "Date", "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ["Date"], ["created", "start", "opened", "signed", "joined", "hired", "purchase", "purchased", "since", "past", "effective", "order"]),
-    _RecipeFakerCatalog.defineEntry("date.recent", "Date in the past 30 days", "Date", "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ["Date"], ["recent", "last", "contacted", "activity", "modified", "updated", "visit", "visited"]),
-    _RecipeFakerCatalog.defineEntry("date.soon", "Date in the next 30 days", "Date", "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ["Date"], ["upcoming", "soon", "reminder"]),
-    _RecipeFakerCatalog.defineEntry("date.future", "Date in the next year", "Date", "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ["Date"], ["due", "end", "close", "expiry", "expiration", "expires", "renewal", "deadline", "next", "followup", "follow up", "future", "target", "planned"]),
-    _RecipeFakerCatalog.defineEntry("date.birthdate", "Birth date, age 18 to 80", "Date", "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", "fake.date_of_birth(minimum_age=18, maximum_age=80)", ["Date"], ["birth", "birthday", "birthdate", "dob", "born"]),
-    _RecipeFakerCatalog.defineEntry("date.month", "Month name", "Date", "faker.date.month()", "fake.month_name", SHORT_TEXT_TYPES, ["month"]),
-    _RecipeFakerCatalog.defineEntry("date.weekday", "Day of the week", "Date", "faker.date.weekday()", "fake.day_of_week", SHORT_TEXT_TYPES, ["day", "weekday"]),
-    _RecipeFakerCatalog.defineEntry("datetime.past", "Date and time in the past year", "Date and time", "faker.date.past({ years: 1 }).toISOString()", "(fake.date_time_between(start_date='-1y', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["created", "start", "opened", "signed", "submitted", "logged", "received", "past", "since"]),
-    _RecipeFakerCatalog.defineEntry("datetime.recent", "Date and time in the past 7 days", "Date and time", "faker.date.recent({ days: 7 }).toISOString()", "(fake.date_time_between(start_date='-7d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["recent", "last", "activity", "modified", "updated", "login", "seen", "viewed"]),
-    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"])
-  ]);
-  var RecipeFakerCatalog = _RecipeFakerCatalog;
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fakerPicker/FakerPicker.ts
-  var vscodeApi5 = vscodeApi;
-  var openPicker = null;
-  var exampleInFlight = null;
-  function buildFieldKey(treeKey, objectApiName, nickname, fieldApiName) {
-    return JSON.stringify([treeKey, objectApiName, nickname || "", fieldApiName]);
-  }
-  function isFakerPickerOpenFor(openerElement) {
-    return !!openPicker && openPicker.options.openerElement === openerElement;
-  }
-  function toggleFakerPicker(hostElement, beforeElement, options) {
-    const isSameListOpen = isFakerPickerOpenFor(options.openerElement);
-    closeFakerPicker();
-    if (!isSameListOpen) {
-      openFakerPicker(hostElement, beforeElement, options);
-    }
-  }
-  function closeFakerPicker() {
-    if (!openPicker) {
-      return;
-    }
-    const closingPicker = openPicker;
-    openPicker = null;
-    if (closingPicker.pickerElement.parentNode) {
-      closingPicker.pickerElement.parentNode.removeChild(closingPicker.pickerElement);
-    }
-    closingPicker.options.openerElement.setAttribute("aria-expanded", "false");
-    if (!closingPicker.options.openerElement.disabled) {
-      focusElement(closingPicker.options.openerElement);
-    }
-  }
-  function drawFakerPickerLock(buttonElement, fieldApiName, lockReason) {
-    if (!buttonElement) {
-      return;
-    }
-    buttonElement.disabled = !!lockReason;
-    const title = lockReason ? RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX + lockReason : RECIPE_COCKPIT_FAKER_PICKER_TITLE;
-    buttonElement.setAttribute("title", title);
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + fieldApiName + ": " + title);
-    if (buttonElement.disabled && isFakerPickerOpenFor(buttonElement)) {
-      closeFakerPicker();
-    }
-  }
-  function resetFakerPickerRequests() {
-    openPicker = null;
-    exampleInFlight = null;
-  }
-  function describeExample(exampleState) {
-    if (!exampleState) {
-      return "";
-    }
-    if (exampleState.status === "generating") {
-      return RECIPE_COCKPIT_FAKER_PICKER_GENERATING;
-    }
-    if (exampleState.status === "example") {
-      return RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX + exampleState.exampleText;
-    }
-    return RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX + exampleState.refusal;
-  }
-  function drawExample(picker, entryId) {
-    const exampleElement = picker.exampleElementsByEntryId.get(entryId);
-    if (!exampleElement) {
-      return;
-    }
-    const exampleState = picker.exampleStatesByEntryId.get(entryId);
-    exampleElement.textContent = describeExample(exampleState);
-    setShown(exampleElement, !!exampleState);
-  }
-  function postNextExampleRequest() {
-    if (!openPicker || exampleInFlight || renderedSequence === null) {
-      return;
-    }
-    while (openPicker.queuedEntryIds.length > 0 && openPicker.exampleStatesByEntryId.get(openPicker.queuedEntryIds[0])?.status !== "generating") {
-      openPicker.queuedEntryIds.shift();
-    }
-    const entryId = openPicker.queuedEntryIds.shift();
-    if (entryId === void 0) {
-      return;
-    }
-    const field = openPicker.options.field;
-    exampleInFlight = { fieldKey: openPicker.fieldKey, entryId };
-    if (openPicker.options.exampleSurface === "adapter") {
-      vscodeApi5.postMessage({ command: "exampleAdapterFakerCatalogEntry", treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
-      return;
-    }
-    const message = { command: "exampleFakerCatalogEntry", treeKey: field.treeKey, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId };
-    if (field.nickname) {
-      message.nickname = field.nickname;
-    }
-    vscodeApi5.postMessage(message);
-  }
-  function requestExample(picker, entryId) {
-    if (picker.exampleStatesByEntryId.has(entryId)) {
-      return;
-    }
-    picker.exampleStatesByEntryId.set(entryId, { status: "generating" });
-    picker.queuedEntryIds.push(entryId);
-    drawExample(picker, entryId);
-    postNextExampleRequest();
-  }
-  function renderFakerCatalogExample(exampleMessage) {
-    if (exampleMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const fieldKey = buildFieldKey(exampleMessage.treeKey, exampleMessage.objectApiName, exampleMessage.nickname, exampleMessage.fieldApiName);
-    const entryId = exampleMessage.catalogEntryId;
-    if (!exampleInFlight || exampleInFlight.fieldKey !== fieldKey || exampleInFlight.entryId !== entryId) {
-      return;
-    }
-    exampleInFlight = null;
-    if (openPicker && openPicker.fieldKey === fieldKey) {
-      openPicker.exampleStatesByEntryId.set(entryId, typeof exampleMessage.exampleText === "string" ? { status: "example", exampleText: exampleMessage.exampleText } : { status: "failed", refusal: typeof exampleMessage.refusal === "string" ? exampleMessage.refusal : "" });
-      drawExample(openPicker, entryId);
-    }
-    postNextExampleRequest();
-  }
-  function buildEntryRow(picker, entry, fieldDisplayName) {
-    const expression = entry.expressions[picker.options.backend];
-    const rowElement = createElement("div", "fakerPickerEntry sdtRowHeader");
-    const primaryElement = createElement("div", "sdtRowHeaderPrimary");
-    const detailElement = createElement("div", "sdtRowHeaderDetail");
-    const pickElement = createButton("link", "fakerPickerPick", entry.label);
-    const exampleElement = createElement("span", "fakerPickerExample muted hidden");
-    pickElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX + entry.label + " (" + expression + ") for " + fieldDisplayName);
-    pickElement.addEventListener("focus", function() {
-      requestExample(picker, entry.entryId);
-    });
-    pickElement.addEventListener("click", function() {
-      const onPick = picker.options.onPick;
-      closeFakerPicker();
-      onPick(expression, entry.entryId);
-    });
-    exampleElement.setAttribute("aria-live", "polite");
-    picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
-    primaryElement.appendChild(pickElement);
-    primaryElement.appendChild(createElement("span", "fakerPickerCategory muted", entry.category));
-    detailElement.appendChild(createElement("code", "fakerPickerExpression", expression));
-    detailElement.appendChild(exampleElement);
-    rowElement.appendChild(primaryElement);
-    rowElement.appendChild(detailElement);
-    return { rowElement, pickElement };
-  }
-  function openFakerPicker(hostElement, beforeElement, options) {
-    const field = options.field;
-    const fieldDisplayName = field.objectApiName + "." + field.fieldApiName;
-    const ranking = RecipeFakerCatalog.rankForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName, fieldLabel: field.fieldLabel });
-    const pickerElement = createElement("div", "fakerPicker");
-    const searchElement = createElement("input", "fakerPickerSearch");
-    const listElement = createElement("div", "fakerPickerList");
-    const noMatchElement = createElement("div", "fakerPickerNoMatch muted hidden");
-    pickerElement.setAttribute("role", "group");
-    pickerElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX + fieldDisplayName);
-    searchElement.setAttribute("type", "search");
-    searchElement.setAttribute("placeholder", RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER);
-    searchElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER + " for " + fieldDisplayName);
-    noMatchElement.setAttribute("role", "status");
-    const picker = {
-      fieldKey: buildFieldKey(field.treeKey, field.objectApiName, field.nickname, field.fieldApiName),
-      options,
-      pickerElement,
-      searchElement,
-      exampleStatesByEntryId: /* @__PURE__ */ new Map(),
-      exampleElementsByEntryId: /* @__PURE__ */ new Map(),
-      queuedEntryIds: []
-    };
-    const groups = [
-      { headingText: RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX + field.fieldApiName, entries: ranking.suggestedEntries },
-      { headingText: RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX + field.fieldType + RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX, entries: ranking.otherEntries }
-    ].filter((group) => group.entries.length > 0).map(function(group) {
-      const headingElement = listElement.appendChild(createElement("div", "fakerPickerHeading", group.headingText));
-      const rows = group.entries.map(function(entry) {
-        const entryRow = buildEntryRow(picker, entry, fieldDisplayName);
-        listElement.appendChild(entryRow.rowElement);
-        return { entry, rowElement: entryRow.rowElement, pickElement: entryRow.pickElement };
-      });
-      return { headingElement, rows };
-    });
-    const listVisiblePickElements = function() {
-      return groups.flatMap((group) => group.rows.filter((row) => !row.rowElement.classList.contains("hidden")).map((row) => row.pickElement));
-    };
-    searchElement.addEventListener("input", function() {
-      const searchText = String(searchElement.value);
-      groups.forEach(function(group) {
-        group.rows.forEach((row) => setShown(row.rowElement, RecipeFakerCatalog.matchesSearch(row.entry, options.backend, searchText)));
-        setShown(group.headingElement, group.rows.some((row) => !row.rowElement.classList.contains("hidden")));
-      });
-      const hasMatch = listVisiblePickElements().length > 0;
-      noMatchElement.textContent = hasMatch ? "" : RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX + searchText.trim() + RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE + field.fieldType + RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX;
-      setShown(noMatchElement, !hasMatch);
-    });
-    pickerElement.addEventListener("keydown", function(event) {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        closeFakerPicker();
-        return;
-      }
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-        return;
-      }
-      event.stopPropagation();
-      if (typeof event.preventDefault === "function") {
-        event.preventDefault();
-      }
-      const stops = [searchElement].concat(listVisiblePickElements());
-      const currentIndex = stops.indexOf(event.target);
-      const nextIndex = event.key === "ArrowDown" ? Math.min(currentIndex + 1, stops.length - 1) : Math.max(currentIndex - 1, 0);
-      focusElement(stops[nextIndex]);
-    });
-    pickerElement.appendChild(searchElement);
-    pickerElement.appendChild(listElement);
-    pickerElement.appendChild(noMatchElement);
-    hostElement.insertBefore(pickerElement, beforeElement && beforeElement.parentNode === hostElement ? beforeElement : null);
-    openPicker = picker;
-    options.openerElement.setAttribute("aria-expanded", "true");
-    focusElement(searchElement);
-    ranking.suggestedEntries.forEach((entry) => requestExample(picker, entry.entryId));
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldValueSourceChoice.ts
-  function chooseStartingSource(startValue, hasFakerList, isStartTextHeld) {
-    if (!hasFakerList) {
-      return "hardCoded";
-    }
-    const trimmedValue = startValue.trim();
-    const isRecipeTodo = !isStartTextHeld && trimmedValue.charAt(0) === "#";
-    return trimmedValue === "" || isRecipeTodo || isExpressionValue(trimmedValue) ? "faker" : "hardCoded";
-  }
-  function buildFieldValueSourceChoice(options) {
-    const valueElement = options.valueElement;
-    const fakerList = options.fakerList;
-    let source = chooseStartingSource(String(valueElement.value), fakerList !== null, options.isStartTextHeld);
-    const choiceElement = createElement("div", "fieldValueSourceChoice");
-    if (!fakerList) {
-      choiceElement.appendChild(createElement(
-        "div",
-        "fieldValueSourceNote muted",
-        RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_PREFIX + options.fieldType + RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_SUFFIX
-      ));
-      return {
-        element: choiceElement,
-        readSource: function() {
-          return "hardCoded";
-        },
-        start: function() {
-          focusElement(valueElement);
-        },
-        close: function() {
-        }
-      };
-    }
-    const buttonsElement = createElement("div", "fieldValueSourceButtons");
-    buttonsElement.setAttribute("role", "group");
-    buttonsElement.setAttribute("aria-label", RECIPE_COCKPIT_VALUE_SOURCE_GROUP_LABEL_PREFIX + options.fieldDisplayName);
-    choiceElement.appendChild(buttonsElement);
-    const hardCodedElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_TITLE);
-    buttonsElement.appendChild(hardCodedElement);
-    const fakerElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_TITLE);
-    fakerElement.setAttribute("aria-expanded", "false");
-    buttonsElement.appendChild(fakerElement);
-    const startText = String(valueElement.value);
-    const textsBySource = {
-      hardCoded: source === "hardCoded" ? startText : "",
-      faker: source === "faker" && isExpressionValue(startText.trim()) ? startText : ""
-    };
-    valueElement.value = textsBySource[source];
-    const drawSource = function() {
-      drawPressed(hardCodedElement, source === "hardCoded");
-      drawPressed(fakerElement, source === "faker");
-    };
-    const switchTo = function(nextSource) {
-      if (nextSource === source) {
-        return;
-      }
-      textsBySource[source] = String(valueElement.value);
-      source = nextSource;
-      valueElement.value = textsBySource[source];
-      drawSource();
-      options.onSourceChange();
-    };
-    const toggleList = function() {
-      toggleFakerPicker(choiceElement, null, {
-        field: fakerList.pickerField,
-        backend: fakerList.backend,
-        openerElement: fakerElement,
-        exampleSurface: fakerList.exampleSurface,
-        onPick: function(expression, entryId) {
-          switchTo("faker");
-          valueElement.value = expression;
-          options.onSourceChange();
-          if (options.onPick) {
-            options.onPick(expression, entryId);
-          }
-          focusElement(valueElement);
-        }
-      });
-    };
-    const closeList = function() {
-      if (isFakerPickerOpenFor(fakerElement)) {
-        closeFakerPicker();
-      }
-    };
-    hardCodedElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      closeList();
-      switchTo("hardCoded");
-      focusElement(valueElement);
-    });
-    fakerElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      switchTo("faker");
-      toggleList();
-    });
-    drawSource();
-    return {
-      element: choiceElement,
-      readSource: function() {
-        return source;
-      },
-      start: function() {
-        if (source === "faker" && String(valueElement.value).trim() === "") {
-          toggleList();
-          return;
-        }
-        focusElement(valueElement);
-      },
-      close: closeList
-    };
-  }
-  function buildSourceButton(label, title) {
-    const buttonElement = createButton("secondary", "fieldValueSource", label, "compact");
-    buttonElement.setAttribute("title", title);
-    return buttonElement;
-  }
-  function drawPressed(buttonElement, isPressed) {
-    buttonElement.setAttribute("aria-pressed", isPressed ? "true" : "false");
-    buttonElement.classList.remove(isPressed ? "sdtButton-secondary" : "sdtButton-primary");
-    buttonElement.classList.add(isPressed ? "sdtButton-primary" : "sdtButton-secondary");
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFakerPicker.ts
-  function canOfferAdapterFakerPicker(tree, field) {
-    return !!tree.fakerService && !!field.fieldType && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
-  }
-  function buildAdapterFakerPickerButton(className, field, title) {
-    const buttonElement = createButton("secondary", className, RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
-    buttonElement.setAttribute("aria-expanded", "false");
-    buttonElement.setAttribute("title", title);
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.objectApiName + "." + field.fieldApiName + ": " + title);
-    return buttonElement;
-  }
-  function buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState) {
-    const field = fieldState.field;
-    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
-    const buttonElement = buildAdapterFakerPickerButton("updaterFieldFakerPicker", pickerField, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE);
-    buttonElement.addEventListener("click", function() {
-      const fakerService = treeState.tree.fakerService;
-      if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
-        return;
-      }
-      toggleFakerPicker(fieldState.rowElement, fieldState.editorElement, {
-        field: { treeKey: treeState.tree.treeKey, ...pickerField },
-        backend: fakerService,
-        openerElement: buttonElement,
-        exampleSurface: "adapter",
-        onPick: function(expression) {
-          openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression);
-        }
-      });
-    });
-    return buttonElement;
-  }
-  function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
-    const buttonElement = buildAdapterFakerPickerButton("updaterCellFakerPicker", field, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.fieldApiName + " of " + field.objectApiName + " " + rowName + ": " + RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
-    buttonElement.addEventListener("click", function() {
-      const fakerService = tree.fakerService;
-      if (buttonElement.disabled || !fakerService) {
-        return;
-      }
-      toggleFakerPicker(cellElement, null, {
-        field: { treeKey: tree.treeKey, ...field },
-        backend: fakerService,
-        openerElement: buttonElement,
-        exampleSurface: "adapter",
-        onPick
-      });
-    });
-    return buttonElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldEditor.ts
-  function buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState) {
-    const buttonElement = createPencilButton("updaterFieldEdit");
-    buttonElement.setAttribute("aria-expanded", "false");
-    buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled) {
-        return;
-      }
-      if (fieldState.isEditorOpen) {
-        closeUpdaterFieldEditor(fieldState);
-      } else {
-        openUpdaterFieldEditor(treeState, updaterObjectState, fieldState);
-      }
-    });
-    fieldState.editButtonElement = buttonElement;
-    return buttonElement;
-  }
-  function findUpdaterRecipeStartValue(tree, object, field) {
-    const recipeFileEdit = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
-    if (recipeFileEdit !== null) {
-      return recipeFileEdit;
-    }
-    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
-      return unquoteExpressionLine(valueLine.trim());
-    });
-    const expressionLine = valueLines.find(function(valueLine) {
-      return isExpressionValue(valueLine);
-    });
-    return expressionLine !== void 0 ? expressionLine : "";
-  }
-  function findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) {
-    if (hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey)) {
-      return treeState.updaterEditedValues[fieldState.fieldKey];
-    }
-    return findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, fieldState.field);
-  }
-  function openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, value) {
-    closeUpdaterFieldEditor(fieldState);
-    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
-  }
-  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, startValue) {
-    if (!fieldState.rowElement) {
-      return;
-    }
-    const field = fieldState.field;
-    const fieldLabel = updaterObjectState.object.objectApiName + "." + field.fieldApiName;
-    const recipeStartValue = findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, field);
-    if (!fieldState.editorElement) {
-      fieldState.editorElement = createElement("div", "fieldEditor updaterFieldEditor hidden");
-      fieldState.editorElement.setAttribute("role", "group");
-      fieldState.rowElement.appendChild(fieldState.editorElement);
-    }
-    const editorElement = fieldState.editorElement;
-    const inputsElement = createElement("div", "fieldEditorInputs");
-    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
-    editorElement.setAttribute("aria-label", "New value for " + fieldLabel);
-    inputsElement.appendChild(valueElement);
-    let valueSourceChoice = null;
-    const describeEdit = function() {
-      if (valueSourceChoice && valueSourceChoice.readSource() === "faker" && String(valueElement.value).trim() === "") {
-        return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT;
-      }
-      return (isExpressionValue(String(valueElement.value).trim()) ? "Generated from this faker expression for every new record." : "This fixed value for every new record. " + describeFixedValueForm(field) + " Start with \${{ to generate from a faker expression instead.") + " " + RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT;
-    };
-    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
-    valueElement.addEventListener("input", function() {
-      hintElement.textContent = describeEdit();
-    });
-    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
-    const fakerService = treeState.tree.fakerService;
-    valueSourceChoice = buildFieldValueSourceChoice({
-      fieldDisplayName: fieldLabel,
-      fieldType: pickerField.fieldType,
-      fakerList: fakerService && canOfferAdapterFakerPicker(treeState.tree, pickerField) ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: "adapter" } : null,
-      valueElement,
-      isStartTextHeld: startValue !== void 0 || hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey),
-      onSourceChange: function() {
-        hintElement.textContent = describeEdit();
-      }
-    });
-    hintElement.textContent = describeEdit();
-    const save = function() {
-      const typedValue = String(valueElement.value);
-      const value = isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
-      if (value === "" || value === recipeStartValue) {
-        delete treeState.updaterEditedValues[fieldState.fieldKey];
-      } else {
-        treeState.updaterEditedValues[fieldState.fieldKey] = value;
-      }
-      closeUpdaterFieldEditor(fieldState);
-      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
-    };
-    const actionsElement = createElement("div", "fieldEditorActions");
-    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
-    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
-    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
-    saveElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      save();
-    });
-    clearElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      delete treeState.updaterEditedValues[fieldState.fieldKey];
-      closeUpdaterFieldEditor(fieldState);
-      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
-    });
-    cancelElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      closeUpdaterFieldEditor(fieldState);
-    });
-    valueElement.addEventListener("keydown", function(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        save();
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeUpdaterFieldEditor(fieldState);
-      }
-    });
-    actionsElement.appendChild(saveElement);
-    actionsElement.appendChild(clearElement);
-    actionsElement.appendChild(cancelElement);
-    editorElement.appendChild(valueSourceChoice.element);
-    editorElement.appendChild(inputsElement);
-    editorElement.appendChild(hintElement);
-    editorElement.appendChild(actionsElement);
-    editorElement.classList.remove("hidden");
-    fieldState.isEditorOpen = true;
-    fieldState.editorValueSourceChoice = valueSourceChoice;
-    if (fieldState.editButtonElement) {
-      fieldState.editButtonElement.setAttribute("aria-expanded", "true");
-    }
-    valueSourceChoice.start();
-  }
-  function closeUpdaterFieldEditor(fieldState) {
-    if (!fieldState.editorElement || !fieldState.isEditorOpen) {
-      return;
-    }
-    if (fieldState.editorValueSourceChoice) {
-      fieldState.editorValueSourceChoice.close();
-    }
-    fieldState.editorValueSourceChoice = null;
-    fieldState.editorElement.textContent = "";
-    fieldState.editorElement.classList.add("hidden");
-    fieldState.isEditorOpen = false;
-    if (fieldState.editButtonElement) {
-      fieldState.editButtonElement.setAttribute("aria-expanded", "false");
-      if (typeof fieldState.editButtonElement.focus === "function") {
-        fieldState.editButtonElement.focus();
-      }
-    }
-  }
-  function drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState) {
-    const isEdited = hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey);
-    const editedValue = isEdited ? treeState.updaterEditedValues[fieldState.fieldKey] : "";
-    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
-    const hasNoExpression = !isEdited && findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) === "";
-    if (fieldState.editedValueElement) {
-      fieldState.editedValueElement.textContent = editedValue;
-      setShown(fieldState.editedValueElement, isEdited);
-    }
-    if (fieldState.expressionRowElement) {
-      setShown(fieldState.expressionRowElement, !isEdited);
-    }
-    if (fieldState.fakerValueTestElement) {
-      setShown(fieldState.fakerValueTestElement, !isEdited);
-    }
-    if (isEdited && fieldState.fakerValueExampleElement) {
-      setShown(fieldState.fakerValueExampleElement, false);
-    }
-    if (fieldState.editBadgeElement) {
-      fieldState.editBadgeElement.textContent = !isEdited ? "" : isExpressionValue(editedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
-      setShown(fieldState.editBadgeElement, isEdited);
-    }
-    if (fieldState.editButtonElement) {
-      const title = isEdited ? "New value: " + editedValue + " — click to change it" : hasNoExpression ? "Its recipe has no faker expression for it: click to type a value or an expression" : "Click to type a fixed value, or edit the faker expression, for this field’s new values";
-      fieldState.editButtonElement.setAttribute("aria-pressed", isEdited ? "true" : "false");
-      fieldState.editButtonElement.setAttribute("title", title);
-      fieldState.editButtonElement.setAttribute("aria-label", fieldName + ": " + title);
-    }
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterQuickStart.ts
-  var vscodeApi6 = vscodeApi;
-  var QUICK_START_RECORD_LIMIT = 50;
-  function buildAdapterQuickStart(treeState) {
-    const treeKey = treeState.tree.treeKey;
-    const quickStartElement = createElement("div", "updaterQuickStart");
-    quickStartElement.setAttribute("role", "group");
-    quickStartElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING);
-    quickStartElement.appendChild(createElement("div", "updaterQuickStartHeading", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING));
-    quickStartElement.appendChild(createElement("div", "updaterQuickStartNote muted", RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE));
-    const searchRowElement = createElement("div", "updaterRecordSearchRow");
-    const inputElement = createElement("input", "updaterRecordSearchInput");
-    inputElement.setAttribute("type", "text");
-    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
-    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
-    inputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME);
-    const searchButtonElement = createButton("secondary", "updaterQuickStartSearch", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
-    searchButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME);
-    searchRowElement.appendChild(inputElement);
-    searchRowElement.appendChild(searchButtonElement);
-    quickStartElement.appendChild(searchRowElement);
-    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal");
-    failureElement.setAttribute("role", "alert");
-    quickStartElement.appendChild(failureElement);
-    const resultsElement = createElement("div", "updaterQuickStartResults");
-    quickStartElement.appendChild(resultsElement);
-    const objectRowElement = createElement("div", "updaterQuickStartObjectRow");
-    const cardIdPart = treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
-    const selectId = "updaterQuickStartObject-" + cardIdPart;
-    const objectLabelElement = createElement("label", "updaterQuickStartObjectLabel", RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
-    objectLabelElement.setAttribute("for", selectId);
-    const objectSelectElement = createElement("select", "updaterQuickStartObject");
-    objectSelectElement.setAttribute("id", selectId);
-    const loadButtonElement = createButton("secondary", "updaterQuickStartLoad", RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL, "compact");
-    objectRowElement.appendChild(objectLabelElement);
-    objectRowElement.appendChild(objectSelectElement);
-    objectRowElement.appendChild(loadButtonElement);
-    quickStartElement.appendChild(objectRowElement);
-    const reasonElement = createElement("div", "updaterQuickStartReason muted");
-    quickStartElement.appendChild(reasonElement);
-    const quickStart = {
-      parentObjectApiName: "",
-      search: { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) },
-      pickedIndex: null,
-      objectApiName: "",
-      resultsElement,
-      failureElement,
-      inputElement,
-      searchButtonElement,
-      objectSelectElement,
-      loadButtonElement,
-      reasonElement,
-      pickElements: [],
-      drawnOptionsKey: null,
-      drawnResultsKey: "",
-      // ONE RADIO GROUP PER CARD: TWO CARDS ON THE SAME PARENT OBJECT MUST NOT CLEAR EACH OTHER'S PICK
-      pickGroupPrefix: "updaterQuickStartPick-" + cardIdPart + "-"
-    };
-    treeState.adapterQuickStart = quickStart;
-    const requestSearch = function() {
-      requestQuickStartSearch(treeState, quickStart);
-    };
-    inputElement.addEventListener("input", function() {
-      quickStart.search.searchText = inputElement.value;
-    });
-    inputElement.addEventListener("keydown", function(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        requestSearch();
-      }
-    });
-    searchButtonElement.addEventListener("click", requestSearch);
-    objectSelectElement.addEventListener("change", function() {
-      quickStart.objectApiName = String(objectSelectElement.value || "");
-      drawAdapterQuickStart(treeState);
-    });
-    loadButtonElement.addEventListener("click", function() {
-      requestQuickStartLoad(treeState, quickStart);
-    });
-    drawAdapterQuickStart(treeState);
-    return quickStartElement;
-  }
-  function drawAdapterQuickStart(treeState) {
-    const quickStart = treeState.adapterQuickStart;
-    if (!quickStart) {
-      return;
-    }
-    const parentObjectApiName = readUpdaterParentChoice(treeState);
-    if (parentObjectApiName !== quickStart.parentObjectApiName) {
-      quickStart.parentObjectApiName = parentObjectApiName;
-      quickStart.search = { searchText: quickStart.search.searchText, isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
-      quickStart.pickedIndex = null;
-    }
-    const objectApiNames = listUpdaterObjectsUnder(treeState, parentObjectApiName);
-    if (objectApiNames.indexOf(quickStart.objectApiName) === -1) {
-      quickStart.objectApiName = objectApiNames[0] || "";
-    }
-    const optionsKey = objectApiNames.join(",");
-    if (quickStart.drawnOptionsKey !== optionsKey) {
-      quickStart.objectSelectElement.textContent = "";
-      objectApiNames.forEach(function(objectApiName) {
-        const optionElement = createElement("option", "", objectApiName);
-        optionElement.value = objectApiName;
-        quickStart.objectSelectElement.appendChild(optionElement);
-      });
-      quickStart.drawnOptionsKey = optionsKey;
-    }
-    quickStart.objectSelectElement.value = quickStart.objectApiName;
-    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
-    const isThisLoading = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterRunKind === "load";
-    quickStart.inputElement.disabled = isBusy;
-    quickStart.searchButtonElement.disabled = isBusy;
-    quickStart.searchButtonElement.textContent = quickStart.search.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL;
-    quickStart.objectSelectElement.disabled = isBusy || objectApiNames.length === 0;
-    quickStart.failureElement.textContent = quickStart.search.failureText;
-    setShown(quickStart.failureElement, quickStart.search.failureText !== "");
-    drawQuickStartResults(quickStart, isBusy);
-    const loadReason = objectApiNames.length === 0 ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : quickStart.pickedIndex === null ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON : "";
-    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
-    quickStart.loadButtonElement.textContent = isThisLoading ? RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL : RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL;
-    quickStart.reasonElement.textContent = loadReason;
-    setShown(quickStart.reasonElement, loadReason !== "");
-  }
-  function drawQuickStartResults(quickStart, isBusy) {
-    const search = quickStart.search;
-    const resultsKey = JSON.stringify([quickStart.parentObjectApiName, search.hasAnswer, search.failureText, search.records, quickStart.pickedIndex]);
-    if (quickStart.drawnResultsKey !== resultsKey) {
-      quickStart.resultsElement.textContent = "";
-      quickStart.drawnResultsKey = resultsKey;
-      quickStart.pickElements = [];
-      if (search.hasAnswer && search.failureText === "" && search.records.length === 0) {
-        quickStart.resultsElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(quickStart.parentObjectApiName)));
-      } else if (search.hasAnswer && search.records.length > 0) {
-        const boxElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
-        boxElement.setAttribute("role", "radiogroup");
-        boxElement.setAttribute("aria-label", quickStart.parentObjectApiName + " records found");
-        search.records.forEach(function(foundRecord, recordIndex) {
-          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
-          const radioElement = createElement("input", "updaterQuickStartPick");
-          radioElement.setAttribute("type", "radio");
-          radioElement.setAttribute("name", quickStart.pickGroupPrefix + quickStart.parentObjectApiName);
-          radioElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
-          radioElement.checked = quickStart.pickedIndex === recordIndex;
-          radioElement.addEventListener("click", function() {
-            quickStart.pickedIndex = recordIndex;
-            quickStart.pickElements.forEach(function(pickElement, pickIndex) {
-              pickElement.checked = pickIndex === recordIndex;
-            });
-            drawQuickStartLoadReason(quickStart);
-          });
-          quickStart.pickElements.push(radioElement);
-          rowElement.appendChild(radioElement);
-          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
-          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
-          boxElement.appendChild(rowElement);
-        });
-        quickStart.resultsElement.appendChild(boxElement);
-      }
-    }
-    quickStart.pickElements.forEach(function(radioElement) {
-      radioElement.disabled = isBusy;
-    });
-  }
-  function drawQuickStartLoadReason(quickStart) {
-    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
-    const loadReason = quickStart.objectApiName === "" ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : "";
-    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
-    quickStart.reasonElement.textContent = loadReason;
-    setShown(quickStart.reasonElement, loadReason !== "");
-  }
-  function requestQuickStartSearch(treeState, quickStart) {
-    if (renderedSequence === null || quickStart.search.isSearching || runLocks.updaterLoadRunningTreeKey !== null || quickStart.parentObjectApiName === "") {
-      return;
-    }
-    quickStart.search.isSearching = true;
-    drawAdapterQuickStart(treeState);
-    vscodeApi6.postMessage({
-      command: "searchAdapterQuickStart",
-      treeKey: treeState.tree.treeKey,
-      renderSequence: renderedSequence,
-      parentObjectApiName: quickStart.parentObjectApiName,
-      searchText: quickStart.search.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
-    });
-  }
-  function requestQuickStartLoad(treeState, quickStart) {
-    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || quickStart.pickedIndex === null || quickStart.objectApiName === "") {
-      return;
-    }
-    const parentObjectApiName = quickStart.parentObjectApiName;
-    showUpdaterStructureStep(treeState, parentObjectApiName);
-    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = "load";
-    drawAdapterQuickStart(treeState);
-    vscodeApi6.postMessage({
-      command: "quickStartAdapterLoad",
-      treeKey: treeState.tree.treeKey,
-      renderSequence: renderedSequence,
-      parentObjectApiName,
-      recordIndex: quickStart.pickedIndex,
-      objectApiName: quickStart.objectApiName
-    });
-  }
-  function readFoundRecords(candidateRecords) {
-    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, QUICK_START_RECORD_LIMIT) : [];
-    return candidates.flatMap(function(candidateRecord) {
-      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
-      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
-    });
-  }
-  function renderAdapterQuickStartSearch(searchMessage) {
-    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = findTreeState(searchMessage.treeKey);
-    const quickStart = treeState ? treeState.adapterQuickStart : null;
-    if (!treeState || !quickStart || searchMessage.parentObjectApiName !== quickStart.parentObjectApiName) {
-      return;
-    }
-    quickStart.search.isSearching = false;
-    quickStart.search.hasAnswer = true;
-    quickStart.search.records = readFoundRecords(searchMessage.records);
-    quickStart.search.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
-    quickStart.pickedIndex = null;
-    drawAdapterQuickStart(treeState);
-  }
-  function renderAdapterQuickStartReady(readyMessage) {
-    if (renderedSequence === null || readyMessage.renderSequence !== renderedSequence || typeof readyMessage.objectApiName !== "string" || typeof readyMessage.parentWhereClause !== "string") {
-      return;
-    }
-    const treeState = findTreeState(readyMessage.treeKey);
-    if (!treeState || readyMessage.parentObjectApiName !== treeState.updaterParentObjectApiName) {
-      return;
-    }
-    treeState.updaterParentWhereText = readyMessage.parentWhereClause;
-    treeState.updaterParentWhereInputElement.value = readyMessage.parentWhereClause;
-    drawUpdaterParentChip(treeState);
-    openUpdaterNewRecordsView(treeState, readyMessage.objectApiName);
-  }
-
   // src/treecipe/src/RelationshipService/ReferenceIdRequiredTodo.ts
   var REFERENCE_ID_REQUIRED_TODO = "### TODO -- REFERENCE ID REQUIRED";
 
@@ -6234,7 +4970,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldScope.ts
-  var vscodeApi7 = vscodeApi;
+  var vscodeApi4 = vscodeApi;
   function drawObjectFieldSelection(treeObjectState) {
     const tree = treeObjectState.tree;
     const objectApiName = treeObjectState.object.objectApiName;
@@ -6310,7 +5046,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (fieldScope) {
         message.fieldScope = fieldScope;
       }
-      vscodeApi7.postMessage(message);
+      vscodeApi4.postMessage(message);
     });
   }
   function isStandardFieldApiName(fieldApiName) {
@@ -9082,6 +7818,1719 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return treeKey + "\\n" + objectApiName;
   }
 
+  // src/treecipe/src/RecipeFakerCatalog/RecipeFakerCatalog.ts
+  var SHORT_TEXT_TYPES = ["Text", "TextArea", "LongTextArea"];
+  var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
+  var ANY_TEXT_TYPES = ["Text", "TextArea", "LongTextArea", "Html"];
+  var SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
+  var GEOLOCATION_COMPONENT_SUFFIXES = ["__Latitude__s", "__Longitude__s"];
+  var _RecipeFakerCatalog = class _RecipeFakerCatalog {
+    static defineEntry(entryId, label, category, fakerJsBody, snowfakeryBody, fieldTypes, keywords) {
+      return Object.freeze({
+        entryId,
+        label,
+        category,
+        expressions: Object.freeze({ "faker-js": "\${{" + fakerJsBody + "}}", snowfakery: "\${{" + snowfakeryBody + "}}" }),
+        fieldTypes: Object.freeze(fieldTypes.slice()),
+        keywords: Object.freeze(keywords.slice())
+      });
+    }
+    // AN ID THE PANEL POSTED: ONLY A STRING THAT NAMES AN ENTRY, NEVER A PROTOTYPE KEY
+    static findEntry(entryId) {
+      return typeof entryId === "string" ? this.entries.find((entry) => entry.entryId === entryId) : void 0;
+    }
+    static listEntriesForField(field) {
+      if (GEOLOCATION_COMPONENT_SUFFIXES.some((suffix) => String(field.fieldApiName).endsWith(suffix))) {
+        return [];
+      }
+      return this.entries.filter((entry) => entry.fieldTypes.includes(field.fieldType));
+    }
+    static canFillField(entry, field) {
+      return this.listEntriesForField(field).includes(entry);
+    }
+    /*
+        The words of a field's name: an api name split at "__" (namespace and suffix), "_" and each
+        lower-to-upper or acronym-to-word change, and a label at anything not a letter or digit, in
+        lower case. "ns__Billing_City__c" → ns, billing, city; "MailingPostalCode" → mailing, postal,
+        code; "URLPath" → url, path. The suffix "__c" (and "__s", "__r") is no word of the field's.
+    */
+    static splitNameIntoWords(name) {
+      return String(name ?? "").replace(/__[a-z]$/i, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter((word) => word !== "").map((word) => word.toLowerCase());
+    }
+    /*
+        Every entry for the field's type: first those whose keywords appear in its api name or label,
+        most keywords matched first, under "Suggested"; then the rest under "Other", in catalog order.
+        A keyword of several words matches only where they follow each other in one name.
+    */
+    static rankForField(field) {
+      const fieldNames = [field.fieldApiName, field.fieldLabel ?? ""].map((name) => " " + this.splitNameIntoWords(name).join(" ") + " ");
+      const countMatchedKeywords = (entry) => entry.keywords.filter((keyword) => fieldNames.some((fieldName) => fieldName.includes(" " + keyword + " "))).length;
+      const scoredEntries = this.listEntriesForField(field).map((entry, catalogIndex) => ({ entry, catalogIndex, matchCount: countMatchedKeywords(entry) }));
+      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
+      return {
+        suggestedEntries,
+        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).map((scored) => scored.entry)
+      };
+    }
+    // WHAT THE LIST'S SEARCH BOX MATCHES: LABEL, CATEGORY, KEYWORDS AND THE EXPRESSION SHOWN, WITHOUT CASE
+    static matchesSearch(entry, backend, searchText) {
+      const query = String(searchText ?? "").trim().toLowerCase();
+      if (query === "") {
+        return true;
+      }
+      return [entry.label, entry.category, entry.expressions[backend], ...entry.keywords].some((text) => text.toLowerCase().includes(query));
+    }
+  };
+  _RecipeFakerCatalog.entries = Object.freeze([
+    _RecipeFakerCatalog.defineEntry("person.firstName", "First name", "Person", "faker.person.firstName()", "fake.first_name", SHORT_TEXT_TYPES, ["first", "firstname", "given", "forename", "nickname"]),
+    _RecipeFakerCatalog.defineEntry("person.lastName", "Last name", "Person", "faker.person.lastName()", "fake.last_name", SHORT_TEXT_TYPES, ["last", "lastname", "surname", "family"]),
+    _RecipeFakerCatalog.defineEntry("person.middleName", "Middle name", "Person", "faker.person.middleName()", "fake.first_name", SHORT_TEXT_TYPES, ["middle", "middlename", "middle name"]),
+    _RecipeFakerCatalog.defineEntry("person.fullName", "Full name", "Person", "faker.person.fullName()", "fake.name", SHORT_TEXT_TYPES, ["name", "fullname", "contact", "person", "owner", "manager", "representative", "rep", "assignee", "author", "signer"]),
+    _RecipeFakerCatalog.defineEntry("person.jobTitle", "Job title", "Person", "faker.person.jobTitle()", "fake.job", SHORT_TEXT_TYPES, ["title", "job", "position", "role", "occupation", "designation"]),
+    _RecipeFakerCatalog.defineEntry("person.prefix", "Name prefix (Mr., Dr.)", "Person", "faker.person.prefix()", "fake.prefix", SHORT_TEXT_TYPES, ["salutation", "prefix", "honorific"]),
+    _RecipeFakerCatalog.defineEntry("person.suffix", "Name suffix (Jr., III)", "Person", "faker.person.suffix()", "fake.suffix", SHORT_TEXT_TYPES, ["suffix"]),
+    _RecipeFakerCatalog.defineEntry("company.name", "Company name", "Company", "faker.company.name()", "fake.company", SHORT_TEXT_TYPES, ["company", "account", "account name", "company name", "organization", "organisation", "employer", "business", "vendor", "supplier", "customer", "firm", "partner", "competitor", "brand"]),
+    _RecipeFakerCatalog.defineEntry("company.catchPhrase", "Catch phrase", "Company", "faker.company.catchPhrase()", "fake.catch_phrase", SHORT_TEXT_TYPES, ["slogan", "tagline", "catchphrase", "motto", "pitch"]),
+    _RecipeFakerCatalog.defineEntry("company.buzzPhrase", "Buzz phrase", "Company", "faker.company.buzzPhrase()", "fake.bs", SHORT_TEXT_TYPES, ["initiative", "strategy", "objective", "goal", "mission", "campaign"]),
+    _RecipeFakerCatalog.defineEntry("location.streetAddress", "Street address", "Location", "faker.location.streetAddress()", "fake.street_address", SHORT_TEXT_TYPES, ["street", "address", "line1", "address1"]),
+    _RecipeFakerCatalog.defineEntry("location.street", "Street name", "Location", "faker.location.street()", "fake.street_name", SHORT_TEXT_TYPES, ["street", "street name", "road"]),
+    _RecipeFakerCatalog.defineEntry("location.buildingNumber", "Building number", "Location", "faker.location.buildingNumber()", "fake.building_number", SHORT_TEXT_TYPES, ["building", "house number", "street number"]),
+    _RecipeFakerCatalog.defineEntry("location.secondaryAddress", "Suite or apartment", "Location", "faker.location.secondaryAddress()", "fake.secondary_address", SHORT_TEXT_TYPES, ["suite", "apartment", "apt", "unit", "floor", "line2", "address2"]),
+    _RecipeFakerCatalog.defineEntry("location.city", "City", "Location", "faker.location.city()", "fake.city", SHORT_TEXT_TYPES, ["city", "town", "municipality", "locality"]),
+    _RecipeFakerCatalog.defineEntry("location.state", "State", "Location", "faker.location.state()", "fake.state", SHORT_TEXT_TYPES, ["state", "province", "region", "territory"]),
+    _RecipeFakerCatalog.defineEntry("location.stateAbbr", "State code (OH)", "Location", "faker.location.state({ abbreviated: true })", "fake.state_abbr", SHORT_TEXT_TYPES, ["state code", "statecode", "state abbr", "abbreviation"]),
+    _RecipeFakerCatalog.defineEntry("location.zipCode", "Zip code", "Location", "faker.location.zipCode()", "fake.zipcode", SHORT_TEXT_TYPES, ["zip", "zipcode", "postal", "postcode"]),
+    _RecipeFakerCatalog.defineEntry("location.country", "Country", "Location", "faker.location.country()", "fake.country", SHORT_TEXT_TYPES, ["country", "nation", "nationality"]),
+    _RecipeFakerCatalog.defineEntry("location.countryCode", "Country code (US)", "Location", "faker.location.countryCode()", "fake.country_code", SHORT_TEXT_TYPES, ["country code", "countrycode", "iso"]),
+    _RecipeFakerCatalog.defineEntry("location.countryCode.alpha3", "Country code, 3 letters (BRA)", "Location", "faker.location.countryCode('alpha-3')", "fake.country_code(representation='alpha-3')", SHORT_TEXT_TYPES, ["alpha3", "alpha 3", "iso3", "country iso3", "country code alpha 3"]),
+    _RecipeFakerCatalog.defineEntry("location.timeZone", "Time zone", "Location", "faker.location.timeZone()", "fake.timezone", SHORT_TEXT_TYPES, ["timezone", "tz", "zone"]),
+    _RecipeFakerCatalog.defineEntry("location.language", "Language", "Location", "faker.location.language().name", "fake.language_name", SHORT_TEXT_TYPES, ["language", "lang", "locale", "tongue"]),
+    _RecipeFakerCatalog.defineEntry("location.postalAddress", "Full mailing address, on several lines", "Location", "faker.location.postalAddress()", "fake.address", ["TextArea", "LongTextArea"], ["address", "mailing address", "postal address", "shipping address", "billing address", "full address"]),
+    _RecipeFakerCatalog.defineEntry("internet.email", "Email address", "Internet", "faker.internet.email()", "fake.email", ["Email", ...SHORT_TEXT_TYPES], ["email", "mail", "e mail"]),
+    _RecipeFakerCatalog.defineEntry("internet.exampleEmail", "Example email (example.com)", "Internet", "faker.internet.exampleEmail()", "fake.safe_email", ["Email", ...SHORT_TEXT_TYPES], ["test", "sample", "example", "safe"]),
+    _RecipeFakerCatalog.defineEntry("internet.url", "Website URL", "Internet", "faker.internet.url()", "fake.url", ["Url", ...SHORT_TEXT_TYPES], ["website", "url", "site", "web", "homepage", "link", "webpage"]),
+    _RecipeFakerCatalog.defineEntry("internet.domainName", "Domain name", "Internet", "faker.internet.domainName()", "fake.domain_name", ["Url", ...SHORT_TEXT_TYPES], ["domain", "host", "hostname"]),
+    _RecipeFakerCatalog.defineEntry("image.url", "Image URL", "Internet", "faker.image.url()", "fake.image_url", ["Url", ...SHORT_TEXT_TYPES], ["image", "photo", "picture", "avatar", "logo", "thumbnail", "icon"]),
+    _RecipeFakerCatalog.defineEntry("internet.username", "User name", "Internet", "faker.internet.username()", "fake.user_name", SHORT_TEXT_TYPES, ["username", "user", "login", "handle", "alias", "screen"]),
+    _RecipeFakerCatalog.defineEntry("internet.ipv4", "IPv4 address", "Internet", "faker.internet.ipv4()", "fake.ipv4", SHORT_TEXT_TYPES, ["ip", "ipv4", "ipaddress"]),
+    _RecipeFakerCatalog.defineEntry("internet.ipv6", "IPv6 address", "Internet", "faker.internet.ipv6()", "fake.ipv6", SHORT_TEXT_TYPES, ["ipv6"]),
+    _RecipeFakerCatalog.defineEntry("internet.mac", "MAC address", "Internet", "faker.internet.mac()", "fake.mac_address", SHORT_TEXT_TYPES, ["mac", "device", "hardware"]),
+    _RecipeFakerCatalog.defineEntry("internet.userAgent", "Browser user agent", "Internet", "faker.internet.userAgent()", "fake.user_agent", SHORT_TEXT_TYPES, ["useragent", "user agent", "browser", "agent"]),
+    _RecipeFakerCatalog.defineEntry("internet.port", "Network port", "Internet", "faker.internet.port()", "fake.port_number", ["Number", ...SHORT_TEXT_TYPES], ["port"]),
+    _RecipeFakerCatalog.defineEntry("color.rgb", "Colour hex code (#a1b2c3)", "Colour", "faker.color.rgb()", "fake.hex_color", SHORT_TEXT_TYPES, ["color", "colour", "hex"]),
+    _RecipeFakerCatalog.defineEntry("color.human", "Colour name", "Colour", "faker.color.human()", "fake.color_name", SHORT_TEXT_TYPES, ["color", "colour", "shade"]),
+    _RecipeFakerCatalog.defineEntry("phone.number", "Phone number", "Phone", "faker.phone.number({ style: 'national' })", "fake.phone_number", ["Phone", ...SHORT_TEXT_TYPES], ["phone", "mobile", "fax", "telephone", "cell", "tel", "contact number"]),
+    _RecipeFakerCatalog.defineEntry("phone.digits", "Phone number, digits only", "Phone", "faker.string.numeric(10)", "fake.numerify('##########')", ["Phone", ...SHORT_TEXT_TYPES], ["digits", "raw", "msisdn", "sms"]),
+    _RecipeFakerCatalog.defineEntry("lorem.word", "One word", "Text", "faker.lorem.word()", "fake.word", SHORT_TEXT_TYPES, ["word", "tag", "keyword", "label", "category", "type", "kind"]),
+    _RecipeFakerCatalog.defineEntry("lorem.words", "Three words", "Text", "faker.lorem.words(3)", "fake.words(nb=3) | join(' ')", SHORT_TEXT_TYPES, ["tags", "keywords", "topic", "phrase"]),
+    _RecipeFakerCatalog.defineEntry("lorem.sentence", "Sentence", "Text", "faker.lorem.sentence()", "fake.sentence", ANY_TEXT_TYPES, ["subject", "summary", "headline", "sentence", "caption", "short description", "reason", "tagline"]),
+    _RecipeFakerCatalog.defineEntry("lorem.paragraph", "Paragraph", "Text", "faker.lorem.paragraph()", "fake.paragraph", LONG_TEXT_TYPES, ["description", "notes", "note", "comment", "comments", "details", "body", "about", "bio", "message", "feedback", "remarks", "instructions"]),
+    _RecipeFakerCatalog.defineEntry("lorem.paragraphs", "Three paragraphs", "Text", "faker.lorem.paragraphs(3, ' ')", "fake.paragraphs(nb=3) | join(' ')", ["LongTextArea", "Html"], ["description", "content", "body", "article", "transcript", "history", "long"]),
+    _RecipeFakerCatalog.defineEntry("lorem.slug", "URL slug", "Text", "faker.lorem.slug()", "fake.slug", SHORT_TEXT_TYPES, ["slug", "path", "permalink"]),
+    _RecipeFakerCatalog.defineEntry("finance.iban", "IBAN", "Finance", "faker.finance.iban()", "fake.iban", SHORT_TEXT_TYPES, ["iban", "bank"]),
+    _RecipeFakerCatalog.defineEntry("finance.bic", "SWIFT / BIC code", "Finance", "faker.finance.bic()", "fake.swift", SHORT_TEXT_TYPES, ["swift", "bic"]),
+    _RecipeFakerCatalog.defineEntry("finance.routingNumber", "ABA routing number", "Finance", "faker.finance.routingNumber()", "fake.aba", SHORT_TEXT_TYPES, ["routing", "routing number", "aba", "transit"]),
+    _RecipeFakerCatalog.defineEntry("finance.accountNumber", "Bank account number", "Finance", "faker.finance.accountNumber()", "fake.numerify('########')", SHORT_TEXT_TYPES, ["account number", "accountnumber", "bank account", "acct"]),
+    _RecipeFakerCatalog.defineEntry("finance.creditCardNumber", "Credit card number", "Finance", "faker.finance.creditCardNumber()", "fake.credit_card_number", SHORT_TEXT_TYPES, ["credit card", "creditcard", "card number", "pan"]),
+    _RecipeFakerCatalog.defineEntry("finance.creditCardCVV", "Card security code (3 or 4 digits)", "Finance", "faker.finance.creditCardCVV()", "fake.credit_card_security_code", SHORT_TEXT_TYPES, ["cvv", "cvc", "security code", "card code"]),
+    _RecipeFakerCatalog.defineEntry("finance.creditCardIssuer", "Card brand", "Finance", "faker.helpers.arrayElement(['Visa', 'Mastercard', 'American Express', 'Discover'])", 'random_choice("Visa", "Mastercard", "American Express", "Discover")', SHORT_TEXT_TYPES, ["card brand", "card type", "issuer"]),
+    _RecipeFakerCatalog.defineEntry("finance.pin", "PIN, 4 digits", "Finance", "faker.finance.pin()", "fake.numerify('####')", SHORT_TEXT_TYPES, ["pin", "passcode"]),
+    _RecipeFakerCatalog.defineEntry("finance.currencyCode", "Currency code (USD)", "Finance", "faker.finance.currencyCode()", "fake.currency_code", SHORT_TEXT_TYPES, ["currency", "currencycode", "iso code"]),
+    _RecipeFakerCatalog.defineEntry("finance.currencyName", "Currency name", "Finance", "faker.finance.currencyName()", "fake.currency_name", SHORT_TEXT_TYPES, ["currency", "currency name"]),
+    _RecipeFakerCatalog.defineEntry("finance.amount.small", "Amount, up to 1,000", "Finance", "faker.finance.amount({ min: 1, max: 1000, dec: 2 })", "fake.pydecimal(min_value=1, max_value=1000, right_digits=2)", ["Currency"], ["amount", "price", "cost", "fee", "total", "charge", "payment", "balance", "tax", "discount"]),
+    _RecipeFakerCatalog.defineEntry("finance.amount.large", "Amount, 1,000 to 1,000,000", "Finance", "faker.finance.amount({ min: 1000, max: 1000000, dec: 2 })", "fake.pydecimal(min_value=1000, max_value=1000000, right_digits=2)", ["Currency"], ["revenue", "budget", "salary", "income", "sales", "value", "worth", "contract", "deal", "arr", "mrr"]),
+    _RecipeFakerCatalog.defineEntry("number.int.quantity", "Whole number, 1 to 100", "Number", "faker.number.int({ min: 1, max: 100 })", "fake.random_int(min=1, max=100)", ["Number"], ["quantity", "qty", "count", "units", "items", "seats", "licenses", "licences"]),
+    _RecipeFakerCatalog.defineEntry("number.int.age", "Age, 18 to 90", "Number", "faker.number.int({ min: 18, max: 90 })", "fake.random_int(min=18, max=90)", ["Number"], ["age", "years old"]),
+    _RecipeFakerCatalog.defineEntry("number.int.rating", "Rating, 1 to 5", "Number", "faker.number.int({ min: 1, max: 5 })", "fake.random_int(min=1, max=5)", ["Number"], ["rating", "score", "stars", "priority", "rank", "level", "tier", "grade"]),
+    _RecipeFakerCatalog.defineEntry("number.int.year", "Year, 1950 to 2030", "Number", "faker.number.int({ min: 1950, max: 2030 })", "fake.random_int(min=1950, max=2030)", ["Number", ...SHORT_TEXT_TYPES], ["year", "founded", "established", "vintage"]),
+    _RecipeFakerCatalog.defineEntry("number.int.employees", "Whole number, 1 to 10,000", "Number", "faker.number.int({ min: 1, max: 10000 })", "fake.random_int(min=1, max=10000)", ["Number"], ["employees", "headcount", "size", "population", "members", "visits", "views"]),
+    _RecipeFakerCatalog.defineEntry("number.int.percent", "Whole percent, 0 to 100", "Number", "faker.number.int({ min: 0, max: 100 })", "fake.random_int(min=0, max=100)", ["Percent", "Number"], ["percent", "percentage", "pct", "rate", "probability", "discount", "completion", "progress", "share"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean", "True or false", "Checkbox", "faker.datatype.boolean()", 'random_choice("true", "false")', ["Checkbox"], ["flag", "checkbox", "has", "opt in", "consent", "allow"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyTrue", "Mostly true (80%)", "Checkbox", "faker.datatype.boolean({ probability: 0.8 })", 'random_choice("true", "true", "true", "true", "false")', ["Checkbox"], ["active", "enabled", "verified", "approved", "subscribed"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyFalse", "Mostly false (20%)", "Checkbox", "faker.datatype.boolean({ probability: 0.2 })", 'random_choice("true", "false", "false", "false", "false")', ["Checkbox"], ["do not", "opt out", "inactive", "deleted", "archived", "disabled", "blocked", "exempt", "primary"]),
+    _RecipeFakerCatalog.defineEntry("string.uuid", "UUID", "Identifier", "faker.string.uuid()", "fake.uuid4", SHORT_TEXT_TYPES, ["uuid", "guid", "external id", "externalid", "key", "token"]),
+    _RecipeFakerCatalog.defineEntry("string.referenceCode", "Reference code (AB-12345)", "Identifier", "faker.string.alpha({ length: 2, casing: 'upper' }) + '-' + faker.string.numeric(5)", "fake.bothify(text='??-#####', letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ')", SHORT_TEXT_TYPES, ["code", "sku", "reference", "ref", "serial", "invoice", "order number", "ticket", "tracking", "confirmation", "case number"]),
+    _RecipeFakerCatalog.defineEntry("commerce.isbn", "ISBN-13", "Identifier", "faker.commerce.isbn(13)", "fake.isbn13", SHORT_TEXT_TYPES, ["isbn", "book"]),
+    _RecipeFakerCatalog.defineEntry("commerce.upc", "UPC barcode (12 digits)", "Identifier", "faker.commerce.upc()", "fake.upc_a", SHORT_TEXT_TYPES, ["upc", "barcode", "gtin", "ean"]),
+    _RecipeFakerCatalog.defineEntry("vehicle.vin", "Vehicle VIN", "Identifier", "faker.vehicle.vin()", "fake.vin", SHORT_TEXT_TYPES, ["vin", "chassis", "vehicle identification"]),
+    _RecipeFakerCatalog.defineEntry("vehicle.vrm", "License plate", "Identifier", "faker.vehicle.vrm()", "fake.license_plate", SHORT_TEXT_TYPES, ["plate", "license plate", "number plate", "registration number"]),
+    _RecipeFakerCatalog.defineEntry("system.semver", "Version (1.2.3)", "Identifier", "faker.system.semver()", "fake.numerify('%.#.#')", SHORT_TEXT_TYPES, ["version", "release", "firmware"]),
+    _RecipeFakerCatalog.defineEntry("system.fileName", "File name", "Identifier", "faker.system.fileName()", "fake.file_name", SHORT_TEXT_TYPES, ["file", "filename", "attachment", "document"]),
+    _RecipeFakerCatalog.defineEntry("system.fileExt", "File extension", "Identifier", "faker.system.fileExt()", "fake.file_extension", SHORT_TEXT_TYPES, ["file extension", "file ext", "file type"]),
+    _RecipeFakerCatalog.defineEntry("system.mimeType", "MIME type", "Identifier", "faker.system.mimeType()", "fake.mime_type", SHORT_TEXT_TYPES, ["mime", "content type", "contenttype", "format"]),
+    _RecipeFakerCatalog.defineEntry("date.past", "Date in the past year", "Date", "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ["Date"], ["created", "start", "opened", "signed", "joined", "hired", "purchase", "purchased", "since", "past", "effective", "order"]),
+    _RecipeFakerCatalog.defineEntry("date.recent", "Date in the past 30 days", "Date", "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ["Date"], ["recent", "last", "contacted", "activity", "modified", "updated", "visit", "visited"]),
+    _RecipeFakerCatalog.defineEntry("date.soon", "Date in the next 30 days", "Date", "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ["Date"], ["upcoming", "soon", "reminder"]),
+    _RecipeFakerCatalog.defineEntry("date.future", "Date in the next year", "Date", "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ["Date"], ["due", "end", "close", "expiry", "expiration", "expires", "renewal", "deadline", "next", "followup", "follow up", "future", "target", "planned"]),
+    _RecipeFakerCatalog.defineEntry("date.birthdate", "Birth date, age 18 to 80", "Date", "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", "fake.date_of_birth(minimum_age=18, maximum_age=80)", ["Date"], ["birth", "birthday", "birthdate", "dob", "born"]),
+    _RecipeFakerCatalog.defineEntry("date.month", "Month name", "Date", "faker.date.month()", "fake.month_name", SHORT_TEXT_TYPES, ["month"]),
+    _RecipeFakerCatalog.defineEntry("date.weekday", "Day of the week", "Date", "faker.date.weekday()", "fake.day_of_week", SHORT_TEXT_TYPES, ["day", "weekday"]),
+    _RecipeFakerCatalog.defineEntry("datetime.past", "Date and time in the past year", "Date and time", "faker.date.past({ years: 1 }).toISOString()", "(fake.date_time_between(start_date='-1y', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["created", "start", "opened", "signed", "submitted", "logged", "received", "past", "since"]),
+    _RecipeFakerCatalog.defineEntry("datetime.recent", "Date and time in the past 7 days", "Date and time", "faker.date.recent({ days: 7 }).toISOString()", "(fake.date_time_between(start_date='-7d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["recent", "last", "activity", "modified", "updated", "login", "seen", "viewed"]),
+    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"])
+  ]);
+  var RecipeFakerCatalog = _RecipeFakerCatalog;
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fakerPicker/FakerPicker.ts
+  var vscodeApi5 = vscodeApi;
+  var openPicker = null;
+  var exampleInFlight = null;
+  function buildFieldKey(treeKey, objectApiName, nickname, fieldApiName) {
+    return JSON.stringify([treeKey, objectApiName, nickname || "", fieldApiName]);
+  }
+  function isFakerPickerOpenFor(openerElement) {
+    return !!openPicker && openPicker.options.openerElement === openerElement;
+  }
+  function toggleFakerPicker(hostElement, beforeElement, options) {
+    const isSameListOpen = isFakerPickerOpenFor(options.openerElement);
+    closeFakerPicker();
+    if (!isSameListOpen) {
+      openFakerPicker(hostElement, beforeElement, options);
+    }
+  }
+  function closeFakerPicker() {
+    if (!openPicker) {
+      return;
+    }
+    const closingPicker = openPicker;
+    openPicker = null;
+    if (closingPicker.pickerElement.parentNode) {
+      closingPicker.pickerElement.parentNode.removeChild(closingPicker.pickerElement);
+    }
+    closingPicker.options.openerElement.setAttribute("aria-expanded", "false");
+    if (!closingPicker.options.openerElement.disabled) {
+      focusElement(closingPicker.options.openerElement);
+    }
+  }
+  function drawFakerPickerLock(buttonElement, fieldApiName, lockReason) {
+    if (!buttonElement) {
+      return;
+    }
+    buttonElement.disabled = !!lockReason;
+    const title = lockReason ? RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX + lockReason : RECIPE_COCKPIT_FAKER_PICKER_TITLE;
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + fieldApiName + ": " + title);
+    if (buttonElement.disabled && isFakerPickerOpenFor(buttonElement)) {
+      closeFakerPicker();
+    }
+  }
+  function resetFakerPickerRequests() {
+    openPicker = null;
+    exampleInFlight = null;
+  }
+  function describeExample(exampleState) {
+    if (!exampleState) {
+      return "";
+    }
+    if (exampleState.status === "generating") {
+      return RECIPE_COCKPIT_FAKER_PICKER_GENERATING;
+    }
+    if (exampleState.status === "example") {
+      return RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX + exampleState.exampleText;
+    }
+    return RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX + exampleState.refusal;
+  }
+  function drawExample(picker, entryId) {
+    const exampleElement = picker.exampleElementsByEntryId.get(entryId);
+    if (!exampleElement) {
+      return;
+    }
+    const exampleState = picker.exampleStatesByEntryId.get(entryId);
+    exampleElement.textContent = describeExample(exampleState);
+    setShown(exampleElement, !!exampleState);
+  }
+  function postNextExampleRequest() {
+    if (!openPicker || exampleInFlight || renderedSequence === null) {
+      return;
+    }
+    while (openPicker.queuedEntryIds.length > 0 && openPicker.exampleStatesByEntryId.get(openPicker.queuedEntryIds[0])?.status !== "generating") {
+      openPicker.queuedEntryIds.shift();
+    }
+    const entryId = openPicker.queuedEntryIds.shift();
+    if (entryId === void 0) {
+      return;
+    }
+    const field = openPicker.options.field;
+    exampleInFlight = { fieldKey: openPicker.fieldKey, entryId };
+    if (openPicker.options.exampleSurface === "adapter") {
+      vscodeApi5.postMessage({ command: "exampleAdapterFakerCatalogEntry", treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
+      return;
+    }
+    const message = { command: "exampleFakerCatalogEntry", treeKey: field.treeKey, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId };
+    if (field.nickname) {
+      message.nickname = field.nickname;
+    }
+    vscodeApi5.postMessage(message);
+  }
+  function requestExample(picker, entryId) {
+    if (picker.exampleStatesByEntryId.has(entryId)) {
+      return;
+    }
+    picker.exampleStatesByEntryId.set(entryId, { status: "generating" });
+    picker.queuedEntryIds.push(entryId);
+    drawExample(picker, entryId);
+    postNextExampleRequest();
+  }
+  function renderFakerCatalogExample(exampleMessage) {
+    if (exampleMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const fieldKey = buildFieldKey(exampleMessage.treeKey, exampleMessage.objectApiName, exampleMessage.nickname, exampleMessage.fieldApiName);
+    const entryId = exampleMessage.catalogEntryId;
+    if (!exampleInFlight || exampleInFlight.fieldKey !== fieldKey || exampleInFlight.entryId !== entryId) {
+      return;
+    }
+    exampleInFlight = null;
+    if (openPicker && openPicker.fieldKey === fieldKey) {
+      openPicker.exampleStatesByEntryId.set(entryId, typeof exampleMessage.exampleText === "string" ? { status: "example", exampleText: exampleMessage.exampleText } : { status: "failed", refusal: typeof exampleMessage.refusal === "string" ? exampleMessage.refusal : "" });
+      drawExample(openPicker, entryId);
+    }
+    postNextExampleRequest();
+  }
+  function buildEntryRow(picker, entry, fieldDisplayName) {
+    const expression = entry.expressions[picker.options.backend];
+    const rowElement = createElement("div", "fakerPickerEntry sdtRowHeader");
+    const primaryElement = createElement("div", "sdtRowHeaderPrimary");
+    const detailElement = createElement("div", "sdtRowHeaderDetail");
+    const pickElement = createButton("link", "fakerPickerPick", entry.label);
+    const exampleElement = createElement("span", "fakerPickerExample muted hidden");
+    pickElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX + entry.label + " (" + expression + ") for " + fieldDisplayName);
+    pickElement.addEventListener("focus", function() {
+      requestExample(picker, entry.entryId);
+    });
+    pickElement.addEventListener("click", function() {
+      const onPick = picker.options.onPick;
+      closeFakerPicker();
+      onPick(expression, entry.entryId);
+    });
+    exampleElement.setAttribute("aria-live", "polite");
+    picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
+    primaryElement.appendChild(pickElement);
+    primaryElement.appendChild(createElement("span", "fakerPickerCategory muted", entry.category));
+    detailElement.appendChild(createElement("code", "fakerPickerExpression", expression));
+    detailElement.appendChild(exampleElement);
+    rowElement.appendChild(primaryElement);
+    rowElement.appendChild(detailElement);
+    return { rowElement, pickElement };
+  }
+  function openFakerPicker(hostElement, beforeElement, options) {
+    const field = options.field;
+    const fieldDisplayName = field.objectApiName + "." + field.fieldApiName;
+    const ranking = RecipeFakerCatalog.rankForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName, fieldLabel: field.fieldLabel });
+    const pickerElement = createElement("div", "fakerPicker");
+    const searchElement = createElement("input", "fakerPickerSearch");
+    const listElement = createElement("div", "fakerPickerList");
+    const noMatchElement = createElement("div", "fakerPickerNoMatch muted hidden");
+    pickerElement.setAttribute("role", "group");
+    pickerElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX + fieldDisplayName);
+    searchElement.setAttribute("type", "search");
+    searchElement.setAttribute("placeholder", RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER);
+    searchElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER + " for " + fieldDisplayName);
+    noMatchElement.setAttribute("role", "status");
+    const picker = {
+      fieldKey: buildFieldKey(field.treeKey, field.objectApiName, field.nickname, field.fieldApiName),
+      options,
+      pickerElement,
+      searchElement,
+      exampleStatesByEntryId: /* @__PURE__ */ new Map(),
+      exampleElementsByEntryId: /* @__PURE__ */ new Map(),
+      queuedEntryIds: []
+    };
+    const groups = [
+      { headingText: RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX + field.fieldApiName, entries: ranking.suggestedEntries },
+      { headingText: RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX + field.fieldType + RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX, entries: ranking.otherEntries }
+    ].filter((group) => group.entries.length > 0).map(function(group) {
+      const headingElement = listElement.appendChild(createElement("div", "fakerPickerHeading", group.headingText));
+      const rows = group.entries.map(function(entry) {
+        const entryRow = buildEntryRow(picker, entry, fieldDisplayName);
+        listElement.appendChild(entryRow.rowElement);
+        return { entry, rowElement: entryRow.rowElement, pickElement: entryRow.pickElement };
+      });
+      return { headingElement, rows };
+    });
+    const listVisiblePickElements = function() {
+      return groups.flatMap((group) => group.rows.filter((row) => !row.rowElement.classList.contains("hidden")).map((row) => row.pickElement));
+    };
+    searchElement.addEventListener("input", function() {
+      const searchText = String(searchElement.value);
+      groups.forEach(function(group) {
+        group.rows.forEach((row) => setShown(row.rowElement, RecipeFakerCatalog.matchesSearch(row.entry, options.backend, searchText)));
+        setShown(group.headingElement, group.rows.some((row) => !row.rowElement.classList.contains("hidden")));
+      });
+      const hasMatch = listVisiblePickElements().length > 0;
+      noMatchElement.textContent = hasMatch ? "" : RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX + searchText.trim() + RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE + field.fieldType + RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX;
+      setShown(noMatchElement, !hasMatch);
+    });
+    pickerElement.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        closeFakerPicker();
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return;
+      }
+      event.stopPropagation();
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      const stops = [searchElement].concat(listVisiblePickElements());
+      const currentIndex = stops.indexOf(event.target);
+      const nextIndex = event.key === "ArrowDown" ? Math.min(currentIndex + 1, stops.length - 1) : Math.max(currentIndex - 1, 0);
+      focusElement(stops[nextIndex]);
+    });
+    pickerElement.appendChild(searchElement);
+    pickerElement.appendChild(listElement);
+    pickerElement.appendChild(noMatchElement);
+    hostElement.insertBefore(pickerElement, beforeElement && beforeElement.parentNode === hostElement ? beforeElement : null);
+    openPicker = picker;
+    options.openerElement.setAttribute("aria-expanded", "true");
+    focusElement(searchElement);
+    ranking.suggestedEntries.forEach((entry) => requestExample(picker, entry.entryId));
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldValueSourceChoice.ts
+  function chooseStartingSource(startValue, hasFakerList, isStartTextHeld) {
+    if (!hasFakerList) {
+      return "hardCoded";
+    }
+    const trimmedValue = startValue.trim();
+    const isRecipeTodo = !isStartTextHeld && trimmedValue.charAt(0) === "#";
+    return trimmedValue === "" || isRecipeTodo || isExpressionValue(trimmedValue) ? "faker" : "hardCoded";
+  }
+  function buildFieldValueSourceChoice(options) {
+    const valueElement = options.valueElement;
+    const fakerList = options.fakerList;
+    let source = chooseStartingSource(String(valueElement.value), fakerList !== null, options.isStartTextHeld);
+    const choiceElement = createElement("div", "fieldValueSourceChoice");
+    if (!fakerList) {
+      choiceElement.appendChild(createElement(
+        "div",
+        "fieldValueSourceNote muted",
+        RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_PREFIX + options.fieldType + RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_SUFFIX
+      ));
+      return {
+        element: choiceElement,
+        readSource: function() {
+          return "hardCoded";
+        },
+        start: function() {
+          focusElement(valueElement);
+        },
+        close: function() {
+        }
+      };
+    }
+    const buttonsElement = createElement("div", "fieldValueSourceButtons");
+    buttonsElement.setAttribute("role", "group");
+    buttonsElement.setAttribute("aria-label", RECIPE_COCKPIT_VALUE_SOURCE_GROUP_LABEL_PREFIX + options.fieldDisplayName);
+    choiceElement.appendChild(buttonsElement);
+    const hardCodedElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_TITLE);
+    buttonsElement.appendChild(hardCodedElement);
+    const fakerElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_TITLE);
+    fakerElement.setAttribute("aria-expanded", "false");
+    buttonsElement.appendChild(fakerElement);
+    const startText = String(valueElement.value);
+    const textsBySource = {
+      hardCoded: source === "hardCoded" ? startText : "",
+      faker: source === "faker" && isExpressionValue(startText.trim()) ? startText : ""
+    };
+    valueElement.value = textsBySource[source];
+    const drawSource = function() {
+      drawPressed(hardCodedElement, source === "hardCoded");
+      drawPressed(fakerElement, source === "faker");
+    };
+    const switchTo = function(nextSource) {
+      if (nextSource === source) {
+        return;
+      }
+      textsBySource[source] = String(valueElement.value);
+      source = nextSource;
+      valueElement.value = textsBySource[source];
+      drawSource();
+      options.onSourceChange();
+    };
+    const toggleList = function() {
+      toggleFakerPicker(choiceElement, null, {
+        field: fakerList.pickerField,
+        backend: fakerList.backend,
+        openerElement: fakerElement,
+        exampleSurface: fakerList.exampleSurface,
+        onPick: function(expression, entryId) {
+          switchTo("faker");
+          valueElement.value = expression;
+          options.onSourceChange();
+          if (options.onPick) {
+            options.onPick(expression, entryId);
+          }
+          focusElement(valueElement);
+        }
+      });
+    };
+    const closeList = function() {
+      if (isFakerPickerOpenFor(fakerElement)) {
+        closeFakerPicker();
+      }
+    };
+    hardCodedElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      closeList();
+      switchTo("hardCoded");
+      focusElement(valueElement);
+    });
+    fakerElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      switchTo("faker");
+      toggleList();
+    });
+    drawSource();
+    return {
+      element: choiceElement,
+      readSource: function() {
+        return source;
+      },
+      start: function() {
+        if (source === "faker" && String(valueElement.value).trim() === "") {
+          toggleList();
+          return;
+        }
+        focusElement(valueElement);
+      },
+      close: closeList
+    };
+  }
+  function buildSourceButton(label, title) {
+    const buttonElement = createButton("secondary", "fieldValueSource", label, "compact");
+    buttonElement.setAttribute("title", title);
+    return buttonElement;
+  }
+  function drawPressed(buttonElement, isPressed) {
+    buttonElement.setAttribute("aria-pressed", isPressed ? "true" : "false");
+    buttonElement.classList.remove(isPressed ? "sdtButton-secondary" : "sdtButton-primary");
+    buttonElement.classList.add(isPressed ? "sdtButton-primary" : "sdtButton-secondary");
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldEditor.ts
+  function buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState) {
+    const buttonElement = createPencilButton("updaterFieldEdit");
+    buttonElement.setAttribute("aria-expanded", "false");
+    buttonElement.addEventListener("click", function() {
+      if (buttonElement.disabled) {
+        return;
+      }
+      if (fieldState.isEditorOpen) {
+        closeUpdaterFieldEditor(fieldState);
+      } else {
+        openUpdaterFieldEditor(treeState, updaterObjectState, fieldState);
+      }
+    });
+    fieldState.editButtonElement = buttonElement;
+    return buttonElement;
+  }
+  function findUpdaterRecipeStartValue(tree, object, field) {
+    const recipeFileEdit = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
+    if (recipeFileEdit !== null) {
+      return recipeFileEdit;
+    }
+    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
+      return unquoteExpressionLine(valueLine.trim());
+    });
+    const expressionLine = valueLines.find(function(valueLine) {
+      return isExpressionValue(valueLine);
+    });
+    return expressionLine !== void 0 ? expressionLine : "";
+  }
+  function findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) {
+    if (hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey)) {
+      return treeState.updaterEditedValues[fieldState.fieldKey];
+    }
+    return findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, fieldState.field);
+  }
+  function openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, value) {
+    closeUpdaterFieldEditor(fieldState);
+    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
+  }
+  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, startValue) {
+    if (!fieldState.rowElement) {
+      return;
+    }
+    const field = fieldState.field;
+    const fieldLabel = updaterObjectState.object.objectApiName + "." + field.fieldApiName;
+    const recipeStartValue = findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, field);
+    if (!fieldState.editorElement) {
+      fieldState.editorElement = createElement("div", "fieldEditor updaterFieldEditor hidden");
+      fieldState.editorElement.setAttribute("role", "group");
+      fieldState.rowElement.appendChild(fieldState.editorElement);
+    }
+    const editorElement = fieldState.editorElement;
+    const inputsElement = createElement("div", "fieldEditorInputs");
+    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
+    editorElement.setAttribute("aria-label", "New value for " + fieldLabel);
+    inputsElement.appendChild(valueElement);
+    let valueSourceChoice = null;
+    const describeEdit = function() {
+      if (valueSourceChoice && valueSourceChoice.readSource() === "faker" && String(valueElement.value).trim() === "") {
+        return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT;
+      }
+      return (isExpressionValue(String(valueElement.value).trim()) ? "Generated from this faker expression for every new record." : "This fixed value for every new record. " + describeFixedValueForm(field) + " Start with \${{ to generate from a faker expression instead.") + " " + RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT;
+    };
+    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
+    valueElement.addEventListener("input", function() {
+      hintElement.textContent = describeEdit();
+    });
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
+    const fakerService = treeState.tree.fakerService;
+    valueSourceChoice = buildFieldValueSourceChoice({
+      fieldDisplayName: fieldLabel,
+      fieldType: pickerField.fieldType,
+      fakerList: fakerService && canOfferAdapterFakerPicker(treeState.tree, pickerField) ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: "adapter" } : null,
+      valueElement,
+      isStartTextHeld: startValue !== void 0 || hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey),
+      onSourceChange: function() {
+        hintElement.textContent = describeEdit();
+      }
+    });
+    hintElement.textContent = describeEdit();
+    const save = function() {
+      const typedValue = String(valueElement.value);
+      const value = isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
+      if (value === "" || value === recipeStartValue) {
+        delete treeState.updaterEditedValues[fieldState.fieldKey];
+      } else {
+        treeState.updaterEditedValues[fieldState.fieldKey] = value;
+      }
+      closeUpdaterFieldEditor(fieldState);
+      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
+    };
+    const actionsElement = createElement("div", "fieldEditorActions");
+    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
+    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
+    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
+    saveElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      save();
+    });
+    clearElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      delete treeState.updaterEditedValues[fieldState.fieldKey];
+      closeUpdaterFieldEditor(fieldState);
+      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
+    });
+    cancelElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      closeUpdaterFieldEditor(fieldState);
+    });
+    valueElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        save();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeUpdaterFieldEditor(fieldState);
+      }
+    });
+    actionsElement.appendChild(saveElement);
+    actionsElement.appendChild(clearElement);
+    actionsElement.appendChild(cancelElement);
+    editorElement.appendChild(valueSourceChoice.element);
+    editorElement.appendChild(inputsElement);
+    editorElement.appendChild(hintElement);
+    editorElement.appendChild(actionsElement);
+    editorElement.classList.remove("hidden");
+    fieldState.isEditorOpen = true;
+    fieldState.editorValueSourceChoice = valueSourceChoice;
+    if (fieldState.editButtonElement) {
+      fieldState.editButtonElement.setAttribute("aria-expanded", "true");
+    }
+    valueSourceChoice.start();
+  }
+  function closeUpdaterFieldEditor(fieldState) {
+    if (!fieldState.editorElement || !fieldState.isEditorOpen) {
+      return;
+    }
+    if (fieldState.editorValueSourceChoice) {
+      fieldState.editorValueSourceChoice.close();
+    }
+    fieldState.editorValueSourceChoice = null;
+    fieldState.editorElement.textContent = "";
+    fieldState.editorElement.classList.add("hidden");
+    fieldState.isEditorOpen = false;
+    if (fieldState.editButtonElement) {
+      fieldState.editButtonElement.setAttribute("aria-expanded", "false");
+      if (typeof fieldState.editButtonElement.focus === "function") {
+        fieldState.editButtonElement.focus();
+      }
+    }
+  }
+  function drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState) {
+    const isEdited = hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey);
+    const editedValue = isEdited ? treeState.updaterEditedValues[fieldState.fieldKey] : "";
+    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
+    const hasNoExpression = !isEdited && findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) === "";
+    if (fieldState.editedValueElement) {
+      fieldState.editedValueElement.textContent = editedValue;
+      setShown(fieldState.editedValueElement, isEdited);
+    }
+    if (fieldState.expressionRowElement) {
+      setShown(fieldState.expressionRowElement, !isEdited);
+    }
+    if (fieldState.fakerValueTestElement) {
+      setShown(fieldState.fakerValueTestElement, !isEdited);
+    }
+    if (isEdited && fieldState.fakerValueExampleElement) {
+      setShown(fieldState.fakerValueExampleElement, false);
+    }
+    if (fieldState.editBadgeElement) {
+      fieldState.editBadgeElement.textContent = !isEdited ? "" : isExpressionValue(editedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
+      setShown(fieldState.editBadgeElement, isEdited);
+    }
+    if (fieldState.editButtonElement) {
+      const title = isEdited ? "New value: " + editedValue + " — click to change it" : hasNoExpression ? "Its recipe has no faker expression for it: click to type a value or an expression" : "Click to type a fixed value, or edit the faker expression, for this field’s new values";
+      fieldState.editButtonElement.setAttribute("aria-pressed", isEdited ? "true" : "false");
+      fieldState.editButtonElement.setAttribute("title", title);
+      fieldState.editButtonElement.setAttribute("aria-label", fieldName + ": " + title);
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFakerPicker.ts
+  function canOfferAdapterFakerPicker(tree, field) {
+    return !!tree.fakerService && !!field.fieldType && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
+  }
+  function buildAdapterFakerPickerButton(className, field, title) {
+    const buttonElement = createButton("secondary", className, RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
+    buttonElement.setAttribute("aria-expanded", "false");
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.objectApiName + "." + field.fieldApiName + ": " + title);
+    return buttonElement;
+  }
+  function buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState) {
+    const field = fieldState.field;
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
+    const buttonElement = buildAdapterFakerPickerButton("updaterFieldFakerPicker", pickerField, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = treeState.tree.fakerService;
+      if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
+        return;
+      }
+      toggleFakerPicker(fieldState.rowElement, fieldState.editorElement, {
+        field: { treeKey: treeState.tree.treeKey, ...pickerField },
+        backend: fakerService,
+        openerElement: buttonElement,
+        exampleSurface: "adapter",
+        onPick: function(expression) {
+          openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression);
+        }
+      });
+    });
+    return buttonElement;
+  }
+  function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
+    const buttonElement = buildAdapterFakerPickerButton("updaterCellFakerPicker", field, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.fieldApiName + " of " + field.objectApiName + " " + rowName + ": " + RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = tree.fakerService;
+      if (buttonElement.disabled || !fakerService) {
+        return;
+      }
+      toggleFakerPicker(cellElement, null, {
+        field: { treeKey: tree.treeKey, ...field },
+        backend: fakerService,
+        openerElement: buttonElement,
+        exampleSurface: "adapter",
+        onPick
+      });
+    });
+    return buttonElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
+  var vscodeApi6 = vscodeApi;
+  function readColumnEdits(candidateColumnEdits, columnCount) {
+    const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
+    return Array.from({ length: columnCount }, function(_unused, columnIndex) {
+      const columnEdit = columnEdits[columnIndex];
+      if (!columnEdit || typeof columnEdit !== "object") {
+        return { lockReason: " ", canGenerate: false, fieldType: "" };
+      }
+      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === "string" ? columnEdit.fieldType : "" };
+    });
+  }
+  function readEditSummary(candidateSummary) {
+    const summary = candidateSummary && typeof candidateSummary === "object" ? candidateSummary : {};
+    return {
+      markedRecordCount: Number(summary.markedRecordCount) || 0,
+      updatableRecordCount: Number(summary.updatableRecordCount) || 0,
+      changedFieldApiNames: Array.isArray(summary.changedFieldApiNames) ? summary.changedFieldApiNames.map(String) : [],
+      hasUnmarkedChanges: summary.hasUnmarkedChanges === true
+    };
+  }
+  function requestUpdaterEdit(treeState, updaterObjectState, editKind, position) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    updaterObjectState.pressedEditKey = [String(editKind === "unmarkRow" ? "markRow" : editKind)].concat(
+      position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
+      position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
+    ).join(":");
+    vscodeApi6.postMessage({
+      command: "editUpdaterRecords",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      objectApiName: updaterObjectState.object.objectApiName,
+      pageIndex: updaterObjectState.loadedRecordsPageIndex,
+      editKind,
+      ...position
+    });
+  }
+  function drawUpdaterEditControls(updaterObjectState) {
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    (updaterObjectState.editButtonElements || []).forEach(function(editButton) {
+      editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
+      if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) {
+        closeFakerPicker();
+      }
+    });
+    const pagerElements = updaterObjectState.recordsPagerElements;
+    if (pagerElements) {
+      pagerElements.previousElement.disabled = isHeld || pagerElements.isPreviousAtEnd;
+      pagerElements.nextElement.disabled = isHeld || pagerElements.isNextAtEnd;
+    }
+  }
+  function focusEditButton(updaterObjectState, editKey) {
+    const [editKind, firstIndex] = editKey.split(":");
+    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1"), editKey.replace(/^catalogCell/, "fakerCell")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
+    const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function(candidateButton) {
+      return !candidateButton.element.disabled;
+    });
+    const keyedButton = candidateKeys.map(function(candidateKey) {
+      return enabledButtons.find(function(candidateButton) {
+        return candidateButton.editKey === candidateKey;
+      });
+    }).find(function(candidateButton) {
+      return candidateButton !== void 0;
+    });
+    const editButton = keyedButton || enabledButtons[0];
+    if (editButton) {
+      focusElement(editButton.element);
+    }
+  }
+  function describeEditSummary(editSummary) {
+    if (editSummary.markedRecordCount === 0) {
+      return "No row marked. Mark the rows to change with the pencil at the start of each row." + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
+    }
+    const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
+    return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with its sample die or its pencil." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
+  }
+  function openCellEditor(cellElement, openerElement, startText, placeholder, cellLabel, saveTypedValue, cellFakerList, isStartTextSavable = false) {
+    const cellChildren = Array.from(cellElement.children);
+    const editorElement = createElement("div", "updaterCellEditor");
+    const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
+    const startValue = String(inputElement.value);
+    const saveElement = createButton("primary", "updaterCellSave", "Save", "compact");
+    const cancelElement = createButton("secondary", "updaterCellCancel", "Cancel", "compact");
+    const editedPickNoteElement = createElement("div", "updaterCellNote muted hidden", RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE);
+    let pickedEntry = cellFakerList ? cellFakerList.pickedEntry : null;
+    const readPickedEntryId = function(typedValue) {
+      return pickedEntry && valueSourceChoice && valueSourceChoice.readSource() === "faker" && typedValue === pickedEntry.expression ? pickedEntry.entryId : null;
+    };
+    const drawEditedPickNote = function() {
+      const typedValue = String(inputElement.value);
+      setShown(editedPickNoteElement, !!valueSourceChoice && valueSourceChoice.readSource() === "faker" && isExpressionValue(typedValue.trim()) && readPickedEntryId(typedValue) === null);
+    };
+    const valueSourceChoice = cellFakerList ? buildFieldValueSourceChoice({
+      fieldDisplayName: cellLabel,
+      fieldType: cellFakerList.pickerField.fieldType,
+      fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: "adapter" },
+      valueElement: inputElement,
+      // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
+      isStartTextHeld: true,
+      onSourceChange: drawEditedPickNote,
+      onPick: function(expression, entryId) {
+        pickedEntry = { expression, entryId };
+        drawEditedPickNote();
+      }
+    }) : null;
+    const close = function() {
+      if (valueSourceChoice) {
+        valueSourceChoice.close();
+      }
+      cellElement.removeChild(editorElement);
+      cellChildren.forEach(function(cellChild) {
+        cellChild.classList.remove("hidden");
+      });
+      focusElement(openerElement);
+    };
+    const save = function() {
+      if (runLocks.updaterLoadRunningTreeKey !== null) {
+        return;
+      }
+      const typedValue = String(inputElement.value);
+      const pickedEntryId = readPickedEntryId(typedValue);
+      close();
+      if (typedValue !== "" && (isStartTextSavable || pickedEntryId !== null || typedValue !== startValue)) {
+        saveTypedValue(typedValue, pickedEntryId);
+      }
+    };
+    editorElement.setAttribute("role", "group");
+    editorElement.setAttribute("aria-label", "New value for " + cellLabel);
+    saveElement.addEventListener("click", save);
+    cancelElement.addEventListener("click", close);
+    inputElement.addEventListener("input", drawEditedPickNote);
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        save();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+    cellChildren.forEach(function(cellChild) {
+      cellChild.classList.add("hidden");
+    });
+    if (valueSourceChoice) {
+      editorElement.appendChild(valueSourceChoice.element);
+    }
+    editorElement.appendChild(inputElement);
+    editorElement.appendChild(saveElement);
+    editorElement.appendChild(cancelElement);
+    editorElement.appendChild(editedPickNoteElement);
+    cellElement.appendChild(editorElement);
+    if (valueSourceChoice) {
+      valueSourceChoice.start();
+    } else {
+      focusElement(inputElement);
+    }
+  }
+  function drawNarrowedColumns(updaterObjectState) {
+    const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
+    updaterObjectState.recordColumns.forEach(function(recordColumn, recordColumnIndex) {
+      const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+      recordColumn.elements.forEach(function(element) {
+        setShown(element, isShown);
+      });
+    });
+  }
+  function buildEditableRecordSection(treeState, updaterObjectState) {
+    const loadedRecords = updaterObjectState.loadedRecords || {};
+    const objectApiName = updaterObjectState.object.objectApiName;
+    const columns = Array.isArray(loadedRecords.columns) ? loadedRecords.columns.map(String) : [];
+    const rows = Array.isArray(loadedRecords.rows) ? loadedRecords.rows : [];
+    const columnEdits = readColumnEdits(loadedRecords.columnEdits, columns.length);
+    const editSummary = readEditSummary(loadedRecords.editSummary);
+    const pageIndex = updaterObjectState.loadedRecordsPageIndex;
+    const recordLinkSequence = updaterObjectState.loadedRecordsLinkSequence;
+    const markedRowIndexes = new Set(Array.isArray(loadedRecords.markedRowIndexes) ? loadedRecords.markedRowIndexes : []);
+    const changedCellKeys = new Set((Array.isArray(loadedRecords.changedCells) ? loadedRecords.changedCells : []).filter(function(changedCell) {
+      return Array.isArray(changedCell);
+    }).map(function(changedCell) {
+      return changedCell[0] + ":" + changedCell[1];
+    }));
+    const cutCellKeys = new Set((Array.isArray(loadedRecords.cutCells) ? loadedRecords.cutCells : []).filter(function(cutCell) {
+      return Array.isArray(cutCell);
+    }).map(function(cutCell) {
+      return cutCell[0] + ":" + cutCell[1];
+    }));
+    if ((updaterObjectState.editButtonElements || []).some(function(editButton2) {
+      return isFakerPickerOpenFor(editButton2.element);
+    })) {
+      closeFakerPicker();
+    }
+    const editButtonElements = [];
+    updaterObjectState.editButtonElements = editButtonElements;
+    const resetButton = function(className) {
+      return createButton("icon", className, RECIPE_COCKPIT_UPDATER_RESET_GLYPH, "compact");
+    };
+    const editButton = function(editKey, buttonElement, label, isDisabledByEdits, onClick) {
+      buttonElement.setAttribute("aria-label", label);
+      buttonElement.setAttribute("title", label);
+      buttonElement.addEventListener("click", onClick);
+      editButtonElements.push({ element: buttonElement, isDisabledByEdits, editKey });
+      return buttonElement;
+    };
+    const linkedRowIndexesByColumnIndex = /* @__PURE__ */ new Map();
+    if (typeof recordLinkSequence === "number") {
+      [loadedRecords.recordLinks].concat(Array.isArray(loadedRecords.lookupLinks) ? loadedRecords.lookupLinks : []).forEach(function(links) {
+        if (links && Number.isInteger(links.columnIndex) && Array.isArray(links.rowIndexes)) {
+          linkedRowIndexesByColumnIndex.set(links.columnIndex, new Set(links.rowIndexes));
+        }
+      });
+    }
+    const idColumnIndex = loadedRecords.recordLinks && Number.isInteger(loadedRecords.recordLinks.columnIndex) ? loadedRecords.recordLinks.columnIndex : 0;
+    const sectionElement = createElement("div", "updaterRecordEdit");
+    const toolbarElement = createElement("div", "updaterRecordEditToolbar");
+    toolbarElement.appendChild(createElement("span", "updaterRecordEditHeading", RECIPE_COCKPIT_UPDATER_EDIT_HEADING));
+    toolbarElement.appendChild(createElement("span", "updaterRecordEditSummary muted", describeEditSummary(editSummary)));
+    const hasChanges = editSummary.updatableRecordCount > 0 || editSummary.hasUnmarkedChanges;
+    const resetAllElement = createButton("secondary", "updaterResetAll", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL, "compact");
+    resetAllElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL + " changes of " + objectApiName);
+    resetAllElement.addEventListener("click", function() {
+      requestUpdaterEdit(treeState, updaterObjectState, "resetObject", {});
+    });
+    editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: "resetObject" });
+    toolbarElement.appendChild(resetAllElement);
+    sectionElement.appendChild(toolbarElement);
+    const fakerPickerFields = columns.map(function(column, columnIndex) {
+      const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
+      return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
+    });
+    const rowTable = buildRowTable({
+      className: "treeQueryTable",
+      hasPinnedColumns: true,
+      columns: [{ key: "mark", label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function(column, columnIndex) {
+        return { key: String(columnIndex), label: column };
+      }))
+    });
+    const isIdPinned = idColumnIndex === 0 && columns[0] === "Id";
+    const pinnedMarkClassName = "updaterPinnedCell updaterPinnedMark" + (isIdPinned ? "" : " updaterPinnedLast");
+    const pinnedIdClassName = "updaterPinnedCell updaterPinnedId updaterPinnedLast";
+    rowTable.headerElements[0].className = (rowTable.headerElements[0].className + " " + pinnedMarkClassName).trim();
+    if (isIdPinned) {
+      rowTable.headerElements[1].className = (rowTable.headerElements[1].className + " " + pinnedIdClassName).trim();
+    }
+    updaterObjectState.columnOrgMarks = [];
+    const recordColumns = columns.map(function(column, columnIndex) {
+      return { fieldApiName: column, elements: [rowTable.headerElements[columnIndex + 1]] };
+    });
+    updaterObjectState.recordColumns = recordColumns;
+    columns.forEach(function(column, columnIndex) {
+      const headerElement = rowTable.headerElements[columnIndex + 1];
+      const columnEdit = columnEdits[columnIndex];
+      headerElement.appendChild(buildColumnOrgMarkElement(updaterObjectState, column));
+      if (columnEdit.lockReason.trim()) {
+        const lockElement = createElement("span", "updaterColumnLock muted", RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
+        lockElement.setAttribute("title", "Cannot be changed: " + columnEdit.lockReason);
+        lockElement.setAttribute("role", "img");
+        lockElement.setAttribute("aria-label", column + " cannot be changed: " + columnEdit.lockReason);
+        headerElement.appendChild(lockElement);
+        return;
+      }
+      if (columnEdit.lockReason) {
+        return;
+      }
+      if (columnEdit.canGenerate) {
+        headerElement.appendChild(editButton(
+          "generateColumn:" + columnIndex,
+          createFakerSampleButton("updaterColumnGenerate"),
+          "Generate " + column + " for every marked " + objectApiName + " row",
+          editSummary.markedRecordCount === 0,
+          function() {
+            requestUpdaterEdit(treeState, updaterObjectState, "generateColumn", { columnIndex });
+          }
+        ));
+      }
+      headerElement.appendChild(editButton(
+        "resetColumn:" + columnIndex,
+        resetButton("updaterColumnReset"),
+        "Put back the loaded " + column + " of every " + objectApiName + " row",
+        editSummary.changedFieldApiNames.indexOf(column) === -1 && !editSummary.hasUnmarkedChanges,
+        function() {
+          requestUpdaterEdit(treeState, updaterObjectState, "resetColumn", { columnIndex });
+        }
+      ));
+    });
+    rows.forEach(function(row, rowIndex) {
+      const isMarked = markedRowIndexes.has(rowIndex);
+      const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : "row " + (rowIndex + 1);
+      const rowElement = createElement("tr", isMarked ? "treeQueryRow updaterMarkedRow" : "treeQueryRow");
+      const markCellElement = createElement("td", "updaterMarkCell " + pinnedMarkClassName);
+      const markElement = editButton(
+        "markRow:" + rowIndex,
+        createPencilButton("updaterRowMark"),
+        (isMarked ? "Marked to update — click to leave " : "Mark to update ") + objectApiName + " " + rowName,
+        false,
+        function() {
+          requestUpdaterEdit(treeState, updaterObjectState, isMarked ? "unmarkRow" : "markRow", { rowIndex });
+        }
+      );
+      markElement.setAttribute("aria-pressed", isMarked ? "true" : "false");
+      markCellElement.appendChild(markElement);
+      rowElement.appendChild(markCellElement);
+      columns.forEach(function(column, columnIndex) {
+        const cellText = Array.isArray(row) && row[columnIndex] !== void 0 ? String(row[columnIndex]) : "";
+        const columnEdit = columnEdits[columnIndex];
+        const isChanged = changedCellKeys.has(rowIndex + ":" + columnIndex);
+        const isCut = cutCellKeys.has(rowIndex + ":" + columnIndex);
+        const cellElement = createElement("td", isIdPinned && columnIndex === 0 ? pinnedIdClassName : isChanged ? "updaterChangedCell" : "");
+        const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
+        if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== "") {
+          cellElement.appendChild(buildRecordLinkElement(cellText, { recordLinkSequence, rowIndex, objectApiName, pageIndex, columnIndex: columnIndex === idColumnIndex ? void 0 : columnIndex }));
+        } else {
+          cellElement.appendChild(createElement("span", "updaterCellValue", cellText));
+        }
+        if (!columnEdit.lockReason) {
+          if (isMarked) {
+            const pickerField = fakerPickerFields[columnIndex];
+            const fakerService = treeState.tree.fakerService;
+            const cellLabel = column + " of " + objectApiName + " " + rowName;
+            const saveCell = function(typedValue, pickedEntryId) {
+              if (pickedEntryId !== null) {
+                requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: pickedEntryId });
+              } else {
+                requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
+              }
+            };
+            const buildCellFakerList = function(pickedEntry) {
+              return pickerField && fakerService ? { tree: { ...treeState.tree, fakerService }, pickerField, pickedEntry } : null;
+            };
+            const typeElement = editButton(
+              "typeCell:" + rowIndex + ":" + columnIndex,
+              createPencilButton("updaterCellType"),
+              "Type a value for " + cellLabel,
+              false,
+              function() {
+                openCellEditor(cellElement, typeElement, isCut ? "" : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : "", cellLabel, saveCell, buildCellFakerList(null));
+              }
+            );
+            cellElement.appendChild(typeElement);
+            if (pickerField) {
+              const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
+                openCellEditor(cellElement, fakerElement, expression, "", cellLabel, saveCell, buildCellFakerList({ expression, entryId }), true);
+              });
+              editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: "fakerCell:" + rowIndex + ":" + columnIndex });
+              cellElement.appendChild(fakerElement);
+            }
+          }
+          if (isMarked && columnEdit.canGenerate) {
+            cellElement.appendChild(editButton(
+              "generateCell:" + rowIndex + ":" + columnIndex,
+              createFakerSampleButton("updaterCellGenerate"),
+              "Generate a value for " + column + " of " + objectApiName + " " + rowName,
+              false,
+              function() {
+                requestUpdaterEdit(treeState, updaterObjectState, "generateCell", { rowIndex, columnIndex });
+              }
+            ));
+          }
+          if (isChanged) {
+            cellElement.appendChild(editButton(
+              "resetCell:" + rowIndex + ":" + columnIndex,
+              resetButton("updaterCellReset"),
+              "Put back the loaded " + column + " of " + objectApiName + " " + rowName,
+              false,
+              function() {
+                requestUpdaterEdit(treeState, updaterObjectState, "resetCell", { rowIndex, columnIndex });
+              }
+            ));
+          }
+        }
+        rowElement.appendChild(cellElement);
+        recordColumns[columnIndex].elements.push(cellElement);
+      });
+      rowTable.bodyElement.appendChild(rowElement);
+    });
+    sectionElement.appendChild(rowTable.wrapElement);
+    drawColumnOrgMarks(updaterObjectState);
+    drawNarrowedColumns(updaterObjectState);
+    drawUpdaterEditControls(updaterObjectState);
+    return sectionElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFilter.ts
+  function applyUpdaterFilter(treeState) {
+    const updaterSearch = treeState.updaterSearch;
+    const updaterObjectStates = treeState.updaterObjectStates;
+    if (!updaterSearch || !updaterObjectStates) {
+      return;
+    }
+    const searchQuery = treeState.searchQueries.updater;
+    let totalFieldCount = 0;
+    let matchingFieldCount = 0;
+    let shownObjectCount = 0;
+    updaterObjectStates.forEach(function(updaterObjectState) {
+      const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
+      const matchingLowerFieldNames = /* @__PURE__ */ Object.create(null);
+      let objectMatchingFieldCount = 0;
+      let hasMatchingOrgOnlyField = false;
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        const isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || fieldState.orgSearchText !== "" && fieldState.orgSearchText.indexOf(searchQuery) !== -1;
+        if (!isMatch) {
+          return;
+        }
+        objectMatchingFieldCount++;
+        matchingLowerFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
+      });
+      updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
+        orgOnlyFieldState.isMatch = isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
+        if (orgOnlyFieldState.rowElement) {
+          setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch);
+        }
+        if (!orgOnlyFieldState.isMatch) {
+          return;
+        }
+        hasMatchingOrgOnlyField = true;
+        if (orgOnlyFieldState.fieldChange) {
+          matchingLowerFieldNames[String(orgOnlyFieldState.fieldChange.fieldApiName).toLowerCase()] = true;
+        }
+      });
+      const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
+      setShown(updaterObjectState.element, isObjectShown);
+      if (isObjectShown) {
+        shownObjectCount++;
+      }
+      const isShownWhole = isObjectNameMatch || objectMatchingFieldCount === 0;
+      const narrowingKey = isShownWhole ? null : Object.keys(matchingLowerFieldNames).join(",");
+      if (isObjectShown && narrowingKey !== updaterObjectState.drawnNarrowingKey) {
+        updaterObjectState.drawnNarrowingKey = narrowingKey;
+        updaterObjectState.narrowedToLowerFieldNames = isShownWhole ? null : matchingLowerFieldNames;
+        drawNarrowedColumns(updaterObjectState);
+        if (updaterObjectState.newRecords) {
+          narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames);
+        }
+      }
+      const objectFieldCount = updaterObjectState.fieldStates.length;
+      updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
+      totalFieldCount += objectFieldCount;
+      matchingFieldCount += objectMatchingFieldCount;
+      updaterObjectState.countText = isObjectNameMatch ? pluralize(objectFieldCount, "field", "fields") : objectMatchingFieldCount > 0 ? objectMatchingFieldCount + " of " + pluralize(objectFieldCount, "field", "fields") : "no matching fields";
+      drawUpdaterObjectCount(updaterObjectState);
+    });
+    updaterSearch.matchCountElement.textContent = !searchQuery ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
+    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
+    if (!searchQuery) {
+      updaterObjectStates.forEach(function(updaterObjectState) {
+        setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
+      });
+      return;
+    }
+    expandMatchesWithinBudget(
+      updaterObjectStates,
+      function(updaterObjectState) {
+        return updaterObjectState.matchingFieldCount;
+      },
+      function(updaterObjectState) {
+        return updaterObjectState.fieldStates.length;
+      },
+      function(updaterObjectState, isExpanded) {
+        setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, false);
+      }
+    );
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRetrieve.ts
+  var vscodeApi7 = vscodeApi;
+  function requestAdapterMetadataRetrieve(treeState) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterParentObjectApiName) {
+      return;
+    }
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "retrieve";
+    drawUpdaterLoadButtons();
+    vscodeApi7.postMessage({ command: "retrieveAdapterMetadata", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName });
+  }
+  function requestAdapterRetrievedFilesApply(treeState) {
+    if (renderedSequence === null || !treeState.adapterChangesMessage || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "apply";
+    drawUpdaterLoadButtons();
+    vscodeApi7.postMessage({ command: "applyAdapterRetrievedFiles", treeKey: treeState.tree.treeKey, renderSequence: treeState.adapterChangesMessage.renderSequence });
+  }
+  function countAdapterFileChanges(treeState) {
+    const changesMessage = treeState.adapterChangesMessage;
+    if (!changesMessage || !Array.isArray(changesMessage.objects)) {
+      return 0;
+    }
+    return changesMessage.objects.reduce(function(total, objectChanges) {
+      return total + (objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges.length : 0);
+    }, 0);
+  }
+  function renderAdapterMetadataChanges(changesMessage) {
+    if (renderedSequence === null || changesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(changesMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    treeStates.forEach(function(otherTreeState) {
+      if (otherTreeState !== treeState && otherTreeState.adapterChangesMessage) {
+        clearAdapterMetadataChanges(otherTreeState);
+      }
+    });
+    treeState.adapterChangesMessage = changesMessage;
+    applyAdapterMetadataChanges(treeState);
+  }
+  function clearAdapterMetadataChanges(treeState) {
+    treeState.adapterChangesMessage = { objects: [], orgLabel: "" };
+    applyAdapterMetadataChanges(treeState);
+    treeState.adapterChangesMessage = null;
+    if (treeState.updaterOrgChangesNoteElement) {
+      setShown(treeState.updaterOrgChangesNoteElement, false);
+    }
+    if (treeState.updaterApplyRetrievedElement) {
+      setShown(treeState.updaterApplyRetrievedElement, false);
+    }
+    drawUpdaterLoadButtons();
+  }
+  function applyAdapterMetadataChanges(treeState) {
+    const changesMessage = treeState.adapterChangesMessage;
+    const orgChangesNoteElement = treeState.updaterOrgChangesNoteElement;
+    if (!changesMessage || !treeState.updaterObjectStates || !orgChangesNoteElement) {
+      return;
+    }
+    const objectChangesByName = /* @__PURE__ */ Object.create(null);
+    (Array.isArray(changesMessage.objects) ? changesMessage.objects : []).forEach(function(objectChanges) {
+      if (objectChanges && typeof objectChanges.objectApiName === "string") {
+        objectChangesByName[objectChanges.objectApiName] = objectChanges;
+      }
+    });
+    let newCount = 0;
+    let changedCount = 0;
+    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
+      const objectChanges = hasOwnKey(objectChangesByName, updaterObjectState.object.objectApiName) ? objectChangesByName[updaterObjectState.object.objectApiName] : null;
+      const fieldChanges = objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges : [];
+      const fieldChangesByLowerName = /* @__PURE__ */ Object.create(null);
+      fieldChanges.forEach(function(fieldChange) {
+        if (fieldChange && typeof fieldChange.fieldApiName === "string") {
+          fieldChangesByLowerName[fieldChange.fieldApiName.toLowerCase()] = fieldChange;
+        }
+      });
+      updaterObjectState.orgChanges = objectChanges;
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        const lowerFieldName = fieldState.field.fieldApiName.toLowerCase();
+        fieldState.orgChange = hasOwnKey(fieldChangesByLowerName, lowerFieldName) ? fieldChangesByLowerName[lowerFieldName] : null;
+        fieldState.orgSearchText = fieldState.orgChange ? describeAdapterFieldChange(fieldState.orgChange).toLowerCase() : "";
+      });
+      const modelFieldNames = /* @__PURE__ */ Object.create(null);
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        modelFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
+      });
+      const newChildObjects = objectChanges && Array.isArray(objectChanges.newChildObjects) ? objectChanges.newChildObjects : [];
+      const orgOnlyFieldStates = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "new" && !hasOwnKey(modelFieldNames, String(fieldChange.fieldApiName).toLowerCase());
+      }).map(function(fieldChange) {
+        return buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange);
+      });
+      updaterObjectState.orgOnlyFieldStates = orgOnlyFieldStates.concat(newChildObjects.map(function(childObject) {
+        return {
+          fieldChange: null,
+          childObject,
+          searchText: [childObject.childObjectApiName, childObject.fieldApiName, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL].join("\\n").toLowerCase(),
+          isMatch: true,
+          rowElement: null
+        };
+      }));
+      const moreNewChildObjectCount = objectChanges ? Number(objectChanges.moreNewChildObjectCount) || 0 : 0;
+      updaterObjectState.moreNewChildObjectCount = moreNewChildObjectCount;
+      drawUpdaterObjectCount(updaterObjectState);
+      const objectNewCount = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "new";
+      }).length;
+      const objectChangedCount = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "changed";
+      }).length;
+      newCount += objectNewCount;
+      changedCount += objectChangedCount;
+      const chipParts = [];
+      if (objectChanges && objectChanges.isRetrieved === false) {
+        chipParts.push(RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL);
+      }
+      if (objectNewCount > 0) {
+        chipParts.push(objectNewCount + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+      }
+      if (objectChangedCount > 0) {
+        chipParts.push(objectChangedCount + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
+      }
+      const childObjectCount = newChildObjects.length + moreNewChildObjectCount;
+      if (childObjectCount > 0) {
+        chipParts.push(pluralize(childObjectCount, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects")));
+      }
+      updaterObjectState.orgChangesChipElement.textContent = chipParts.join(" · ");
+      setShown(updaterObjectState.orgChangesChipElement, chipParts.length > 0);
+      drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
+      drawColumnOrgMarks(updaterObjectState);
+    });
+    drawUpdaterSummary(treeState);
+    orgChangesNoteElement.textContent = "Retrieved from " + String(changesMessage.orgLabel || "the org") + ": " + pluralize(newCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL + ", " + pluralize(changedCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL + ".";
+    if (changesMessage.childObjectsNote) {
+      orgChangesNoteElement.textContent += " " + String(changesMessage.childObjectsNote);
+    }
+    setShown(orgChangesNoteElement, true);
+    if (treeState.updaterApplyRetrievedElement) {
+      setShown(treeState.updaterApplyRetrievedElement, true);
+    }
+    drawUpdaterLoadButtons();
+    if (treeState.searchQueries.updater) {
+      applyUpdaterFilter(treeState);
+    }
+  }
+  function buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange) {
+    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
+    const fieldApiName = String(fieldChange.fieldApiName);
+    const field = !orgOnly ? null : {
+      fieldApiName,
+      fieldLabel: String(fieldChange.fieldLabel || ""),
+      fieldType: String(fieldChange.fieldType || ""),
+      fieldTypeWithSize: String(orgOnly.fieldTypeWithSize || ""),
+      recipeValue: typeof orgOnly.expression === "string" ? orgOnly.expression : "",
+      controllingField: "",
+      isOnlyInRecipeFile: false
+    };
+    const orgOnlyNote = orgOnly && typeof orgOnly.note === "string" ? orgOnly.note : "";
+    return {
+      fieldChange,
+      childObject: null,
+      field,
+      fieldKey: updaterFieldKeyOf(updaterObjectState.object.objectApiName, fieldApiName),
+      lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === "string" ? orgOnly.lockReason : "",
+      orgOnlyNote,
+      orgChange: fieldChange,
+      orgSearchText: "",
+      searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : "", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join("\\n").toLowerCase(),
+      isMatch: true,
+      rowElement: null,
+      chooseElement: null,
+      editButtonElement: null,
+      editBadgeElement: null,
+      editedValueElement: null,
+      expressionRowElement: null,
+      editorElement: null,
+      isEditorOpen: false
+    };
+  }
+  function drawAdapterObjectNewChildObjects(treeState, updaterObjectState) {
+    const containerElement = updaterObjectState.newChildObjectsElement;
+    if (!containerElement) {
+      return;
+    }
+    containerElement.textContent = "";
+    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
+      if (!orgOnlyFieldState.childObject) {
+        return;
+      }
+      const childObject = orgOnlyFieldState.childObject;
+      const childRowElement = createElement("div", "updaterField updaterOrgOnlyObject");
+      const childHeaderElement = createElement("div", "updaterFieldHeader");
+      childHeaderElement.appendChild(createElement("span", "updaterFieldName", String(childObject.childObjectApiName)));
+      childHeaderElement.appendChild(createElement("span", "updaterFieldLabel muted", "via " + String(childObject.fieldApiName)));
+      childHeaderElement.appendChild(createElement("span", "updaterOrgChangeChip", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
+      childHeaderElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
+      const addElement = createButton("secondary", "adapterChildAdd", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, "compact");
+      addElement.setAttribute("aria-label", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + " of " + String(childObject.childObjectApiName));
+      addElement.addEventListener("click", function() {
+        if (addElement.disabled) {
+          return;
+        }
+        requestAdapterChild(treeState, updaterObjectState, childObject);
+      });
+      orgOnlyFieldState.addElement = addElement;
+      childHeaderElement.appendChild(addElement);
+      childRowElement.appendChild(childHeaderElement);
+      const adapterChild = treeState.adapterChild;
+      if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
+        childRowElement.appendChild(adapterChild.editorElement);
+      }
+      drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
+      orgOnlyFieldState.rowElement = childRowElement;
+      setShown(childRowElement, orgOnlyFieldState.isMatch);
+      containerElement.appendChild(childRowElement);
+    });
+    const moreNewChildObjectCount = updaterObjectState.moreNewChildObjectCount || 0;
+    if (moreNewChildObjectCount > 0) {
+      containerElement.appendChild(createElement("div", "updaterOrgOnlyMore muted", moreNewChildObjectCount + " more " + RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects") + " not listed"));
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterCreateTreecipe.ts
+  function buildAdapterCreateTreecipeElement(treeState) {
+    const rowElement = createElement("div", "adapterCreateTreecipeRow");
+    const buttonElement = createButton("secondary", "adapterCreateTreecipe", RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_LABEL);
+    const reasonElement = createElement("span", "adapterCreateTreecipeReason muted");
+    const reasonElementId = "adapterCreateTreecipeReason-" + treeState.tree.treeKey;
+    reasonElement.setAttribute("id", reasonElementId);
+    buttonElement.setAttribute("aria-describedby", reasonElementId);
+    buttonElement.addEventListener("click", function() {
+      const cardTreeState = findCardTreeState(treeState);
+      if (buttonElement.disabled || !cardTreeState) {
+        return;
+      }
+      openCustomTreecipeDialog(cardTreeState, buttonElement, "loadedRecords");
+    });
+    treeState.adapterCreateTreecipeElement = buttonElement;
+    treeState.adapterCreateTreecipeReasonElement = reasonElement;
+    rowElement.appendChild(buttonElement);
+    rowElement.appendChild(reasonElement);
+    drawAdapterCreateTreecipeButton(treeState);
+    return rowElement;
+  }
+  function findCardTreeState(treeState) {
+    return treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === treeState.tree.treeKey;
+    });
+  }
+  function findAdapterCreateTreecipeReason(treeState) {
+    const cardTreeState = findCardTreeState(treeState);
+    if (!cardTreeState || !canCustomizeTree(cardTreeState.tree)) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_RECIPE_FILE_REASON;
+    }
+    if (runLocks.updaterLoadRunningTreeKey !== null) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_BUSY_REASON;
+    }
+    const recordsMessage = treeState.updaterRecordsMessage;
+    if (!recordsMessage) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_LOAD_REASON;
+    }
+    const parentObjectApiName = treeState.updaterParentObjectApiName;
+    const parentObject = (Array.isArray(recordsMessage.objects) ? recordsMessage.objects : []).find(function(loadedObject) {
+      return !!loadedObject && loadedObject.objectApiName === parentObjectApiName;
+    });
+    return parentObject && Number(parentObject.recordCount) > 0 ? "" : RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_PREFIX + parentObjectApiName + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_SUFFIX;
+  }
+  function drawAdapterCreateTreecipeButton(treeState) {
+    const buttonElement = treeState.adapterCreateTreecipeElement;
+    const reasonElement = treeState.adapterCreateTreecipeReasonElement;
+    if (!buttonElement || !reasonElement) {
+      return;
+    }
+    const reason = findAdapterCreateTreecipeReason(treeState);
+    buttonElement.disabled = reason !== "";
+    buttonElement.setAttribute("title", reason || RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_TITLE);
+    reasonElement.textContent = reason;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterQuickStart.ts
+  var vscodeApi8 = vscodeApi;
+  var QUICK_START_RECORD_LIMIT = 50;
+  function buildAdapterQuickStart(treeState) {
+    const treeKey = treeState.tree.treeKey;
+    const quickStartElement = createElement("div", "updaterQuickStart");
+    quickStartElement.setAttribute("role", "group");
+    quickStartElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING);
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartHeading", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING));
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartNote muted", RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE));
+    const searchRowElement = createElement("div", "updaterRecordSearchRow");
+    const inputElement = createElement("input", "updaterRecordSearchInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
+    inputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME);
+    const searchButtonElement = createButton("secondary", "updaterQuickStartSearch", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
+    searchButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME);
+    searchRowElement.appendChild(inputElement);
+    searchRowElement.appendChild(searchButtonElement);
+    quickStartElement.appendChild(searchRowElement);
+    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal");
+    failureElement.setAttribute("role", "alert");
+    quickStartElement.appendChild(failureElement);
+    const resultsElement = createElement("div", "updaterQuickStartResults");
+    quickStartElement.appendChild(resultsElement);
+    const objectRowElement = createElement("div", "updaterQuickStartObjectRow");
+    const cardIdPart = treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const selectId = "updaterQuickStartObject-" + cardIdPart;
+    const objectLabelElement = createElement("label", "updaterQuickStartObjectLabel", RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
+    objectLabelElement.setAttribute("for", selectId);
+    const objectSelectElement = createElement("select", "updaterQuickStartObject");
+    objectSelectElement.setAttribute("id", selectId);
+    const loadButtonElement = createButton("secondary", "updaterQuickStartLoad", RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL, "compact");
+    objectRowElement.appendChild(objectLabelElement);
+    objectRowElement.appendChild(objectSelectElement);
+    objectRowElement.appendChild(loadButtonElement);
+    quickStartElement.appendChild(objectRowElement);
+    const reasonElement = createElement("div", "updaterQuickStartReason muted");
+    quickStartElement.appendChild(reasonElement);
+    const quickStart = {
+      parentObjectApiName: "",
+      search: { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) },
+      pickedIndex: null,
+      objectApiName: "",
+      resultsElement,
+      failureElement,
+      inputElement,
+      searchButtonElement,
+      objectSelectElement,
+      loadButtonElement,
+      reasonElement,
+      pickElements: [],
+      drawnOptionsKey: null,
+      drawnResultsKey: "",
+      // ONE RADIO GROUP PER CARD: TWO CARDS ON THE SAME PARENT OBJECT MUST NOT CLEAR EACH OTHER'S PICK
+      pickGroupPrefix: "updaterQuickStartPick-" + cardIdPart + "-"
+    };
+    treeState.adapterQuickStart = quickStart;
+    const requestSearch = function() {
+      requestQuickStartSearch(treeState, quickStart);
+    };
+    inputElement.addEventListener("input", function() {
+      quickStart.search.searchText = inputElement.value;
+    });
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        requestSearch();
+      }
+    });
+    searchButtonElement.addEventListener("click", requestSearch);
+    objectSelectElement.addEventListener("change", function() {
+      quickStart.objectApiName = String(objectSelectElement.value || "");
+      drawAdapterQuickStart(treeState);
+    });
+    loadButtonElement.addEventListener("click", function() {
+      requestQuickStartLoad(treeState, quickStart);
+    });
+    drawAdapterQuickStart(treeState);
+    return quickStartElement;
+  }
+  function drawAdapterQuickStart(treeState) {
+    const quickStart = treeState.adapterQuickStart;
+    if (!quickStart) {
+      return;
+    }
+    const parentObjectApiName = readUpdaterParentChoice(treeState);
+    if (parentObjectApiName !== quickStart.parentObjectApiName) {
+      quickStart.parentObjectApiName = parentObjectApiName;
+      quickStart.search = { searchText: quickStart.search.searchText, isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
+      quickStart.pickedIndex = null;
+    }
+    const objectApiNames = listUpdaterObjectsUnder(treeState, parentObjectApiName);
+    if (objectApiNames.indexOf(quickStart.objectApiName) === -1) {
+      quickStart.objectApiName = objectApiNames[0] || "";
+    }
+    const optionsKey = objectApiNames.join(",");
+    if (quickStart.drawnOptionsKey !== optionsKey) {
+      quickStart.objectSelectElement.textContent = "";
+      objectApiNames.forEach(function(objectApiName) {
+        const optionElement = createElement("option", "", objectApiName);
+        optionElement.value = objectApiName;
+        quickStart.objectSelectElement.appendChild(optionElement);
+      });
+      quickStart.drawnOptionsKey = optionsKey;
+    }
+    quickStart.objectSelectElement.value = quickStart.objectApiName;
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const isThisLoading = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterRunKind === "load";
+    quickStart.inputElement.disabled = isBusy;
+    quickStart.searchButtonElement.disabled = isBusy;
+    quickStart.searchButtonElement.textContent = quickStart.search.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL;
+    quickStart.objectSelectElement.disabled = isBusy || objectApiNames.length === 0;
+    quickStart.failureElement.textContent = quickStart.search.failureText;
+    setShown(quickStart.failureElement, quickStart.search.failureText !== "");
+    drawQuickStartResults(quickStart, isBusy);
+    const loadReason = objectApiNames.length === 0 ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : quickStart.pickedIndex === null ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.loadButtonElement.textContent = isThisLoading ? RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL : RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL;
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function drawQuickStartResults(quickStart, isBusy) {
+    const search = quickStart.search;
+    const resultsKey = JSON.stringify([quickStart.parentObjectApiName, search.hasAnswer, search.failureText, search.records, quickStart.pickedIndex]);
+    if (quickStart.drawnResultsKey !== resultsKey) {
+      quickStart.resultsElement.textContent = "";
+      quickStart.drawnResultsKey = resultsKey;
+      quickStart.pickElements = [];
+      if (search.hasAnswer && search.failureText === "" && search.records.length === 0) {
+        quickStart.resultsElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(quickStart.parentObjectApiName)));
+      } else if (search.hasAnswer && search.records.length > 0) {
+        const boxElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
+        boxElement.setAttribute("role", "radiogroup");
+        boxElement.setAttribute("aria-label", quickStart.parentObjectApiName + " records found");
+        search.records.forEach(function(foundRecord, recordIndex) {
+          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
+          const radioElement = createElement("input", "updaterQuickStartPick");
+          radioElement.setAttribute("type", "radio");
+          radioElement.setAttribute("name", quickStart.pickGroupPrefix + quickStart.parentObjectApiName);
+          radioElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
+          radioElement.checked = quickStart.pickedIndex === recordIndex;
+          radioElement.addEventListener("click", function() {
+            quickStart.pickedIndex = recordIndex;
+            quickStart.pickElements.forEach(function(pickElement, pickIndex) {
+              pickElement.checked = pickIndex === recordIndex;
+            });
+            drawQuickStartLoadReason(quickStart);
+          });
+          quickStart.pickElements.push(radioElement);
+          rowElement.appendChild(radioElement);
+          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
+          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
+          boxElement.appendChild(rowElement);
+        });
+        quickStart.resultsElement.appendChild(boxElement);
+      }
+    }
+    quickStart.pickElements.forEach(function(radioElement) {
+      radioElement.disabled = isBusy;
+    });
+  }
+  function drawQuickStartLoadReason(quickStart) {
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const loadReason = quickStart.objectApiName === "" ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function requestQuickStartSearch(treeState, quickStart) {
+    if (renderedSequence === null || quickStart.search.isSearching || runLocks.updaterLoadRunningTreeKey !== null || quickStart.parentObjectApiName === "") {
+      return;
+    }
+    quickStart.search.isSearching = true;
+    drawAdapterQuickStart(treeState);
+    vscodeApi8.postMessage({
+      command: "searchAdapterQuickStart",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName: quickStart.parentObjectApiName,
+      searchText: quickStart.search.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
+    });
+  }
+  function requestQuickStartLoad(treeState, quickStart) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || quickStart.pickedIndex === null || quickStart.objectApiName === "") {
+      return;
+    }
+    const parentObjectApiName = quickStart.parentObjectApiName;
+    showUpdaterStructureStep(treeState, parentObjectApiName);
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "load";
+    drawAdapterQuickStart(treeState);
+    vscodeApi8.postMessage({
+      command: "quickStartAdapterLoad",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName,
+      recordIndex: quickStart.pickedIndex,
+      objectApiName: quickStart.objectApiName
+    });
+  }
+  function readFoundRecords(candidateRecords) {
+    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, QUICK_START_RECORD_LIMIT) : [];
+    return candidates.flatMap(function(candidateRecord) {
+      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
+      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
+    });
+  }
+  function renderAdapterQuickStartSearch(searchMessage) {
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(searchMessage.treeKey);
+    const quickStart = treeState ? treeState.adapterQuickStart : null;
+    if (!treeState || !quickStart || searchMessage.parentObjectApiName !== quickStart.parentObjectApiName) {
+      return;
+    }
+    quickStart.search.isSearching = false;
+    quickStart.search.hasAnswer = true;
+    quickStart.search.records = readFoundRecords(searchMessage.records);
+    quickStart.search.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
+    quickStart.pickedIndex = null;
+    drawAdapterQuickStart(treeState);
+  }
+  function renderAdapterQuickStartReady(readyMessage) {
+    if (renderedSequence === null || readyMessage.renderSequence !== renderedSequence || typeof readyMessage.objectApiName !== "string" || typeof readyMessage.parentWhereClause !== "string") {
+      return;
+    }
+    const treeState = findTreeState(readyMessage.treeKey);
+    if (!treeState || readyMessage.parentObjectApiName !== treeState.updaterParentObjectApiName) {
+      return;
+    }
+    treeState.updaterParentWhereText = readyMessage.parentWhereClause;
+    treeState.updaterParentWhereInputElement.value = readyMessage.parentWhereClause;
+    drawUpdaterParentChip(treeState);
+    openUpdaterNewRecordsView(treeState, readyMessage.objectApiName);
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterTab.ts
   function updaterFieldKeyOf(objectApiName, fieldApiName) {
     return objectApiName + "\\n" + fieldApiName;
@@ -9425,6 +9874,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       newChildObjectsElement: null,
       orgOnlyFieldStates: [],
       columnOrgMarks: [],
+      narrowedToLowerFieldNames: null,
+      drawnNarrowingKey: null,
+      recordColumns: [],
       objectSearchText: object.objectApiName.toLowerCase(),
       isBodyBuilt: false,
       isExpanded: false,
@@ -9443,7 +9895,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
           lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
           orgChange: null,
-          orgChipElement: null,
           orgSearchText: "",
           // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
           searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join("\\n").toLowerCase(),
@@ -9545,8 +9996,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   function buildUpdaterFieldRow(treeState, updaterObjectState, fieldState) {
     const field = fieldState.field;
-    const isOrgOnlyField = !!fieldState.fieldChange;
-    const rowElement = createElement("div", isOrgOnlyField ? "updaterField updaterOrgOnlyField" : "updaterField");
+    const rowElement = createElement("div", "updaterField");
     const headerElement = createElement("div", "updaterFieldHeader");
     const isFieldChoiceOffered = treeState.isFieldChoiceOffered;
     const chooseElement = createButton("check", "updaterFieldChoose");
@@ -9591,15 +10041,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     fieldState.editBadgeElement = createElement("span", "fixedValueBadge hidden");
     headerElement.appendChild(fieldState.editBadgeElement);
-    fieldState.orgChipElement = createElement("span", "updaterOrgChangeChip hidden");
-    headerElement.appendChild(fieldState.orgChipElement);
-    drawAdapterFieldOrgChip(fieldState);
-    if (isOrgOnlyField) {
-      headerElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE));
-      if (fieldState.orgOnlyNote) {
-        headerElement.appendChild(createElement("span", "updaterFieldNote updaterOrgOnlyFixedNote muted", isFieldChoiceOffered ? fieldState.orgOnlyNote : RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE));
-      }
-    }
     rowElement.appendChild(headerElement);
     if (field.recipeValue) {
       fieldState.expressionRowElement = createElement("div", "expressionRow");
@@ -9666,75 +10107,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     treeState.updaterSummaryElement.textContent = chosenFieldCount === 0 ? RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN : pluralize(chosenFieldCount, "field", "fields") + " chosen on " + pluralize(chosenObjectCount, "object", "objects");
   }
-  function applyUpdaterFilter(treeState) {
-    const updaterSearch = treeState.updaterSearch;
-    const updaterObjectStates = treeState.updaterObjectStates;
-    if (!updaterSearch || !updaterObjectStates) {
-      return;
-    }
-    const searchQuery = treeState.searchQueries.updater;
-    let totalFieldCount = 0;
-    let matchingFieldCount = 0;
-    let shownObjectCount = 0;
-    updaterObjectStates.forEach(function(updaterObjectState) {
-      const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
-      let objectMatchingFieldCount = 0;
-      let hasMatchingOrgOnlyField = false;
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        fieldState.isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || fieldState.orgSearchText !== "" && fieldState.orgSearchText.indexOf(searchQuery) !== -1;
-        if (fieldState.isMatch) {
-          objectMatchingFieldCount++;
-        }
-      });
-      updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
-        orgOnlyFieldState.isMatch = !searchQuery || isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
-        if (orgOnlyFieldState.rowElement) {
-          setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch);
-        }
-        if (orgOnlyFieldState.isMatch) {
-          hasMatchingOrgOnlyField = true;
-        }
-      });
-      const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
-      setShown(updaterObjectState.element, isObjectShown);
-      if (isObjectShown) {
-        shownObjectCount++;
-      }
-      const objectFieldCount = updaterObjectState.fieldStates.length;
-      updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
-      totalFieldCount += objectFieldCount;
-      matchingFieldCount += objectMatchingFieldCount;
-      updaterObjectState.countText = !searchQuery || isObjectNameMatch ? pluralize(objectFieldCount, "field", "fields") : objectMatchingFieldCount > 0 ? objectMatchingFieldCount + " of " + pluralize(objectFieldCount, "field", "fields") : "no matching fields";
-      drawUpdaterObjectCount(updaterObjectState);
-    });
-    updaterSearch.matchCountElement.textContent = !searchQuery ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
-    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
-    if (!searchQuery) {
-      updaterObjectStates.forEach(function(updaterObjectState) {
-        setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
-      });
-      return;
-    }
-    expandMatchesWithinBudget(
-      updaterObjectStates,
-      function(updaterObjectState) {
-        return updaterObjectState.matchingFieldCount;
-      },
-      function(updaterObjectState) {
-        return updaterObjectState.fieldStates.length;
-      },
-      function(updaterObjectState, isExpanded) {
-        setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, false);
-      }
-    );
-  }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitQueryTabConstants.ts
   var RECIPE_COCKPIT_QUERY_INTRO = "The SOQL Generate Treecipe wrote for this tree. Edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks), then export what it returned as JSON or CSV. A query only reads.";
   var RECIPE_COCKPIT_QUERY_MAX_LENGTH = 1e5;
 
   // src/treecipe/src/RecipeCockpitService/panel/query/QueryTab.ts
-  var vscodeApi8 = vscodeApi;
+  var vscodeApi9 = vscodeApi;
   function buildQueryTab(treeState, panelElement) {
     const querySearch = buildTabSearch(treeState, "query", "Search queries", applyQueryFilter);
     treeState.querySearch = querySearch;
@@ -9753,7 +10132,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isTreeQueriesWanted = false;
-    vscodeApi8.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi9.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderTreeQueries(queriesMessage) {
     if (renderedSequence === null || queriesMessage.renderSequence !== renderedSequence) {
@@ -9850,7 +10229,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return;
       }
       queryState.savedText = textElement.value;
-      vscodeApi8.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
+      vscodeApi9.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
     };
     textElement.addEventListener("input", function() {
       drawEdited();
@@ -9874,7 +10253,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       saveEdit();
       runLocks.isTreeQueryRunning = true;
       drawTreeQueryButtons();
-      vscodeApi8.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
+      vscodeApi9.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
     });
     resetButtonElement.addEventListener("click", function() {
       if (resetButtonElement.disabled) {
@@ -9893,7 +10272,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (exportButtonElement.disabled || renderedSequence === null) {
           return;
         }
-        vscodeApi8.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
+        vscodeApi9.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
       });
     });
     controlsElement.appendChild(resetButtonElement);
@@ -10316,7 +10695,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. Or start from one record, under it, needs no WHERE: search the parent object by name or Id, pick one record, choose the object to make records of, and Load and generate reads only that record and the objects on the way down to that object, then opens that object's Generate new records; the objects off that path say they were not loaded by it. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories), counts on each object the fields that are new in org or changed in org against your project, marks each on its column of the loaded table, and lists new child objects in the org; a new field with no column yet is named when you point at the object's count, with why it is locked or that the next Load records reads it; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest are not loaded. An object's fields are listed only where you act on them: as the columns of its loaded table, and as the rows of Generate new records. Opened before a load, an object says to press Load records. A lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, the cell's pencil asks Hard-coded value or Faker function first when the column has faker functions (an expression changed by hand is refused, and it says so before you save), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (they start as the Treecipe tab ticks them, copied, and Reset to Treecipe selection ticks them that way again; All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, choose under Parents where each lookup of the new records gets its parent (Loaded records, Create new, Choose existing records or Leave empty; Choose existing records searches the org the records were loaded from by name or Id, and Use ticked records keeps the records you tick, each read again in the org before the insert), set how many to create per loaded or chosen record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. Tag with parent name, off until you tick it, starts each new record's Name with the Name of the loaded parent record from step 1 it sits under (Acme Corp – Quote 000123), for the object and every object created first, cut to the Name's length; an object whose Name is read only, or that the recipe writes no Name for, is not tagged, and the confirmation says which are. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. A prerequisite always gets every field its metadata requires, such as Account.Name, even one the project has no field file for; when such a field has no faker value in the recipe, nothing is generated and the notification names the field. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as Adapter with Updated as its status, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. Or start from one record, under it, needs no WHERE: search the parent object by name or Id, pick one record, choose the object to make records of, and Load and generate reads only that record and the objects on the way down to that object, then opens that object's Generate new records; the objects off that path say they were not loaded by it. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories), counts on each object the fields that are new in org or changed in org against your project, marks each on its column of the loaded table, and lists new child objects in the org; a new field with no column yet is named when you point at the object's count, with why it is locked or that the next Load records reads it; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest are not loaded. An object's fields are listed only where you act on them: as the columns of its loaded table, and as the rows of Generate new records. Opened before a load, an object says to press Load records. While the filter holds text, only what matches is on screen: an object with no match is hidden, a loaded table shows only its matching columns and Id, and Generate new records shows only its matching field rows, with Parents, Created first, the count, Tag with parent name, the boxes above the rows, Generate records, Insert records and the preview hidden until you clear the filter, when each is back as you left it. An object found by its own name is shown whole. A lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, the cell's pencil asks Hard-coded value or Faker function first when the column has faker functions (an expression changed by hand is refused, and it says so before you save), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (they start as the Treecipe tab ticks them, copied, and Reset to Treecipe selection ticks them that way again; All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, choose under Parents where each lookup of the new records gets its parent (Loaded records, Create new, Choose existing records or Leave empty; Choose existing records searches the org the records were loaded from by name or Id, and Use ticked records keeps the records you tick, each read again in the org before the insert), set how many to create per loaded or chosen record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. Tag with parent name, off until you tick it, starts each new record's Name with the Name of the loaded parent record from step 1 it sits under (Acme Corp – Quote 000123), for the object and every object created first, cut to the Name's length; an object whose Name is read only, or that the recipe writes no Name for, is not tagged, and the confirmation says which are. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. A prerequisite always gets every field its metadata requires, such as Account.Name, even one the project has no field file for; when such a field has no faker value in the recipe, nothing is generated and the notification names the field. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as Adapter with Updated as its status, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
         "Create Treecipe from loaded records, under Load records on the Treecipe Adapter tab, turns the last load into a new recipe. It is on once a load read parent records, and says why when it is off. It opens Customize and create new recipe with each object the load read no records of removed, and each field it read that no loaded record fills removed. A field the load did not read, and an object it never reached (one its limit stopped, or one it could not read), are kept, as are required fields, locked fields and the lookups a kept object needs. ↺ brings any of them back. If the load stopped at its limit, the box says the start was made from a sample of that many records. Save as new Treecipe copies the tree's recipe as Customize always does, with each kept object's count from the load: the records loaded, or, for a friend, the records loaded per loaded parent record, rounded up (150 Contacts under 50 Accounts give 3 per Account). No value read from the org is written, the original recipe is not changed, and nothing is asked of the org. If the load was let go (the panel reopened, another load, another org chosen), a notification asks you to load again.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
         "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. Count from here, on any object's row, starts a count from that object instead, with no WHERE: the objects above it and in other branches say Not under it, and the WHERE box and Count records then use it until you press Count from here on the first shared object again. The WHERE box is cleared whenever the root moves. With no WHERE, each object's count is every record the org holds that is linked up to the object it starts from through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
@@ -12444,7 +12823,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RecipeCockpitFakerValueExample = _RecipeCockpitFakerValueExample;
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFakerValueTest.ts
-  var vscodeApi9 = vscodeApi;
+  var vscodeApi10 = vscodeApi;
   var shownEditByButton = /* @__PURE__ */ new WeakMap();
   var pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
   function buildExampleKey(treeKey, objectApiName, nickname, fieldApiName) {
@@ -12500,7 +12879,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi9.postMessage(message);
+      vscodeApi10.postMessage(message);
     });
     return { buttonElement, exampleElement };
   }
@@ -12564,7 +12943,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRow.ts
-  var vscodeApi10 = vscodeApi;
+  var vscodeApi11 = vscodeApi;
   var fieldSearchTexts = /* @__PURE__ */ new Map();
   function resetFieldSearchTexts() {
     fieldSearchTexts = /* @__PURE__ */ new Map();
@@ -12664,7 +13043,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi10.postMessage(message);
+      vscodeApi11.postMessage(message);
     });
     fieldState.includeElement = includeElement;
     return includeElement;
@@ -12889,7 +13268,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/SelectionCascade.ts
-  var vscodeApi11 = vscodeApi;
+  var vscodeApi12 = vscodeApi;
   function buildIncludeElement(treeObjectState, treeKey) {
     const includeElement = createButton("icon", "treeObjectInclude");
     const object = treeObjectState.object;
@@ -12904,7 +13283,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (object.nickname) {
         message.nickname = object.nickname;
       }
-      vscodeApi11.postMessage(message);
+      vscodeApi12.postMessage(message);
     });
   }
   var exclusionIndexesBySelection = /* @__PURE__ */ new WeakMap();
@@ -13335,7 +13714,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/PicklistTiles.ts
-  var vscodeApi12 = vscodeApi;
+  var vscodeApi13 = vscodeApi;
   var pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
   function resetPicklistValueRequests() {
     pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
@@ -13362,7 +13741,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (nickname) {
       message.nickname = nickname;
     }
-    vscodeApi12.postMessage(message);
+    vscodeApi13.postMessage(message);
   }
   function renderPicklistValues(picklistValuesMessage) {
     if (picklistValuesMessage.renderSequence !== renderedSequence || typeof picklistValuesMessage.treeKey !== "string") {
@@ -13485,7 +13864,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawChoice();
       fieldState.isPicklistExpanded = false;
       savePanelPlace();
-      vscodeApi12.postMessage(message);
+      vscodeApi13.postMessage(message);
     });
     if (resetElement) {
       resetElement.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
@@ -13509,7 +13888,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         drawChoice();
         fieldState.isPicklistExpanded = false;
         savePanelPlace();
-        vscodeApi12.postMessage(message);
+        vscodeApi13.postMessage(message);
       });
     }
     cancelElement.addEventListener("click", function(event) {
@@ -13570,7 +13949,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldEditor.ts
-  var vscodeApi13 = vscodeApi;
+  var vscodeApi14 = vscodeApi;
   function toggleFieldEditor(treeObjectState, fieldState, edit) {
     const isSameEditOpen = fieldState.editorEdit === edit;
     closeFieldEditor(fieldState);
@@ -13707,7 +14086,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       refusalElement.textContent = "";
       refusalElement.classList.add("hidden");
-      vscodeApi13.postMessage(message);
+      vscodeApi14.postMessage(message);
     };
     const actionsElement = createElement("div", "fieldEditorActions");
     const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
@@ -13944,12 +14323,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchesTab.ts
-  var vscodeApi14 = vscodeApi;
+  var vscodeApi15 = vscodeApi;
   function buildBranchesTab(treeState, panelElement) {
     const sharedObjectsElement = buildSharedObjectsSection();
     const branchListElement = buildBranchList();
     const heatControls = buildBranchHeatControls(function(rootWhereClause) {
-      vscodeApi14.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
+      vscodeApi15.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
     });
     panelElement.appendChild(createElement("div", "treeBranchesIntro muted", RECIPE_COCKPIT_BRANCHES_INTRO));
     panelElement.appendChild(heatControls.controlsElement);
@@ -13980,7 +14359,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isBranchChoicesWanted = false;
-    vscodeApi14.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi15.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderTreeBranchChoices(choicesMessage) {
     const treeState = findDrawnTreeState(choicesMessage);
@@ -14071,13 +14450,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const treeKey = treeState.tree.treeKey;
     const markObjectShared = function(objectApiName, isShared) {
       branchesTab.markedObjectApiName = objectApiName;
-      vscodeApi14.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
+      vscodeApi15.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
     };
     const findPermissionSet = function(objectApiName) {
-      vscodeApi14.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
+      vscodeApi15.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
     };
     const useParentQuery = function(valueFieldIndex, valueIndex) {
-      vscodeApi14.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
+      vscodeApi15.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
     };
     const cardTreeState = treeStates.find(function(candidateTreeState) {
       return candidateTreeState.tree.treeKey === treeKey;
@@ -14095,7 +14474,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     })[0];
     const countRootView = {
       countFromHere: function(objectApiName) {
-        vscodeApi14.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
+        vscodeApi15.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
       },
       buttonsByObjectApiName: /* @__PURE__ */ new Map()
     };
@@ -14113,7 +14492,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (branchesTab.markedObjectApiName !== null) {
           return;
         }
-        vscodeApi14.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
+        vscodeApi15.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
       } : null
     };
     const redraw = function(toggledObjectApiName) {
@@ -14380,7 +14759,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/unlinkChildren/UnlinkChildrenDialog.ts
-  var vscodeApi15 = vscodeApi;
+  var vscodeApi16 = vscodeApi;
   var unlinkOverlayElement = null;
   var unlinkOpenerElement = null;
   var isStringList2 = (postedValue) => Array.isArray(postedValue) && postedValue.every(function(listedValue) {
@@ -14489,7 +14868,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         unlinkMessage.nickname = nickname;
       }
       closeUnlinkChildrenDialog(true);
-      vscodeApi15.postMessage(unlinkMessage);
+      vscodeApi16.postMessage(unlinkMessage);
     });
     cancelElement.addEventListener("click", function() {
       closeUnlinkChildrenDialog(true);
@@ -16230,7 +16609,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRecordTable.ts
-  var vscodeApi16 = vscodeApi;
+  var vscodeApi17 = vscodeApi;
   function buildRecordTable(columns, rows, recordLinks, recordLinkSequence, objectApiName, tablePage) {
     const links = recordLinks;
     const linkColumnIndex = links && typeof recordLinkSequence === "number" && Number.isInteger(links.columnIndex) ? links.columnIndex : -1;
@@ -16291,7 +16670,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (position.columnIndex !== void 0) {
         openMessage.columnIndex = position.columnIndex;
       }
-      vscodeApi16.postMessage(openMessage);
+      vscodeApi17.postMessage(openMessage);
     });
     return recordLinkElement;
   }
@@ -16299,7 +16678,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || previewMessage.renderSequence !== renderedSequence || typeof previewMessage.recordLinkSequence !== "number") {
       return;
     }
-    vscodeApi16.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
+    vscodeApi17.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecordsStartingTicks.ts
@@ -16665,7 +17044,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   };
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordSearch.ts
-  var vscodeApi17 = vscodeApi;
+  var vscodeApi18 = vscodeApi;
   var ONE_LOOKUP_SEARCH = { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
   function readLookupSearch(newRecordsState, fieldApiName) {
     if (!hasOwnKey(newRecordsState.lookupSearches, fieldApiName)) {
@@ -16780,7 +17159,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     lookupSearch.isSearching = true;
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({
+    vscodeApi18.postMessage({
       command: "searchAdapterLookupRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -16793,7 +17172,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
       return;
     }
-    vscodeApi17.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName, recordIndexes });
+    vscodeApi18.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName, recordIndexes });
   }
   function readFoundRecords2(candidateRecords) {
     const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT) : [];
@@ -16958,7 +17337,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
-  var vscodeApi18 = vscodeApi;
+  var vscodeApi19 = vscodeApi;
   function readLoadedParents(updaterObjectState) {
     const loadedRecords = updaterObjectState.loadedRecords;
     const candidateParents = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
@@ -17022,7 +17401,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           fieldKey: recipeFieldState.fieldKey,
           lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,
@@ -17056,6 +17434,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     newRecordsState.headerButtonElement = headerButtonElement;
     newRecordsState.viewElements = { edit: editViewElement, new: newViewElement };
     updaterObjectState.newRecords = newRecordsState;
+    narrowNewRecords(newRecordsState, updaterObjectState.narrowedToLowerFieldNames);
     selectUpdaterObjectView(newRecordsState, "edit");
     return newViewElement;
   }
@@ -17143,7 +17522,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const prerequisitesElement = createElement("div", "updaterPrerequisites hidden");
     prerequisitesElement.setAttribute("role", "group");
     prerequisitesElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ", before " + objectApiName);
-    [headingElement, underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+    const setupElement = createElement("div", "updaterNewRecordsSetup");
+    [underRowElement, lookupSourcesElement, prerequisitesElement, countRowElement, tagRowElement, controlsRowElement].forEach(function(childElement) {
+      setupElement.appendChild(childElement);
+    });
+    const runElement = createElement("div", "updaterNewRecordsRun");
+    [refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+      runElement.appendChild(childElement);
+    });
+    [headingElement, setupElement, fieldsElement, emptyNoteElement, runElement].forEach(function(childElement) {
       panelOptions.containerElement.appendChild(childElement);
     });
     const newRecordsState = {
@@ -17153,6 +17540,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       chosenLookupFieldApiName: null,
       underRowElement,
       underSelectElement,
+      narrowedToLowerFieldNames: null,
+      setupElement,
+      runElement,
       tagBoxElement,
       drawnParentsKey: "",
       prerequisitesElement,
@@ -17523,6 +17913,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     drawUpdaterObjectCount(newRecordsState.fieldObjectState);
     drawNewRecordsFieldTable(newRecordsState);
   }
+  function narrowNewRecords(newRecordsState, narrowedToLowerFieldNames) {
+    newRecordsState.narrowedToLowerFieldNames = narrowedToLowerFieldNames;
+    setShown(newRecordsState.setupElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.runElement, !narrowedToLowerFieldNames);
+    drawNewRecordsFieldTable(newRecordsState);
+  }
   function drawNewRecordsFieldTable(newRecordsState) {
     const objectApiName = newRecordsState.objectApiName;
     const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
@@ -17557,9 +17953,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     );
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
+    const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
     let shownFieldCount = 0;
     newRecordsState.fieldStates.forEach(function(fieldState) {
-      const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field) && (!newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey));
+      const isShown = narrowedToLowerFieldNames ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase()) : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field) && (!newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey));
       if (fieldState.rowElement) {
         setShown(fieldState.rowElement, isShown);
       }
@@ -17567,7 +17964,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         shownFieldCount++;
       }
     });
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
+    const isEmpty = !narrowedToLowerFieldNames && activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
     newRecordsState.emptyNoteElement.textContent = isEmpty ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : []) : "";
     setShown(newRecordsState.emptyNoteElement, isEmpty);
   }
@@ -17614,7 +18011,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi18.postMessage({
+    vscodeApi19.postMessage({
       command: "generateUpdaterNewRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -17635,7 +18032,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "insertNew";
     runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
+    vscodeApi19.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -17746,7 +18143,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         newRecordsState.isPageRequested = true;
         drawNewRecordsControls(treeState, newRecordsState);
-        vscodeApi18.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
+        vscodeApi19.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
       };
       previousElement.addEventListener("click", function() {
         requestPage(pageIndex - 1);
@@ -17764,375 +18161,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     previewElement.appendChild(pagerElement);
     setShown(previewElement, true);
     drawNewRecordsControls(treeState, newRecordsState);
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
-  var vscodeApi19 = vscodeApi;
-  function readColumnEdits(candidateColumnEdits, columnCount) {
-    const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
-    return Array.from({ length: columnCount }, function(_unused, columnIndex) {
-      const columnEdit = columnEdits[columnIndex];
-      if (!columnEdit || typeof columnEdit !== "object") {
-        return { lockReason: " ", canGenerate: false, fieldType: "" };
-      }
-      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === "string" ? columnEdit.fieldType : "" };
-    });
-  }
-  function readEditSummary(candidateSummary) {
-    const summary = candidateSummary && typeof candidateSummary === "object" ? candidateSummary : {};
-    return {
-      markedRecordCount: Number(summary.markedRecordCount) || 0,
-      updatableRecordCount: Number(summary.updatableRecordCount) || 0,
-      changedFieldApiNames: Array.isArray(summary.changedFieldApiNames) ? summary.changedFieldApiNames.map(String) : [],
-      hasUnmarkedChanges: summary.hasUnmarkedChanges === true
-    };
-  }
-  function requestUpdaterEdit(treeState, updaterObjectState, editKind, position) {
-    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
-      return;
-    }
-    updaterObjectState.pressedEditKey = [String(editKind === "unmarkRow" ? "markRow" : editKind)].concat(
-      position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
-      position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
-    ).join(":");
-    vscodeApi19.postMessage({
-      command: "editUpdaterRecords",
-      treeKey: treeState.tree.treeKey,
-      renderSequence: renderedSequence,
-      objectApiName: updaterObjectState.object.objectApiName,
-      pageIndex: updaterObjectState.loadedRecordsPageIndex,
-      editKind,
-      ...position
-    });
-  }
-  function drawUpdaterEditControls(updaterObjectState) {
-    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
-    (updaterObjectState.editButtonElements || []).forEach(function(editButton) {
-      editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
-      if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) {
-        closeFakerPicker();
-      }
-    });
-    const pagerElements = updaterObjectState.recordsPagerElements;
-    if (pagerElements) {
-      pagerElements.previousElement.disabled = isHeld || pagerElements.isPreviousAtEnd;
-      pagerElements.nextElement.disabled = isHeld || pagerElements.isNextAtEnd;
-    }
-  }
-  function focusEditButton(updaterObjectState, editKey) {
-    const [editKind, firstIndex] = editKey.split(":");
-    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1"), editKey.replace(/^catalogCell/, "fakerCell")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
-    const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function(candidateButton) {
-      return !candidateButton.element.disabled;
-    });
-    const keyedButton = candidateKeys.map(function(candidateKey) {
-      return enabledButtons.find(function(candidateButton) {
-        return candidateButton.editKey === candidateKey;
-      });
-    }).find(function(candidateButton) {
-      return candidateButton !== void 0;
-    });
-    const editButton = keyedButton || enabledButtons[0];
-    if (editButton) {
-      focusElement(editButton.element);
-    }
-  }
-  function describeEditSummary(editSummary) {
-    if (editSummary.markedRecordCount === 0) {
-      return "No row marked. Mark the rows to change with the pencil at the start of each row." + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
-    }
-    const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
-    return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with its sample die or its pencil." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
-  }
-  function openCellEditor(cellElement, openerElement, startText, placeholder, cellLabel, saveTypedValue, cellFakerList, isStartTextSavable = false) {
-    const cellChildren = Array.from(cellElement.children);
-    const editorElement = createElement("div", "updaterCellEditor");
-    const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
-    const startValue = String(inputElement.value);
-    const saveElement = createButton("primary", "updaterCellSave", "Save", "compact");
-    const cancelElement = createButton("secondary", "updaterCellCancel", "Cancel", "compact");
-    const editedPickNoteElement = createElement("div", "updaterCellNote muted hidden", RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE);
-    let pickedEntry = cellFakerList ? cellFakerList.pickedEntry : null;
-    const readPickedEntryId = function(typedValue) {
-      return pickedEntry && valueSourceChoice && valueSourceChoice.readSource() === "faker" && typedValue === pickedEntry.expression ? pickedEntry.entryId : null;
-    };
-    const drawEditedPickNote = function() {
-      const typedValue = String(inputElement.value);
-      setShown(editedPickNoteElement, !!valueSourceChoice && valueSourceChoice.readSource() === "faker" && isExpressionValue(typedValue.trim()) && readPickedEntryId(typedValue) === null);
-    };
-    const valueSourceChoice = cellFakerList ? buildFieldValueSourceChoice({
-      fieldDisplayName: cellLabel,
-      fieldType: cellFakerList.pickerField.fieldType,
-      fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: "adapter" },
-      valueElement: inputElement,
-      // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
-      isStartTextHeld: true,
-      onSourceChange: drawEditedPickNote,
-      onPick: function(expression, entryId) {
-        pickedEntry = { expression, entryId };
-        drawEditedPickNote();
-      }
-    }) : null;
-    const close = function() {
-      if (valueSourceChoice) {
-        valueSourceChoice.close();
-      }
-      cellElement.removeChild(editorElement);
-      cellChildren.forEach(function(cellChild) {
-        cellChild.classList.remove("hidden");
-      });
-      focusElement(openerElement);
-    };
-    const save = function() {
-      if (runLocks.updaterLoadRunningTreeKey !== null) {
-        return;
-      }
-      const typedValue = String(inputElement.value);
-      const pickedEntryId = readPickedEntryId(typedValue);
-      close();
-      if (typedValue !== "" && (isStartTextSavable || pickedEntryId !== null || typedValue !== startValue)) {
-        saveTypedValue(typedValue, pickedEntryId);
-      }
-    };
-    editorElement.setAttribute("role", "group");
-    editorElement.setAttribute("aria-label", "New value for " + cellLabel);
-    saveElement.addEventListener("click", save);
-    cancelElement.addEventListener("click", close);
-    inputElement.addEventListener("input", drawEditedPickNote);
-    inputElement.addEventListener("keydown", function(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        save();
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    });
-    cellChildren.forEach(function(cellChild) {
-      cellChild.classList.add("hidden");
-    });
-    if (valueSourceChoice) {
-      editorElement.appendChild(valueSourceChoice.element);
-    }
-    editorElement.appendChild(inputElement);
-    editorElement.appendChild(saveElement);
-    editorElement.appendChild(cancelElement);
-    editorElement.appendChild(editedPickNoteElement);
-    cellElement.appendChild(editorElement);
-    if (valueSourceChoice) {
-      valueSourceChoice.start();
-    } else {
-      focusElement(inputElement);
-    }
-  }
-  function buildEditableRecordSection(treeState, updaterObjectState) {
-    const loadedRecords = updaterObjectState.loadedRecords || {};
-    const objectApiName = updaterObjectState.object.objectApiName;
-    const columns = Array.isArray(loadedRecords.columns) ? loadedRecords.columns.map(String) : [];
-    const rows = Array.isArray(loadedRecords.rows) ? loadedRecords.rows : [];
-    const columnEdits = readColumnEdits(loadedRecords.columnEdits, columns.length);
-    const editSummary = readEditSummary(loadedRecords.editSummary);
-    const pageIndex = updaterObjectState.loadedRecordsPageIndex;
-    const recordLinkSequence = updaterObjectState.loadedRecordsLinkSequence;
-    const markedRowIndexes = new Set(Array.isArray(loadedRecords.markedRowIndexes) ? loadedRecords.markedRowIndexes : []);
-    const changedCellKeys = new Set((Array.isArray(loadedRecords.changedCells) ? loadedRecords.changedCells : []).filter(function(changedCell) {
-      return Array.isArray(changedCell);
-    }).map(function(changedCell) {
-      return changedCell[0] + ":" + changedCell[1];
-    }));
-    const cutCellKeys = new Set((Array.isArray(loadedRecords.cutCells) ? loadedRecords.cutCells : []).filter(function(cutCell) {
-      return Array.isArray(cutCell);
-    }).map(function(cutCell) {
-      return cutCell[0] + ":" + cutCell[1];
-    }));
-    if ((updaterObjectState.editButtonElements || []).some(function(editButton2) {
-      return isFakerPickerOpenFor(editButton2.element);
-    })) {
-      closeFakerPicker();
-    }
-    const editButtonElements = [];
-    updaterObjectState.editButtonElements = editButtonElements;
-    const resetButton = function(className) {
-      return createButton("icon", className, RECIPE_COCKPIT_UPDATER_RESET_GLYPH, "compact");
-    };
-    const editButton = function(editKey, buttonElement, label, isDisabledByEdits, onClick) {
-      buttonElement.setAttribute("aria-label", label);
-      buttonElement.setAttribute("title", label);
-      buttonElement.addEventListener("click", onClick);
-      editButtonElements.push({ element: buttonElement, isDisabledByEdits, editKey });
-      return buttonElement;
-    };
-    const linkedRowIndexesByColumnIndex = /* @__PURE__ */ new Map();
-    if (typeof recordLinkSequence === "number") {
-      [loadedRecords.recordLinks].concat(Array.isArray(loadedRecords.lookupLinks) ? loadedRecords.lookupLinks : []).forEach(function(links) {
-        if (links && Number.isInteger(links.columnIndex) && Array.isArray(links.rowIndexes)) {
-          linkedRowIndexesByColumnIndex.set(links.columnIndex, new Set(links.rowIndexes));
-        }
-      });
-    }
-    const idColumnIndex = loadedRecords.recordLinks && Number.isInteger(loadedRecords.recordLinks.columnIndex) ? loadedRecords.recordLinks.columnIndex : 0;
-    const sectionElement = createElement("div", "updaterRecordEdit");
-    const toolbarElement = createElement("div", "updaterRecordEditToolbar");
-    toolbarElement.appendChild(createElement("span", "updaterRecordEditHeading", RECIPE_COCKPIT_UPDATER_EDIT_HEADING));
-    toolbarElement.appendChild(createElement("span", "updaterRecordEditSummary muted", describeEditSummary(editSummary)));
-    const hasChanges = editSummary.updatableRecordCount > 0 || editSummary.hasUnmarkedChanges;
-    const resetAllElement = createButton("secondary", "updaterResetAll", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL, "compact");
-    resetAllElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL + " changes of " + objectApiName);
-    resetAllElement.addEventListener("click", function() {
-      requestUpdaterEdit(treeState, updaterObjectState, "resetObject", {});
-    });
-    editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: "resetObject" });
-    toolbarElement.appendChild(resetAllElement);
-    sectionElement.appendChild(toolbarElement);
-    const fakerPickerFields = columns.map(function(column, columnIndex) {
-      const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
-      return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
-    });
-    const rowTable = buildRowTable({
-      className: "treeQueryTable",
-      hasPinnedColumns: true,
-      columns: [{ key: "mark", label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function(column, columnIndex) {
-        return { key: String(columnIndex), label: column };
-      }))
-    });
-    const isIdPinned = idColumnIndex === 0 && columns[0] === "Id";
-    const pinnedMarkClassName = "updaterPinnedCell updaterPinnedMark" + (isIdPinned ? "" : " updaterPinnedLast");
-    const pinnedIdClassName = "updaterPinnedCell updaterPinnedId updaterPinnedLast";
-    rowTable.headerElements[0].className = (rowTable.headerElements[0].className + " " + pinnedMarkClassName).trim();
-    if (isIdPinned) {
-      rowTable.headerElements[1].className = (rowTable.headerElements[1].className + " " + pinnedIdClassName).trim();
-    }
-    updaterObjectState.columnOrgMarks = [];
-    columns.forEach(function(column, columnIndex) {
-      const headerElement = rowTable.headerElements[columnIndex + 1];
-      const columnEdit = columnEdits[columnIndex];
-      headerElement.appendChild(buildColumnOrgMarkElement(updaterObjectState, column));
-      if (columnEdit.lockReason.trim()) {
-        const lockElement = createElement("span", "updaterColumnLock muted", RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
-        lockElement.setAttribute("title", "Cannot be changed: " + columnEdit.lockReason);
-        lockElement.setAttribute("role", "img");
-        lockElement.setAttribute("aria-label", column + " cannot be changed: " + columnEdit.lockReason);
-        headerElement.appendChild(lockElement);
-        return;
-      }
-      if (columnEdit.lockReason) {
-        return;
-      }
-      if (columnEdit.canGenerate) {
-        headerElement.appendChild(editButton(
-          "generateColumn:" + columnIndex,
-          createFakerSampleButton("updaterColumnGenerate"),
-          "Generate " + column + " for every marked " + objectApiName + " row",
-          editSummary.markedRecordCount === 0,
-          function() {
-            requestUpdaterEdit(treeState, updaterObjectState, "generateColumn", { columnIndex });
-          }
-        ));
-      }
-      headerElement.appendChild(editButton(
-        "resetColumn:" + columnIndex,
-        resetButton("updaterColumnReset"),
-        "Put back the loaded " + column + " of every " + objectApiName + " row",
-        editSummary.changedFieldApiNames.indexOf(column) === -1 && !editSummary.hasUnmarkedChanges,
-        function() {
-          requestUpdaterEdit(treeState, updaterObjectState, "resetColumn", { columnIndex });
-        }
-      ));
-    });
-    rows.forEach(function(row, rowIndex) {
-      const isMarked = markedRowIndexes.has(rowIndex);
-      const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : "row " + (rowIndex + 1);
-      const rowElement = createElement("tr", isMarked ? "treeQueryRow updaterMarkedRow" : "treeQueryRow");
-      const markCellElement = createElement("td", "updaterMarkCell " + pinnedMarkClassName);
-      const markElement = editButton(
-        "markRow:" + rowIndex,
-        createPencilButton("updaterRowMark"),
-        (isMarked ? "Marked to update — click to leave " : "Mark to update ") + objectApiName + " " + rowName,
-        false,
-        function() {
-          requestUpdaterEdit(treeState, updaterObjectState, isMarked ? "unmarkRow" : "markRow", { rowIndex });
-        }
-      );
-      markElement.setAttribute("aria-pressed", isMarked ? "true" : "false");
-      markCellElement.appendChild(markElement);
-      rowElement.appendChild(markCellElement);
-      columns.forEach(function(column, columnIndex) {
-        const cellText = Array.isArray(row) && row[columnIndex] !== void 0 ? String(row[columnIndex]) : "";
-        const columnEdit = columnEdits[columnIndex];
-        const isChanged = changedCellKeys.has(rowIndex + ":" + columnIndex);
-        const isCut = cutCellKeys.has(rowIndex + ":" + columnIndex);
-        const cellElement = createElement("td", isIdPinned && columnIndex === 0 ? pinnedIdClassName : isChanged ? "updaterChangedCell" : "");
-        const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
-        if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== "") {
-          cellElement.appendChild(buildRecordLinkElement(cellText, { recordLinkSequence, rowIndex, objectApiName, pageIndex, columnIndex: columnIndex === idColumnIndex ? void 0 : columnIndex }));
-        } else {
-          cellElement.appendChild(createElement("span", "updaterCellValue", cellText));
-        }
-        if (!columnEdit.lockReason) {
-          if (isMarked) {
-            const pickerField = fakerPickerFields[columnIndex];
-            const fakerService = treeState.tree.fakerService;
-            const cellLabel = column + " of " + objectApiName + " " + rowName;
-            const saveCell = function(typedValue, pickedEntryId) {
-              if (pickedEntryId !== null) {
-                requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: pickedEntryId });
-              } else {
-                requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
-              }
-            };
-            const buildCellFakerList = function(pickedEntry) {
-              return pickerField && fakerService ? { tree: { ...treeState.tree, fakerService }, pickerField, pickedEntry } : null;
-            };
-            const typeElement = editButton(
-              "typeCell:" + rowIndex + ":" + columnIndex,
-              createPencilButton("updaterCellType"),
-              "Type a value for " + cellLabel,
-              false,
-              function() {
-                openCellEditor(cellElement, typeElement, isCut ? "" : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : "", cellLabel, saveCell, buildCellFakerList(null));
-              }
-            );
-            cellElement.appendChild(typeElement);
-            if (pickerField) {
-              const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
-                openCellEditor(cellElement, fakerElement, expression, "", cellLabel, saveCell, buildCellFakerList({ expression, entryId }), true);
-              });
-              editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: "fakerCell:" + rowIndex + ":" + columnIndex });
-              cellElement.appendChild(fakerElement);
-            }
-          }
-          if (isMarked && columnEdit.canGenerate) {
-            cellElement.appendChild(editButton(
-              "generateCell:" + rowIndex + ":" + columnIndex,
-              createFakerSampleButton("updaterCellGenerate"),
-              "Generate a value for " + column + " of " + objectApiName + " " + rowName,
-              false,
-              function() {
-                requestUpdaterEdit(treeState, updaterObjectState, "generateCell", { rowIndex, columnIndex });
-              }
-            ));
-          }
-          if (isChanged) {
-            cellElement.appendChild(editButton(
-              "resetCell:" + rowIndex + ":" + columnIndex,
-              resetButton("updaterCellReset"),
-              "Put back the loaded " + column + " of " + objectApiName + " " + rowName,
-              false,
-              function() {
-                requestUpdaterEdit(treeState, updaterObjectState, "resetCell", { rowIndex, columnIndex });
-              }
-            ));
-          }
-        }
-        rowElement.appendChild(cellElement);
-      });
-      rowTable.bodyElement.appendChild(rowElement);
-    });
-    sectionElement.appendChild(rowTable.wrapElement);
-    drawColumnOrgMarks(updaterObjectState);
-    drawUpdaterEditControls(updaterObjectState);
-    return sectionElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLoadAndUpdate.ts
@@ -18433,6 +18461,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     recordsElement.textContent = "";
     updaterObjectState.recordsPagerElements = null;
     updaterObjectState.columnOrgMarks = [];
+    updaterObjectState.recordColumns = [];
     drawColumnOrgMarks(updaterObjectState);
     const loadedRecords = updaterObjectState.loadedRecords;
     if (!loadedRecords) {
@@ -18627,7 +18656,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           lockReason: typeof childField.lockReason === "string" ? childField.lockReason : "",
           orgOnlyNote: typeof childField.note === "string" ? childField.note : "",
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,

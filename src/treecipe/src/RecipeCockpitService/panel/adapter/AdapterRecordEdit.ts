@@ -1,3 +1,4 @@
+import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { buildColumnOrgMarkElement, drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { createFakerSampleButton, createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { createButton, createElement, focusElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
@@ -226,6 +227,16 @@ function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonEleme
 
 }
 
+// WHILE THE FILTER NARROWS THE OBJECT (#830), ONLY THE COLUMNS OF THE FIELDS IT FOUND SHOW; Id STAYS, SINCE IT SAYS WHICH RECORD A ROW IS
+export function drawNarrowedColumns(updaterObjectState: IUpdaterObjectState): void {
+    const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
+    // THE FIRST COLUMN SAYS WHICH RECORD A ROW IS: Id, OR A LOOKUP WHEN THE LOAD COULD NOT READ Id
+    updaterObjectState.recordColumns.forEach(function (recordColumn, recordColumnIndex) {
+        const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+        recordColumn.elements.forEach(function (element) { setShown(element, isShown); });
+    });
+}
+
 export function buildEditableRecordSection(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): HTMLElement {
 
     const loadedRecords = updaterObjectState.loadedRecords || {};
@@ -301,6 +312,8 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
 
     // A COLUMN HEADS WITH WHAT THE LAST RETRIEVE FOUND OF ITS FIELD (#829); ONE THAT CAN BE CHANGED WITH ITS 🎲 AND ↺ TOO; A LOCKED ONE SAYS WHY
     updaterObjectState.columnOrgMarks = [];
+    const recordColumns = columns.map(function (column, columnIndex) { return { fieldApiName: column, elements: [rowTable.headerElements[columnIndex + 1]] }; });
+    updaterObjectState.recordColumns = recordColumns;
     columns.forEach(function (column, columnIndex) {
         const headerElement = rowTable.headerElements[columnIndex + 1];
         const columnEdit = columnEdits[columnIndex];
@@ -390,6 +403,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             }
 
             rowElement.appendChild(cellElement);
+            recordColumns[columnIndex].elements.push(cellElement);
 
         });
 
@@ -399,6 +413,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
 
     sectionElement.appendChild(rowTable.wrapElement);
     drawColumnOrgMarks(updaterObjectState);
+    drawNarrowedColumns(updaterObjectState);
     drawUpdaterEditControls(updaterObjectState);
 
     return sectionElement;

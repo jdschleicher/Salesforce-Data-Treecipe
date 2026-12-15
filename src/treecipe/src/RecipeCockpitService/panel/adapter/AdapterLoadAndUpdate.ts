@@ -398,6 +398,7 @@ export function drawUpdaterObjectRecords(treeState: IAdapterTreeState, updaterOb
     updaterObjectState.recordsPagerElements = null;
     // THE MARKS BELONG TO THE TABLE JUST EMPTIED; A DRAW THAT BUILDS NO TABLE MUST NOT KEEP IT ALIVE THROUGH THEM
     updaterObjectState.columnOrgMarks = [];
+    updaterObjectState.recordColumns = [];
     drawColumnOrgMarks(updaterObjectState);
     const loadedRecords = updaterObjectState.loadedRecords;
 

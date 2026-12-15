@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.254.0] - Treecipe Adapter: a search clears everything that does not match (#830)
+
+Before, the Adapter's filter hid an object with no match, but a matching object kept every column of its table, every row of **Generate new records** and everything around them, so a search still left a long page. Slice B of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, the filter
+
+- **A loaded table shows only its matching columns**, plus its first column (**Id**) and the mark column. A page or an edit's answer that arrives while the filter holds text is narrowed too.
+- **Generate new records shows only its matching field rows.** **Under**, **Parents**, **Created first**, **Also fill**, the count, **Tag with parent name**, the tick-all and marker boxes, **Generate records**, **Insert records** and the preview are hidden while the filter holds text, so nothing acts on a row that is not on screen.
+- **Clearing the filter brings each back as it was**: ticks, typed values, counts, the preview and its page. **Generate records** then posts what it would have posted with no filter typed.
+- **An object found by its own name is shown whole**, with every column, row and control. So is one found only by a field the org holds or a new child object, and so is the block of a new child object being added.
+- While **Generate new records** is narrowed, **Hide unselected** and the **Required**, **VR** and **Formula** boxes do not apply: every row the filter found is shown.
+- A keystroke redraws an object's table only when the fields it matches changed, and never while the object is hidden.
+- **A filter that matches nothing** says "No object or field matches. Clear the filter to see every object."
+- The parent chip, **Load records**, **Update records** and **Retrieve latest metadata** are not narrowed.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and `docs/RECIPE-COCKPIT-GUIDE.md` say what the filter hides and that clearing it loses nothing.
+
+### Changed for contributors
+
+- `panel/adapter/AdapterFilter.ts` is the filter, moved out of `AdapterTab.ts` (825 to 733 lines).
+- Removed code #829 left with no caller: the org-only branch and chip of `buildUpdaterFieldRow`, `drawAdapterFieldOrgChip` and `listAdapterChoosableOrgOnlyFieldKeys`.
+
 ## [3.253.0] - Treecipe Adapter: an object's fields are listed only where you act on them (#829)
 
 Before, step 2 of the Treecipe Adapter listed every field of every object as a row as soon as you pressed Next, and listed them again under each loaded table. None of those rows could be acted on: a field is changed in the table. After a retrieve the tab also listed **Recent changes in the org**, two read-only lists. Slice A of #828.
