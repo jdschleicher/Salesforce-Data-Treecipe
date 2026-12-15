@@ -122,8 +122,8 @@ export function selectUpdaterObjectView(newRecordsState: IUpdaterNewRecordsState
 
 /*
     The two views of an object below the parent, built with its section (#735). editViewElement
-    holds the loaded table and the object's field rows as AdapterTab built them; the generate view
-    is built here with field rows of its own. Both are kept while the other shows, so switching
+    holds the loaded table as AdapterTab built it; the generate view is built here, and is the
+    one place the object's fields are rows (#829). Both are kept while the other shows, so switching
     keeps what each holds. The header button, already on the object's row, switches them.
 */
 export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, editViewElement: HTMLElement, headerButtonElement: HTMLButtonElement): HTMLElement {
@@ -236,7 +236,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
             fieldTreeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
             fieldObjectState.chosenFieldCount++;
         }
-        // A ROW OF ITS OWN KIND: THE SECTION'S FILTER AND COUNTS READ updaterField, WHICH DESCRIBES THE OBJECT'S FIELDS ONCE
+        // A ROW OF ITS OWN KIND, TOLD APART FROM updaterField, A NEW CHILD OBJECT'S ROW AND ITS FIELDS
         const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldState);
         rowElement.classList.remove('updaterField');
         rowElement.classList.add('updaterNewRecordsField');

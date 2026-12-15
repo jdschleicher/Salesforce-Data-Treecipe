@@ -50,12 +50,12 @@ import {
     RECIPE_COCKPIT_ADAPTER_APPLY_LABEL,
     RECIPE_COCKPIT_ADAPTER_APPLY_NOTHING_REASON,
     RECIPE_COCKPIT_ADAPTER_APPLYING_LABEL,
-    RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING,
     RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL,
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL,
     RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE,
-    RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING,
     RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL,
+    RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON,
+    RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX,
     RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL,
     RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE,
     RECIPE_COCKPIT_UPDATER_RETRIEVING_METADATA_LABEL
@@ -795,7 +795,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
                 SalesforceOrgService.clearDescribeCache();
             });
 
-            it('lists source tracking and audit trail rows naming the tree\'s objects, and the custom child objects the tree lacks', async () => {
+            it('lists the custom child objects the tree lacks, and asks the org for neither source tracking nor the audit trail (#829)', async () => {
 
                 await openCockpit();
                 selectSandbox();
@@ -803,8 +803,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
                 const [changes] = postedNamed('adapterMetadataChanges');
                 expect(Org.create).toHaveBeenCalledWith({ aliasOrUsername: SANDBOX_ORG.username });
-                expect(changes.hints.sourceTracking.rows).toEqual([{ objectApiName: 'Account', text: 'CustomField Account.Is_Priority__c', changedAt: '2026-10-21T09:00:00.000+0000' }]);
-                expect(changes.hints.auditTrail.rows).toEqual([{ objectApiName: 'Account', text: 'Created custom field Is Priority on Customer · Ada', changedAt: '2026-10-21T09:00:00Z' }]);
+                expect(changes).not.toHaveProperty('hints');
+                expect(connection.query).not.toHaveBeenCalled();
+                expect(connection.tooling.query).not.toHaveBeenCalled();
                 expect(changes.objects[0].newChildObjects).toEqual([{ childObjectApiName: 'Gadget__c', fieldApiName: 'Account__c' }]);
                 expect(changes.objects[1]).not.toHaveProperty('newChildObjects');
                 expect(changes.childObjectsNote).toBe('1 object could not be described in the org, so its new child objects are not listed.');
@@ -844,8 +845,6 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
                 const [changes] = postedNamed('adapterMetadataChanges');
                 expect(changes.objects[0].fieldChanges).toHaveLength(2);
-                expect(changes.hints.sourceTracking.note).toContain('could not be connected to');
-                expect(changes.hints.auditTrail.note).toContain('could not be connected to');
                 expect(changes.childObjectsNote).toContain('new child objects are not listed');
                 expect(JSON.stringify(changes)).not.toContain('secret');
 
@@ -860,7 +859,6 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
                 const [changes] = postedNamed('adapterMetadataChanges');
                 expect(changes.childObjectsNote).toBe('3 objects could not be described in the org, so their new child objects are not listed.');
-                expect(changes.hints.sourceTracking.rows).toHaveLength(1);
 
             });
 
@@ -1132,8 +1130,12 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
         const objectNamed = (panel: Panel, treeCard: any, objectApiName: string) => panel.findAll(updaterPanelOf(panel, treeCard), 'updaterObject')
             .find((objectElement: any) => panel.findAll(objectElement, 'updaterObjectName')[0].textContent === objectApiName);
         const expand = (panel: Panel, objectElement: any) => panel.findAll(objectElement.children[0], 'updaterObjectToggle')[0].dispatch('click');
-        const rowNamed = (panel: Panel, objectElement: any, fieldApiName: string) => panel.findAll(objectElement, 'updaterField')
-            .find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === fieldApiName);
+        // A FIELD'S MARK IS ON ITS COLUMN OF THE LOADED TABLE (#829): ONE MARK PER COLUMN, IN ORDER
+        const LOADED_COLUMNS = ['Id', 'Legacy_Code__c', 'Rating__c', 'Is_Priority__c'];
+        const loadAccount = (panel: Panel, columns: string[] = LOADED_COLUMNS) => panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [
+            { objectApiName: 'Account', totalSize: 1, recordCount: 1, isTruncated: false, columns: columns, rows: [columns.map(() => 'x')], hiddenColumnCount: 0, pageCount: 1 }
+        ] });
+        const markOf = (panel: Panel, objectElement: any, fieldApiName: string, columns: string[] = LOADED_COLUMNS) => panel.findAll(objectElement, 'updaterColumnOrgMark')[columns.indexOf(fieldApiName)];
         const chipOf = (panel: Panel, element: any) => panel.findAll(element, 'updaterOrgChangeChip')[0];
 
         it('posts the card and the parent alone, and says it is retrieving while it runs, keeping the records on screen', () => {
@@ -1157,18 +1159,22 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
         });
 
-        it('marks a changed field on its row, with what changed in its title, and counts the object\'s changes', () => {
+        it('marks a changed field on its column of the loaded table, with what changed in its title, and counts the object\'s changes (#829)', () => {
 
             const { panel, accountCard } = drawAdapter();
             const accountObject = objectNamed(panel, accountCard, 'Account');
             expand(panel, accountObject);
+            loadAccount(panel);
 
             panel.postToPanel(changesMessage(1));
 
-            const legacyChip = chipOf(panel, rowNamed(panel, accountObject, 'Legacy_Code__c'));
-            expect(legacyChip.textContent).toBe(RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
-            expect(legacyChip.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}: length: 50 → 255`);
-            expect(panel.isHidden(chipOf(panel, rowNamed(panel, accountObject, 'Rating__c')))).toBe(true);
+            const legacyMark = markOf(panel, accountObject, 'Legacy_Code__c');
+            expect(panel.isHidden(legacyMark)).toBe(false);
+            expect(legacyMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
+            expect(legacyMark.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}: length: 50 → 255`);
+            expect(legacyMark.attributes['aria-label']).toBe(legacyMark.attributes.title);
+            expect(panel.isHidden(markOf(panel, accountObject, 'Rating__c'))).toBe(true);
+            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
             expect(chipOf(panel, accountObject.children[0]).textContent).toBe(`1 ${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL} · 1 ${RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL}`);
             expect(chipOf(panel, objectNamed(panel, accountCard, 'OtherChildObject__c').children[0]).textContent).toBe(RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL);
             expect(panel.isHidden(chipOf(panel, objectNamed(panel, accountCard, 'Contact').children[0]))).toBe(true);
@@ -1177,39 +1183,100 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
         });
 
-        it('draws a field only the org holds as a row of its own, with no box to choose it, on an object opened before or after', () => {
+        it('marks a field only the org holds on its column whether the records were loaded before the retrieve or after, and draws it as no row (#829)', () => {
 
-            const { panel, accountCard } = drawAdapter();
-            panel.postToPanel(changesMessage(1));
+            const loadedFirst = drawAdapter();
+            const loadedFirstAccount = objectNamed(loadedFirst.panel, loadedFirst.accountCard, 'Account');
+            expand(loadedFirst.panel, loadedFirstAccount);
+            loadAccount(loadedFirst.panel);
+            loadedFirst.panel.postToPanel(changesMessage(1));
 
-            const accountObject = objectNamed(panel, accountCard, 'Account');
-            expand(panel, accountObject);
+            const retrievedFirst = drawAdapter();
+            retrievedFirst.panel.postToPanel(changesMessage(1));
+            const retrievedFirstAccount = objectNamed(retrievedFirst.panel, retrievedFirst.accountCard, 'Account');
+            expand(retrievedFirst.panel, retrievedFirstAccount);
+            loadAccount(retrievedFirst.panel);
 
-            const orgOnlyRow = panel.findAll(accountObject, 'updaterOrgOnlyField')[0];
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldName')[0].textContent).toBe('Is_Priority__c');
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldLabel')[0].textContent).toBe('Is Priority');
-            expect(panel.findAll(orgOnlyRow, 'fieldType')[0].textContent).toBe('Checkbox');
-            expect(chipOf(panel, orgOnlyRow).textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldNote')[0].textContent).toBe(RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE);
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldChoose')).toEqual([]);
+            [{ panel: loadedFirst.panel, accountObject: loadedFirstAccount }, { panel: retrievedFirst.panel, accountObject: retrievedFirstAccount }].forEach(({ panel, accountObject }) => {
+                const priorityMark = markOf(panel, accountObject, 'Is_Priority__c');
+                expect(panel.isHidden(priorityMark)).toBe(false);
+                expect(priorityMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+                expect(priorityMark.attributes.title).toBe(`${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}. ${RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE}`);
+                expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
+                expect(panel.findAll(accountObject, 'updaterOrgOnlyField')).toEqual([]);
+                expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            });
 
         });
 
-        it('lets the filter find the markers, and narrows the org-only rows with the rest', () => {
+        it('counts a field only the org holds on its object before any load, where there is no column to mark', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            panel.postToPanel(changesMessage(1));
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            expand(panel, accountObject);
+
+            expect(chipOf(panel, accountObject.children[0]).textContent).toContain(`1 ${RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL}`);
+            expect(panel.findAll(accountObject, 'updaterColumnOrgMark')).toEqual([]);
+            expect(panel.findAll(accountObject, 'updaterOrgOnlyField')).toEqual([]);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX + 'Is_Priority__c');
+
+        });
+
+        it('names a field retrieved after the load on the object\'s count, as read by the next Load records, until a load makes it a column', () => {
 
             const { panel, accountCard } = drawAdapter();
             const accountObject = objectNamed(panel, accountCard, 'Account');
             expand(panel, accountObject);
+            const columnsBeforeRetrieve = ['Id', 'Legacy_Code__c'];
+            loadAccount(panel, columnsBeforeRetrieve);
+
+            const changes = changesMessage(1);
+            changes.objects[0].fieldChanges.push({ fieldApiName: 'Region_Code__c', status: 'new', fieldType: 'Text', fieldLabel: 'Region Code', differences: [], orgOnly: { fieldTypeWithSize: 'Text(80)', expression: 'x' } } as any);
+            panel.postToPanel(changes);
+
+            expect(chipOf(panel, accountObject.children[0]).attributes.title)
+                .toBe(`${RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX}Is_Priority__c; Region_Code__c (${RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON})`);
+
+            // THE ORG ANSWERS A COLUMN IN ITS OWN CASE: THE MARK IS FOUND AS SALESFORCE READS A NAME
+            const columnsAfterRetrieve = ['Id', 'Legacy_Code__c', 'region_code__c', 'IS_PRIORITY__C'];
+            loadAccount(panel, columnsAfterRetrieve);
+            expect(markOf(panel, accountObject, 'region_code__c', columnsAfterRetrieve).textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
+
+        });
+
+        it('lets go of a table\'s marks when the next load reads no table, and names its fields on the count again', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            expand(panel, accountObject);
+            loadAccount(panel);
+            panel.postToPanel(changesMessage(1));
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBeUndefined();
+
+            panel.postToPanel({ command: 'updaterRecords', renderSequence: 1, treeKey: ACCOUNT_TREE_KEY, orgLabel: 'qa', objects: [{ objectApiName: 'Account', failureMessage: 'INVALID_SESSION_ID' }] });
+
+            expect(panel.findAll(accountObject, 'updaterColumnOrgMark')).toEqual([]);
+            expect(chipOf(panel, accountObject.children[0]).attributes.title).toBe(RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX + 'Is_Priority__c');
+
+        });
+
+        it('lets the filter find an object by its fields\' markers', () => {
+
+            const { panel, accountCard } = drawAdapter();
+            const accountObject = objectNamed(panel, accountCard, 'Account');
+            const contactObject = objectNamed(panel, accountCard, 'Contact');
             panel.postToPanel(changesMessage(1));
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'changed in org');
-            expect(panel.isHidden(rowNamed(panel, accountObject, 'Legacy_Code__c'))).toBe(false);
-            expect(panel.isHidden(rowNamed(panel, accountObject, 'Rating__c'))).toBe(true);
-            expect(panel.isHidden(panel.findAll(accountObject, 'updaterOrgOnlyField')[0])).toBe(true);
+            expect(panel.isHidden(accountObject)).toBe(false);
+            expect(panel.isHidden(contactObject)).toBe(true);
+            expect(panel.findAll(accountObject.children[0], 'updaterObjectCount')[0].textContent).toMatch(/^1 of \d+ fields/);
 
             panel.typeIntoTabSearch(accountCard, 'treeUpdater', 'new in org');
-            expect(panel.isHidden(panel.findAll(accountObject, 'updaterOrgOnlyField')[0])).toBe(false);
-            expect(panel.isHidden(rowNamed(panel, accountObject, 'Legacy_Code__c'))).toBe(true);
+            expect(panel.isHidden(accountObject)).toBe(false);
+            expect(panel.isHidden(contactObject)).toBe(true);
 
         });
 
@@ -1259,34 +1326,17 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
 
         });
 
-        it('lists recent changes in the org under their hint, and each hint\'s note when it could not be read', () => {
+        it('draws no "Recent changes in the org", even for a message that carries hints (#829)', () => {
 
             const { panel, accountCard } = drawAdapter();
-            const hintsElement = panel.findAll(updaterPanelOf(panel, accountCard), 'updaterOrgHints')[0];
-            expect(panel.isHidden(hintsElement)).toBe(true);
 
             panel.postToPanel({ ...changesMessage(1), hints: {
-                sourceTracking: { rows: [], moreCount: 0, skippedCount: 0, note: 'This org does not track source.' },
-                auditTrail: { rows: [{ objectApiName: 'Account', text: 'Created custom field Tier on Account · Ada', changedAt: '2026-10-21T09:00:00Z' }, { objectApiName: 'Contact', text: 'Changed Contact layout', changedAt: '' }], moreCount: 4, skippedCount: 1 }
+                sourceTracking: { rows: [{ objectApiName: 'Account', text: 'CustomField Account.Tier__c', changedAt: '' }], moreCount: 0, skippedCount: 0 },
+                auditTrail: { rows: [], moreCount: 0, skippedCount: 0, note: 'The setup audit trail could not be read.' }
             } });
 
-            expect(panel.isHidden(hintsElement)).toBe(false);
-            const sourceTracking = panel.findAll(hintsElement, 'updaterOrgHintsSourceTracking')[0];
-            expect(panel.findAll(sourceTracking, 'updaterOrgHintListHeading')[0].textContent).toBe(RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING);
-            expect(panel.findAll(sourceTracking, 'updaterOrgHintNote').map((noteElement: any) => noteElement.textContent)).toEqual(['This org does not track source.']);
-            const auditTrail = panel.findAll(hintsElement, 'updaterOrgHintsAuditTrail')[0];
-            expect(panel.findAll(auditTrail, 'updaterOrgHintListHeading')[0].textContent).toBe(RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING);
-            expect(panel.findAll(auditTrail, 'updaterOrgHint').map((rowElement: any) => rowElement.children.map((child: any) => child.textContent))).toEqual([
-                ['2026-10-21 09:00', 'Account', 'Created custom field Tier on Account · Ada'],
-                ['Contact', 'Changed Contact layout']
-            ]);
-            expect(panel.findAll(auditTrail, 'updaterOrgHintNote').map((noteElement: any) => noteElement.textContent)).toEqual(['4 more not shown.', '1 row could not be read.']);
-
-            panel.postToPanel({ ...changesMessage(1), hints: { sourceTracking: { rows: [], moreCount: 0, skippedCount: 0 }, auditTrail: { rows: [], moreCount: 0, skippedCount: 0 } } });
-            expect(panel.findAll(hintsElement, 'updaterOrgHintNote').map((noteElement: any) => noteElement.textContent)).toEqual(['Nothing listed for these objects.', 'Nothing listed for these objects.']);
-
-            panel.postToPanel(changesMessage(1));
-            expect(panel.isHidden(hintsElement)).toBe(true);
+            expect(panel.findAll(updaterPanelOf(panel, accountCard), 'updaterOrgHints')).toEqual([]);
+            expect(updaterPanelOf(panel, accountCard).textContent).not.toContain('Recent changes in the org');
 
         });
 
@@ -1326,9 +1376,14 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Retrieve latest metadata
             const accountObject = objectNamed(panel, accountCard, 'Account');
             expand(panel, accountObject);
 
-            const orgOnlyRow = panel.findAll(accountObject, 'updaterOrgOnlyField')[0];
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldName')[0].textContent).toBe('<img src=x onerror=alert(1)>__c');
-            expect(panel.findAll(orgOnlyRow, 'updaterFieldName')[0].children).toEqual([]);
+            const hostileColumns = ['Id', '<img src=x onerror=alert(1)>__c'];
+            loadAccount(panel, hostileColumns);
+
+            const hostileMark = markOf(panel, accountObject, '<img src=x onerror=alert(1)>__c', hostileColumns);
+            expect(hostileMark.textContent).toBe(RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+            expect(hostileMark.attributes['aria-label']).toBe(hostileMark.attributes.title);
+            expect(hostileMark.children).toEqual([]);
+            expect(panel.findAll(accountObject, 'img')).toEqual([]);
 
         });
 

@@ -21,7 +21,6 @@ import {
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
 import {
-    IOrgChangeHints,
     IOrgObjectChanges
 } from './RecipeCockpitOrgChangeDetection';
 import {
@@ -124,8 +123,6 @@ export interface IRecipeCockpitAdapterMetadataChangesMessage {
     treeKey: string;
     orgLabel: string;
     objects: IOrgObjectChanges[];
-    // SOURCE TRACKING AND THE SETUP AUDIT TRAIL, READ BESIDE THE FILES; ABSENT ONLY WHEN THE ORG COULD NOT BE ASKED
-    hints?: IOrgChangeHints;
     // WHY NEW CHILD OBJECTS ARE NOT LISTED FOR SOME OR ALL OBJECTS
     childObjectsNote?: string;
 }

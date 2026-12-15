@@ -358,31 +358,12 @@ export interface IAdapterObjectChanges {
     isRetrieved?: unknown;
 }
 
-export interface IAdapterHintRow {
-    changedAt?: unknown;
-    objectApiName?: unknown;
-    text?: unknown;
-}
-
-export interface IAdapterHintList {
-    rows?: unknown;
-    note?: unknown;
-    moreCount?: unknown;
-    skippedCount?: unknown;
-}
-
-export interface IAdapterOrgHints {
-    sourceTracking?: IAdapterHintList | null;
-    auditTrail?: IAdapterHintList | null;
-}
-
 export interface IAdapterChangesMessage {
     renderSequence?: unknown;
     treeKey?: unknown;
     objects?: Array<IAdapterObjectChanges | null>;
     orgLabel?: unknown;
     childObjectsNote?: unknown;
-    hints?: IAdapterOrgHints | null;
 }
 
 // "Add to data set" (#447): THE BLOCK THE HOST PREPARED, AND THE PREVIEW IT GENERATED
@@ -490,8 +471,10 @@ export interface IUpdaterObjectState extends IUpdaterFieldObjectState {
     bodyElement: HTMLElement;
     orgChanges: IAdapterObjectChanges | null;
     orgChangesChipElement: HTMLElement;
-    orgOnlyFieldsElement: HTMLElement | null;
+    newChildObjectsElement: HTMLElement | null;
     orgOnlyFieldStates: AdapterOrgOnlyRowState[];
+    // THE LOADED TABLE'S HEADER MARKS, ONE PER COLUMN, REPLACED WITH THE TABLE (#829)
+    columnOrgMarks: Array<{ fieldApiName: string; element: HTMLElement }>;
     moreNewChildObjectCount?: number;
     objectSearchText: string;
     isBodyBuilt: boolean;
@@ -579,7 +562,6 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterRetrieveMetadataElement?: HTMLButtonElement;
     updaterOrgChangesNoteElement?: HTMLElement;
     updaterApplyRetrievedElement?: HTMLButtonElement;
-    updaterOrgHintsElement?: HTMLElement;
     updaterLoadCard: IActionCardView;
     updaterLoadButtonElement?: HTMLButtonElement;
     updaterLoadNoteElement: HTMLElement;

@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.253.0] - Treecipe Adapter: an object's fields are listed only where you act on them (#829)
+
+Before, step 2 of the Treecipe Adapter listed every field of every object as a row as soon as you pressed Next, and listed them again under each loaded table. None of those rows could be acted on: a field is changed in the table. After a retrieve the tab also listed **Recent changes in the org**, two read-only lists. Slice A of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, step 2
+
+- **An object's section holds its loaded table and nothing per field.** Its fields are the table's columns, and the rows of **Generate new records**. Opened before a load, an object says **No records loaded. Press Load records.**
+- **A field's new in org or changed in org mark is on its column header**, with what changed in its tooltip. For a field only the org holds, the tooltip also shows the faker expression its sample die runs, or says the table has no sample die for it. A retrieve marks a table already on screen. A new field with no column (a locked one is never loaded; another was retrieved after the load) is named in the tooltip of the object's **new in org** count, with why it is locked or that the next **Load records** reads it.
+- **Before a load, the object's header still counts** the fields new in org and changed in org, and the filter still finds an object by a field's name, label, type, faker expression or mark.
+- **Recent changes in the org is removed**, and a retrieve no longer asks the org for source tracking or the setup audit trail.
+- **The paragraph under the filter is removed.** The **?** help and the guide say what it said.
+- The object header's toggle reads "Show or hide the records of" the object.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and the guide describe where an object's fields are listed and where the marks are.
+
+### What does not change
+
+- **Generate new records**, a new child object's row with **Add to data set**, the parent chip, the filter row, Retrieve, Apply, Load, Update and the snapshots.
+- What a load reads, what an update or insert sends, and every confirmation.
+- The marks still come from the retrieved files compared with your project's.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
 ## [3.252.0] - Treecipe Adapter: start from one record, with no WHERE to type (#822)
 
 Before, step 1 of the Treecipe Adapter needed a WHERE for the parent records, and Load records then read every object of the tree under them. To add 1,000 Quotes under one Opportunity you had to write a WHERE that found its Account, load the whole tree, and find the Quote section.

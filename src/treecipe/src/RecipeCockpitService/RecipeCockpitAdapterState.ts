@@ -36,7 +36,6 @@ import type {
     IRecipeCockpitUpdaterObjectEdits
 } from './RecipeCockpitAdapterEdits';
 import {
-    IOrgChangeHints,
     IOrgObjectChanges,
     RecipeCockpitOrgChangeDetection
 } from './RecipeCockpitOrgChangeDetection';
@@ -334,12 +333,11 @@ export class RecipeCockpitAdapterState {
     }
 
     /*
-        What the org says beside the files, on ONE connection: each object's describe (its label for
-        the audit trail, its custom child objects the tree lacks -- read fresh, since the org just
-        changed) and the two hints. Nothing here decides a mark: every failure is a note.
+        What the org says beside the files: each object's describe, read fresh since the org just
+        changed, for the custom child objects the tree lacks. Nothing here decides a mark: every
+        failure is a note.
     */
     static async readAdapterOrgContext(orgUsername: string, objectApiNames: readonly string[]): Promise<{
-        hints: IOrgChangeHints;
         newChildObjectsByObject: Map<string, { childObjects: IOrgObjectChanges['newChildObjects']; moreCount: number }>;
         childObjectsNote?: string;
     }> {
@@ -348,9 +346,7 @@ export class RecipeCockpitAdapterState {
         try {
             connection = await SalesforceOrgService.getConnection(orgUsername);
         } catch {
-            const unconnectedNote = 'The org could not be connected to after the retrieve, so this was not read. The marks come from the files alone.';
-            const unreadHint = { rows: [], moreCount: 0, skippedCount: 0, note: unconnectedNote };
-            return { hints: { sourceTracking: unreadHint, auditTrail: unreadHint }, newChildObjectsByObject: new Map(), childObjectsNote: 'The org could not be connected to after the retrieve, so new child objects are not listed.' };
+            return { newChildObjectsByObject: new Map(), childObjectsNote: 'The org could not be connected to after the retrieve, so new child objects are not listed.' };
         }
 
         objectApiNames.forEach(objectApiName => SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName));
@@ -365,17 +361,12 @@ export class RecipeCockpitAdapterState {
         }
 
         const describedByLowerName = new Map(describedObjects.map(describedObject => [describedObject.objectApiName.toLowerCase(), describedObject] as const));
-        const hints = await RecipeCockpitOrgChangeDetection.readChangeHints(
-            { query: async (soql: string) => await connection.query(soql), toolingQuery: async (soql: string) => await connection.tooling.query(soql) },
-            objectApiNames.map(objectApiName => ({ objectApiName: objectApiName, objectLabel: describedByLowerName.get(objectApiName.toLowerCase())?.objectLabel }))
-        );
         const newChildObjectsByObject = RecipeCockpitOrgChangeDetection.listNewChildObjects(
             objectApiNames.map(objectApiName => ({ objectApiName: objectApiName, childRelationships: describedByLowerName.get(objectApiName.toLowerCase())?.childRelationships })),
             objectApiNames
         );
 
         return {
-            hints: hints,
             newChildObjectsByObject: newChildObjectsByObject,
             ...( undescribedCount > 0
                 ? { childObjectsNote: `${undescribedCount === 1 ? '1 object' : `${undescribedCount} objects`} could not be described in the org, so ${undescribedCount === 1 ? 'its' : 'their'} new child objects are not listed.` }

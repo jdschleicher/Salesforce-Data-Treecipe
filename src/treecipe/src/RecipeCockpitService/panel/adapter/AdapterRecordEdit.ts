@@ -1,3 +1,4 @@
+import { buildColumnOrgMarkElement, drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { createFakerSampleButton, createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
 import { createButton, createElement, focusElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
@@ -298,10 +299,12 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     rowTable.headerElements[0].className = (rowTable.headerElements[0].className + ' ' + pinnedMarkClassName).trim();
     if (isIdPinned) { rowTable.headerElements[1].className = (rowTable.headerElements[1].className + ' ' + pinnedIdClassName).trim(); }
 
-    // A COLUMN THAT CAN BE CHANGED HEADS WITH ITS 🎲 AND ↺; A LOCKED ONE SAYS WHY
+    // A COLUMN HEADS WITH WHAT THE LAST RETRIEVE FOUND OF ITS FIELD (#829); ONE THAT CAN BE CHANGED WITH ITS 🎲 AND ↺ TOO; A LOCKED ONE SAYS WHY
+    updaterObjectState.columnOrgMarks = [];
     columns.forEach(function (column, columnIndex) {
         const headerElement = rowTable.headerElements[columnIndex + 1];
         const columnEdit = columnEdits[columnIndex];
+        headerElement.appendChild(buildColumnOrgMarkElement(updaterObjectState, column));
         if (columnEdit.lockReason.trim()) {
             const lockElement = createElement('span', 'updaterColumnLock muted', RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
             lockElement.setAttribute('title', 'Cannot be changed: ' + columnEdit.lockReason);
@@ -395,6 +398,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     });
 
     sectionElement.appendChild(rowTable.wrapElement);
+    drawColumnOrgMarks(updaterObjectState);
     drawUpdaterEditControls(updaterObjectState);
 
     return sectionElement;
