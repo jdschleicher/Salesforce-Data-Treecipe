@@ -230,8 +230,9 @@ function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonEleme
 // WHILE THE FILTER NARROWS THE OBJECT (#830), ONLY THE COLUMNS OF THE FIELDS IT FOUND SHOW; Id STAYS, SINCE IT SAYS WHICH RECORD A ROW IS
 export function drawNarrowedColumns(updaterObjectState: IUpdaterObjectState): void {
     const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
-    updaterObjectState.recordColumns.forEach(function (recordColumn) {
-        const isShown = !narrowedToLowerFieldNames || recordColumn.fieldApiName === 'Id' || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+    // THE FIRST COLUMN SAYS WHICH RECORD A ROW IS: Id, OR A LOOKUP WHEN THE LOAD COULD NOT READ Id
+    updaterObjectState.recordColumns.forEach(function (recordColumn, recordColumnIndex) {
+        const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
         recordColumn.elements.forEach(function (element) { setShown(element, isShown); });
     });
 }

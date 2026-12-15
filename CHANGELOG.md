@@ -6,10 +6,12 @@ Before, the Adapter's filter hid an object with no match, but a matching object 
 
 ### Recipe Cockpit: Treecipe Adapter tab, the filter
 
-- **A loaded table shows only its matching columns**, plus **Id** and the mark column. A page or an edit's answer that arrives while the filter holds text is narrowed too.
+- **A loaded table shows only its matching columns**, plus its first column (**Id**) and the mark column. A page or an edit's answer that arrives while the filter holds text is narrowed too.
 - **Generate new records shows only its matching field rows.** **Under**, **Parents**, **Created first**, **Also fill**, the count, **Tag with parent name**, the tick-all and marker boxes, **Generate records**, **Insert records** and the preview are hidden while the filter holds text, so nothing acts on a row that is not on screen.
 - **Clearing the filter brings each back as it was**: ticks, typed values, counts, the preview and its page. **Generate records** then posts what it would have posted with no filter typed.
-- **An object found by its own name is shown whole**, with every column, row and control.
+- **An object found by its own name is shown whole**, with every column, row and control. So is one found only by a field the org holds or a new child object, and so is the block of a new child object being added.
+- While **Generate new records** is narrowed, **Hide unselected** and the **Required**, **VR** and **Formula** boxes do not apply: every row the filter found is shown.
+- A keystroke redraws an object's table only when the fields it matches changed, and never while the object is hidden.
 - **A filter that matches nothing** says "No object or field matches. Clear the filter to see every object."
 - The parent chip, **Load records**, **Update records** and **Retrieve latest metadata** are not narrowed.
 

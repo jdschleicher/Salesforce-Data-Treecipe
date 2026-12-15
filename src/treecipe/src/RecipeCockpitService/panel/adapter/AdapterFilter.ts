@@ -52,10 +52,22 @@ export function applyUpdaterFilter(treeState: IAdapterTreeState): void {
         setShown(updaterObjectState.element, isObjectShown);
         if (isObjectShown) { shownObjectCount++; }
 
-        // AN OBJECT FOUND BY ITS OWN NAME, AND EVERY OBJECT WHILE THE FILTER IS EMPTY, IS SHOWN WHOLE
-        updaterObjectState.narrowedToLowerFieldNames = isObjectNameMatch ? null : matchingLowerFieldNames;
-        drawNarrowedColumns(updaterObjectState);
-        if (updaterObjectState.newRecords) { narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames); }
+        /*
+            AN OBJECT FOUND BY ITS OWN NAME, AND EVERY OBJECT WHILE THE FILTER IS EMPTY, IS SHOWN WHOLE.
+            So is one found only by a field the org holds or a new child object: none of its own
+            fields matched, and narrowing would leave a table of Ids.
+            Its table and generate view are redrawn only when what matches changed, and never while
+            the object is hidden: showing and hiding every cell of a wide table costs a keystroke
+            tens of milliseconds. A hidden object keeps the narrowing it was last drawn with.
+        */
+        const isShownWhole = isObjectNameMatch || objectMatchingFieldCount === 0;
+        const narrowingKey = isShownWhole ? null : Object.keys(matchingLowerFieldNames).join(',');
+        if (isObjectShown && narrowingKey !== updaterObjectState.drawnNarrowingKey) {
+            updaterObjectState.drawnNarrowingKey = narrowingKey;
+            updaterObjectState.narrowedToLowerFieldNames = isShownWhole ? null : matchingLowerFieldNames;
+            drawNarrowedColumns(updaterObjectState);
+            if (updaterObjectState.newRecords) { narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames); }
+        }
 
         const objectFieldCount = updaterObjectState.fieldStates.length;
         updaterObjectState.matchingFieldCount = objectMatchingFieldCount;

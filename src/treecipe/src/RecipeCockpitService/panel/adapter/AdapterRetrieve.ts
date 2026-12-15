@@ -190,10 +190,9 @@ export function applyAdapterMetadataChanges(treeState: IAdapterTreeState): void 
 }
 
 /*
-    A field only the org holds (#446): a row the Updater's own parts draw -- its box, its editor
-    and its expression -- from what the host offered: the expression the recipe's backend
-    writes for its type, why it is locked, or that it takes a fixed value only. One the host
-    offered nothing for is a row with no box, as #445 drew it.
+    A field only the org holds (#446), as state: what the host offered for it (the expression
+    the recipe's backend writes for its type, why it is locked, or that it takes a fixed value
+    only). Since #829 it is no row: its column carries a mark and the filter finds it.
 */
 function buildAdapterOrgOnlyFieldState(updaterObjectState: IUpdaterObjectState, fieldChange: IAdapterFieldChange): IAdapterOrgOnlyFieldState {
 
@@ -218,7 +217,6 @@ function buildAdapterOrgOnlyFieldState(updaterObjectState: IUpdaterObjectState, 
         lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === 'string' ? orgOnly.lockReason : '',
         orgOnlyNote: orgOnlyNote,
         orgChange: fieldChange,
-        orgChipElement: null,
         orgSearchText: '',
         searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : '', RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join('\n').toLowerCase(),
         isMatch: true,

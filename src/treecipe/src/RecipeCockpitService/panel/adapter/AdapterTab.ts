@@ -458,6 +458,7 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
         orgOnlyFieldStates: [],
         columnOrgMarks: [],
         narrowedToLowerFieldNames: null,
+        drawnNarrowingKey: null,
         recordColumns: [],
         objectSearchText: object.objectApiName.toLowerCase(),
         isBodyBuilt: false,
@@ -477,7 +478,6 @@ function buildUpdaterObjectState(treeState: IAdapterTreeState, treeObjectState: 
                 fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
                 lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
                 orgChange: null,
-                orgChipElement: null,
                 orgSearchText: '',
                 // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
                 searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join('\n').toLowerCase(),

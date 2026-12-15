@@ -142,7 +142,7 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
             const fieldState: IUpdaterFieldRowState = {
                 fieldChange: null, childObject: null, field: recipeFieldState.field, fieldKey: recipeFieldState.fieldKey,
                 lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
-                orgChange: null, orgChipElement: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
+                orgChange: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
                 editedValueElement: null, expressionRowElement: null, editorElement: null, isEditorOpen: false
             };
             return { fieldState: fieldState, isTicked: isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState) };
@@ -717,14 +717,16 @@ function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): voi
     const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
     let shownFieldCount = 0;
     newRecordsState.fieldStates.forEach(function (fieldState) {
-        const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field)
-            && ( !narrowedToLowerFieldNames || hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase()) )
-            && ( !newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey) );
+        // WHILE THE ADAPTER'S FILTER NARROWS THE VIEW, ITS OWN BOXES ARE HIDDEN AND DO NOT APPLY: A ROW THE FILTER FOUND IS NEVER HIDDEN BY A BOX THE READER CANNOT SEE
+        const isShown = narrowedToLowerFieldNames
+            ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase())
+            : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field)
+                && ( !newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey) );
         if (fieldState.rowElement) { setShown(fieldState.rowElement, isShown); }
         if (isShown) { shownFieldCount++; }
     });
 
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
+    const isEmpty = !narrowedToLowerFieldNames && activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
     newRecordsState.emptyNoteElement.textContent = isEmpty
         ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : [])
         : '';

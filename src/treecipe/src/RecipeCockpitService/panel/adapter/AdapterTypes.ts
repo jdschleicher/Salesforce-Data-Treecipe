@@ -414,7 +414,6 @@ export interface IUpdaterFieldRowState {
     fieldChange?: IAdapterFieldChange | null;
     childObject?: null;
     orgChange: IAdapterFieldChange | null;
-    orgChipElement: HTMLElement | null;
     isMatch: boolean;
     rowElement: HTMLElement | null;
     chooseElement: HTMLButtonElement | null;
@@ -437,7 +436,7 @@ export interface IUpdaterRecipeFieldState extends IUpdaterFieldRowState {
     orgSearchText: string;
 }
 
-// A FIELD ONLY THE ORG HOLDS (#446): A ROW WITH A BOX WHEN THE HOST OFFERED ONE, A PLAIN ROW WHEN IT DID NOT
+// A FIELD ONLY THE ORG HOLDS (#446): NO ROW SINCE #829, A MARK ON ITS COLUMN OR A NAME ON ITS OBJECT'S CHIP; THE FILTER FINDS IT
 export interface IAdapterOrgOnlyFieldState extends Omit<IUpdaterFieldRowState, 'field'> {
     field: IAdapterField | null;
     fieldChange: IAdapterFieldChange;
@@ -487,6 +486,8 @@ export interface IUpdaterObjectState extends IUpdaterFieldObjectState {
     matchingFieldCount: number;
     // THE FIELDS THE FILTER FOUND, BY LOWER-CASED NAME (#830); null WHILE NOTHING OF THE OBJECT IS NARROWED: THE FILTER IS EMPTY OR FOUND THE OBJECT'S OWN NAME
     narrowedToLowerFieldNames: Record<string, true> | null;
+    // THOSE NAMES JOINED, null FOR null: HOW THE FILTER TELLS A KEYSTROKE THAT CHANGED NOTHING FOR THIS OBJECT
+    drawnNarrowingKey: string | null;
     // THE LOADED TABLE'S COLUMNS, EACH WITH ITS HEADER AND CELLS, REPLACED WITH THE TABLE: WHAT THE FILTER SHOWS AND HIDES
     recordColumns: Array<{ fieldApiName: string; elements: HTMLElement[] }>;
     recordsElement: HTMLElement | null;

@@ -8706,8 +8706,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   function drawNarrowedColumns(updaterObjectState) {
     const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
-    updaterObjectState.recordColumns.forEach(function(recordColumn) {
-      const isShown = !narrowedToLowerFieldNames || recordColumn.fieldApiName === "Id" || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+    updaterObjectState.recordColumns.forEach(function(recordColumn, recordColumnIndex) {
+      const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
       recordColumn.elements.forEach(function(element) {
         setShown(element, isShown);
       });
@@ -8970,10 +8970,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (isObjectShown) {
         shownObjectCount++;
       }
-      updaterObjectState.narrowedToLowerFieldNames = isObjectNameMatch ? null : matchingLowerFieldNames;
-      drawNarrowedColumns(updaterObjectState);
-      if (updaterObjectState.newRecords) {
-        narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames);
+      const isShownWhole = isObjectNameMatch || objectMatchingFieldCount === 0;
+      const narrowingKey = isShownWhole ? null : Object.keys(matchingLowerFieldNames).join(",");
+      if (isObjectShown && narrowingKey !== updaterObjectState.drawnNarrowingKey) {
+        updaterObjectState.drawnNarrowingKey = narrowingKey;
+        updaterObjectState.narrowedToLowerFieldNames = isShownWhole ? null : matchingLowerFieldNames;
+        drawNarrowedColumns(updaterObjectState);
+        if (updaterObjectState.newRecords) {
+          narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames);
+        }
       }
       const objectFieldCount = updaterObjectState.fieldStates.length;
       updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
@@ -9174,7 +9179,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === "string" ? orgOnly.lockReason : "",
       orgOnlyNote,
       orgChange: fieldChange,
-      orgChipElement: null,
       orgSearchText: "",
       searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : "", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join("\\n").toLowerCase(),
       isMatch: true,
@@ -9871,6 +9875,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       orgOnlyFieldStates: [],
       columnOrgMarks: [],
       narrowedToLowerFieldNames: null,
+      drawnNarrowingKey: null,
       recordColumns: [],
       objectSearchText: object.objectApiName.toLowerCase(),
       isBodyBuilt: false,
@@ -9890,7 +9895,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
           lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
           orgChange: null,
-          orgChipElement: null,
           orgSearchText: "",
           // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
           searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join("\\n").toLowerCase(),
@@ -17397,7 +17401,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           fieldKey: recipeFieldState.fieldKey,
           lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,
@@ -17953,7 +17956,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
     let shownFieldCount = 0;
     newRecordsState.fieldStates.forEach(function(fieldState) {
-      const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field) && (!narrowedToLowerFieldNames || hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase())) && (!newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey));
+      const isShown = narrowedToLowerFieldNames ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase()) : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field) && (!newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey));
       if (fieldState.rowElement) {
         setShown(fieldState.rowElement, isShown);
       }
@@ -17961,7 +17964,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         shownFieldCount++;
       }
     });
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
+    const isEmpty = !narrowedToLowerFieldNames && activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
     newRecordsState.emptyNoteElement.textContent = isEmpty ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : []) : "";
     setShown(newRecordsState.emptyNoteElement, isEmpty);
   }
@@ -18653,7 +18656,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           lockReason: typeof childField.lockReason === "string" ? childField.lockReason : "",
           orgOnlyNote: typeof childField.note === "string" ? childField.note : "",
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,

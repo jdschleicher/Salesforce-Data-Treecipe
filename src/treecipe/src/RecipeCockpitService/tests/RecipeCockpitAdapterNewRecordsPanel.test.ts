@@ -758,6 +758,55 @@ describe('the Treecipe Adapter\'s filter narrows a matching object to what match
 
     });
 
+    it('narrows an object the filter had hidden when a later keystroke finds one of its fields, and leaves a table alone while its matches are the same', () => {
+
+        const { panel, updaterPanel, open } = openAdapter();
+        const contactObject = open('Contact');
+        panel.postToPanel(loadedMessage(CONTACT_COLUMNS));
+        const everyHeader = headerTextsOnScreen(panel, contactObject);
+
+        filterBy(panel, updaterPanel, 'no such field anywhere');
+        expect(panel.isHidden(contactObject)).toBe(true);
+        // A TABLE THE HOST SENDS WHILE ITS OBJECT IS HIDDEN IS BUILT AS THE OBJECT WAS LAST DRAWN
+        panel.postToPanel(loadedMessage(CONTACT_COLUMNS));
+
+        filterBy(panel, updaterPanel, 'lastname');
+        expect(panel.isHidden(contactObject)).toBe(false);
+        expect(headerTextsOnScreen(panel, contactObject)).toHaveLength(3);
+
+        // THE SAME MATCHES AGAIN: NO CELL IS TOUCHED
+        const emailHeader = panel.findAll(editViewOf(panel, contactObject), 'treeQueryTable')[0].children[0].children[0].children[4];
+        emailHeader.classList.remove('hidden');
+        filterBy(panel, updaterPanel, 'lastnam');
+        expect(panel.isHidden(emailHeader)).toBe(false);
+
+        filterBy(panel, updaterPanel, 'no such field anywhere');
+        filterBy(panel, updaterPanel, '');
+        expect(headerTextsOnScreen(panel, contactObject)).toEqual(everyHeader);
+
+    });
+
+    it('shows a row the filter found whatever Hide unselected hides, and applies Hide unselected again when the filter is cleared', () => {
+
+        const { panel, updaterPanel, open } = openAdapter();
+        const contactObject = open('Contact');
+        panel.postToPanel(loadedMessage());
+        headerButtonOf(panel, contactObject).dispatch('click');
+        const generateView = newPanelOf(panel, contactObject);
+        const lastNameRow = panel.findAll(generateView, 'updaterNewRecordsField').find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === 'LastName');
+        const lastNameBox = panel.findAll(lastNameRow, 'updaterFieldChoose')[0];
+        if (lastNameBox.attributes['aria-checked'] === 'true') { lastNameBox.dispatch('click'); }
+        panel.findAll(generateView, 'updaterNewRecordsHideUnselected')[0].dispatch('click');
+        expect(shownFieldNamesOf(panel, contactObject)).not.toContain('LastName');
+
+        filterBy(panel, updaterPanel, 'lastname');
+        expect(shownFieldNamesOf(panel, contactObject)).toEqual(['LastName']);
+
+        filterBy(panel, updaterPanel, '');
+        expect(shownFieldNamesOf(panel, contactObject)).not.toContain('LastName');
+
+    });
+
     it('shows only the matching rows of Generate new records and nothing around them, and brings everything back as it was', () => {
 
         const { panel, updaterPanel, open } = openAdapter();
