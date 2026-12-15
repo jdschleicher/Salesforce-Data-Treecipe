@@ -8,7 +8,7 @@ Before, **Generate new records** listed the fields being filled in one list with
 
 - **Fields to fill** is a bordered box of every ticked field, in the Treecipe tab's order, with the locked lookup the new records go under.
 - **Other fields (N)** sits below the box with the rest, closed until pressed. Each object keeps it open or closed while its views are switched.
-- **Ticking a field moves its row into the box, and unticking moves it back**, with its pencil value and **Faker?** pick. The keyboard stays on the field's box.
+- **Ticking a field moves its row into the box, and unticking moves it back**, with its pencil value and **Faker?** pick. The keyboard stays on the field's box, or goes to the **Other fields** heading when the row moved under it while closed.
 - **A required field left unticked is named in the box**: `Required and not filled: Name, CloseDate`. Pressing a name ticks that field.
 - **With nothing ticked** the box says no field is chosen and **Other fields** opens.
 - **Hide unselected is removed from this view.** **All fields**, **Standard fields**, **Required**, **VR**, **Formula** and **Reset to Treecipe selection** stay and act on both sections. The count in **Other fields (N)** follows the **Required**, **VR** and **Formula** boxes.

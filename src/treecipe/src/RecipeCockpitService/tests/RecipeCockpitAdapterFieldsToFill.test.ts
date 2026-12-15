@@ -80,14 +80,34 @@ describe('the Treecipe Adapter\'s Generate new records lists the fields to fill 
 
     });
 
-    it('keeps the keyboard on a field\'s box when its row moves', () => {
+    it('keeps the keyboard on a field\'s box when its row moves on screen, and on the Other fields heading when the row goes under it closed', () => {
 
-        const { panel, boxOf } = openSections();
+        const { panel, boxOf, toggle } = openSections();
 
         boxOf('Email__c').focus();
         boxOf('Email__c').dispatch('click');
+        expect(panel.activeElement()).toBe(toggle());
 
+        toggle().dispatch('click');
+        boxOf('Email__c').focus();
+        boxOf('Email__c').dispatch('click');
         expect(panel.activeElement()).toBe(boxOf('Email__c'));
+
+        boxOf('Email__c').dispatch('click');
+        expect(panel.activeElement()).toBe(boxOf('Email__c'));
+
+    });
+
+    it('a required name pressed while a marker box hides its field ticks it and leaves the keyboard on the Other fields heading', () => {
+
+        const { panel, control, requiredLine, boxOf, isChosen, toggle } = openSections();
+        boxOf('LastName').dispatch('click');
+        control('treeMarkerFilterToggle-validationRule').dispatch('click');
+
+        requiredLine().children[1].dispatch('click');
+
+        expect(isChosen('LastName')).toBe(true);
+        expect(panel.activeElement()).toBe(toggle());
 
     });
 

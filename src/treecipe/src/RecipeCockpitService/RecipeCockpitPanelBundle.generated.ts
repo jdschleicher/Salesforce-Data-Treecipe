@@ -16789,6 +16789,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     let shownOtherFieldCount = 0;
     let laterFilledRowElement = null;
     let laterOtherRowElement = null;
+    let movedFocusedElement = null;
     for (let fieldIndex = fieldStates.length - 1; fieldIndex >= 0; fieldIndex--) {
       const fieldState = fieldStates[fieldIndex];
       const rowElement = fieldState.rowElement;
@@ -16802,18 +16803,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         shownOtherFieldCount++;
       }
       if (!isChosen && !fieldState.lockReason && hasFieldMarker(fieldState.field, "required")) {
-        requiredUnfilledStates.unshift(fieldState);
+        requiredUnfilledStates.push(fieldState);
       }
       if (!rowElement) {
         continue;
       }
       const sectionElement = isFilled ? fieldsToFill.filledRowsElement : fieldsToFill.otherRowsElement;
       if (rowElement.parentNode !== sectionElement) {
-        const isRowFocused = isWithin(focusedElement, rowElement);
-        sectionElement.insertBefore(rowElement, isFilled ? laterFilledRowElement : laterOtherRowElement);
-        if (isRowFocused) {
-          focusElement(focusedElement);
+        if (isWithin(focusedElement, rowElement)) {
+          movedFocusedElement = focusedElement;
         }
+        sectionElement.insertBefore(rowElement, isFilled ? laterFilledRowElement : laterOtherRowElement);
       }
       if (isFilled) {
         laterFilledRowElement = rowElement;
@@ -16822,6 +16822,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       setShown(rowElement, isShown);
     }
+    requiredUnfilledStates.reverse();
     const isNarrowedByFilter = drawOptions.isNarrowedByFilter;
     drawRequiredUnfilled(newRecordsState, isNarrowedByFilter ? [] : requiredUnfilledStates, drawOptions.tickField);
     const isNoneChosen = chosenFieldCount === 0 && !isNarrowedByFilter;
@@ -16835,6 +16836,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     fieldsToFill.otherToggleElement.setAttribute("title", heldOpenTitle);
     fieldsToFill.otherToggleElement.disabled = heldOpenTitle !== "";
     setShown(fieldsToFill.otherRowsElement, isOtherFieldsShown);
+    if (movedFocusedElement) {
+      focusOnScreen(fieldsToFill, movedFocusedElement);
+    }
+  }
+  function focusOnScreen(fieldsToFill, wantedElement) {
+    for (let currentNode = wantedElement; currentNode; currentNode = currentNode.parentNode) {
+      if (currentNode.classList && currentNode.classList.contains("hidden")) {
+        focusElement(fieldsToFill.otherToggleElement);
+        return;
+      }
+    }
+    focusElement(wantedElement);
   }
   function drawRequiredUnfilled(newRecordsState, requiredUnfilledStates, tickField) {
     const fieldsToFill = newRecordsState.fieldsToFill;
@@ -16860,7 +16873,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       nameElement.setAttribute("aria-label", title);
       nameElement.addEventListener("click", function() {
         tickField(fieldState);
-        focusElement(fieldState.chooseElement);
+        focusOnScreen(newRecordsState.fieldsToFill, fieldState.chooseElement);
       });
       if (requiredIndex > 0) {
         requiredElement.appendChild(createElement("span", "updaterFieldsToFillRequiredText", ", "));

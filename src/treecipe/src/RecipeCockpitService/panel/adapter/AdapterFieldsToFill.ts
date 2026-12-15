@@ -18,7 +18,8 @@ import type { IAdapterFieldsToFillState, IUpdaterFieldRowState, IUpdaterNewRecor
     hold the SAME row elements the panel built: a redraw moves a row to the section its tick puts
     it in, so its typed value, its Faker? pick and its example go with it. A field is in the box
     when it is ticked, or when it is the lookup the records go under, which is locked and set from
-    the parent. Every other locked field is filled by nothing, so it stays under Other fields.
+    the parent. Every other locked field is not the reader's to tick here (a read-only field, a
+    lookup whose parent is chosen under Parents), so it stays under Other fields.
 */
 
 let otherFieldsSectionCount = 0;
@@ -96,6 +97,7 @@ export function drawFieldsToFill(newRecordsState: IUpdaterNewRecordsState, drawO
     let shownOtherFieldCount = 0;
     let laterFilledRowElement: HTMLElement | null = null;
     let laterOtherRowElement: HTMLElement | null = null;
+    let movedFocusedElement: Element | null = null;
 
     // LAST TO FIRST: EVERY LATER ROW IS ALREADY IN PLACE, SO A ROW THAT CHANGES SECTION GOES IN BEFORE THE NEXT ONE OF ITS NEW SECTION AND NO OTHER ROW MOVES
     for (let fieldIndex = fieldStates.length - 1; fieldIndex >= 0; fieldIndex--) {
@@ -106,20 +108,20 @@ export function drawFieldsToFill(newRecordsState: IUpdaterNewRecordsState, drawO
         const isShown = drawOptions.isRowShown(fieldState);
         if (isChosen) { chosenFieldCount++; }
         if (isShown && !isFilled) { shownOtherFieldCount++; }
-        if (!isChosen && !fieldState.lockReason && hasFieldMarker(fieldState.field, 'required')) { requiredUnfilledStates.unshift(fieldState); }
+        if (!isChosen && !fieldState.lockReason && hasFieldMarker(fieldState.field, 'required')) { requiredUnfilledStates.push(fieldState); }
         if (!rowElement) { continue; }
 
         const sectionElement = isFilled ? fieldsToFill.filledRowsElement : fieldsToFill.otherRowsElement;
         if (rowElement.parentNode !== sectionElement) {
-            // A ROW MOVED IN THE DOCUMENT LOSES THE FOCUS: THE READER WHO TICKED IT WITH THE KEYBOARD STAYS ON ITS BOX
-            const isRowFocused = isWithin(focusedElement, rowElement);
+            // A ROW MOVED IN THE DOCUMENT LOSES THE FOCUS, WHICH IS PUT BACK ONCE BOTH SECTIONS ARE DRAWN
+            if (isWithin(focusedElement, rowElement)) { movedFocusedElement = focusedElement; }
             sectionElement.insertBefore(rowElement, isFilled ? laterFilledRowElement : laterOtherRowElement);
-            if (isRowFocused) { focusElement(focusedElement); }
         }
         if (isFilled) { laterFilledRowElement = rowElement; } else { laterOtherRowElement = rowElement; }
         setShown(rowElement, isShown);
     }
 
+    requiredUnfilledStates.reverse();
     const isNarrowedByFilter = drawOptions.isNarrowedByFilter;
     drawRequiredUnfilled(newRecordsState, isNarrowedByFilter ? [] : requiredUnfilledStates, drawOptions.tickField);
     const isNoneChosen = chosenFieldCount === 0 && !isNarrowedByFilter;
@@ -136,6 +138,19 @@ export function drawFieldsToFill(newRecordsState: IUpdaterNewRecordsState, drawO
     fieldsToFill.otherToggleElement.disabled = heldOpenTitle !== '';
     setShown(fieldsToFill.otherRowsElement, isOtherFieldsShown);
 
+    if (movedFocusedElement) { focusOnScreen(fieldsToFill, movedFocusedElement); }
+
+}
+
+// A BROWSER GIVES NO FOCUS TO AN ELEMENT THAT IS NOT DRAWN: A BOX WHOSE ROW WENT UNDER A CLOSED Other fields, OR THAT A MARKER BOX HIDES, HANDS THE FOCUS TO THE HEADING THAT OPENS IT
+function focusOnScreen(fieldsToFill: IAdapterFieldsToFillState, wantedElement: Element | null): void {
+    for (let currentNode: Node | null = wantedElement; currentNode; currentNode = currentNode.parentNode) {
+        if (( currentNode as Element ).classList && ( currentNode as Element ).classList.contains('hidden')) {
+            focusElement(fieldsToFill.otherToggleElement);
+            return;
+        }
+    }
+    focusElement(wantedElement);
 }
 
 // "Required and not filled: Name, CloseDate": ONE LINE IN THE BOX, EACH NAME A BUTTON THAT TICKS ITS FIELD; REBUILT ONLY WHEN THE NAMES CHANGE
@@ -161,7 +176,7 @@ function drawRequiredUnfilled(newRecordsState: IUpdaterNewRecordsState, required
         nameElement.addEventListener('click', function () {
             // THE PRESSED NAME LEAVES THE LINE WITH ITS FIELD TICKED: THE FOCUS GOES TO THAT FIELD'S BOX, NOW IN THE ROWS BELOW
             tickField(fieldState);
-            focusElement(fieldState.chooseElement);
+            focusOnScreen(newRecordsState.fieldsToFill, fieldState.chooseElement);
         });
         if (requiredIndex > 0) { requiredElement.appendChild(createElement('span', 'updaterFieldsToFillRequiredText', ', ')); }
         requiredElement.appendChild(nameElement);
