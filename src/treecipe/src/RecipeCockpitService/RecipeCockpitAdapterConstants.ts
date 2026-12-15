@@ -101,6 +101,15 @@ export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = 'Load record
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL = 'Reset to Treecipe selection';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE = 'Tick the fields the Treecipe tab has ticked for this object again, and untick the rest. A field with nothing to generate from stays unticked. The Treecipe tab and the recipe are not changed.';
 // "Tag with parent name" (#820): EACH NEW RECORD'S Name STARTS WITH THE NAME OF THE LOADED TOP PARENT IT SITS UNDER
+// GENERATE NEW RECORDS' TWO FIELD SECTIONS (#831)
+export const RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_HEADING = 'Fields to fill';
+export const RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_NONE_NOTE = 'No field is chosen. Tick a field under Other fields.';
+export const RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_PREFIX = 'Required and not filled: ';
+export const RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_TITLE_PREFIX = 'Tick ';
+export const RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HEADING = 'Other fields';
+export const RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_NONE_TITLE = 'Open while no field is chosen';
+export const RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_FILTER_TITLE = 'Open while the filter shows only the fields it found';
+
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL = 'Tag with parent name';
 export const RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE = 'Start each new record\'s Name with the Name of the loaded top parent it sits under, for this object and every object created first. An object whose Name is read only is not tagged; the confirmation lists which are.';
 // WHY NO NEW RECORD CAN GO UNDER THE CHOSEN PARENT (#735), OR WHY THE PREVIEW CANNOT BE INSERTED: EACH NAMES THE OBJECTS OR LOOKUPS, AND THE PANEL AND THE HOST SAY THE SAME
