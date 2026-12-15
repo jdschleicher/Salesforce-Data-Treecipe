@@ -1,5 +1,28 @@
 # Change Log
 
+## [3.255.0] - Treecipe Adapter: ticked fields move to a "Fields to fill" box in Generate new records (#831)
+
+Before, **Generate new records** listed the fields being filled in one list with those that are not, and **Hide unselected** was the only way to tell them apart. Slice C of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **Fields to fill** is a bordered box of every ticked field, in the Treecipe tab's order, with the locked lookup the new records go under.
+- **Other fields (N)** sits below the box with the rest, closed until pressed. Each object keeps it open or closed while its views are switched.
+- **Ticking a field moves its row into the box, and unticking moves it back**, with its pencil value and **Faker?** pick. The keyboard stays on the field's box, or goes to the **Other fields** heading when the row moved under it while closed.
+- **A required field left unticked is named in the box**: `Required and not filled: Name, CloseDate`. Pressing a name ticks that field.
+- **With nothing ticked** the box says no field is chosen and **Other fields** opens.
+- **Hide unselected is removed from this view.** **All fields**, **Standard fields**, **Required**, **VR**, **Formula** and **Reset to Treecipe selection** stay and act on both sections. The count in **Other fields (N)** follows the **Required**, **VR** and **Formula** boxes.
+- A field locked for another reason (read only, or one the last load could not read) stays under **Other fields**.
+- While the Adapter's filter holds text, a matching field shows in its own section and **Other fields** is held open.
+
+### Unchanged
+
+- The Treecipe tab, its **Hide unselected**, the confirmations, and what **Generate records** and **Insert records** send.
+
+### Internal
+
+- New panel module `panel/adapter/AdapterFieldsToFill.ts`; the generate view's test opener is shared as `tests/RecipeCockpitAdapterGenerateViewOpener.ts`.
+
 ## [3.254.0] - Treecipe Adapter: a search clears everything that does not match (#830)
 
 Before, the Adapter's filter hid an object with no match, but a matching object kept every column of its table, every row of **Generate new records** and everything around them, so a search still left a long page. Slice B of #828.

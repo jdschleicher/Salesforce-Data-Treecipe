@@ -282,13 +282,22 @@ export interface IUpdaterNewRecordsState {
     selectStandardCheckElement: HTMLElement;
     selectStandardElement: HTMLButtonElement;
     selectStandardCheckedState: FieldScopeCheckedState;
-    hideUnselectedCheckElement: HTMLElement;
-    hideUnselectedElement: HTMLButtonElement;
-    hideUnselectedLabelElement: HTMLElement;
-    isHidingUnselected: boolean;
+    fieldsToFill: IAdapterFieldsToFillState;
     markerFilterKinds: FieldMarkerFilterKind[];
     markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;
-    emptyNoteElement: HTMLElement;
+}
+
+// GENERATE NEW RECORDS' TWO FIELD SECTIONS (#831): THE "Fields to fill" BOX AND "Other fields" BELOW IT, WHICH SHARE THE PANEL'S ROW ELEMENTS
+export interface IAdapterFieldsToFillState {
+    requiredElement: HTMLElement;
+    // THE FIELD KEYS THE "Required and not filled" LINE WAS LAST DRAWN WITH, SO A REDRAW THAT CHANGES NONE LEAVES ITS BUTTONS ALONE
+    drawnRequiredKey: string;
+    noneNoteElement: HTMLElement;
+    filledRowsElement: HTMLElement;
+    otherToggleElement: HTMLButtonElement;
+    otherRowsElement: HTMLElement;
+    // WHAT THE READER LEFT "Other fields" AT, KEPT WHILE THE VIEWS ARE SWITCHED AND WHILE SOMETHING ELSE HOLDS IT OPEN
+    isOtherFieldsOpen: boolean;
 }
 
 export type UpdaterEditKind = 'markRow' | 'unmarkRow' | 'generateCell' | 'generateColumn' | 'resetCell' | 'resetColumn' | 'resetObject' | 'typeCell' | 'catalogCell';

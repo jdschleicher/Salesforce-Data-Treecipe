@@ -786,27 +786,6 @@ describe('the Treecipe Adapter\'s filter narrows a matching object to what match
 
     });
 
-    it('shows a row the filter found whatever Hide unselected hides, and applies Hide unselected again when the filter is cleared', () => {
-
-        const { panel, updaterPanel, open } = openAdapter();
-        const contactObject = open('Contact');
-        panel.postToPanel(loadedMessage());
-        headerButtonOf(panel, contactObject).dispatch('click');
-        const generateView = newPanelOf(panel, contactObject);
-        const lastNameRow = panel.findAll(generateView, 'updaterNewRecordsField').find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === 'LastName');
-        const lastNameBox = panel.findAll(lastNameRow, 'updaterFieldChoose')[0];
-        if (lastNameBox.attributes['aria-checked'] === 'true') { lastNameBox.dispatch('click'); }
-        panel.findAll(generateView, 'updaterNewRecordsHideUnselected')[0].dispatch('click');
-        expect(shownFieldNamesOf(panel, contactObject)).not.toContain('LastName');
-
-        filterBy(panel, updaterPanel, 'lastname');
-        expect(shownFieldNamesOf(panel, contactObject)).toEqual(['LastName']);
-
-        filterBy(panel, updaterPanel, '');
-        expect(shownFieldNamesOf(panel, contactObject)).not.toContain('LastName');
-
-    });
-
     it('shows only the matching rows of Generate new records and nothing around them, and brings everything back as it was', () => {
 
         const { panel, updaterPanel, open } = openAdapter();
@@ -882,6 +861,7 @@ describe('the Treecipe Adapter\'s filter narrows a matching object to what match
         expect(isOnScreen(panel, generateOf(panel, contactObject), contactObject)).toBe(false);
 
         filterBy(panel, updaterPanel, 'contact');
+        panel.findAll(contactObject, 'updaterOtherFieldsToggle')[0].dispatch('click');
         expect(shownFieldNamesOf(panel, contactObject).length).toBeGreaterThan(1);
         expect(isOnScreen(panel, generateOf(panel, contactObject), contactObject)).toBe(true);
 
