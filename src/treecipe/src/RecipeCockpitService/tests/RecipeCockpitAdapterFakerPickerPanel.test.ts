@@ -159,6 +159,27 @@ describe('"Faker?" on the Treecipe Adapter, in the panel (#734, part 2)', () => 
 
         });
 
+        it('a saved pick goes with its row when the field is unticked and ticked again (#831)', () => {
+
+            const { panel, contactObject, rowNamed } = openGenerateView();
+            const lastNameRow = rowNamed('LastName');
+            const sectionOf = (rowElement: any) => rowElement.parentNode.className;
+            panel.findAll(lastNameRow, 'updaterFieldFakerPicker')[0].dispatch('click');
+            panel.findAll(entryRowOf(panel, panel.findAll(lastNameRow, 'fakerPicker')[0], LAST_NAME_ENTRY.label), 'fakerPickerPick')[0].dispatch('click');
+            panel.findAll(lastNameRow, 'fieldEditorSave')[0].dispatch('click');
+            expect(sectionOf(lastNameRow)).toContain('updaterFieldsToFillRows');
+
+            panel.findAll(lastNameRow, 'updaterFieldChoose')[0].dispatch('click');
+            expect(sectionOf(lastNameRow)).toContain('updaterOtherFieldsRows');
+            expect(panel.findAll(lastNameRow, 'updaterEditedValue')[0].textContent).toBe(LAST_NAME_ENTRY.expressions.snowfakery);
+
+            panel.findAll(lastNameRow, 'updaterFieldChoose')[0].dispatch('click');
+            expect(sectionOf(lastNameRow)).toContain('updaterFieldsToFillRows');
+            panel.findAll(contactObject, 'updaterNewRecordsGenerate')[0].dispatch('click');
+            expect(posted(panel, 'generateUpdaterNewRecords')[0].fields).toContainEqual({ fieldApiName: 'LastName', value: LAST_NAME_ENTRY.expressions.snowfakery });
+
+        });
+
         it('✎ asks Hard-coded value or Faker function (#808): it opens on the recipe\'s expression, Faker function lists inside the editor, and Hard-coded value keeps its own text', () => {
 
             const { panel, contactObject, rowNamed } = openGenerateView();
