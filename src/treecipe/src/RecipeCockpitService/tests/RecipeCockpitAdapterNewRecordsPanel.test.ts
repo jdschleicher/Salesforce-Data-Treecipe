@@ -716,3 +716,126 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
     });
 
 });
+
+describe('the Treecipe Adapter\'s filter narrows a matching object to what matches (#830)', () => {
+
+    const isOnScreen = (panel: any, element: any, rootElement: any) => {
+        for (let ancestor = element; ancestor && ancestor !== rootElement; ancestor = ancestor.parentNode) { if (panel.isHidden(ancestor)) { return false; } }
+        return true;
+    };
+    const filterBy = (panel: any, updaterPanel: any, searchText: string) => panel.typeIntoTabSearch(updaterPanel.parentNode, 'treeUpdater', searchText);
+    const headerTextsOnScreen = (panel: any, objectElement: any) => panel.findAll(editViewOf(panel, objectElement), 'treeQueryTable')[0].children[0].children[0].children
+        .filter((headerElement: any) => !panel.isHidden(headerElement)).map((headerElement: any) => headerElement.textContent);
+    const CONTACT_COLUMNS = { columns: ['Id', 'AccountId', 'LastName', 'Email'], rows: [['003A', '001A', 'Okafor', 'o@example.com']] };
+
+    it('shows only the matching columns of a loaded table, with Id, and every column again for the object\'s own name or a cleared filter', () => {
+
+        const { panel, updaterPanel, open } = openAdapter();
+        const contactObject = open('Contact');
+        panel.postToPanel(loadedMessage(CONTACT_COLUMNS));
+        const everyHeader = headerTextsOnScreen(panel, contactObject);
+        expect(everyHeader).toHaveLength(5);
+
+        filterBy(panel, updaterPanel, 'lastname');
+        const narrowedHeaders = headerTextsOnScreen(panel, contactObject);
+        expect(narrowedHeaders).toHaveLength(3);
+        expect(narrowedHeaders[1]).toContain('Id');
+        expect(narrowedHeaders[2]).toContain('LastName');
+        // EVERY CELL OF A HIDDEN COLUMN GOES WITH ITS HEADER
+        const bodyRow = panel.findAll(editViewOf(panel, contactObject), 'treeQueryTable')[0].children[1].children[0];
+        expect(bodyRow.children.map((cellElement: any) => panel.isHidden(cellElement))).toEqual([false, false, true, false, true]);
+
+        // A TABLE THE HOST SENDS WHILE THE FILTER HOLDS TEXT (A PAGE, AN EDIT'S ANSWER) IS BUILT NARROWED
+        panel.postToPanel(loadedMessage(CONTACT_COLUMNS));
+        expect(headerTextsOnScreen(panel, contactObject)).toHaveLength(3);
+
+        filterBy(panel, updaterPanel, 'contact');
+        expect(headerTextsOnScreen(panel, contactObject)).toEqual(everyHeader);
+
+        filterBy(panel, updaterPanel, 'lastname');
+        filterBy(panel, updaterPanel, '');
+        expect(headerTextsOnScreen(panel, contactObject)).toEqual(everyHeader);
+
+    });
+
+    it('shows only the matching rows of Generate new records and nothing around them, and brings everything back as it was', () => {
+
+        const { panel, updaterPanel, open } = openAdapter();
+        const contactObject = open('Contact');
+        panel.postToPanel(loadedMessage());
+        headerButtonOf(panel, contactObject).dispatch('click');
+        const generateView = newPanelOf(panel, contactObject);
+        const countInput = panel.findAll(generateView, 'updaterNewRecordsCountInput')[0];
+        const tagBox = panel.findAll(generateView, 'updaterNewRecordsTagBox')[0];
+        countInput.value = '4';
+        countInput.dispatch('input');
+        tagBox.checked = true;
+        tagBox.dispatch('click');
+        panel.postToPanel(newRecordsMessage());
+        const namesBefore = shownFieldNamesOf(panel, contactObject);
+        const previewBefore = panel.findAll(generateView, 'updaterNewRecordsPreview')[0];
+        const previewTextBefore = previewBefore.textContent;
+        const tickedBefore = panel.findAll(generateView, 'updaterFieldChoose').map((chooseElement: any) => chooseElement.attributes['aria-checked']);
+        expect(panel.isHidden(previewBefore)).toBe(false);
+
+        filterBy(panel, updaterPanel, 'lastname');
+
+        expect(shownFieldNamesOf(panel, contactObject)).toEqual(['LastName']);
+        for ( const hiddenClassName of ['updaterNewRecordsCount', 'updaterNewRecordsTag', 'updaterNewRecordsControls', 'updaterLookupSources', 'updaterPrerequisites', 'updaterNewRecordsUnder',
+            'updaterNewRecordsPreview', 'updaterNewRecordsGenerate', 'updaterNewRecordsInsert'] ) {
+            expect([hiddenClassName, isOnScreen(panel, panel.findAll(generateView, hiddenClassName)[0], contactObject)]).toEqual([hiddenClassName, false]);
+        }
+        expect(isOnScreen(panel, panel.findAll(generateView, 'updaterNewRecordsHeading')[0], contactObject)).toBe(true);
+
+        filterBy(panel, updaterPanel, '');
+
+        expect(shownFieldNamesOf(panel, contactObject)).toEqual(namesBefore);
+        expect(isOnScreen(panel, generateOf(panel, contactObject), contactObject)).toBe(true);
+        expect(isOnScreen(panel, insertOf(panel, contactObject), contactObject)).toBe(true);
+        expect(countInput.value).toBe('4');
+        expect(tagBox.checked).toBe(true);
+        expect(panel.findAll(generateView, 'updaterFieldChoose').map((chooseElement: any) => chooseElement.attributes['aria-checked'])).toEqual(tickedBefore);
+        const previewAfter = panel.findAll(generateView, 'updaterNewRecordsPreview')[0];
+        expect(panel.isHidden(previewAfter)).toBe(false);
+        expect(previewAfter.textContent).toBe(previewTextBefore);
+
+    });
+
+    it('posts the same Generate records request after a filter was typed and cleared as with no filter at all', () => {
+
+        const generateRequestOf = (isFilteredFirst: boolean) => {
+            const { panel, updaterPanel, open } = openAdapter();
+            const contactObject = open('Contact');
+            panel.postToPanel(loadedMessage());
+            headerButtonOf(panel, contactObject).dispatch('click');
+            if (isFilteredFirst) {
+                filterBy(panel, updaterPanel, 'lastname');
+                filterBy(panel, updaterPanel, '');
+            }
+            generateOf(panel, contactObject).dispatch('click');
+            return posted(panel, 'generateUpdaterNewRecords');
+        };
+
+        const unfilteredRequest = generateRequestOf(false);
+        expect(unfilteredRequest).toHaveLength(1);
+        expect(generateRequestOf(true)).toEqual(unfilteredRequest);
+
+    });
+
+    it('builds a section the filter opened already narrowed, and shows an object found by its own name whole', () => {
+
+        const { panel, updaterPanel, objectNamed } = openAdapter();
+
+        filterBy(panel, updaterPanel, 'lastname');
+        const contactObject = objectNamed('Contact');
+        headerButtonOf(panel, contactObject).dispatch('click');
+        expect(shownFieldNamesOf(panel, contactObject)).toEqual(['LastName']);
+        expect(isOnScreen(panel, generateOf(panel, contactObject), contactObject)).toBe(false);
+
+        filterBy(panel, updaterPanel, 'contact');
+        expect(shownFieldNamesOf(panel, contactObject).length).toBeGreaterThan(1);
+        expect(isOnScreen(panel, generateOf(panel, contactObject), contactObject)).toBe(true);
+
+    });
+
+});

@@ -11,7 +11,8 @@ import {
 import { drawAdapterChildAddButton, isAdapterChildOf, requestAdapterChild } from './AdapterChild';
 import { describeAdapterFieldChange, drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
-import { applyUpdaterFilter, drawUpdaterObjectCount, drawUpdaterSummary, updaterFieldKeyOf } from './AdapterTab';
+import { applyUpdaterFilter } from './AdapterFilter';
+import { drawUpdaterObjectCount, drawUpdaterSummary, updaterFieldKeyOf } from './AdapterTab';
 import type {
     AdapterOrgOnlyRowState,
     AdapterPanelMessage,
@@ -185,24 +186,6 @@ export function applyAdapterMetadataChanges(treeState: IAdapterTreeState): void 
     drawUpdaterLoadButtons();
 
     if (treeState.searchQueries.updater) { applyUpdaterFilter(treeState); }
-
-}
-
-export function drawAdapterFieldOrgChip(fieldState: { orgChipElement: HTMLElement | null; orgChange: IAdapterFieldChange | null }): void {
-
-    const chipElement = fieldState.orgChipElement;
-    if (!chipElement) { return; }
-
-    if (!fieldState.orgChange) {
-        chipElement.textContent = '';
-        chipElement.removeAttribute('title');
-        setShown(chipElement, false);
-        return;
-    }
-
-    chipElement.textContent = fieldState.orgChange.status === 'new' ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL;
-    chipElement.setAttribute('title', describeAdapterFieldChange(fieldState.orgChange));
-    setShown(chipElement, true);
 
 }
 

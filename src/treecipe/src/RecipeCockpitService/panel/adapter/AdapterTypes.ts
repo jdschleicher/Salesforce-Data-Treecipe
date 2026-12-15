@@ -232,6 +232,10 @@ export interface IUpdaterNewRecordsState {
     chosenLookupFieldApiName: string | null;
     underRowElement: HTMLElement;
     underSelectElement: HTMLSelectElement;
+    // WHAT THE FILTER NARROWS THE ROWS TO (#830), AND THE TWO GROUPS OF CONTROLS AROUND THE ROWS IT HIDES MEANWHILE; null FOR NO NARROWING
+    narrowedToLowerFieldNames: Record<string, true> | null;
+    setupElement: HTMLElement;
+    runElement: HTMLElement;
     // "Tag with parent name" (#820), OFF UNTIL THE READER TICKS IT
     tagBoxElement: HTMLInputElement;
     // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
@@ -481,6 +485,10 @@ export interface IUpdaterObjectState extends IUpdaterFieldObjectState {
     isExpanded: boolean;
     isExpandedByReader: boolean;
     matchingFieldCount: number;
+    // THE FIELDS THE FILTER FOUND, BY LOWER-CASED NAME (#830); null WHILE NOTHING OF THE OBJECT IS NARROWED: THE FILTER IS EMPTY OR FOUND THE OBJECT'S OWN NAME
+    narrowedToLowerFieldNames: Record<string, true> | null;
+    // THE LOADED TABLE'S COLUMNS, EACH WITH ITS HEADER AND CELLS, REPLACED WITH THE TABLE: WHAT THE FILTER SHOWS AND HIDES
+    recordColumns: Array<{ fieldApiName: string; elements: HTMLElement[] }>;
     recordsElement: HTMLElement | null;
     loadedRecordsLinkSequence?: unknown;
     // THE PAGE OF ITS RECORD TABLE ON SCREEN, AND THE ONE ASKED FOR AND NOT YET ANSWERED (#720)
