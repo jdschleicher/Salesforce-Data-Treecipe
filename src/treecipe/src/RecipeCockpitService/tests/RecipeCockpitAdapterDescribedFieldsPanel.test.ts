@@ -71,6 +71,22 @@ describe('the Treecipe Adapter\'s Generate new records, a field read only from t
 
     });
 
+    it('shows R on one Salesforce requires, and names it in the box as required and not filled once it is unticked', () => {
+
+        const { panel, rowNamed, control, boxOf, isChosen } = openWithRecipeOnlyFields();
+        const markersOf = (fieldApiName: string) => panel.findAll(rowNamed(fieldApiName), 'cockpitFieldMarker-requiredOtherwise');
+
+        expect(markersOf('Title')).toHaveLength(1);
+        expect(markersOf('Department')).toHaveLength(0);
+
+        boxOf('Title').dispatch('click');
+        boxOf('Department').dispatch('click');
+
+        expect([isChosen('Title'), isChosen('Department')]).toEqual([false, false]);
+        expect(control('updaterFieldsToFillRequired').children.map((childElement: any) => childElement.textContent)).toEqual(['Required and not filled: ', 'Title']);
+
+    });
+
     it('posts it with Generate records, with the value typed for it', () => {
 
         const { panel, rowNamed, generatedFields } = openWithRecipeOnlyFields();
