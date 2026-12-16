@@ -165,6 +165,39 @@ describe('the Customize modal: ✕ on an object asks about its children (#840)',
 
     });
 
+    it('a child restored and then removed on its own no longer comes back with the object', () => {
+
+        const panel = askAboutContact();
+        const bothRemoved = { keptObjectCount: 1, objectSelection: { exclusions: [{ objectApiName: 'Contact', kind: 'excluded' }, { objectApiName: 'OtherChildObject__c', kind: 'excluded' }], disabledLookups: [] } };
+        first(panel, 'unlinkChildCheck').dispatch('click');
+        first(panel, 'customTreecipeRemoveObject').dispatch('click');
+        answerPreview(panel, bothRemoved);
+        labelled(panel, 'customTreecipeRestore', 'Restore OtherChildObject__c').dispatch('click');
+        answerPreview(panel, { keptObjectCount: 2, objectSelection: { exclusions: [{ objectApiName: 'Contact', kind: 'excluded' }], disabledLookups: [] } });
+        clickRemove(panel, 'OtherChildObject__c');
+        answerChildren(panel, []);
+        answerPreview(panel, bothRemoved);
+
+        labelled(panel, 'customTreecipeRestore', 'Restore Contact').dispatch('click');
+
+        expect(lastRemovedObjects(panel)).toEqual(['OtherChildObject__c']);
+
+    });
+
+    it('answering the question puts focus back on the object\'s row: its ✕ after Keep, its ↺ after Remove', () => {
+
+        const kept = askAboutContact();
+        first(kept, 'customTreecipeKeepObject').focus();
+        first(kept, 'customTreecipeKeepObject').dispatch('click');
+        expect(kept.activeElement().attributes['aria-label']).toBe('Remove Contact from the new recipe');
+
+        const removed = askAboutContact();
+        first(removed, 'customTreecipeRemoveObject').focus();
+        first(removed, 'customTreecipeRemoveObject').dispatch('click');
+        expect(removed.activeElement().attributes['aria-label']).toBe('Restore Contact');
+
+    });
+
     it('"Keep" closes the question and changes nothing', () => {
 
         const panel = askAboutContact();

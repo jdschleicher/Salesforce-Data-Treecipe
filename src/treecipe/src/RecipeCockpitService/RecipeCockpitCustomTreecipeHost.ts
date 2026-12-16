@@ -341,18 +341,24 @@ export class RecipeCockpitCustomTreecipeHost {
             return;
         }
 
-        // A START NAMES WHAT TO LEAVE OUT AND MEANS EVERYTHING BELOW IT TOO, SO IT OPENS WITH THE CHILDREN THAT HAVE NO OTHER PARENT REMOVED AS WELL (#840)
         const recipeViewModel = panelState.recipeDataMessage.recipe;
-        const unlinkInput = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeViewModel), tree, undefined);
-        const removedWithChildren = RecipeCockpitUnlinkChildren.materializeChainLinkCascade({ ...unlinkInput, directlyExcludedObjectApiNames: new Set<string>() }, customizeStart.removedObjectApiNames);
-        const startingStart = this.leaveOutLockedFields(hub, recipeViewModel, tree, {
-            ...customizeStart,
-            removedObjectApiNames: [...removedWithChildren].filter(objectApiName => unlinkInput.selectableObjectApiNames.has(objectApiName))
-        });
+        const lockedStart = this.leaveOutLockedFields(hub, recipeViewModel, tree, customizeStart);
         const removedFieldApiNamesByObject = new Map<string, Set<string>>();
-        ( startingStart.removedFields ?? [] ).forEach(removedField => {
+        ( lockedStart.removedFields ?? [] ).forEach(removedField => {
             removedFieldApiNamesByObject.set(removedField.objectApiName, ( removedFieldApiNamesByObject.get(removedField.objectApiName) ?? new Set<string>() ).add(removedField.fieldApiName));
         });
+
+        // A START NAMES WHAT TO LEAVE OUT AND MEANS EVERYTHING BELOW IT TOO. THE MODAL'S OWN ✕ NO LONGER CASCADES (#840), SO THE START IS
+        // WORKED OUT WITH THE CASCADE ON, AS IT ALWAYS WAS, AND EVERY OBJECT THAT TOOK OUT BECOMES A REMOVAL OF ITS OWN
+        const cascadedTree: IRecipeCockpitTreeViewModel = { ...tree };
+        delete cascadedTree.objectSelection;
+        delete cascadedTree.fieldSelection;
+        hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), cascadedTree, new Set(lockedStart.removedObjectApiNames), removedFieldApiNamesByObject, true);
+        const selectableObjectApiNames = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeViewModel), tree, undefined).selectableObjectApiNames;
+        const startingStart = {
+            ...lockedStart,
+            removedObjectApiNames: hub.listExcludedObjectApiNames(cascadedTree).filter(objectApiName => selectableObjectApiNames.has(objectApiName))
+        };
         this.previewCustomTreecipe(hub, cockpitPanel, panelState, tree.treeKey, previewSequence,
             { removedObjectApiNames: startingStart.removedObjectApiNames, removedFieldApiNamesByObject: removedFieldApiNamesByObject, outOfRunObjectApiNames: [] }, startingStart);
 
@@ -478,7 +484,8 @@ export class RecipeCockpitCustomTreecipeHost {
         delete customTree.objectSelection;
         delete customTree.fieldSelection;
 
-        const isRootRemoved = removedObjectApiNames.includes(this.findRootObjectApiName(tree) as string);
+        const rootObjectApiName = this.findRootObjectApiName(tree);
+        const isRootRemoved = rootObjectApiName !== undefined && removedObjectApiNames.includes(rootObjectApiName);
         hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), customTree, new Set(removedObjectApiNames), removedFieldApiNamesByObject, isRootRemoved);
 
         return customTree;

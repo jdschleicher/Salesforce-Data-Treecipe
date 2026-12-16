@@ -3268,8 +3268,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     postChildrenAsk(buildRemovalMessage(customTreecipeDialog), customTreecipeDialog.childrenAsk);
     drawCustomTreecipeDialog();
   }
+  function focusObjectRow(objectApiName) {
+    if (!customTreecipeDialog) {
+      return;
+    }
+    const rowControl = customTreecipeDialog.controls.find(function(control) {
+      return !control.element.disabled && control.key.split(":")[1] === objectApiName;
+    });
+    focusWithoutScrolling(rowControl ? rowControl.element : customTreecipeDialog.toolbar.searchElement);
+  }
   function applyObjectRemoval(objectApiName, alsoRemovedObjectApiNames) {
     changeRemoval(function(dialog) {
+      dialog.removedWithByObject.delete(objectApiName);
+      dialog.removedWithByObject.forEach(function(childObjectApiNames, parentObjectApiName) {
+        dialog.removedWithByObject.set(parentObjectApiName, childObjectApiNames.filter(function(childObjectApiName) {
+          return childObjectApiName !== objectApiName;
+        }));
+      });
       [objectApiName].concat(alsoRemovedObjectApiNames).forEach(function(removedObjectApiName) {
         dialog.removedObjects.add(removedObjectApiName);
         dialog.outOfRunObjects.delete(removedObjectApiName);
@@ -3742,16 +3757,21 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         dialog.childrenAsk,
         addControl,
         function(alsoRemovedObjectApiNames) {
-          if (customTreecipeDialog && customTreecipeDialog.childrenAsk) {
-            applyObjectRemoval(customTreecipeDialog.childrenAsk.objectApiName, alsoRemovedObjectApiNames);
-          }
-        },
-        function() {
-          if (!customTreecipeDialog) {
+          if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) {
             return;
           }
+          const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
+          applyObjectRemoval(askedObjectApiName, alsoRemovedObjectApiNames);
+          focusObjectRow(askedObjectApiName);
+        },
+        function() {
+          if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) {
+            return;
+          }
+          const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
           customTreecipeDialog.childrenAsk = null;
           drawCustomTreecipeDialog();
+          focusObjectRow(askedObjectApiName);
         }
       );
       if (childrenAskElement) {

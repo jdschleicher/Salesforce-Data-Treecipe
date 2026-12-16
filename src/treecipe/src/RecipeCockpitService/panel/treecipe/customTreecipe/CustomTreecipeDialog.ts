@@ -889,9 +889,21 @@ function removeObject(objectApiName: string): void {
 
 }
 
+// THE QUESTION BOX IS GONE ONCE ANSWERED: FOCUS GOES BACK TO THE OBJECT IT WAS ABOUT, OR TO THE SEARCH BOX WHEN "Hide removed" TOOK ITS ROW OFF THE LIST
+function focusObjectRow(objectApiName: string): void {
+    if (!customTreecipeDialog) { return; }
+    const rowControl = customTreecipeDialog.controls.find(function (control) { return !control.element.disabled && control.key.split(':')[1] === objectApiName; });
+    focusWithoutScrolling(rowControl ? rowControl.element : customTreecipeDialog.toolbar.searchElement);
+}
+
 function applyObjectRemoval(objectApiName: string, alsoRemovedObjectApiNames: string[]): void {
 
     changeRemoval(function (dialog) {
+        // A CHILD REMOVED ON ITS OWN SINCE AN EARLIER QUESTION NO LONGER COMES BACK WITH THAT QUESTION'S OBJECT
+        dialog.removedWithByObject.delete(objectApiName);
+        dialog.removedWithByObject.forEach(function (childObjectApiNames, parentObjectApiName) {
+            dialog.removedWithByObject.set(parentObjectApiName, childObjectApiNames.filter(function (childObjectApiName) { return childObjectApiName !== objectApiName; }));
+        });
         [objectApiName].concat(alsoRemovedObjectApiNames).forEach(function (removedObjectApiName) {
             dialog.removedObjects.add(removedObjectApiName);
             dialog.outOfRunObjects.delete(removedObjectApiName);
@@ -1365,11 +1377,18 @@ function drawCustomTreecipeDialog(): void {
     if (dialog.isEveryFieldRemovalAsked && !isReviewing) { nextElements.push(buildEveryFieldConfirmation(dialog)); }
     if (dialog.childrenAsk && !isReviewing) {
         const childrenAskElement = buildChildrenAskBox(dialog.childrenAsk, addControl,
-            function (alsoRemovedObjectApiNames) { if (customTreecipeDialog && customTreecipeDialog.childrenAsk) { applyObjectRemoval(customTreecipeDialog.childrenAsk.objectApiName, alsoRemovedObjectApiNames); } },
+            function (alsoRemovedObjectApiNames) {
+                if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) { return; }
+                const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
+                applyObjectRemoval(askedObjectApiName, alsoRemovedObjectApiNames);
+                focusObjectRow(askedObjectApiName);
+            },
             function () {
-                if (!customTreecipeDialog) { return; }
+                if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) { return; }
+                const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
                 customTreecipeDialog.childrenAsk = null;
                 drawCustomTreecipeDialog();
+                focusObjectRow(askedObjectApiName);
             });
         if (childrenAskElement) { nextElements.push(childrenAskElement); }
     }
