@@ -1,5 +1,11 @@
-import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON, RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE } from '../../RecipeCockpitAdapterConstants';
+import {
+    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
+    RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE
+} from '../../RecipeCockpitAdapterConstants';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
+import { drawUpdaterObjectCount } from './AdapterTab';
 import type { IAdapterField, IUpdaterFieldRowState, IUpdaterNewRecordsState, IUpdaterPreviewObject } from './AdapterTypes';
 
 /*
@@ -86,7 +92,11 @@ export function applyDescribedRecipeFields(newRecordsState: IUpdaterNewRecordsSt
 
         const describedField = describedFields && hasOwnKey(describedFields, recipeField.fieldApiName) ? describedFields[recipeField.fieldApiName] : null;
         const isUnread = unreadFieldApiNames.indexOf(recipeField.fieldApiName) !== -1;
-        const baseLockReason = describedField && describedField.newRecordLockReason ? describedField.newRecordLockReason : describedState.recipeLockReasons[fieldIndex];
+        const describedLockReason = describedField ? describedField.newRecordLockReason : '';
+        // A LOOKUP IS WORDED ON THIS VIEW AS EVERY OTHER LOOKUP ROW OF IT IS
+        const baseLockReason = describedLockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON
+            ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON
+            : describedLockReason || describedState.recipeLockReasons[fieldIndex];
 
         fieldState.field = describedField
             ? { ...recipeField, fieldLabel: describedField.fieldLabel, fieldType: describedField.fieldType, fieldTypeWithSize: describedField.fieldTypeWithSize }
@@ -103,5 +113,8 @@ export function applyDescribedRecipeFields(newRecordsState: IUpdaterNewRecordsSt
         describedState.rebuildFieldRow(fieldState);
 
     });
+
+    // "N chosen" COUNTS THE TICKS A LOCK JUST TOOK AWAY
+    drawUpdaterObjectCount(newRecordsState.fieldObjectState);
 
 }

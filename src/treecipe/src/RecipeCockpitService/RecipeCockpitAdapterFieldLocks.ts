@@ -59,8 +59,9 @@ interface IAdapterFieldLockRule {
     its rows with this list and the host plans every column with it, so a forged request meets the
     rule the box was drawn with. Imports only host-free files, so the panel bundles it.
 
-    The first three are not read-only fields: the Adapter does not move a record to another record
-    type or another parent, and a dependent picklist's value is chosen by its controlling value.
+    recordType, lookup and dependentPicklist are not read-only fields: the Adapter does not move
+    a record to another record type or another parent, and a dependent picklist's value is
+    chosen by its controlling value.
 */
 export class RecipeCockpitAdapterFieldLocks {
 
@@ -97,7 +98,8 @@ export class RecipeCockpitAdapterFieldLocks {
         {
             name: 'dependentPicklist',
             findReason: ({ field, orgAnswer }) => {
-                const controllingField = field.controllingField || orgAnswer?.describedField.controllingField;
+                // THE ORG'S NAME IS CUT TO AN API NAME'S LENGTH BEFORE IT IS SHOWN
+                const controllingField = field.controllingField || orgAnswer?.describedField.controllingField.slice(0, 80);
                 return controllingField ? `${RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX}${controllingField}` : undefined;
             }
         },

@@ -10085,7 +10085,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     {
       name: "dependentPicklist",
       findReason: ({ field, orgAnswer }) => {
-        const controllingField = field.controllingField || orgAnswer?.describedField.controllingField;
+        const controllingField = field.controllingField || orgAnswer?.describedField.controllingField.slice(0, 80);
         return controllingField ? \`\${RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX}\${controllingField}\` : void 0;
       }
     },
@@ -17792,7 +17792,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       const describedField = describedFields && hasOwnKey(describedFields, recipeField.fieldApiName) ? describedFields[recipeField.fieldApiName] : null;
       const isUnread = unreadFieldApiNames.indexOf(recipeField.fieldApiName) !== -1;
-      const baseLockReason = describedField && describedField.newRecordLockReason ? describedField.newRecordLockReason : describedState.recipeLockReasons[fieldIndex];
+      const describedLockReason = describedField ? describedField.newRecordLockReason : "";
+      const baseLockReason = describedLockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : describedLockReason || describedState.recipeLockReasons[fieldIndex];
       fieldState.field = describedField ? { ...recipeField, fieldLabel: describedField.fieldLabel, fieldType: describedField.fieldType, fieldTypeWithSize: describedField.fieldTypeWithSize } : recipeField;
       fieldState.orgNote = loadedRecords && !describedField && !isUnread ? RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE : "";
       newRecordsState.baseLockReasons[fieldIndex] = baseLockReason;
@@ -17804,6 +17805,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       forgetRowElements(fieldState);
       describedState.rebuildFieldRow(fieldState);
     });
+    drawUpdaterObjectCount(newRecordsState.fieldObjectState);
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordSearch.ts

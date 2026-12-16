@@ -329,6 +329,27 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
                     await edit('typeCell', { rowIndex: 0, columnIndex: columnIndexOf('Account', 'Name'), value: value });
                 };
 
+                it('is asked about again on the describe taken at the write, and only for what the org alone can say of it', () => {
+
+                    const recipe = panelState().recipeDataMessage!.recipe;
+                    const accountTree = recipe.trees.find(tree => tree.treeKey === ACCOUNT_TREE_KEY)!;
+                    const lockAtWrite = (objectApiName: string, fieldApiNames: string[], describedFields: Record<string, unknown>[] | undefined, writeKind: 'update' | 'insert' = 'update') =>
+                        RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(recipe, accountTree, objectApiName, fieldApiNames, describedFields ? { fields: describedFields as any } : undefined, writeKind);
+                    const describedName = (overrides: Record<string, unknown>) =>
+                        ({ fieldApiName: 'name', fieldType: 'string', referenceTo: [], controllingField: '', isCalculated: false, isAutoNumber: false, isCreateable: true, isUpdateable: true, ...overrides });
+
+                    expect(lockAtWrite('Account', ['Name'], [describedName({})])).toBeUndefined();
+                    expect(lockAtWrite('Account', ['Name'], [describedName({ fieldType: 'reference', referenceTo: ['User'] })])).toEqual({ fieldApiName: 'Name', lockReason: RECIPE_COCKPIT_UPDATER_LOOKUP_REASON });
+                    // AN UPDATE ASKS WHETHER THE USER CAN UPDATE IT, AN INSERT WHETHER THEY CAN CREATE IT
+                    expect(lockAtWrite('Account', ['Name'], [describedName({ isCreateable: false })], 'update')).toBeUndefined();
+                    expect(lockAtWrite('Account', ['Name'], [describedName({ isCreateable: false })], 'insert')).toEqual({ fieldApiName: 'Name', lockReason: RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON });
+                    // NO DESCRIBE, A FIELD WITH A FIELD FILE, A FIELD OR AN OBJECT THE MODEL DOES NOT HAVE: NOT THIS CHECK'S
+                    expect(lockAtWrite('Account', ['Name'], undefined)).toBeUndefined();
+                    expect(lockAtWrite('Account', ['Legacy_Code__c', 'Bogus__c'], [describedName({ fieldApiName: 'Legacy_Code__c', fieldType: 'reference' })])).toBeUndefined();
+                    expect(lockAtWrite('Opportunity', ['Name'], [describedName({ fieldType: 'reference' })])).toBeUndefined();
+
+                });
+
                 it('is typed and labelled by the load\'s describe, and the panel is told what a new record may do with it', async () => {
 
                     describeName({ type: 'string', length: 255, label: 'Account Name', createable: true });

@@ -9,6 +9,8 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import {
+    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
     RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON,
     RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL,
@@ -120,18 +122,33 @@ describe('the Treecipe Adapter\'s Generate new records, a field read only from t
 
     it('locks and unticks one the org does not let a new record set, says which rule, and takes its pencil away', () => {
 
-        const { load, boxOf, pencilOf, notesOf, isChosen, generatedFields } = openWithRecipeOnlyFields();
+        const { panel, newPanel, load, boxOf, pencilOf, notesOf, isChosen, generatedFields } = openWithRecipeOnlyFields();
+        const chosenCount = () => parseInt(String(panel.findAll(newPanel, 'updaterNewRecordsChosen')[0].textContent).replace(/\D/g, ''), 10);
+        const chosenCountBefore = chosenCount();
 
         load({ describedRecipeFields: [
             { fieldApiName: 'Title', fieldLabel: 'Job Title', fieldType: 'Text', fieldTypeWithSize: 'Text(128)' },
             { fieldApiName: 'Department', fieldLabel: 'Department', fieldType: 'Text', fieldTypeWithSize: 'Text(80)', newRecordLockReason: RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON }
         ] });
 
+        expect(chosenCount()).toBe(chosenCountBefore - 1);
+
         expect([boxOf('Department').disabled, isChosen('Department')]).toEqual([true, false]);
         expect(notesOf('Department')).toEqual([RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON]);
         expect(pencilOf('Department')).toBeUndefined();
         expect(generatedFields()).not.toContain('Department');
         expect(generatedFields()).toContain('Title');
+
+    });
+
+    it('words a field the org says is a lookup as every other lookup row of Generate new records', () => {
+
+        const { load, notesOf, boxOf } = openWithRecipeOnlyFields();
+
+        load({ describedRecipeFields: [{ fieldApiName: 'Department', fieldLabel: 'Department', fieldType: 'Lookup', fieldTypeWithSize: 'Lookup', newRecordLockReason: RECIPE_COCKPIT_UPDATER_LOOKUP_REASON }] });
+
+        expect(boxOf('Department').disabled).toBe(true);
+        expect(notesOf('Department')).toEqual([RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON]);
 
     });
 

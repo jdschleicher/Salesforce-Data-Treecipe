@@ -303,6 +303,36 @@ export class RecipeCockpitAdapterEdits {
         return describedFields?.find(describedField => describedField.fieldApiName.toLowerCase() === lowerCaseFieldApiName);
     }
 
+    /*
+        Asked again on the describe taken just before an update, a restore or an insert is sent
+        (#837): the first of the fields to write that is read only from the recipe file and that
+        the rule list locks only once the org says what it is. The load's plan cannot stand in for
+        this: its describe may have failed, and a restore's fields come from a snapshot file. A
+        field the model alone locks is not this check's to refuse: an update never plans one, and
+        an insert sets the lookup to each parent itself.
+    */
+    static findRecipeOnlyFieldLockAtWrite(recipe: IRecipeCockpitRecipeViewModel, tree: IRecipeCockpitTreeViewModel, objectApiName: string,
+                                          fieldApiNames: readonly string[],
+                                          describe: { fields: readonly INormalizedOrgField[] } | undefined, writeKind: AdapterFieldWriteKind): { fieldApiName: string; lockReason: string } | undefined {
+
+        const objectFieldViewModels = recipe.objects.find(object => object.objectApiName === objectApiName)?.fields ?? [];
+
+        for ( const fieldApiName of fieldApiNames ) {
+            const recipeFieldViewModel = objectFieldViewModels.find(field => field.fieldApiName === fieldApiName);
+            const describedField = recipeFieldViewModel?.isOnlyInRecipeFile ? this.findDescribedField(describe?.fields, fieldApiName) : undefined;
+            if ( !recipeFieldViewModel || !describedField || RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel) !== undefined ) {
+                continue;
+            }
+            const lockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel, { describedField: describedField, writeKind: writeKind });
+            if ( lockReason !== undefined ) {
+                return { fieldApiName: fieldApiName, lockReason: lockReason };
+            }
+        }
+
+        return undefined;
+
+    }
+
     // THE RECIPE'S ROW WITH THE TYPE, SIZE AND LABEL THE ORG DESCRIBES: WHAT A TYPED VALUE AND "Faker?" ARE HELD TO
     static typeFromDescribe(recipeFieldViewModel: IRecipeCockpitFieldViewModel, describedField: INormalizedOrgField): IRecipeCockpitFieldViewModel {
         const describedType = RecipeCockpitAdapterDescribedFieldType.describeType(describedField);

@@ -910,9 +910,14 @@ export class RecipeCockpitAdapterRecords {
 
         for ( const plannedObject of plannedObjects ) {
             const describeOutcome = describeOutcomes.get(plannedObject.objectApiName);
-            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(plannedObject.objectApiName, plannedObject.fieldApiNames, describeOutcome?.describe, describeOutcome?.failureMessage);
+            const objectDescribe = describeOutcome?.describe;
+            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(plannedObject.objectApiName, plannedObject.fieldApiNames, objectDescribe, describeOutcome?.failureMessage);
             if ( updateReason ) {
                 return refuse(`Nothing was updated in ${orgLabel}: ${updateReason}`);
+            }
+            const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, plannedObject.objectApiName, plannedObject.fieldApiNames, objectDescribe, 'update');
+            if ( recipeOnlyFieldLock ) {
+                return refuse(`Nothing was updated in ${orgLabel}: ${plannedObject.objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not write: ${recipeOnlyFieldLock.lockReason}. Load the records again.`);
             }
         }
 
@@ -1367,9 +1372,14 @@ export class RecipeCockpitAdapterRecords {
 
         for ( const snapshotObject of snapshotObjects ) {
             const describeOutcome = describeOutcomes.get(snapshotObject.objectApiName);
-            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(snapshotObject.objectApiName, snapshotObject.fieldApiNames, describeOutcome?.describe, describeOutcome?.failureMessage);
+            const objectDescribe = describeOutcome?.describe;
+            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(snapshotObject.objectApiName, snapshotObject.fieldApiNames, objectDescribe, describeOutcome?.failureMessage);
             if ( updateReason ) {
                 return refuse(`Nothing was restored in ${orgLabel}: ${updateReason}`);
+            }
+            const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, snapshotObject.objectApiName, snapshotObject.fieldApiNames, objectDescribe, 'update');
+            if ( recipeOnlyFieldLock ) {
+                return refuse(`Nothing was restored: ${snapshotName} names ${snapshotObject.objectApiName}.${recipeOnlyFieldLock.fieldApiName}, which the Treecipe Adapter does not write: ${recipeOnlyFieldLock.lockReason}.`);
             }
             for ( const orgOnlyFieldApiName of snapshotObject.orgOnlyFieldApiNames ?? [] ) {
                 if ( objectViewModelsByApiName.get(snapshotObject.objectApiName)?.fields.some(field => field.fieldApiName === orgOnlyFieldApiName) ) {

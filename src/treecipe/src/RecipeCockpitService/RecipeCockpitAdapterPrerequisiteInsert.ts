@@ -31,6 +31,7 @@ import {
     IRecipeCockpitHeldPrerequisiteStep,
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
+import { RecipeCockpitAdapterEdits } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import {
@@ -256,15 +257,21 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         const describeResult = await SalesforceOrgService.describeObjects(orgUsername, stepObjectApiNames, async () => connection);
         for ( const step of steps ) {
             const describeOutcome = describeResult.outcomes.find(candidateOutcome => candidateOutcome.objectApiName === step.objectApiName);
+            const objectDescribe = describeOutcome?.describe;
             const insertReason = RecipeCockpitNewRecordInsert.findInsertReason({
                 objectApiName: step.objectApiName,
                 sentFieldApiNames: step.columnFieldApiNames,
-                describe: describeOutcome?.describe,
+                describe: objectDescribe,
                 describeFailureMessage: describeOutcome?.failureMessage,
                 ...( step.objectApiName === objectApiName ? {} : { isPrerequisite: true as const } )
             });
             if ( insertReason ) {
                 refuse(`${orgLabel} will not take the ${step.objectApiName} records. ${insertReason}`);
+                return;
+            }
+            const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, step.objectApiName, step.columnFieldApiNames, objectDescribe, 'insert');
+            if ( recipeOnlyFieldLock ) {
+                refuse(`${step.objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not set: ${recipeOnlyFieldLock.lockReason}. Load the records again, then generate them again.`);
                 return;
             }
         }

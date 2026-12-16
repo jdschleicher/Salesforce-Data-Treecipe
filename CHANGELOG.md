@@ -10,6 +10,7 @@ Before, every field a recipe gets from the built-in standard field map (an oppor
 - **Its type comes from the org.** **Load records** already asks the org to describe each object; the row now shows what it answered, such as `Name Text(120)`, with the org's label, and a typed value is held to that type and to the picklist values the org lists as active.
 - **When the org did not answer for the object, the field takes any text** and says **the org did not confirm this field** on its row, or **not confirmed** on its column.
 - **A field is locked only for a named reason**, shown on the row or the column's 🔒: a lookup, `RecordTypeId`, a dependent picklist, a field Salesforce sets from another lookup, a formula, a roll-up summary, an auto number, and now **the org does not let this user change it** (a loaded record) or **set it on a new record**.
+- **Update records, Insert records and Restore previous values… ask the org again** what such a field is, on the describe taken just before anything is sent, and refuse one the same rule list locks: a snapshot file that names a lookup or a dependent picklist with no field file is refused, and so is an edit made while the load could not describe the object.
 - **Standard required fields** (`Opportunity.Name`, `StageName`, `CloseDate`) carry the **R** marker, sit in **Fields to fill** and start ticked, as any other required field with a faker expression does.
 
 ### Unchanged
@@ -18,7 +19,7 @@ Before, every field a recipe gets from the built-in standard field map (an oppor
 - A lookup, `RecordTypeId` and a dependent picklist stay locked.
 - A field the last load did not read (the org does not have it, or does not let you read it) stays locked with that reason.
 - The records a prerequisite is created with: a field with no field file is filled only when Salesforce requires it, since a prerequisite's fields cannot be unticked.
-- The update's and the insert's own checks after the confirmation.
+- The update's and the insert's checks that a field is in the org and that this user can write it.
 
 ### Internal
 
