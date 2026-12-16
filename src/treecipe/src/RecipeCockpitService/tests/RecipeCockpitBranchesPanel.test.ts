@@ -961,8 +961,14 @@ describe('The Branches tab, panel half (#765)', () => {
             objectSelection: excluded(removedObjectApiNames), ...overrides
         });
         const CLAIM_BRANCH_REMOVAL = ['Opportunity', 'OpportunityLineItem', 'Case'];
-        const answerClaimBranch = (panel: any, branchStart: Record<string, unknown> = {}) =>
+        // A START FROM A BRANCH OPENS WITH "Hide removed" TICKED (#840); THESE TESTS READ THE REMOVED ROWS, SO THEY UNTICK IT
+        const showRemoved = (panel: any) => toolbarControl(panel, 'customTreecipeHideRemovedCheck').dispatch('click');
+        const answerClaimBranchAsOpened = (panel: any, branchStart: Record<string, unknown> = {}) =>
             answer(panel, CLAIM_BRANCH_REMOVAL, { branchStart: { removedObjectApiNames: CLAIM_BRANCH_REMOVAL, noRecordObjectApiNames: [], ...branchStart } });
+        const answerClaimBranch = (panel: any, branchStart: Record<string, unknown> = {}) => {
+            answerClaimBranchAsOpened(panel, branchStart);
+            showRemoved(panel);
+        };
         const objectRows = (panel: any) => panel.findAll(dialog(panel), 'customTreecipeObject').map((rowElement: any) => ({
             name: panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent,
             isRemoved: rowElement.classList.contains('isRemoved'),
@@ -1040,6 +1046,23 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        test('the modal opens with "Hide removed" ticked: only the kept objects are listed, and the box says how many are out of sight (#840)', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            answerClaimBranchAsOpened(panel);
+
+            expect(objectRows(panel).map(row => row.name)).toEqual(['Account', 'Claim__c']);
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCheck').attributes['aria-checked']).toBe('true');
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCount').textContent).toBe('(3 objects hidden)');
+
+            showRemoved(panel);
+
+            expect(objectRows(panel).map(row => row.name)).toEqual(['Account', 'Opportunity', 'OpportunityLineItem', 'Claim__c', 'Case']);
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCount').textContent).toBe('');
+
+        });
+
         test('↺ on a removed object restores it: the removal posted is the branch\'s without it, by name as before', () => {
 
             const { panel } = openFromClaimBranch();
@@ -1069,6 +1092,9 @@ describe('The Branches tab, panel half (#765)', () => {
             searchElement.dispatch('input');
 
             rowButton(panel, 'Remove Claim__c from the new recipe').dispatch('click');
+            // THE HOST ANSWERS THAT Claim__c LEAVES NO CHILD WITHOUT A KEPT PARENT, SO IT IS REMOVED WITH NO QUESTION (#840)
+            const childrenAsk = panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'planCustomTreecipeObjectRemoval').at(-1);
+            panel.postToPanel({ command: 'customTreecipeChildren', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, objectApiName: 'Claim__c', offerSequence: childrenAsk.offerSequence, candidates: [] });
             expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual([...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
             answer(panel, [...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
 
@@ -1153,6 +1179,7 @@ describe('The Branches tab, panel half (#765)', () => {
             const { panel } = openFromClaimBranch();
 
             answer(panel, ['Case'], { branchStart: { removedObjectApiNames: ['Case', 'Contact', 7, '<img src=x>'], noRecordObjectApiNames: ['Claim__c'], noRecordOrgLabel: 7 } });
+            showRemoved(panel);
 
             expect(objectRows(panel).map(row => [row.name, row.isRemoved, row.noRecords.length])).toEqual([
                 ['Account', false, 0], ['Opportunity', false, 0], ['OpportunityLineItem', false, 0], ['Claim__c', false, 0], ['Case', true, 0]

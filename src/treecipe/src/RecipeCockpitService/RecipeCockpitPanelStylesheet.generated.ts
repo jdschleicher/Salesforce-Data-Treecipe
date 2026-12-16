@@ -1360,7 +1360,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeField.customTreecipeField { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
     .customTreecipeFieldName { display: flex; flex-wrap: wrap; gap: 0 0.4rem; min-width: 0; overflow-wrap: anywhere; }
     .customTreecipeFieldApiName { font-family: var(--vscode-editor-font-family); color: var(--sdt-text); }
-    .customTreecipeAsk, .customTreecipeSaveForm { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--sdt-border); border-radius: 6px; background-color: var(--sdt-page); color: var(--sdt-text); }
+    .customTreecipeAsk, .customTreecipeReview { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--sdt-border); border-radius: 6px; background-color: var(--sdt-page); color: var(--sdt-text); }
     .customTreecipeAskTitle { font-weight: 600; }
     .customTreecipeAsk .customTreecipeAskTitle { color: var(--sdt-removed); }
     .customTreecipeAskWarning { font-weight: 600; color: var(--sdt-removed); }
@@ -1368,6 +1368,17 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .customTreecipeSaveDetails { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 0.8rem; margin: 0; }
     .customTreecipeSaveDetails dd { margin: 0; overflow-wrap: anywhere; }
     .customTreecipeNameInput { width: 100%; box-sizing: border-box; font: inherit; padding: 0.3rem 0.45rem; border: 1px solid var(--sdt-border); border-radius: 4px; color: var(--sdt-text); background-color: var(--sdt-surface); }
+    /* "Hide removed" (#840): A BOX AND ITS COUNT AT THE END OF THE TOOLBAR */
+    .customTreecipeHideRemoved { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .customTreecipeHideRemovedCheck + .customTreecipeHideRemovedLabel { cursor: pointer; }
+    .customTreecipeHideRemovedCount { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+    /* THE REVIEW Save OPENS (#840): IT TAKES THE BODY, ITS CHANGED OBJECTS THE MODAL'S OWN ROWS */
+    .customTreecipeReviewTotals { margin: 0; font-variant-numeric: tabular-nums; }
+    .customTreecipeReviewChanged, .customTreecipeReviewUnchanged { display: flex; flex-direction: column; gap: 0.4rem; }
+    .customTreecipeReviewHeading { font-weight: 600; }
+    .customTreecipeReviewUnchanged > .sdtButton, .customTreecipeReviewObject .sdtButton { align-self: flex-start; }
+    .treeFieldsBox.customTreecipeReviewFields, .treeFieldsBox.customTreecipeReviewUnchangedList { list-style: none; margin: 0 0 0.2rem 1.2rem; display: flex; flex-direction: column; gap: 0.15rem; }
+    .customTreecipeReviewName { font-family: var(--vscode-editor-font-family); color: var(--sdt-text); overflow-wrap: anywhere; }
     .customTreecipeFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .customTreecipeStatus { flex: 1 1 16rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .treeCustomCopyOf { font-size: 0.85em; }

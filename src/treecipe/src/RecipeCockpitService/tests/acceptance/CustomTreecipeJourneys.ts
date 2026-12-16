@@ -210,6 +210,66 @@ export const CUSTOM_TREECIPE_JOURNEYS: Array<{ name: string; run(journey: Recipe
     },
 
     {
+        name: 'remove Contact but keep its child Visit__c, review what changes, and save a recipe with Visit__c and without Contact (#840)',
+        run: async journey => {
+
+            await journey.click('button', 'Customize and create new recipe');
+            await journey.click('button', 'Remove Contact from the new recipe');
+
+            await journey.step('✕ on Contact asks about Visit__c, which it would leave with no kept parent, unticked', () => {
+                const screen = journey.screen();
+                const question = screen.get('group', 'Remove Contact?');
+                expectEqual(screen.get('checkbox', 'Visit__c', question).states.includes('checked'), false, 'Visit__c starts ticked');
+                screen.get('button', 'Keep Contact', question);
+            });
+
+            await journey.click('button', 'Remove Contact');
+
+            await journey.step('Contact is removed and Visit__c stays, kept without its lookup to Contact', () => {
+                const screen = journey.screen();
+                screen.get('text', /^New recipe keeps 2 of 3 objects · /);
+                screen.get('text', /^Kept without \w+ → Contact$/);
+                screen.get('button', 'Restore Contact');
+                screen.get('button', 'Remove Visit__c from the new recipe');
+            });
+
+            await journey.click('checkbox', 'Hide removed');
+
+            await journey.step('"Hide removed" takes Contact off the list and counts it', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('button', 'Restore Contact').length, 0, 'Contact rows while removed rows are hidden');
+                screen.get('text', /^\(1 object(, \d+ fields?)? hidden\)$/);
+            });
+
+            await journey.click('button', 'Save as new Treecipe');
+
+            await journey.step('the review takes the place of the list: Contact removed, Visit__c kept without its parent, Account as it is', () => {
+                const screen = journey.screen();
+                const review = screen.get('region', 'Save as new Treecipe');
+                screen.get('text', /^Keeps 2 of 3 objects and \d+ fields\. 1 object removed, 1 kept without a parent, /, review);
+                screen.get('text', 'Removed', review);
+                screen.get('text', 'Kept without its parent', review);
+                screen.get('button', /1 object kept as they are$/, review);
+                expectEqual(screen.findAll('button', /^Remove \w+ from the new recipe$/).length, 0, 'The list\'s ✕ buttons while the review is open');
+            });
+
+            const notificationCountBefore = journey.notifications.length;
+            await journey.click('button', 'Save');
+            await journey.waitForNotification(new RegExp(`^Saved ${CUSTOM_FOLDER_NAME}, `), notificationCountBefore);
+
+            await journey.step('the custom recipe holds Account and Visit__c and nothing of Contact', () => {
+                const { recipeText, definition } = readCustomFolder(journey, CUSTOM_FOLDER_NAME);
+                expectEqual(recipeObjectNames(recipeText), ['Account', 'Visit__c'], 'The objects of the custom recipe');
+                // Visit__c WAS NESTED UNDER Contact: IT IS NOW A TOP-LEVEL OBJECT, AND ITS LOOKUP TO Contact IS NOT WRITTEN
+                expectEqual(/^- object: Visit__c$/m.test(recipeText), true, 'Visit__c is a top-level object');
+                expectEqual(/Contact_NickName/.test(recipeText), false, 'A reference to a Contact record');
+                expectEqual(definition.removedObjectApiNames, ['Contact'], 'customTreecipe.json removedObjectApiNames');
+            });
+
+        }
+    },
+
+    {
         name: 'Cancel closes the modal and writes nothing; removing the root asks first',
         run: async journey => {
 

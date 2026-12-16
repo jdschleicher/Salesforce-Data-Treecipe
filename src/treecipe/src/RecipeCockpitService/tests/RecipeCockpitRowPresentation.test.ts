@@ -195,6 +195,29 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
 
         });
 
+        it('the review Save opens draws a changed object as a two-line row header and its removed fields in a bordered row box (#840)', () => {
+
+            const panel = openCustomizeModal();
+            const dialog = panel.cockpitDialogHostElement;
+            panel.findAll(dialog, 'customTreecipeRemove').find((buttonElement: any) => buttonElement.attributes['aria-label'] === 'Remove Contact.LastName from the new recipe').dispatch('click');
+            const previewRequest: any = [...panel.postedHostMessages].reverse().find((hostMessage: any) => hostMessage.command === 'previewCustomTreecipe');
+            panel.postToPanel({
+                command: 'customTreecipePreview', renderSequence: 3, treeKey: 'Account-thru-OtherChildObject__c', previewSequence: previewRequest.previewSequence,
+                outOfRunExclusions: [], keptObjectCount: 3, objectCount: 3, folderName: 'custom-Account-thru-OtherChildObject__c', objectSelection: { exclusions: [], disabledLookups: [] }
+            });
+            panel.findAll(dialog, 'customTreecipeSave')[0].dispatch('click');
+            panel.findAll(dialog, 'customTreecipeReviewFieldsToggle')[0].dispatch('click');
+
+            const [reviewRow] = panel.findAll(dialog, 'customTreecipeReviewObject');
+            expect(reviewRow.className.split(' ')).toContain('sdtRowHeader');
+            expect(reviewRow.children.map((lineElement: any) => lineElement.className.split(' ')[0])).toEqual(['sdtRowHeaderPrimary', 'sdtRowHeaderDetail']);
+            const [removedFieldsBox] = panel.findAll(dialog, 'customTreecipeReviewFields');
+            expect(removedFieldsBox.tagName).toBe('ul');
+            expect(removedFieldsBox.className.split(' ')).toContain('treeFieldsBox');
+            expect(removedFieldsBox.children.map((fieldElement: any) => [fieldElement.className.split(' ')[0], fieldElement.textContent])).toEqual([['treeField', 'LastName']]);
+
+        });
+
     });
 
     describe('a branch\'s field counts (#769)', () => {
