@@ -57,6 +57,7 @@ import type {
     IRecipeCockpitConfirmSection
 } from './RecipeCockpitConfirmContent';
 import type {
+    IRecipeCockpitCustomTreecipeChildrenMessage,
     IRecipeCockpitCustomTreecipePreviewMessage,
     RecipeCockpitCustomTreecipePanelAction
 } from './RecipeCockpitCustomTreecipeHost';
@@ -897,6 +898,8 @@ export interface IRecipeCockpitPanelMessage {
     // saveCustomTreecipe (#803): THE MODAL WAS STARTED FROM THE ADAPTER'S LOADED RECORDS, SO THE HOST SAVES THE LOAD'S COUNTS
     fromLoadedRecords?: unknown;
     fromBranchIndex?: unknown;
+    // planCustomTreecipeObjectRemoval (#840): WHICH ASK THE ANSWER IS FOR
+    offerSequence?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;
@@ -1248,6 +1251,7 @@ export type RecipeCockpitVerbButtonClassName = 'treeInsert' | 'dataOrgNewScratch
 export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitUnlinkChildrenMessage
                                         | IRecipeCockpitCustomTreecipePreviewMessage
+                                        | IRecipeCockpitCustomTreecipeChildrenMessage
                                         | IRecipeCockpitUpdaterLoadStateMessage
                                         | IRecipeCockpitUpdaterRecordsMessage
                                         | IRecipeCockpitUpdaterRecordsPageMessage

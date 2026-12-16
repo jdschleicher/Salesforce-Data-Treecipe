@@ -259,6 +259,9 @@ describe('A branch\'s field counts, panel half (#769)', () => {
 
         expect(panel.findAll(dialog, 'customTreecipeStatus')[0].textContent).toStartWith(RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX + ORG_LABEL);
 
+        // A START FROM A BRANCH OPENS WITH "Hide removed" TICKED (#840): UNTICKED, THE REMOVED ROWS ARE LISTED
+        panel.findAll(dialog, 'customTreecipeHideRemovedCheck')[0].dispatch('click');
+
         // THE FIRST CHANGE POSTS THE STARTING FIELD REMOVAL AS THE READER'S OWN
         panel.findAll(dialog, 'customTreecipeRestore').find((buttonElement: any) => buttonElement.attributes['aria-label'] === 'Restore Case').dispatch('click');
         expect(lastRequest()).toEqual(expect.objectContaining({ command: 'previewCustomTreecipe', removedObjectApiNames: ['Claim__c'], removedFields: [{ objectApiName: 'Opportunity', fieldApiName: 'Name' }] }));

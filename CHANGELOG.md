@@ -1,5 +1,27 @@
 # Change Log
 
+## [3.256.0] - Customize and create new recipe: keep an object's children, hide removed rows, review before saving (#840)
+
+Before, **✕** on an object in **Customize and create new recipe** removed every object under it, removed rows stayed in the list, and the save step was a small form at the bottom of the list.
+
+### Recipe Cockpit: Customize and create new recipe
+
+- **✕ on an object lists the children it would leave with no kept parent**, each unticked. A ticked child is removed with it and its own children are listed under it. An unticked child stays in the new recipe without its lookup to the removed object, and its row says **Kept without** and the lookup. A required lookup carries a warning in the question, on the row and in the review; the recipe can still be saved.
+- **An object with no such children is removed with no question.** **↺** on an object brings back the children removed with it.
+- **Hide removed**, in the toolbar, takes removed objects and fields off the list and says how many are hidden. A search still shows a hidden row it matches. It starts ticked when the modal opens from **Customize from this branch** or **Create Treecipe from loaded records**.
+- **Save as new Treecipe opens a review in place of the list**: the folder, the optional name, totals, each changed object (**Removed**, **Kept without its parent**, **Fields removed**) opening to its removed fields, and the unchanged objects as one closed list. **Back to editing** returns to the list with nothing lost.
+- A kept child that was nested under a removed parent is written as a top-level object, without the lookup line to that parent.
+
+### Unchanged
+
+- **✕** on the first object still asks and takes the whole tree. **✕** on a lookup field still takes what was linked only through it. **Deselect all objects** asks nothing.
+- **Customize from this branch** and **Create Treecipe from loaded records** open with the same objects removed as before.
+- What **Save** writes for a removal that keeps no orphaned child, the notification and its **Open recipe** button.
+
+### Internal
+
+- New panel modules `CustomTreecipeChildren.ts`, `CustomTreecipeHideRemoved.ts`, `CustomTreecipeReview.ts`; `unlinkChildren/UnlinkChildrenChoice.ts` is the list of children the chain link's pop-up and the modal share. New panel message `planCustomTreecipeObjectRemoval`, answered by `customTreecipeChildren`.
+
 ## [3.255.0] - Treecipe Adapter: ticked fields move to a "Fields to fill" box in Generate new records (#831)
 
 Before, **Generate new records** listed the fields being filled in one list with those that are not, and **Hide unselected** was the only way to tell them apart. Slice C of #828.

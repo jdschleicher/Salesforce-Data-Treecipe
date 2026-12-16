@@ -489,9 +489,9 @@ const TAB_HOSTS: ITabHost[] = [
             {
                 pureModuleFileName: 'RecipeCockpitObjectSelection.ts',
                 hostFileName: 'RecipeCockpitCustomTreecipeHost.ts',
-                importedNames: ['IObjectSelectionExclusion'],
+                importedNames: ['IObjectSelectionDisabledLookup', 'IObjectSelectionExclusion'],
                 members: [],
-                reason: 'Customize and create new recipe (#677) carries a card\'s exclusions in the same shape'
+                reason: 'Customize and create new recipe (#677) carries a card\'s exclusions in the same shape, and names the cut lookups a record cannot be saved without (#840)'
             },
             {
                 pureModuleFileName: 'RecipeCockpitFixedValueStore.ts',

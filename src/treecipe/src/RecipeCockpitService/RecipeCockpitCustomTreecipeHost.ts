@@ -9,7 +9,10 @@ import {
     RecipeCockpitBranchCustomize
 } from './RecipeCockpitBranchCustomize';
 import { RecipeCockpitAdapterCustomize } from './RecipeCockpitAdapterCustomize';
-import type { IObjectSelectionExclusion } from './RecipeCockpitObjectSelection';
+import type {
+    IObjectSelectionDisabledLookup,
+    IObjectSelectionExclusion
+} from './RecipeCockpitObjectSelection';
 import {
     ICustomTreecipeDefinition,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_FILE_NAME,
@@ -35,12 +38,17 @@ import type {
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
+import {
+    IUnlinkCandidate,
+    RecipeCockpitUnlinkChildren
+} from './RecipeCockpitUnlinkChildren';
 
 /*
     "Customize and create new recipe" (#677), the host half: the modal's preview and its Save as new
     Treecipe, out of the hub the way #665–#668 moved each tab. The modal posts its removals by name;
-    this file matches them against the drawn card, answers with the card's own cascade, and writes
-    the custom tree. How a run then LOADS its custom trees is the hub's, since every run loads there;
+    this file matches them against the drawn card, answers with the card's own rules, and writes
+    the custom tree. A removed object goes alone (#840, as a chain link does since #824): which of its
+    children go with it is the reader's choice, offered by planCustomTreecipeObjectRemoval. How a run then LOADS its custom trees is the hub's, since every run loads there;
     the names and customTreecipe.json rules both halves read are RecipeCockpitCustomTreecipe.ts.
 */
 
@@ -48,6 +56,7 @@ import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionSto
 export type IRecipeCockpitHubForCustomTreecipe = Readonly<Pick<typeof RecipeCockpitService,
     'applyTreeObjectAndFieldSelection' |
     'buildObjectsByApiName' |
+    'buildUnlinkInput' |
     'listExcludedObjectApiNames' |
     'loadRecipeIntoPanel' |
     'readCustomTreecipeDefinition' |
@@ -65,6 +74,7 @@ export const RECIPE_COCKPIT_CUSTOM_TREECIPE_COMMANDS = [
     'previewCustomTreecipe',
     'previewCustomTreecipeFromBranch',
     'previewCustomTreecipeFromLoadedRecords',
+    'planCustomTreecipeObjectRemoval',
     'saveCustomTreecipe'
 ] as const;
 
@@ -72,6 +82,7 @@ export const RECIPE_COCKPIT_CUSTOM_TREECIPE_ACTION_KINDS = [
     'previewCustomTreecipe',
     'previewCustomTreecipeFromBranch',
     'previewCustomTreecipeFromLoadedRecords',
+    'planCustomTreecipeObjectRemoval',
     'saveCustomTreecipe'
 ] as const;
 
@@ -99,6 +110,8 @@ export interface IRecipeCockpitCustomTreecipePreviewMessage {
     objectSelection?: IRecipeCockpitTreeObjectSelectionViewModel;
     fieldSelection?: IRecipeCockpitTreeFieldSelectionViewModel;
     outOfRunExclusions: IObjectSelectionExclusion[];
+    // A KEPT OBJECT'S LOOKUP TO A REMOVED PARENT THAT A RECORD CANNOT BE SAVED WITHOUT (#840): THE ROW AND THE REVIEW WARN THAT AN INSERT FAILS; ABSENT WHEN THERE IS NONE
+    requiredCutLookups?: IObjectSelectionDisabledLookup[];
     keptObjectCount: number;
     objectCount: number;
     folderName?: string;
@@ -109,7 +122,21 @@ export interface IRecipeCockpitCustomTreecipePreviewMessage {
     isStartRefused?: true;
 }
 
+/*
+    The children a ✕ on an object would leave with no kept parent (#840), for the modal's pop-up.
+    Empty when there are none, so the modal removes the object without asking.
+*/
+export interface IRecipeCockpitCustomTreecipeChildrenMessage {
+    command: 'customTreecipeChildren';
+    renderSequence: number;
+    offerSequence: number;
+    treeKey: string;
+    objectApiName: string;
+    candidates: IUnlinkCandidate[];
+}
+
 export type RecipeCockpitCustomTreecipePanelAction =
+    | { kind: 'planCustomTreecipeObjectRemoval'; treeKey: string; offerSequence: number; objectApiName: string; removal: IRecipeCockpitCustomTreecipeRemoval }
     | { kind: 'previewCustomTreecipe'; treeKey: string; previewSequence: number; removal: IRecipeCockpitCustomTreecipeRemoval }
     | { kind: 'previewCustomTreecipeFromBranch'; treeKey: string; previewSequence: number; branchIndex: number }
     | { kind: 'previewCustomTreecipeFromLoadedRecords'; treeKey: string; previewSequence: number }
@@ -171,9 +198,10 @@ export class RecipeCockpitCustomTreecipeHost {
                 written raw. Only a card with its own recipe file can be copied.
             */
             case 'previewCustomTreecipe':
+            case 'planCustomTreecipeObjectRemoval':
             case 'saveCustomTreecipe': {
 
-                const { treeKey, renderSequence, previewSequence, name, fromLoadedRecords, fromBranchIndex } = panelMessage;
+                const { treeKey, renderSequence, previewSequence, name, fromLoadedRecords, fromBranchIndex, objectApiName, offerSequence } = panelMessage;
 
                 if ( typeof treeKey !== 'string' || !this.isCustomizableTreeKey(panelState, treeKey, renderSequence) ) {
                     return undefined;
@@ -187,6 +215,17 @@ export class RecipeCockpitCustomTreecipeHost {
                 if ( panelMessage.command === 'previewCustomTreecipe' ) {
                     return this.isSequence(previewSequence)
                         ? { kind: 'previewCustomTreecipe', treeKey: treeKey, previewSequence: previewSequence, removal: removal }
+                        : undefined;
+                }
+
+                // A ✕ ON A KEPT OBJECT OF THE CARD THAT IS NOT ITS ROOT (#840): THE ROOT HAS ITS OWN QUESTION, AND TAKES EVERY OBJECT WITH IT
+                if ( panelMessage.command === 'planCustomTreecipeObjectRemoval' ) {
+                    const drawnTree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === treeKey);
+                    return typeof objectApiName === 'string' && this.isSequence(offerSequence)
+                            && panelState.treeHistoryAllowLists.selectableObjectKeys.has(RecipeCockpitDrawnModel.buildSelectableObjectKey(treeKey, objectApiName))
+                            && !removal.removedObjectApiNames.includes(objectApiName)
+                            && objectApiName !== this.findRootObjectApiName(drawnTree)
+                        ? { kind: 'planCustomTreecipeObjectRemoval', treeKey: treeKey, offerSequence: offerSequence, objectApiName: objectApiName, removal: removal }
                         : undefined;
                 }
 
@@ -226,6 +265,11 @@ export class RecipeCockpitCustomTreecipeHost {
         return typeof candidate === 'number' && Number.isSafeInteger(candidate) && candidate >= 0;
     }
 
+    // THE FIRST OBJECT THE CARD DRAWS, WHICH THE MODAL LISTS FIRST AND ASKS ABOUT BEFORE REMOVING
+    private static findRootObjectApiName(tree: IRecipeCockpitTreeViewModel | undefined): string | undefined {
+        return tree?.objects.find(treeObject => treeObject.iterationNickname === undefined)?.objectApiName;
+    }
+
     static async executePanelAction(hub: IRecipeCockpitHubForCustomTreecipe, cockpitPanel: vscode.WebviewPanel, panelAction: RecipeCockpitCustomTreecipePanelAction) {
 
         const panelState = hub.recipeCockpitPanelState;
@@ -235,6 +279,11 @@ export class RecipeCockpitCustomTreecipeHost {
             case 'previewCustomTreecipe':
 
                 this.previewCustomTreecipe(hub, cockpitPanel, panelState, panelAction.treeKey, panelAction.previewSequence, panelAction.removal);
+                return;
+
+            case 'planCustomTreecipeObjectRemoval':
+
+                this.offerChildrenOfRemovedObject(hub, cockpitPanel, panelState, panelAction);
                 return;
 
             // THE MARKS ARE READ AGAIN HERE: THE REMOVAL ANSWERED IS THE ONE OF THE BRANCHES AS THEY STAND NOW
@@ -292,13 +341,52 @@ export class RecipeCockpitCustomTreecipeHost {
             return;
         }
 
-        const startingStart = this.leaveOutLockedFields(hub, panelState.recipeDataMessage.recipe, tree, customizeStart);
+        // A START NAMES WHAT TO LEAVE OUT AND MEANS EVERYTHING BELOW IT TOO, SO IT OPENS WITH THE CHILDREN THAT HAVE NO OTHER PARENT REMOVED AS WELL (#840)
+        const recipeViewModel = panelState.recipeDataMessage.recipe;
+        const unlinkInput = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeViewModel), tree, undefined);
+        const removedWithChildren = RecipeCockpitUnlinkChildren.materializeChainLinkCascade({ ...unlinkInput, directlyExcludedObjectApiNames: new Set<string>() }, customizeStart.removedObjectApiNames);
+        const startingStart = this.leaveOutLockedFields(hub, recipeViewModel, tree, {
+            ...customizeStart,
+            removedObjectApiNames: [...removedWithChildren].filter(objectApiName => unlinkInput.selectableObjectApiNames.has(objectApiName))
+        });
         const removedFieldApiNamesByObject = new Map<string, Set<string>>();
         ( startingStart.removedFields ?? [] ).forEach(removedField => {
             removedFieldApiNamesByObject.set(removedField.objectApiName, ( removedFieldApiNamesByObject.get(removedField.objectApiName) ?? new Set<string>() ).add(removedField.fieldApiName));
         });
         this.previewCustomTreecipe(hub, cockpitPanel, panelState, tree.treeKey, previewSequence,
             { removedObjectApiNames: startingStart.removedObjectApiNames, removedFieldApiNamesByObject: removedFieldApiNamesByObject, outOfRunObjectApiNames: [] }, startingStart);
+
+    }
+
+    /*
+        Which children a ✕ on one object would leave with no kept parent (#840), planned from the
+        card with the modal's removals so far, exactly as a chain link plans its own (#824). It
+        answers every ask, an empty list included, and changes nothing: the modal removes the
+        object and the ticked children itself, and each name is matched again at preview and save.
+    */
+    private static offerChildrenOfRemovedObject(hub: IRecipeCockpitHubForCustomTreecipe, cockpitPanel: vscode.WebviewPanel, panelState: IRecipeCockpitPanelState,
+                                                 panelAction: Extract<RecipeCockpitCustomTreecipePanelAction, { kind: 'planCustomTreecipeObjectRemoval' }>) {
+
+        const recipeDataMessage = panelState.recipeDataMessage;
+        const tree = recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
+        if ( !recipeDataMessage || !tree ) {
+            return;
+        }
+
+        const { removal } = panelAction;
+        const customTree = this.buildCustomTreecipeTree(hub, recipeDataMessage.recipe, tree, removal.removedObjectApiNames, removal.removedFieldApiNamesByObject);
+        const unlinkInput = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeDataMessage.recipe), customTree, removal.removedFieldApiNamesByObject);
+        const candidates = RecipeCockpitUnlinkChildren.planUnlink({ ...unlinkInput, directlyExcludedObjectApiNames: new Set(removal.removedObjectApiNames) }, panelAction.objectApiName)
+            .filter(candidate => unlinkInput.selectableObjectApiNames.has(candidate.objectApiName));
+
+        hub.postToPanel(cockpitPanel, {
+            command: 'customTreecipeChildren',
+            renderSequence: recipeDataMessage.renderSequence,
+            offerSequence: panelAction.offerSequence,
+            treeKey: panelAction.treeKey,
+            objectApiName: panelAction.objectApiName,
+            candidates: candidates
+        });
 
     }
 
@@ -374,9 +462,12 @@ export class RecipeCockpitCustomTreecipeHost {
 
     /*
         The card as the new recipe will be (#677): a copy of it whose selection is ONLY the modal's
-        removals, worked out by the card's own rules -- the object cascade, #679's removed lookups,
-        #611's empty objects and the field locks -- and whose counts, fixed values and switched-off
-        validation rules stay the card's, so the copy carries them. The card itself is not touched.
+        removals, worked out by the card's own rules -- #679's removed lookups, #611's empty objects
+        and the field locks -- and whose counts, fixed values and switched-off validation rules stay
+        the card's, so the copy carries them. The card itself is not touched. A removed object goes
+        alone (#840): a child it was the last kept parent of stays, without its lookup to it. The
+        root is the exception, since nothing can be generated above it: removing it takes every
+        object, as it always has.
     */
     static buildCustomTreecipeTree(hub: IRecipeCockpitHubForCustomTreecipe, recipeViewModel: IRecipeCockpitRecipeViewModel,
                                     tree: IRecipeCockpitTreeViewModel,
@@ -387,7 +478,8 @@ export class RecipeCockpitCustomTreecipeHost {
         delete customTree.objectSelection;
         delete customTree.fieldSelection;
 
-        hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), customTree, new Set(removedObjectApiNames), removedFieldApiNamesByObject, true);
+        const isRootRemoved = removedObjectApiNames.includes(this.findRootObjectApiName(tree) as string);
+        hub.applyTreeObjectAndFieldSelection(hub.buildObjectsByApiName(recipeViewModel), customTree, new Set(removedObjectApiNames), removedFieldApiNamesByObject, isRootRemoved);
 
         return customTree;
 
@@ -401,11 +493,15 @@ export class RecipeCockpitCustomTreecipeHost {
         const removedObjectApiNameSet = new Set(hub.listExcludedObjectApiNames(customTree));
         const outOfRunTree = this.buildCustomTreecipeTree(hub, recipeViewModel, tree, [...removal.removedObjectApiNames, ...removal.outOfRunObjectApiNames], removal.removedFieldApiNamesByObject);
         const drawnObjectApiNames = new Set(tree.objects.filter(treeObject => treeObject.iterationNickname === undefined).map(treeObject => treeObject.objectApiName));
+        const requiredLookupKeys = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeViewModel), tree, undefined).requiredLookupKeys;
+        const requiredCutLookups = ( customTree.objectSelection?.disabledLookups ?? [] )
+            .filter(disabledLookup => requiredLookupKeys.has(RecipeCockpitUnlinkChildren.buildLookupKey(disabledLookup.objectApiName, disabledLookup.fieldApiName)));
 
         return {
             ...( customTree.objectSelection ? { objectSelection: customTree.objectSelection } : {} ),
             ...( customTree.fieldSelection ? { fieldSelection: customTree.fieldSelection } : {} ),
             outOfRunExclusions: ( outOfRunTree.objectSelection?.exclusions ?? [] ).filter(exclusion => !removedObjectApiNameSet.has(exclusion.objectApiName)),
+            ...( requiredCutLookups.length > 0 ? { requiredCutLookups: requiredCutLookups } : {} ),
             keptObjectCount: [...drawnObjectApiNames].filter(objectApiName => !removedObjectApiNameSet.has(objectApiName)).length,
             objectCount: drawnObjectApiNames.size
         };

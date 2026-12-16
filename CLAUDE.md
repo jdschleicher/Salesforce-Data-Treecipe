@@ -201,7 +201,8 @@ src/
     │   │   ├── treecipe/card/                # A tree card: its header, tab strip, object rows, record count box and inline name editor (#657)
     │   │   ├── treecipe/navigation/          # Tree picker, Treecipes search, nicknames and their menus, friends, the Treecipe tab's filter and focus (#656); SearchScopes.ts is the search box's Field, Object and Faker boxes (#762)
     │   │   ├── treecipe/objectRefresh/       # An object row's cog and its two metadata actions (ObjectActionsMenu.ts, #806) and their host-driven dialog (#612, #657)
-    │   │   ├── treecipe/unlinkChildren/      # The chain link's "Unlink" pop-up (#824): the offered children, a ticked child's own children under it, a required lookup's warning, Unlink and Cancel
+    │   │   ├── treecipe/unlinkChildren/      # The chain link's "Unlink" pop-up (#824): the offered children, a ticked child's own children under it, a required lookup's warning, Unlink and Cancel; UnlinkChildrenChoice.ts is the list of children, which the Customize modal draws too (#840)
+    │   │   ├── treecipe/customTreecipe/      # "Customize and create new recipe"'s modal (#677): rows, search and bulk buttons, field restore, branch start; ✕ on an object asks about its children (CustomTreecipeChildren.ts), "Hide removed" (CustomTreecipeHideRemoved.ts) and the review Save opens (CustomTreecipeReview.ts) (#840)
     │   │   ├── treecipe/selfReference/       # "Set up self-reference" (#733): the object row's button after the count box and its modal (same structure or chosen friends, Save, Remove)
     │   │   ├── treecipe/recordTypes/         # The Treecipe tab's Record types section, "Record type fields only" and "TODOs only" (#652)
     │   │   └── troubleshooting/              # The Troubleshooting tab, its TODO's, Validation Rules and History sub-tabs (#639)

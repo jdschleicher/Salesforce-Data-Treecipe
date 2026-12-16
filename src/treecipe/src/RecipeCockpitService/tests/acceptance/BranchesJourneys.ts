@@ -373,6 +373,15 @@ export const BRANCHES_JOURNEYS: IBranchesJourney[] = [
 
             await journey.click('button', `${RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL}: Claim__c`);
 
+            await journey.step('the modal opens with "Hide removed" ticked: only the two kept objects are listed', () => {
+                const screen = journey.screen();
+                const dialog = screen.get('dialog', 'Customize and create new recipe');
+                expectEqual(screen.get('checkbox', 'Hide removed', dialog).states.includes('checked'), true, 'Hide removed');
+                expectEqual(screen.findAll('button', /^Restore [A-Z]/, dialog).map(button => button.name), [], 'The ↺ buttons while removed rows are hidden');
+            });
+
+            await journey.click('checkbox', 'Hide removed');
+
             await journey.step('the modal keeps Account and Claim__c, lists every other object as removed with ↺, and says Claim__c holds no records in the org counted', () => {
                 const screen = journey.screen();
                 const dialog = screen.get('dialog', 'Customize and create new recipe');
