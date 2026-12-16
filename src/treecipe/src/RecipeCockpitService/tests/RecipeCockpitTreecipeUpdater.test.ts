@@ -50,7 +50,6 @@ import {
     RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_TITLE,
     RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED,
     RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_REASON,
-    RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON,
     RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON,
     RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON,
     RECIPE_COCKPIT_UPDATER_PARENT_STEP_HEADING,
@@ -279,7 +278,8 @@ describe('RecipeCockpitService, the Treecipe Adapter tab (#415)', () => {
             expect(lockReasonOf('Sub_Tier__c')).toBe(RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + 'Tier__c');
             expect(lockReasonOf('Contact_Number__c')).toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
             expect(lockReasonOf('Total_Score__c')).toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
-            expect(lockReasonOf('Recipe_Only__c')).toBe(RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON);
+            // A FIELD READ ONLY FROM THE RECIPE FILE IS NO LOCK (#837)
+            expect(chooseBoxOf(panel, generateRowNamed(panel, generateView, 'Recipe_Only__c')).disabled).toBe(false);
             expect(lockReasonOf('RecordTypeId')).toBe(RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON);
 
         });

@@ -62,7 +62,14 @@ import {
     RECIPE_COCKPIT_UPDATER_VALUE_POOL_SIZE,
     RecipeCockpitAdapterEdits
 } from '../RecipeCockpitAdapterEdits';
-import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON } from '../RecipeCockpitAdapterConstants';
+import {
+    RECIPE_COCKPIT_UPDATER_FORMULA_REASON,
+    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
+    RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON,
+    RECIPE_COCKPIT_UPDATER_NOT_UPDATEABLE_REASON,
+    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON,
+    RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE
+} from '../RecipeCockpitAdapterConstants';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
 import { CollectionsApiService } from '../../CollectionsApiService/CollectionsApiService';
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
@@ -289,7 +296,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
 
         describe('what a load says of each column', () => {
 
-            it('locks the Id, a lookup, a dependent picklist and a field read only from the recipe file, each with its reason, and gives 🎲 only to a field with an expression', async () => {
+            it('locks the Id, a lookup and a dependent picklist, each with its reason, types a field read only from the recipe file from the describe (#837), and gives 🎲 only to a field with an expression', async () => {
 
                 describeWideAccount();
                 await openCockpitAndLoad();
@@ -298,7 +305,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
                 expect(Object.fromEntries(account.columns.map((column: string, columnIndex: number) => [column, account.columnEdits[columnIndex]]))).toEqual({
                     Id: { lockReason: RECIPE_COCKPIT_UPDATER_ID_COLUMN_LOCK_REASON, canGenerate: false },
                     ParentId: { lockReason: RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, canGenerate: false },
-                    Name: { lockReason: RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON, canGenerate: false },
+                    Name: { canGenerate: true, fieldType: 'Text' },
                     // THE <type> "Faker?" (#734) LISTS ENTRIES FOR: ONLY ON A COLUMN THAT CAN BE CHANGED
                     Legacy_Code__c: { canGenerate: true, fieldType: 'Text' },
                     Rating__c: { canGenerate: true, fieldType: 'Picklist' },
@@ -307,6 +314,85 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s edits of existing record
                     Regions__c: { canGenerate: false, fieldType: 'MultiselectPicklist' }
                 });
                 expect(account).toMatchObject({ markedRowIndexes: [], changedCells: [], editSummary: { markedRecordCount: 0, updatableRecordCount: 0, changedFieldApiNames: [], hasUnmarkedChanges: false } });
+
+            });
+
+            // Account.Name: A RECIPE LINE AND NO FIELD FILE, SO THE MODEL HAS NO TYPE FOR IT (#837)
+            describe('a field read only from the recipe file', () => {
+
+                const describeName = (nameField: Record<string, unknown>) => {
+                    describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', updateable: true, ...nameField }, { name: 'Legacy_Code__c', type: 'string', updateable: true }] };
+                };
+                const nameColumn = () => loadedObject('Account').columnEdits[columnIndexOf('Account', 'Name')];
+                const typeName = async (value: string) => {
+                    await edit('markRow', { rowIndex: 0 });
+                    await edit('typeCell', { rowIndex: 0, columnIndex: columnIndexOf('Account', 'Name'), value: value });
+                };
+
+                it('is typed and labelled by the load\'s describe, and the panel is told what a new record may do with it', async () => {
+
+                    describeName({ type: 'string', length: 255, label: 'Account Name', createable: true });
+                    await openCockpitAndLoad();
+
+                    expect(nameColumn()).toEqual({ canGenerate: true, fieldType: 'Text' });
+                    expect(loadedObject('Account').describedRecipeFields).toEqual([{ fieldApiName: 'Name', fieldLabel: 'Account Name', fieldType: 'Text', fieldTypeWithSize: 'Text(255)' }]);
+
+                    await typeName('Acme Holdings');
+                    expect(cellOf(0, 'Name')).toBe('Acme Holdings');
+                    expect(warnings()).toEqual([]);
+
+                });
+
+                it('holds a typed value to the picklist values the org lists as active', async () => {
+
+                    describeName({ type: 'picklist', picklistValues: [{ value: 'Hot', active: true }, { value: 'Retired', active: false }] });
+                    await openCockpitAndLoad();
+                    expect(nameColumn()).toEqual({ canGenerate: true, fieldType: 'Picklist' });
+
+                    await typeName('Retired');
+                    expect(warnings()).toEqual(['Account.Name was not changed: "Retired" is not a value this picklist declares.']);
+                    expect(lastPage()).toMatchObject({ changedCells: [] });
+
+                });
+
+                it.each([
+                    ['a formula', { type: 'string', calculated: true, updateable: false }, RECIPE_COCKPIT_UPDATER_FORMULA_REASON],
+                    ['an auto number', { type: 'string', autoNumber: true, updateable: false }, RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON],
+                    ['a lookup', { type: 'reference', referenceTo: ['Account'] }, RECIPE_COCKPIT_UPDATER_LOOKUP_REASON],
+                    ['a field this user cannot change', { type: 'string', updateable: false }, RECIPE_COCKPIT_UPDATER_NOT_UPDATEABLE_REASON]
+                ])('is locked when the org says it is %s, and a forged edit of it changes nothing', async (_description: string, nameField: Record<string, unknown>, expectedReason: string) => {
+
+                    describeName(nameField);
+                    await openCockpitAndLoad();
+                    expect(nameColumn()).toEqual({ lockReason: expectedReason, canGenerate: false });
+
+                    await typeName('Forged');
+                    expect(lastPage()).toMatchObject({ changedCells: [], editSummary: { updatableRecordCount: 0 } });
+
+                });
+
+                it('says a new record cannot set one the user cannot create, while a loaded record\'s stays editable', async () => {
+
+                    describeName({ type: 'string', length: 80, label: 'Name', createable: false });
+                    await openCockpitAndLoad();
+
+                    expect(nameColumn()).toEqual({ canGenerate: true, fieldType: 'Text' });
+                    expect(loadedObject('Account').describedRecipeFields).toEqual([{ fieldApiName: 'Name', fieldLabel: 'Name', fieldType: 'Text', fieldTypeWithSize: 'Text(80)', newRecordLockReason: RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON }]);
+
+                });
+
+                it('stays editable as free text, with a note, when the org did not describe its object', async () => {
+
+                    delete describeAnswers.Account;
+                    await openCockpitAndLoad();
+
+                    expect(nameColumn()).toEqual({ canGenerate: true, fieldType: '', note: RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE });
+                    expect(loadedObject('Account').describedRecipeFields).toBeUndefined();
+
+                    await typeName('Anything at all');
+                    expect(cellOf(0, 'Name')).toBe('Anything at all');
+
+                });
 
             });
 

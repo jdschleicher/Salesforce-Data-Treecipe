@@ -39,6 +39,7 @@ import {
     RecipeCockpitAdapterNewRecordsInsert
 } from './RecipeCockpitAdapterNewRecordsInsert';
 import type {
+    IRecipeCockpitDescribedRecipeFieldView,
     IRecipeCockpitUpdaterColumnEditView,
     IRecipeCockpitUpdaterEditSummary,
     RecipeCockpitUpdaterEditKind
@@ -155,6 +156,8 @@ export interface IRecipeCockpitUpdaterObjectRecordsViewModel {
     lookupLinks?: IRecipeCockpitPreviewRecordLinks[];
     // RECIPE FIELDS THE ORG DOES NOT DESCRIBE TO THIS USER, LEFT OUT OF THE QUERY (#720)
     unreadFieldApiNames?: string[];
+    // SET ONLY FOR AN OBJECT THE LOAD DESCRIBED (#837): ITS FIELDS READ ONLY FROM THE RECIPE FILE, AS THE ORG TYPES THEM
+    describedRecipeFields?: IRecipeCockpitDescribedRecipeFieldView[];
     // "Edit existing records" (#721): PER COLUMN, WHY IT IS LOCKED OR WHETHER IT HAS A 🎲; THEN PAGE 0'S MARKED ROWS AND CHANGED CELLS, AND THE OBJECT'S TOTALS
     columnEdits?: IRecipeCockpitUpdaterColumnEditView[];
     markedRowIndexes?: number[];

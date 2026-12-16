@@ -65,7 +65,7 @@ import {
     RECIPE_COCKPIT_UPDATER_VALUE_POOL_SIZE,
     RecipeCockpitAdapterEdits
 } from '../RecipeCockpitAdapterEdits';
-import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON } from '../RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON } from '../RecipeCockpitAdapterConstants';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
 import { CollectionsApiService } from '../../CollectionsApiService/CollectionsApiService';
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
@@ -849,7 +849,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             const giveOtherChildObjectAName = (nameValue = '${{fake.Word}}') => {
                 const recipePath = path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
                 fs.writeFileSync(recipePath, fs.readFileSync(recipePath, 'utf8').replace('    Score__c:', `    Name: ${nameValue}\n    Score__c:`));
-                describeAnswers.OtherChildObject__c = { name: 'OtherChildObject__c', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true }] };
+                describeAnswers.OtherChildObject__c = { name: 'OtherChildObject__c', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, createable: true }] };
             };
             const confirmationDetail = (): string => confirmations()[0][1].detail;
             const TAGGED_LINE = (objectApiNames: string) => `  Tagged: ${objectApiNames} -- each Name starts with the Name of the loaded Account record it sits under, cut to the Name's length`;
@@ -1006,18 +1006,66 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 });
                 const generateChildWithContacts = async () => {
                     recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
-                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true }, { name: 'AccountId', type: 'reference', updateable: true }] };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true, createable: true }, { name: 'AccountId', type: 'reference', updateable: true, createable: true }] };
                     await openCockpitAndLoad();
                     await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
                 };
+
+                // #837: THE SAME FIELD ON THE OBJECT THE READER GENERATES, WHERE ITS BOX IS TICKED AND ITS VALUE TYPED
+                const describeContactLastName = (lastNameField: Record<string, unknown>) => {
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', length: 80, updateable: true, ...lastNameField }, { name: 'AccountId', type: 'reference', updateable: true, createable: true }] };
+                };
+
+                it.each(['faker-js', 'snowfakery'] as const)('generates a ticked field read only from the recipe file, and takes a value typed for it, in a %s recipe (#837)', async fakerService => {
+
+                    jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue(fakerService);
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: true });
+                    await openCockpitAndLoad();
+
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                    expect(backendRuns().at(-1)).toMatchObject({ fakerService: fakerService, objectApiName: 'Contact', fields: [expect.objectContaining({ fieldApiName: 'LastName' })] });
+                    expect(heldNewRecords('Contact')!.columnFieldApiNames).toContain('LastName');
+
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName', value: 'Okafor' }]);
+                    expect(heldNewRecords('Contact')!.records.every(record => record.LastName === 'Okafor')).toBe(true);
+                    expect(warnings()).toEqual([]);
+
+                });
+
+                it('holds a value typed for it to the size the org describes (#837)', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: true });
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName', value: 'x'.repeat(81) }]);
+
+                    expect(warnings()).toHaveLength(1);
+                    expect(warnings()[0]).toContain('Contact.LastName');
+                    expect(heldNewRecords('Contact')).toBeUndefined();
+
+                });
+
+                it('refuses it as any locked field is refused when the org does not let this user set it on a new record (#837)', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: false });
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+
+                    expect(loadedObject('Contact').describedRecipeFields).toEqual([expect.objectContaining({ fieldApiName: 'LastName', newRecordLockReason: RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON })]);
+                    expect(warnings()).toEqual(['No new Contact records were generated: Contact.LastName cannot be filled: it was not read from the org, or it is a field the Adapter does not set. Untick it.']);
+                    expect(generateSpy).not.toHaveBeenCalled();
+
+                });
 
                 it('fills a required field read only from the recipe file with the recipe\'s own expression, and shows it in the confirmation and the preview', async () => {
 
                     leaveLastNameOutOfTheProject();
                     await generateChildWithContacts();
 
-                    // THE RECORD TABLE STILL LOCKS IT: A VALUE TYPED FOR A LOADED RECORD NEEDS A TYPE TO BE HELD TO
-                    expect(loadedObject('Contact').columnEdits[loadedObject('Contact').columns.indexOf('LastName')]).toMatchObject({ lockReason: RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON });
+                    // THE RECORD TABLE TYPES IT FROM THE LOAD'S DESCRIBE (#837)
+                    expect(loadedObject('Contact').columnEdits[loadedObject('Contact').columns.indexOf('LastName')]).toEqual({ canGenerate: true, fieldType: 'Text' });
 
                     expect(confirmations()[0][1].detail).toContain('LastName -- ');
                     expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'Contact', valueCount: 3, fields: [expect.objectContaining({ fieldApiName: 'LastName', valueText: expect.stringContaining('fake.LastName') })] })]);

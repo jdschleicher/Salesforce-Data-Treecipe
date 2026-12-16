@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.257.0] - Treecipe Adapter: a standard field is editable unless it is confirmed read only (#837)
+
+Before, every field a recipe gets from the built-in standard field map (an opportunity's `Name`, `Amount`, `CloseDate`, `StageName`, `Type`) was locked in the Treecipe Adapter, with no tick box and no pencil, under "read from the recipe file, so its type is not known". That included fields Salesforce requires.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **A field with a recipe line and no field file can be ticked, edited with the pencil and given a faker value**, in the loaded table and in **Generate new records**, for a faker-js or a snowfakery recipe.
+- **Its type comes from the org.** **Load records** already asks the org to describe each object; the row now shows what it answered, such as `Name Text(120)`, with the org's label, and a typed value is held to that type and to the picklist values the org lists as active.
+- **When the org did not answer for the object, the field takes any text** and says **the org did not confirm this field** on its row, or **not confirmed** on its column.
+- **A field is locked only for a named reason**, shown on the row or the column's 🔒: a lookup, `RecordTypeId`, a dependent picklist, a field Salesforce sets from another lookup, a formula, a roll-up summary, an auto number, and now **the org does not let this user change it** (a loaded record) or **set it on a new record**.
+- **Standard required fields** (`Opportunity.Name`, `StageName`, `CloseDate`) carry the **R** marker, sit in **Fields to fill** and start ticked, as any other required field with a faker expression does.
+
+### Unchanged
+
+- A field with a field file in the project: its type, its locks and its row.
+- A lookup, `RecordTypeId` and a dependent picklist stay locked.
+- A field the last load did not read (the org does not have it, or does not let you read it) stays locked with that reason.
+- The records a prerequisite is created with: a field with no field file is filled only when Salesforce requires it, since a prerequisite's fields cannot be unticked.
+- The update's and the insert's own checks after the confirmation.
+
+### Internal
+
+- New host-free `RecipeCockpitAdapterFieldLocks.ts`: the lock rule as one named list, which the panel and the host both call; the panel's copy in `AdapterTab.ts` is gone. New `RecipeCockpitAdapterDescribedFieldType.ts` and panel module `AdapterDescribedFields.ts`. `RecipeCockpitPrerequisiteRequiredFields.findLockReason` is removed. A loaded object's message carries `describedRecipeFields`, and a column edit view an optional `note`.
+
 ## [3.256.0] - Customize and create new recipe: keep an object's children, hide removed rows, review before saving (#840)
 
 Before, **✕** on an object in **Customize and create new recipe** removed every object under it, removed rows stayed in the list, and the save step was a small form at the bottom of the list.

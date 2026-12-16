@@ -3,10 +3,8 @@ import {
     RECIPE_COCKPIT_UPDATER_LOOKUP_REASON
 } from './RecipeCockpitAdapterConstants';
 import { RecipeCockpitAdapterEdits } from './RecipeCockpitAdapterEdits';
-import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
-import type { IRecipeCockpitUpdaterColumnPlan } from './RecipeCockpitAdapterEdits';
+import type { IRecipeCockpitUpdaterColumnOrgDescribe, IRecipeCockpitUpdaterColumnPlan } from './RecipeCockpitAdapterEdits';
 import type {
-    IRecipeCockpitFieldViewModel,
     IRecipeCockpitPanelState,
     IRecipeCockpitRecipeViewModel,
     IRecipeCockpitTreeViewModel
@@ -15,12 +13,8 @@ import type {
 /*
     The fields a prerequisite's new records must carry (#809). A prerequisite is generated for the
     reader, who ticks none of its fields, so every field its metadata requires is filled: required
-    by "field" or "standard" (#745), never by "layout", as #751 decided for lookups.
-
-    Account.Name is why this is a rule of its own. A standard field with no file in the project
-    is a row read from the recipe file, which the record table locks because its type is not
-    known. A prerequisite types no value for it: it runs the recipe's own expression, as Run
-    Faker does, so that one lock does not hold here. Every other lock does.
+    by "field" or "standard" (#745), never by "layout", as #751 decided for lookups. Account.Name,
+    a recipe line with no field file, is planned like any other field since #837.
 */
 export class RecipeCockpitPrerequisiteRequiredFields {
 
@@ -28,21 +22,15 @@ export class RecipeCockpitPrerequisiteRequiredFields {
     static planRequiredColumns(panelState: IRecipeCockpitPanelState,
                                recipe: IRecipeCockpitRecipeViewModel,
                                tree: IRecipeCockpitTreeViewModel,
-                               objectApiName: string): IRecipeCockpitUpdaterColumnPlan[] {
+                               objectApiName: string,
+                               orgDescribe?: IRecipeCockpitUpdaterColumnOrgDescribe): IRecipeCockpitUpdaterColumnPlan[] {
 
         const requiredFieldApiNames = ( recipe.objects.find(recipeObject => recipeObject.objectApiName === objectApiName)?.fields ?? [] )
             .filter(recipeField => recipeField.requiredBy === 'field' || recipeField.requiredBy === 'standard')
             .map(recipeField => recipeField.fieldApiName);
 
-        return RecipeCockpitAdapterEdits.planColumns(panelState, recipe, tree, objectApiName, requiredFieldApiNames, this.findLockReason)
+        return RecipeCockpitAdapterEdits.planColumns(panelState, recipe, tree, objectApiName, requiredFieldApiNames, orgDescribe)
             .filter(requiredColumnPlan => requiredColumnPlan.lockReason !== RECIPE_COCKPIT_UPDATER_LOOKUP_REASON);
-
-    }
-
-    // THE RECORD TABLE'S LOCKS, LESS "READ FROM THE RECIPE FILE"
-    static findLockReason(tree: IRecipeCockpitTreeViewModel, objectApiName: string, fieldViewModel: IRecipeCockpitFieldViewModel): string | undefined {
-
-        return RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, { ...fieldViewModel, isOnlyInRecipeFile: false });
 
     }
 
@@ -65,6 +53,20 @@ export class RecipeCockpitPrerequisiteRequiredFields {
                              requiredColumnPlans: readonly IRecipeCockpitUpdaterColumnPlan[]): IRecipeCockpitUpdaterColumnPlan[] {
 
         return columnPlans.map(columnPlan => requiredColumnPlans.find(requiredColumnPlan => requiredColumnPlan.fieldApiName === columnPlan.fieldApiName) ?? columnPlan);
+
+    }
+
+    /*
+        The plans a prerequisite is filled from. The reader ticks none of its fields, so it cannot
+        untick one either: a field read only from the recipe file is carried only when required,
+        as before #837 unlocked those fields for the objects whose fields the reader does tick.
+    */
+    static listFilledPlans(columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[],
+                           requiredColumnPlans: readonly IRecipeCockpitUpdaterColumnPlan[]): IRecipeCockpitUpdaterColumnPlan[] {
+
+        return this.withRequiredPlans(columnPlans, requiredColumnPlans)
+            .filter(columnPlan => columnPlan.typing?.fieldViewModel.isOnlyInRecipeFile !== true
+                                    || requiredColumnPlans.some(requiredColumnPlan => requiredColumnPlan.fieldApiName === columnPlan.fieldApiName));
 
     }
 

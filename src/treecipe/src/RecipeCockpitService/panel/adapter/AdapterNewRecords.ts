@@ -51,6 +51,7 @@ import type {
     IUpdaterNewRecordsPageMessage,
     IUpdaterNewRecordsState,
     IUpdaterObjectState,
+    IUpdaterPreviewObject,
     UpdaterObjectView
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
@@ -60,6 +61,7 @@ import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRende
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { applyDescribedRecipeFields } from './AdapterDescribedFields';
 import { drawLookupSources, findChosenUnderOffer, readLookupSourceInput } from './AdapterLookupSources';
 import { clearAdapterLookupRecords, readChosenRecords } from './AdapterRecordSearch';
 
@@ -155,6 +157,7 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
         fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object, canSelectFields: !updaterObjectState.object.hasIndistinctOccurrences },
         readCardEditValue: function (fieldApiName: string) { return findFixedValue(treeState.tree, objectApiName, fieldApiName, updaterObjectState.object.nickname) ?? undefined; },
         readParents: function () { return readLoadedParents(updaterObjectState); },
+        readLoadedRecords: function () { return updaterObjectState.loadedRecords; },
         readUnreadFieldApiNames: function () {
             const loadedRecords = updaterObjectState.loadedRecords;
             return loadedRecords && Array.isArray(loadedRecords.unreadFieldApiNames) ? loadedRecords.unreadFieldApiNames.map(String) : [];
@@ -180,6 +183,8 @@ export interface INewRecordsPanelOptions {
     fixedValues: IAdapterTreeState['tree']['fixedValues'];
     readParents: () => INewRecordsParent[];
     readUnreadFieldApiNames: () => string[];
+    // THE OBJECT'S PART OF THE LAST LOAD, WHOSE DESCRIBE TYPES A FIELD READ ONLY FROM THE RECIPE FILE (#837); AN ORG-ONLY CHILD HAS NONE
+    readLoadedRecords?: () => IUpdaterPreviewObject | null;
     // A TREE OBJECT'S OWN (#748): ITS RECIPE FILE FOR ↗ yml AND THE TREE OBJECT ITS DIE RUNS; AN ORG-ONLY CHILD HAS NEITHER, SO NO ROW OF IT DRAWS EITHER
     recipeFilePath?: string;
     fakerValueTestObject?: IFakerValueTestObject;
@@ -233,18 +238,21 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     tagRowElement.appendChild(createElement('span', 'updaterNewRecordsTagText', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL));
 
     const fieldsElement = createElement('div', 'updaterNewRecordsFields');
+    // A ROW OF ITS OWN KIND, TOLD APART FROM updaterField, A NEW CHILD OBJECT'S ROW AND ITS FIELDS
+    const buildFieldRow = function (fieldRow: INewRecordsPanelOptions['fieldRows'][number]): void {
+        const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldRow.fieldState);
+        rowElement.classList.remove('updaterField');
+        rowElement.classList.add('updaterNewRecordsField');
+        if (fieldRow.decorateRow) { fieldRow.decorateRow(rowElement); }
+        appendNewRecordsFieldTrailing(panelOptions, fieldRow.fieldState, rowElement);
+    };
     const fieldStates = panelOptions.fieldRows.map(function (fieldRow) {
         const fieldState = fieldRow.fieldState;
         if (!fieldState.lockReason && fieldRow.isTicked) {
             fieldTreeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
             fieldObjectState.chosenFieldCount++;
         }
-        // A ROW OF ITS OWN KIND, TOLD APART FROM updaterField, A NEW CHILD OBJECT'S ROW AND ITS FIELDS
-        const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldState);
-        rowElement.classList.remove('updaterField');
-        rowElement.classList.add('updaterNewRecordsField');
-        if (fieldRow.decorateRow) { fieldRow.decorateRow(rowElement); }
-        appendNewRecordsFieldTrailing(panelOptions, fieldState, rowElement);
+        buildFieldRow(fieldRow);
         return fieldState;
     });
     drawUpdaterObjectCount(fieldObjectState);
@@ -306,6 +314,16 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         fieldStates: fieldStates,
         fieldObjectState: fieldObjectState,
         baseLockReasons: fieldStates.map(function (fieldState) { return fieldState.lockReason; }),
+        describedFields: {
+            recipeFields: fieldStates.map(function (fieldState) { return fieldState.field; }),
+            recipeLockReasons: fieldStates.map(function (fieldState) { return fieldState.lockReason; }),
+            drawnForLoadedRecords: null,
+            readLoadedRecords: panelOptions.readLoadedRecords || function () { return null; },
+            rebuildFieldRow: function (fieldState: IUpdaterFieldRowState) {
+                const fieldRow = panelOptions.fieldRows.find(function (candidateRow) { return candidateRow.fieldState === fieldState; });
+                if (fieldRow) { buildFieldRow(fieldRow); }
+            }
+        },
         headingElement: headingElement,
         countInputElement: countInputElement,
         countLabelElement: countLabelElement,
@@ -585,6 +603,7 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
 
     // A FIELD THE LAST LOAD LEFT OUT IS LOCKED AND UNTICKED UNTIL A LOAD READS IT: THE HOST WOULD REFUSE THE WHOLE REQUEST FOR IT
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
+    applyDescribedRecipeFields(newRecordsState);
     newRecordsState.fieldStates.forEach(function (fieldState, fieldIndex) {
         const lockReason = unreadFieldApiNames.indexOf(fieldState.field.fieldApiName) !== -1 ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON : newRecordsState.baseLockReasons[fieldIndex];
         if (lockReason === fieldState.lockReason) { return; }

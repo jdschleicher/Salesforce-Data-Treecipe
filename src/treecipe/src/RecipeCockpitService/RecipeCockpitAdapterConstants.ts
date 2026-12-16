@@ -58,10 +58,17 @@ export const RECIPE_COCKPIT_ADAPTER_APPLY_NOTHING_REASON = 'No field file is new
 export const RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN = 'No fields chosen';
 // THE CARD'S SUMMARY BEFORE ANY ROW OF ITS RECORD TABLES IS MARKED (#721)
 export const RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED = 'No rows marked to update';
-export const RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON = 'read from the recipe file, so its type is not known';
+// A FIELD WITH A RECIPE LINE AND NO FIELD FILE (Opportunity.Name) IS TYPED BY THE LOAD'S DESCRIBE (#837); THIS NOTE WHEN THE ORG DID NOT ANSWER FOR ITS OBJECT
+export const RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE = 'the org did not confirm this field, so it takes any text';
+// THE SAME, ON A RECORD TABLE'S COLUMN HEADER, WHOSE TITLE CARRIES THE NOTE
+export const RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL = 'not confirmed';
 export const RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON = 'the record type is not changed here';
 export const RECIPE_COCKPIT_UPDATER_LOOKUP_REASON = 'a lookup points to another record, which the Adapter does not change';
 export const RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON = 'Salesforce sets this field\'s value';
+export const RECIPE_COCKPIT_UPDATER_FORMULA_REASON = 'a formula: Salesforce calculates its value';
+// WHAT THE ORG'S DESCRIBE SAYS THIS USER CANNOT DO TO THE FIELD (#837): CHANGE IT ON A LOADED RECORD, OR SET IT ON A NEW ONE
+export const RECIPE_COCKPIT_UPDATER_NOT_UPDATEABLE_REASON = 'the org does not let this user change it';
+export const RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON = 'the org does not let this user set it on a new record';
 // AN AUTO NUMBER OR A ROLL-UP SUMMARY IS COMPUTED BY THE ORG, SO AN UPDATE OF IT FAILS; A FORMULA IS TOO, BUT THE WRAPPER DOES NOT RECORD ONE
 export const RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES = ['AutoNumber', 'Summary'];
 
