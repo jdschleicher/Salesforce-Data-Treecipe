@@ -224,6 +224,27 @@ export interface IUpdaterNewRecordsPageMessage {
     rows?: unknown;
 }
 
+// A CONTROL OF A Parents ROW OR ITS SEARCH: DISABLED WITH THE REST WHILE A RUN IS IN FLIGHT
+export type AdapterLookupControlElement = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
+
+/*
+    The objects Generate records creates first (#751, #838), as the reader set them up: each one's
+    Under and Parents sources and the count typed, kept by object name so they survive a redraw,
+    and a chain that drops an object and brings it back, while the list changes.
+*/
+export interface IAdapterPrerequisiteStepsState {
+    element: HTMLElement;
+    totalElement: HTMLElement;
+    controlElements: AdapterLookupControlElement[];
+    stepChoices: Record<string, { underLookupFieldApiName?: string; lookupSources: Record<string, NewRecordLookupSource> }>;
+    countTexts: Record<string, string>;
+    // EACH STEP'S "= 6 records", BY OBJECT: REWRITTEN AS COUNTS ARE TYPED, WITHOUT DRAWING THE ROWS AGAIN
+    totalTextElements: Record<string, HTMLElement>;
+    drawnKey: string;
+    // THE TOTALS AS THE LAST DRAW SAW THE CHAIN: CALLED AS A COUNT IS TYPED, HERE OR IN THE OBJECT'S OWN COUNT BOX
+    redrawTotals: () => void;
+}
+
 // THE "Generate new records" TAB OF ONE OBJECT: ITS OWN TICKS, TYPED VALUES AND COUNT, AND THE PAGE OF ITS PREVIEW ON SCREEN
 export interface IUpdaterNewRecordsState {
     objectApiName: string;
@@ -242,18 +263,13 @@ export interface IUpdaterNewRecordsState {
     tagBoxElement: HTMLInputElement;
     // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
     drawnParentsKey: string;
-    // THE PARENTS ITS RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM, THE COUNT TYPED FOR EACH AND THE OPTIONAL LOOKUPS TICKED, BOTH KEPT BY NAME WHILE THE LIST CHANGES
-    prerequisitesElement: HTMLElement;
-    prerequisiteControlElements: HTMLInputElement[];
-    prerequisiteCountTexts: Record<string, string>;
-    tickedOptionalLookupKeys: Record<string, true>;
-    drawnPrerequisitesKey: string;
-    // Parents (#822): THE SOURCE PICKED FOR EACH LOOKUP BY FIELD NAME (NO KEY FOLLOWS THE RULE'S DEFAULT), ITS BLOCK, AND EACH LOOKUP'S SEARCH
+    // THE PARENTS ITS RECORDS NEED FIRST (#751, #838): EACH ONE'S Under, Parents AND COUNT, panel/adapter/AdapterPrerequisiteSteps.ts
+    prerequisiteSteps: IAdapterPrerequisiteStepsState;
+    // Parents (#822): THE SOURCE PICKED FOR EACH LOOKUP BY FIELD NAME (NO KEY FOLLOWS THE RULE'S DEFAULT) AND ITS BLOCK; EACH LOOKUP'S SEARCH IS THE TREE'S
     lookupSources: Record<string, NewRecordLookupSource>;
     lookupSourcesElement: HTMLElement;
-    lookupSourceControlElements: Array<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>;
+    lookupSourceControlElements: AdapterLookupControlElement[];
     drawnLookupSourcesKey: string;
-    lookupSearches: Record<string, IAdapterLookupSearchState>;
     selectedView: UpdaterObjectView;
     // SET FOR A TREE OBJECT, WHOSE HEADER BUTTON SWITCHES ITS SECTION BETWEEN THE TWO VIEWS; AN ORG-ONLY CHILD'S BLOCK HAS NEITHER
     headerButtonElement?: HTMLButtonElement;
@@ -582,6 +598,8 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterNewRecordsMessages: Record<string, IUpdaterNewRecordsMessage>;
     // THE RECORDS THE HOST HOLDS AS CHOSEN FOR EACH LOOKUP (#822), BY "Object.Field", WITH NO PROTOTYPE
     adapterLookupChoices: Record<string, IAdapterFoundRecord[]>;
+    // EACH LOOKUP'S "Choose existing records" SEARCH (#822, #838), BY "Object.Field", WITH NO PROTOTYPE: THE OBJECT GENERATED AND EACH ONE CREATED FIRST
+    adapterLookupSearches: Record<string, IAdapterLookupSearchState>;
     adapterQuickStart: IAdapterQuickStartState | null;
     adapterChangesMessage: IAdapterChangesMessage | null;
     adapterChild: IAdapterChild | null;
@@ -635,7 +653,7 @@ export type AdapterPanelMessage =
     | { command: 'retrieveAdapterMetadata'; treeKey: string; renderSequence: number; parentObjectApiName: string }
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
-    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; lookupSources?: Record<string, NewRecordLookupSource>; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
+    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; lookupSources?: Record<string, NewRecordLookupSource>; stepChoices?: Record<string, { underLookupFieldApiName?: string; lookupSources: Record<string, NewRecordLookupSource> }>; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
     | { command: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; searchText: string }
     | { command: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; recordIndexes: number[] }
     | { command: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string }

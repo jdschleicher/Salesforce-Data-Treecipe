@@ -48,6 +48,7 @@ import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import type { IRecipeCockpitHubForDatasetsTab } from './RecipeCockpitDatasetsHost';
 import {
     INewRecordPrerequisiteGraph,
+    INewRecordStepChoice,
     NewRecordLookupSource,
     RecipeCockpitNewRecordPrerequisites
 } from './RecipeCockpitNewRecordPrerequisites';
@@ -423,6 +424,8 @@ export type RecipeCockpitAdapterPanelAction =
         prerequisiteCounts?: Array<{ objectApiName: string; countPerParent: number }>; tickedOptionalLookupKeys?: string[];
         // SET ONLY FOR A PANEL THAT PICKS SOURCES (#822): EACH LOOKUP'S SOURCE BY FIELD; A CHOSEN LOOKUP'S RECORDS ARE THE HOST'S, READ WHEN THE RUN STARTS
         lookupSources?: Record<string, NewRecordLookupSource>;
+        // SET ONLY FOR A PANEL THAT PICKS EACH STEP'S PARENTS (#838): EACH OBJECT TO CREATE FIRST'S Under AND SOURCES, BY OBJECT; NO CHOSEN COUNTS, THE HOST'S ARE READ WHEN THE RUN STARTS
+        stepChoices?: Record<string, INewRecordStepChoice>;
         // "Tag with parent name" (#820): EACH NEW RECORD'S Name STARTS WITH ITS LOADED TOP PARENT'S
         isTaggedWithParentName?: true }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
@@ -856,11 +859,21 @@ export class RecipeCockpitAdapterHost {
                 if ( panelMessage.lookupSources !== undefined && lookupSources === undefined ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
-                const chosenRecordCounts = Object.fromEntries([...RecipeCockpitAdapterRecordSearch.listChosenRecords(objectApiName)].map(([fieldApiName, chosenRecords]) => [fieldApiName, chosenRecords.length]));
+                const chosenRecordCounts = RecipeCockpitAdapterRecordSearch.countChosenRecords(objectApiName);
+                // EACH OBJECT TO CREATE FIRST'S Under AND SOURCES (#838), ONLY BESIDE THE OBJECT'S OWN SOURCES
+                const stepChoices = panelMessage.stepChoices === undefined ? undefined : RecipeCockpitNewRecordPrerequisites.readStepChoices(panelMessage.stepChoices);
+                if ( panelMessage.stepChoices !== undefined && ( stepChoices === undefined || lookupSources === undefined ) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
                 const prerequisiteGraph = heldRecords.prerequisiteGraph;
                 const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: target.lookupFieldApiName, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[],
-                    ...( lookupSources ? { lookupSources: lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ) });
+                    ...( lookupSources ? { lookupSources: lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ),
+                    ...( stepChoices ? { stepChoices: RecipeCockpitAdapterRecordSearch.withChosenRecordCounts(stepChoices) } : {} ) });
                 if ( lookupSources && Object.entries(lookupSources).some(([fieldApiName, source]) => !chain?.lookupOffers?.some(lookupOffer => lookupOffer.fieldApiName === fieldApiName && lookupOffer.sources.includes(source))) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+                // A CHOICE FOR AN OBJECT THE CHAIN DOES NOT CREATE FIRST, OR A SOURCE OR Under ITS STEP DOES NOT OFFER, IS A PANEL DRAWN FROM ANOTHER CHAIN
+                if ( stepChoices && !chain?.blocker && !RecipeCockpitNewRecordPrerequisites.isEveryStepChoiceOffered(chain?.prerequisites ?? [], stepChoices) ) {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
                 if ( chain?.blocker ) {
@@ -938,6 +951,7 @@ export class RecipeCockpitAdapterHost {
                     kind: 'generateUpdaterNewRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName, lookupFieldApiName: target.lookupFieldApiName, countPerParent: countPerParent, fieldRequests: fieldRequests,
                     ...( prerequisiteCounts ? { prerequisiteCounts: prerequisiteCounts, tickedOptionalLookupKeys: tickedOptionalLookupKeys as string[] } : {} ),
                     ...( lookupSources ? { lookupSources: lookupSources } : {} ),
+                    ...( stepChoices ? { stepChoices: stepChoices } : {} ),
                     ...( panelMessage.tagWithParentName === true ? { isTaggedWithParentName: true as const } : {} )
                 };
 

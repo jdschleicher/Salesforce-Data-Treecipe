@@ -10,12 +10,13 @@ import {
 import type { INewRecordLookupOffer, INewRecordPrerequisiteChain, NewRecordLookupSource } from '../../RecipeCockpitNewRecordPrerequisites';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildRecordSearch, readChosenRecords, readLookupSearch } from './AdapterRecordSearch';
-import type { IAdapterTreeState, IUpdaterNewRecordsState } from './AdapterTypes';
+import type { AdapterLookupControlElement, IAdapterTreeState, IUpdaterNewRecordsState } from './AdapterTypes';
+import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { runLocks } from '../RecipeCockpitRunLocks';
 
 /*
-    Parents (#822): every lookup of the object Generate new records makes, each with where its
-    parent comes from -- the records the last load read, new records created first, or records
+    Parents (#822): every lookup of the object Generate new records makes -- and, row by row, of
+    each object it creates first (#838, AdapterPrerequisiteSteps) -- each with where its parent comes from -- the records the last load read, new records created first, or records
     chosen from the org. The sources a lookup offers, and the one in use, are the rule's
     (RecipeCockpitNewRecordPrerequisites.findChain's lookupOffers), so the panel offers only what
     the host would accept. An optional lookup may also be left empty, as it was before.
@@ -25,12 +26,17 @@ const LEAVE_EMPTY_VALUE = '';
 
 // WHAT THE RULE IS HANDED FOR THE OBJECT: THE SOURCE PICKED FOR EACH LOOKUP, AND HOW MANY RECORDS THE HOST HOLDS AS CHOSEN FOR EACH
 export function readLookupSourceInput(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): { lookupSources: Record<string, NewRecordLookupSource>; chosenRecordCounts: Record<string, number> } {
+    return { lookupSources: newRecordsState.lookupSources, chosenRecordCounts: countChosenRecords(treeState, newRecordsState.objectApiName) };
+}
+
+// HOW MANY RECORDS THE HOST HOLDS AS CHOSEN FOR EACH LOOKUP OF ONE OBJECT, BY FIELD
+export function countChosenRecords(treeState: IAdapterTreeState, objectApiName: string): Record<string, number> {
     const chosenRecordCounts: Record<string, number> = Object.create(null);
-    const lookupKeyPrefix = newRecordsState.objectApiName + '.';
+    const lookupKeyPrefix = objectApiName + '.';
     Object.keys(treeState.adapterLookupChoices).forEach(function (lookupKey) {
         if (lookupKey.indexOf(lookupKeyPrefix) === 0) { chosenRecordCounts[lookupKey.slice(lookupKeyPrefix.length)] = treeState.adapterLookupChoices[lookupKey].length; }
     });
-    return { lookupSources: newRecordsState.lookupSources, chosenRecordCounts: chosenRecordCounts };
+    return chosenRecordCounts;
 }
 
 /*
@@ -52,10 +58,8 @@ export function drawLookupSources(treeState: IAdapterTreeState, newRecordsState:
 
     setShown(lookupSourcesElement, lookupOffers.length > 0);
 
-    const lookupSourcesKey = JSON.stringify(lookupOffers.map(function (lookupOffer) {
-        const lookupSearch = readLookupSearch(newRecordsState, lookupOffer.fieldApiName);
-        return [lookupOffer, readChosenRecords(treeState, newRecordsState.objectApiName, lookupOffer.fieldApiName), lookupSearch.isSearching, lookupSearch.hasAnswer, lookupSearch.records, lookupSearch.failureText];
-    }));
+    const blockedReasons = listBlockedReasons(chain, newRecordsState.objectApiName);
+    const lookupSourcesKey = JSON.stringify([describeLookupOffersDrawn(treeState, newRecordsState.objectApiName, lookupOffers), blockedReasons]);
 
     if (lookupSourcesKey !== newRecordsState.drawnLookupSourcesKey) {
 
@@ -67,7 +71,10 @@ export function drawLookupSources(treeState: IAdapterTreeState, newRecordsState:
             lookupSourcesElement.appendChild(createElement('div', 'updaterLookupSourcesHeading', RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING));
             lookupSourcesElement.appendChild(createElement('div', 'updaterLookupSourcesNote muted', RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE));
             const boxElement = createElement('div', 'treeFieldsBox updaterLookupSourcesBox');
-            lookupOffers.forEach(function (lookupOffer) { boxElement.appendChild(buildLookupSourceRow(treeState, newRecordsState, lookupOffer)); });
+            lookupOffers.forEach(function (lookupOffer) {
+                boxElement.appendChild(buildLookupSourceRow(treeState, newRecordsState.objectApiName, lookupOffer, newRecordsState.lookupSources, newRecordsState.lookupSourceControlElements,
+                    hasOwnKey(blockedReasons, lookupOffer.fieldApiName) ? blockedReasons[lookupOffer.fieldApiName] : ''));
+            });
             lookupSourcesElement.appendChild(boxElement);
         }
 
@@ -77,9 +84,30 @@ export function drawLookupSources(treeState: IAdapterTreeState, newRecordsState:
 
 }
 
-function buildLookupSourceRow(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, lookupOffer: INewRecordLookupOffer): HTMLElement {
+// WHAT A BLOCK OF Parents ROWS IS DRAWN FROM: EACH OFFER, ITS CHOSEN RECORDS AND ITS SEARCH. THE BLOCK IS REDRAWN ONLY WHEN THIS CHANGES, SO TEXT BEING TYPED IS KEPT
+export function describeLookupOffersDrawn(treeState: IAdapterTreeState, objectApiName: string, lookupOffers: readonly INewRecordLookupOffer[]): unknown[] {
+    return lookupOffers.map(function (lookupOffer) {
+        const lookupSearch = readLookupSearch(treeState, objectApiName, lookupOffer.fieldApiName);
+        return [lookupOffer, readChosenRecords(treeState, objectApiName, lookupOffer.fieldApiName), lookupSearch.isSearching, lookupSearch.hasAnswer, lookupSearch.records, lookupSearch.failureText];
+    });
+}
 
-    const objectApiName = newRecordsState.objectApiName;
+// THE RULE A CHOICE BROKE (#838), BY THE FIELD OF objectApiName IT BROKE ON: SAID ON THAT Parents ROW, SINCE THE CHOICE TO CHANGE IS THERE
+export function listBlockedReasons(chain: INewRecordPrerequisiteChain | undefined, objectApiName: string): Record<string, string> {
+    const blockedReasons: Record<string, string> = Object.create(null);
+    if (chain && chain.blocker && chain.blocker.objectApiName === objectApiName) { blockedReasons[chain.blocker.fieldApiName] = chain.blocker.reason; }
+    return blockedReasons;
+}
+
+/*
+    One Parents row (#822): a lookup of objectApiName -- the object generated, or one created first
+    (#838) -- its parent, a select of its sources and, for Choose existing records, the records
+    chosen and the search. A pick is kept in lookupSources by field name; blockedReason, when not
+    '', is the rule this row's choice broke.
+*/
+export function buildLookupSourceRow(treeState: IAdapterTreeState, objectApiName: string, lookupOffer: INewRecordLookupOffer, lookupSources: Record<string, NewRecordLookupSource>,
+                                     controlElements: AdapterLookupControlElement[], blockedReason: string): HTMLElement {
+
     const rowElement = createElement('div', 'treeField updaterLookupSource');
     const lineElement = createElement('div', 'updaterLookupSourceLine');
     lineElement.appendChild(createElement('span', 'updaterLookupSourceName', lookupOffer.fieldApiName + ' → ' + lookupOffer.parentObjectApiName));
@@ -100,10 +128,10 @@ function buildLookupSourceRow(treeState: IAdapterTreeState, newRecordsState: IUp
     });
     selectElement.addEventListener('change', function () {
         const pickedSource = lookupOffer.sources.find(function (source) { return source === selectElement.value; });
-        if (pickedSource) { newRecordsState.lookupSources[lookupOffer.fieldApiName] = pickedSource; } else { delete newRecordsState.lookupSources[lookupOffer.fieldApiName]; }
+        if (pickedSource) { lookupSources[lookupOffer.fieldApiName] = pickedSource; } else { delete lookupSources[lookupOffer.fieldApiName]; }
         drawUpdaterLoadButtons();
     });
-    newRecordsState.lookupSourceControlElements.push(selectElement);
+    controlElements.push(selectElement);
     lineElement.appendChild(selectElement);
     rowElement.appendChild(lineElement);
 
@@ -111,7 +139,12 @@ function buildLookupSourceRow(treeState: IAdapterTreeState, newRecordsState: IUp
         const chosenRecords = readChosenRecords(treeState, objectApiName, lookupOffer.fieldApiName);
         rowElement.appendChild(createElement('div', 'updaterLookupSourceChosen' + (chosenRecords.length === 0 ? ' muted' : ''),
             LookupSourceReason.describeChosenLine(lookupOffer.parentObjectApiName, chosenRecords.map(function (chosenRecord) { return chosenRecord.name; }))));
-        rowElement.appendChild(buildRecordSearch(treeState, newRecordsState, lookupOffer));
+        rowElement.appendChild(buildRecordSearch(treeState, objectApiName, lookupOffer, controlElements));
+    }
+    if (blockedReason !== '') {
+        const reasonElement = createElement('div', 'updaterLookupSourceReason adapterChildRefusal', blockedReason);
+        reasonElement.setAttribute('role', 'alert');
+        rowElement.appendChild(reasonElement);
     }
 
     return rowElement;

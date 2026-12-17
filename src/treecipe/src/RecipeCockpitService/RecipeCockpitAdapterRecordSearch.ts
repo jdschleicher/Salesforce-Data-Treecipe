@@ -8,7 +8,10 @@ import {
     RecipeCockpitAdapterRecordSearchQuery
 } from './RecipeCockpitAdapterRecordSearchQuery';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
-import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
+import {
+    INewRecordStepChoice,
+    RecipeCockpitNewRecordPrerequisites
+} from './RecipeCockpitNewRecordPrerequisites';
 // TYPES ONLY: THE TAB'S HOST IMPORTS THIS FILE, AND A HOST NEVER LOADS THE HUB'S CODE
 import type {
     IRecipeCockpitHubForAdapterTab,
@@ -61,14 +64,12 @@ export class RecipeCockpitAdapterRecordSearch {
     }
 
     /*
-        The object a lookup of the object asked about points at, when the reader may search for
-        its records: a lookup the load's tree lists for an object it can generate new records of,
-        pointing at another object the org's describe or the tree names. Pure: the router asks.
+        The object a lookup points at, when the reader may search for its records: a lookup the
+        load's tree lists for one of its objects -- one Generate new records makes, or one it
+        creates first (#838) -- pointing at another object the org's describe or the tree names.
+        Pure: the router asks.
     */
     static findSearchableParent(heldRecords: HeldRecords, objectApiName: string, fieldApiName: string): string | undefined {
-        if ( !heldRecords.newRecordsTargetsByObjectApiName.has(objectApiName) ) {
-            return undefined;
-        }
         const lookup = heldRecords.prerequisiteGraph.objects.find(object => object.objectApiName === objectApiName)?.lookups.find(objectLookup => objectLookup.fieldApiName === fieldApiName);
         const parentObjectApiName = lookup?.parentObjectApiName ?? lookup?.referenceToObjectApiName;
         return parentObjectApiName === objectApiName ? undefined : parentObjectApiName;
@@ -87,6 +88,20 @@ export class RecipeCockpitAdapterRecordSearch {
             }
         });
         return chosenRecordsByFieldApiName;
+    }
+
+    // HOW MANY RECORDS ARE CHOSEN FOR EACH LOOKUP OF THE OBJECT, BY FIELD: WHAT THE CHAIN RULE COUNTS, NEVER A NUMBER THE PANEL SENT
+    static countChosenRecords(objectApiName: string): Record<string, number> {
+        return Object.fromEntries([...this.listChosenRecords(objectApiName)].map(([fieldApiName, chosenRecords]) => [fieldApiName, chosenRecords.length]));
+    }
+
+    // THE READER'S CHOICES FOR EACH OBJECT TO CREATE FIRST (#838), EACH WITH THE RECORDS THE HOST HOLDS AS CHOSEN FOR ITS LOOKUPS
+    static withChosenRecordCounts(stepChoices: Readonly<Record<string, INewRecordStepChoice>>): Record<string, INewRecordStepChoice> {
+        const countedChoices: Record<string, INewRecordStepChoice> = Object.create(null);
+        Object.entries(stepChoices).forEach(([objectApiName, stepChoice]) => {
+            countedChoices[objectApiName] = { ...stepChoice, chosenRecordCounts: this.countChosenRecords(objectApiName) };
+        });
+        return countedChoices;
     }
 
     static async searchFromPanel(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel, panelState: IRecipeCockpitPanelState, searchAction: SearchLookupAction) {

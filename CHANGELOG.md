@@ -1,5 +1,29 @@
 # Change Log
 
+## [3.258.0] - Treecipe Adapter: choose which parent each prerequisite goes under, and how many of each are created (#838)
+
+Before, when new records needed parents the load did not have, each object created first was counted per record of a lookup the Adapter picked for it (the one the load narrowed it by, else its first), with nothing on screen to change it. A Project with a Contact lookup first and an Opportunity lookup was created once per loaded Contact: 120 Projects, and their children, for one Opportunity.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Every object under Created first is a row with the choices the object generated has.** **Under** picks the lookup its count is per record of. **Parents** sets each of its lookups to **Loaded records**, **Create new**, **Choose existing records** or, for one the metadata does not require, **Leave empty**.
+- **Choose existing records on a prerequisite stops the chain there**: nothing above the records you chose is created, and a count under that lookup is per chosen record. Its search is the same as the object's.
+- **Each row shows what its count makes** (**= 6 records**), and under the rows **Generate records makes 8 records in all: …** follows every count and choice as you change them.
+- **A choice that breaks a rule disables Generate records and says why on that row**, and the row stays so the choice can be changed back.
+- **The confirmation lists each object with the parent it goes under and its record count**, such as **6 Project__c records, 3 per chosen Opportunity record under Opportunity__c**, with a **Parents of** section per object. The host plans the chain again from the same choices, by the same rule, before anything is generated.
+- **Also fill is gone**: an optional lookup of a prerequisite is a **Leave empty** source on its own Parents row.
+
+### Unchanged
+
+- With no choice changed, the chain, its counts and its lookups are the ones before.
+- The insert of a chain: all-or-none, parents first, the whole run rolled back children first (#751), each chosen record read again in the org first (#822).
+
+### Internal
+
+- `RecipeCockpitNewRecordPrerequisites.findChain` takes `stepChoices` by object and answers each step's `lookupOffers`; its blocker names the object and field, and a blocked chain lists `blockedSteps`. New `readStepChoices`, `isEveryStepChoiceOffered` and `describeStepTotal`. A chosen wired lookup carries `chosenRecordCount`.
+- `generateUpdaterNewRecords` carries `stepChoices`; the router and the generate run check them again.
+- New panel module `panel/adapter/AdapterPrerequisiteSteps.ts`; the block left `AdapterNewRecords.ts`. Lookup searches are held on the tree by `Object.Field`. `RecipeCockpitAdapterRecordSearch.findSearchableParent` accepts any object of the load's graph.
+
 ## [3.257.0] - Treecipe Adapter: a standard field is editable unless it is confirmed read only (#837)
 
 Before, every field a recipe gets from the built-in standard field map (an opportunity's `Name`, `Amount`, `CloseDate`, `StageName`, `Type`) was locked in the Treecipe Adapter, with no tick box and no pencil, under "read from the recipe file, so its type is not known". That included fields Salesforce requires.

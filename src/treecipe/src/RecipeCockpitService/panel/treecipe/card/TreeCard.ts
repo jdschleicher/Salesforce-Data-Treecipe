@@ -104,6 +104,7 @@ function renderTree(tree: ICardTree, objectsByApiName: Record<string, ICardObjec
         updaterRecordsMessage: null,
         updaterNewRecordsMessages: Object.create(null),
         adapterLookupChoices: Object.create(null),
+        adapterLookupSearches: Object.create(null),
         // STEP 1'S "Or start from one record" (#822), BUILT WITH THE ADAPTER TAB
         adapterQuickStart: null,
         // WHAT THE LAST "Retrieve latest metadata" FOUND (#445), DRAWN ON STEP 2 WHENEVER IT IS BUILT

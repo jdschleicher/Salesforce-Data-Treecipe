@@ -23,6 +23,7 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE,
+    RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON,
     NewRecordsReason
@@ -176,7 +177,9 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
             const contactObject = open('Contact');
             const reasonOf = () => [generateOf(panel, contactObject).disabled, panel.findAll(contactObject, 'updaterNewRecordsReason')[0].textContent];
             const blockOf = () => panel.findAll(contactObject, 'updaterPrerequisites')[0];
-            const rowsOf = () => panel.findAll(contactObject, 'updaterPrerequisite').map((rowElement: any) => rowElement.children.map((childElement: any) => String(childElement.className).includes('updaterPrerequisiteCountInput') ? '[' + childElement.value + ']' : childElement.textContent));
+            // EACH STEP'S FIRST LINE (#838): ITS NAME, LOAD STATE, COUNT AND THE RECORDS THAT COUNT MAKES
+            const rowsOf = () => panel.findAll(contactObject, 'updaterPrerequisite').map((rowElement: any) => panel.findAll(rowElement, 'updaterPrerequisiteLine')[0].children
+                .map((childElement: any) => String(childElement.className).includes('updaterPrerequisiteCountInput') ? '[' + childElement.value + ']' : childElement.textContent));
             return { panel, contactObject, reasonOf, blockOf, rowsOf };
         };
 
@@ -195,7 +198,7 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
             // THE ROW PRESENTATION STANDARD'S BORDERED ROW BOX (#558): ONE treeField PER OBJECT TO CREATE FIRST
             expect(panel.findAll(contactObject, 'updaterPrerequisitesBox')[0].className.split(' ')).toContain('treeFieldsBox');
             panel.findAll(contactObject, 'updaterPrerequisitesBox')[0].children.forEach((rowElement: any) => expect(rowElement.className.split(' ')).toContain('treeField'));
-            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records']]);
+            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records', '= 1 record']]);
             expect(generateOf(panel, contactObject).textContent).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL);
 
             const countInput = panel.findAll(contactObject, 'updaterPrerequisiteCountInput')[0];
@@ -257,7 +260,7 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
             ]);
 
             pickSource(panel, contactObject, 'Campaign__c', 'createNew');
-            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records']]);
+            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records', '= 1 record']]);
             expect(sourceRowsOf(panel, contactObject)[1]).toEqual(['Campaign__c → Campaign', '*Create new | Choose existing records | Leave empty']);
 
             generateOf(panel, contactObject).dispatch('click');
@@ -280,12 +283,120 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
             pickSource(panel, contactObject, 'Campaign__c', 'createNew');
             expect(reasonOf()).toEqual([true, 'Campaign.Region__c is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object\'s metadata and generate the Treecipe again.']);
-            expect(rowsOf()).toEqual([]);
+            // THE STEP STAYS, ITS REASON ON IT (#838), SO THE READER SEES WHICH OBJECT CANNOT BE CREATED
+            expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records', '']]);
+            expect(panel.findAll(contactObject, 'updaterPrerequisiteReason')[0].textContent).toBe(reasonOf()[1]);
             generateOf(panel, contactObject).dispatch('click');
             expect(posted(panel, 'generateUpdaterNewRecords')).toEqual([]);
 
             pickSource(panel, contactObject, 'Campaign__c', '');
             expect(reasonOf()).toEqual([false, '']);
+
+        });
+
+        describe('each object created first gets its own Under, Parents and count (#838)', () => {
+
+            // Contact NEEDS A NEW Campaign; Campaign GOES UNDER A LOADED Account (3) BY ITS FIRST LOOKUP, OR A LOADED Region (1)
+            const stepObjects = () => [
+                ...graphObjects({ lookups: [{ fieldApiName: 'OwnerAccount__c', parentObjectApiName: 'Account', isRequired: true }, { fieldApiName: 'Region__c', parentObjectApiName: 'Region', isRequired: false }] }),
+                { objectApiName: 'Region', loadState: 'read', loadedRecordCount: 1, isExcluded: false, lookups: [] }
+            ];
+            const openSteps = () => {
+                const opened = openContact();
+                opened.panel.postToPanel(loadedWithGraph(stepObjects()));
+                const stepOf = () => opened.panel.findAll(opened.contactObject, 'updaterPrerequisite')[0];
+                const underOf = () => opened.panel.findAll(stepOf(), 'updaterPrerequisiteUnderSelect')[0];
+                const totalOf = () => opened.panel.findAll(opened.contactObject, 'updaterPrerequisitesTotal')[0];
+                const stepSourceRowsOf = () => sourceRowsOf(opened.panel, stepOf());
+                return { ...opened, stepOf, underOf, totalOf, stepSourceRowsOf };
+            };
+            const pickStepSource = (panel: any, stepElement: any, fieldApiName: string, source: string) => {
+                const selectElement = panel.findAll(stepElement, 'updaterLookupSourceSelect').find((candidate: any) => candidate.attributes['aria-label'] === 'Parents of Campaign.' + fieldApiName);
+                selectElement.value = source;
+                selectElement.dispatch('change');
+            };
+
+            it('shows the step\'s Under and its Parents, each lookup with the sources the rule offers, in a bordered box inside the step\'s row', () => {
+
+                const { panel, stepOf, underOf, rowsOf, totalOf, stepSourceRowsOf } = openSteps();
+
+                expect(underOf().children.map((optionElement: any) => (optionElement.selected ? '*' : '') + optionElement.textContent)).toEqual(['*OwnerAccount__c → Account', 'Region__c → Region']);
+                expect(panel.findAll(stepOf(), 'updaterPrerequisiteParents')[0].className.split(' ')).toContain('treeFieldsBox');
+                expect(stepSourceRowsOf()).toEqual([
+                    ['OwnerAccount__c → Account', '*Loaded records | Choose existing records'],
+                    ['Region__c → Region', 'Loaded records | Create new | Choose existing records | *Leave empty']
+                ]);
+                expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records per Account record', '= 3 records']]);
+                expect(totalOf().textContent).toBe('Generate records makes 6 records in all: 3 Campaign, 3 Contact.');
+
+            });
+
+            it('counts the step per record of the lookup chosen in its Under, and the totals follow every count typed', () => {
+
+                const { panel, contactObject, underOf, rowsOf, totalOf } = openSteps();
+
+                underOf().value = 'Region__c';
+                underOf().dispatch('change');
+                expect(rowsOf()).toEqual([['Campaign', 'not in this load', 'Create', '[1]', 'Campaign records per Region record', '= 1 record']]);
+                expect(totalOf().textContent).toBe('Generate records makes 4 records in all: 1 Campaign, 3 Contact.');
+
+                const stepCountInput = panel.findAll(contactObject, 'updaterPrerequisiteCountInput')[0];
+                stepCountInput.value = '5';
+                stepCountInput.dispatch('input');
+                expect(rowsOf()[0][5]).toBe('= 5 records');
+                const objectCountInput = panel.findAll(contactObject, 'updaterNewRecordsCountInput')[0];
+                objectCountInput.value = '2';
+                objectCountInput.dispatch('input');
+                expect(totalOf().textContent).toBe('Generate records makes 11 records in all: 5 Campaign, 6 Contact.');
+                stepCountInput.value = 'x';
+                stepCountInput.dispatch('input');
+                expect(rowsOf()[0][5]).toBe('');
+                expect(totalOf().textContent).toBe(RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE);
+
+            });
+
+            it('posts each step\'s Under and sources with Generate records, as the host checks them again', () => {
+
+                const { panel, contactObject, stepOf, underOf } = openSteps();
+
+                underOf().value = 'Region__c';
+                underOf().dispatch('change');
+                pickStepSource(panel, stepOf(), 'OwnerAccount__c', 'chosen');
+                pickStepSource(panel, stepOf(), 'OwnerAccount__c', 'loaded');
+                generateOf(panel, contactObject).dispatch('click');
+
+                expect(posted(panel, 'generateUpdaterNewRecords')[0]).toMatchObject({
+                    prerequisites: [{ objectApiName: 'Campaign', countPerParent: 1 }],
+                    stepChoices: { Campaign: { underLookupFieldApiName: 'Region__c', lookupSources: { OwnerAccount__c: 'loaded' } } }
+                });
+
+            });
+
+            it('disables Generate records with the reason on the row whose choice broke a rule, and keeps the step so it can be changed back', () => {
+
+                const { panel, contactObject, stepOf, reasonOf, rowsOf } = openSteps();
+
+                pickStepSource(panel, stepOf(), 'OwnerAccount__c', 'chosen');
+                const reason = 'Campaign.OwnerAccount__c is set to Choose existing records, and no Account record is chosen. Search for one and tick it, or pick another source.';
+                expect(reasonOf()).toEqual([true, reason]);
+                expect(rowsOf()).toHaveLength(1);
+                const blockedRow = panel.findAll(stepOf(), 'updaterLookupSource')[0];
+                expect(panel.findAll(blockedRow, 'updaterLookupSourceReason')[0].textContent).toBe(reason);
+                // ITS SEARCH IS THE STEP'S OWN LOOKUP'S
+                const searchInput = panel.findAll(blockedRow, 'updaterRecordSearchInput')[0];
+                searchInput.value = 'Acme';
+                searchInput.dispatch('input');
+                panel.findAll(blockedRow, 'updaterRecordSearchButton')[0].dispatch('click');
+                expect(posted(panel, 'searchAdapterLookupRecords')[0]).toMatchObject({ objectApiName: 'Campaign', fieldApiName: 'OwnerAccount__c', searchText: 'Acme' });
+
+                // ONE RECORD CHOSEN: THE CHAIN STOPS AT IT, AND THE COUNT IS PER CHOSEN RECORD
+                panel.postToPanel({ command: 'adapterLookupChoices', renderSequence: 1, treeKey: 'Account-thru-OtherChildObject__c',
+                    choices: [{ objectApiName: 'Campaign', fieldApiName: 'OwnerAccount__c', parentObjectApiName: 'Account', records: [{ recordId: '001000000000001AAA', name: 'Acme' }] }] });
+                expect(reasonOf()).toEqual([false, '']);
+                expect(rowsOf()[0][5]).toBe('= 1 record');
+                expect(panel.findAll(contactObject, 'updaterLookupSourceReason')).toEqual([]);
+
+            });
 
         });
 

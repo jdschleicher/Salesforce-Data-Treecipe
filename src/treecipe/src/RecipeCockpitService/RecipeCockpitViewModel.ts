@@ -833,6 +833,8 @@ export interface IRecipeCockpitPanelMessage {
     optionalLookupKeys?: unknown;
     // "Generate new records" (#822): THE SOURCE PICKED FOR EACH LOOKUP, BY FIELD; A SEARCH'S TEXT; AND THE INDEXES OF THE LAST SEARCH'S RECORDS TICKED
     lookupSources?: unknown;
+    // "Generate new records" (#838): FOR EACH OBJECT TO CREATE FIRST, ITS Under AND A SOURCE PER LOOKUP, BY OBJECT
+    stepChoices?: unknown;
     searchText?: unknown;
     recordIndexes?: unknown;
     // STEP 1'S QUICK START (#822): THE INDEX OF THE LAST SEARCH'S RECORD PICKED
