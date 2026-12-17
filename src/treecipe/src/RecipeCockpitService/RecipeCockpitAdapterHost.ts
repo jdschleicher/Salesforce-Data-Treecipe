@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH } from './RecipeCockpitTreecipeFieldEditorConstants';
 import {
     RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON,
+    RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT,
     RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON,
     RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
@@ -354,8 +355,7 @@ export interface IRecipeCockpitUpdaterSnapshotsMessage {
 
 // THE ADAPTER'S WORDS THE PANEL DRAWS ARE RecipeCockpitAdapterConstants.ts (#641); THESE ARE THE HOST'S
 export const RECIPE_COCKPIT_ADAPTER_RETRIEVE_BUSY_REFUSAL = 'Nothing was retrieved: another run is using the org selection. Try again when it ends.';
-// HOW MANY NEW CHILD RECORDS ONE BLOCK GENERATES AT MOST: AS MANY AS A LOAD READS
-export const RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT = 50000;
+export { RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT };
 export const RECIPE_COCKPIT_UPDATER_BUSY_REFUSAL = 'Records were not loaded: another run is changing the org selection. Try again when it ends.';
 export const RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL = 'Records were not loaded: the record picked is not one of the last search\'s in the sandbox selected now, or the object is not under its parent. Search again and pick a record.';
 export const RECIPE_COCKPIT_UPDATER_UPDATE_BUSY_REFUSAL = 'Nothing was updated: another run is using the org selection. Try again when it ends.';
@@ -958,8 +958,8 @@ export class RecipeCockpitAdapterHost {
             }
 
             /*
-                "Choose existing records" (#822): a lookup of an object the load on screen can
-                generate new records of, on the model on screen. The object searched is the one the
+                "Choose existing records" (#822): a lookup of any object of the load on screen,
+                the object asked about or one created first (#838), on the model on screen. The object searched is the one the
                 host's load says the lookup points at, never one the panel names, and the org is the
                 sandbox the records were loaded from. A pick names indexes of the last search of
                 that same lookup and nothing else.

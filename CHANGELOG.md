@@ -21,7 +21,7 @@ Before, when new records needed parents the load did not have, each object creat
 ### Internal
 
 - `RecipeCockpitNewRecordPrerequisites.findChain` takes `stepChoices` by object and answers each step's `lookupOffers`; its blocker names the object and field, and a blocked chain lists `blockedSteps`. New `readStepChoices`, `isEveryStepChoiceOffered` and `describeStepTotal`. A chosen wired lookup carries `chosenRecordCount`.
-- `generateUpdaterNewRecords` carries `stepChoices`; the router and the generate run check them again.
+- `generateUpdaterNewRecords` carries `stepChoices`; the router and the generate run check them again. The generate run also holds the run's total to `RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT` again (records chosen after the router counted multiply a step's records); the limit moved to `RecipeCockpitAdapterConstants.ts`, and the host re-exports it.
 - New panel module `panel/adapter/AdapterPrerequisiteSteps.ts`; the block left `AdapterNewRecords.ts`. Lookup searches are held on the tree by `Object.Field`. `RecipeCockpitAdapterRecordSearch.findSearchableParent` accepts any object of the load's graph.
 
 ## [3.257.0] - Treecipe Adapter: a standard field is editable unless it is confirmed read only (#837)

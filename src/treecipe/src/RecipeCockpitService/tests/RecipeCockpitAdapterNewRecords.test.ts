@@ -53,7 +53,8 @@ import {
 import { RecipeCockpitAdapterRecordSearch, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_NO_NAME_TEXT } from '../RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { NewRecordsReason, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason, RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { RecipeCockpitNewRecordPrerequisites } from '../RecipeCockpitNewRecordPrerequisites';
 import { RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL } from '../RecipeCockpitAdapterHost';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
@@ -875,6 +876,29 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                             ['Contact', [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isNewParent: false, chosenParents: [{ recordId: fakeRecordId('Account', 2), name: 'Ace' }] }]]
                         ]);
                         expect(held.prerequisiteRun!.steps[0].records.map(record => record.AccountId)).toEqual([fakeRecordId('Account', 2), fakeRecordId('Account', 2)]);
+
+                    });
+
+                    it('holds the run\'s total to the limit again when the records counted at the run come to more than the router counted', async () => {
+
+                        await openCockpitAndLoad();
+                        await searchAccounts();
+                        await chooseAccounts([2]);
+                        // THE ROUTER COUNTS FIRST; MORE RECORDS CHOSEN BEFORE THE RUN PLANS AGAIN WOULD MULTIPLY A STEP'S RECORDS
+                        const planRecordCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts.bind(RecipeCockpitNewRecordPrerequisites);
+                        let planCallCount = 0;
+                        jest.spyOn(RecipeCockpitNewRecordPrerequisites, 'planRecordCounts').mockImplementation((...planArguments) => {
+                            planCallCount += 1;
+                            const stepCounts = planRecordCounts(...planArguments);
+                            return planCallCount === 1 || !stepCounts ? stepCounts : stepCounts.map(stepCount => ({ ...stepCount, recordCount: RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT }));
+                        });
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }], lookupSources: {},
+                            stepChoices: { Contact: { underLookupFieldApiName: 'AccountId', lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(planCallCount).toBeGreaterThan(1);
+                        expect(warnings().at(-1)).toContain('no longer the ones counted');
+                        expect(confirmations()).toEqual([]);
+                        expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
 
                     });
 

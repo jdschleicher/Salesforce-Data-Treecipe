@@ -138,6 +138,8 @@ export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_LABEL = 'Under';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_NONE_LABEL = 'No parent: the count is in all';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE = 'Type a whole number of one or more in each count to see how many records Generate records makes.';
+// HOW MANY NEW RECORDS ONE RUN OR ONE BLOCK GENERATES AT MOST: AS MANY AS A LOAD READS. THE ROUTER AND THE GENERATE RUN BOTH HOLD A RUN TO IT
+export const RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT = 50000;
 export class PrerequisiteStepsText {
     // "= 6 records": A STEP'S TOTAL BESIDE ITS COUNT
     static describeStepTotal(recordCount: number): string {

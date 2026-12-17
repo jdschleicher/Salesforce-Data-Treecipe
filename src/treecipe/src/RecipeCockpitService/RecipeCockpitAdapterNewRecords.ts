@@ -8,6 +8,7 @@ import {
 import {
     LookupSourceReason,
     NewRecordsReason,
+    RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT,
     RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS,
     RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
@@ -464,6 +465,8 @@ export class RecipeCockpitAdapterNewRecords {
 
         if ( !chain || chain.blocker || !RecipeCockpitNewRecordPrerequisites.isChainRun(chain) || !stepCounts || chain.underLookupFieldApiName === undefined
                 || chain.prerequisites.length !== generateAction.prerequisiteCounts.length
+                // RECORDS CHOSEN SINCE THE ROUTER COUNTED MULTIPLY A STEP'S RECORDS (#838): THE RUN HOLDS ITS TOTAL TO THE LIMIT AGAIN
+                || stepCounts.reduce((total, stepCount) => total + stepCount.recordCount, 0) > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT
                 || ( generateAction.stepChoices && !RecipeCockpitNewRecordPrerequisites.isEveryStepChoiceOffered(chain.prerequisites, generateAction.stepChoices) ) ) {
             refuse('the objects to create first, or the records chosen for a lookup, are no longer the ones counted. Generate the records again.');
             return;
