@@ -90,6 +90,8 @@ export interface IUpdaterPreviewObject {
     pageCount?: unknown;
     lookupLinks?: unknown;
     unreadFieldApiNames?: unknown;
+    // SET ONLY FOR AN OBJECT THE LOAD DESCRIBED (#837): ITS FIELDS READ ONLY FROM THE RECIPE FILE, AS THE ORG TYPES THEM
+    describedRecipeFields?: unknown;
     // "Edit existing records" (#721): EACH COLUMN'S LOCK OR 🎲, THE PAGE'S MARKED ROWS AND CHANGED CELLS, AND THE OBJECT'S TOTALS
     columnEdits?: unknown;
     markedRowIndexes?: unknown;
@@ -259,8 +261,9 @@ export interface IUpdaterNewRecordsState {
     fieldTreeState: IUpdaterFieldTreeState;
     fieldStates: IUpdaterFieldRowState[];
     fieldObjectState: IUpdaterFieldObjectState;
-    // EACH FIELD'S LOCK AS ITS ROW WAS BUILT WITH, WHICH A LOAD THAT READS THE FIELD AGAIN PUTS BACK
+    // EACH FIELD'S LOCK WITH NOTHING UNREAD: THE MODEL'S, OR THE ORG'S FOR A FIELD THE LAST LOAD DESCRIBED (#837); A LOAD THAT READS THE FIELD AGAIN PUTS IT BACK
     baseLockReasons: string[];
+    describedFields: INewRecordsDescribedFieldsState;
     headingElement: HTMLElement;
     countInputElement: HTMLInputElement;
     countLabelElement: HTMLElement;
@@ -420,6 +423,8 @@ export interface IUpdaterFieldRowState {
     fieldKey: string;
     lockReason: string;
     orgOnlyNote?: string;
+    // SET ONLY ON A FIELD READ ONLY FROM THE RECIPE FILE WHOSE OBJECT THE LAST LOAD DID NOT DESCRIBE (#837)
+    orgNote?: string;
     fieldChange?: IAdapterFieldChange | null;
     childObject?: null;
     orgChange: IAdapterFieldChange | null;
@@ -437,6 +442,19 @@ export interface IUpdaterFieldRowState {
     isEditorOpen: boolean;
     // THE OPEN EDITOR'S "Hard-coded value / Faker function" (#808), WHOSE LIST CLOSES WITH IT
     editorValueSourceChoice?: IFieldValueSourceChoice | null;
+}
+
+/*
+    What Generate new records keeps of the fields the load's describe types (#837): each row's
+    field and lock as the model gave them, the load they were last drawn for, and how a row is
+    built again once its type or lock changes.
+*/
+export interface INewRecordsDescribedFieldsState {
+    recipeFields: IAdapterField[];
+    recipeLockReasons: string[];
+    drawnForLoadedRecords: IUpdaterPreviewObject | null;
+    readLoadedRecords: () => IUpdaterPreviewObject | null;
+    rebuildFieldRow: (fieldState: IUpdaterFieldRowState) => void;
 }
 
 // A RECIPE FIELD'S ROW, WHICH THE FILTER READS

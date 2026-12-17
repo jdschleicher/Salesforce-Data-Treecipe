@@ -4,7 +4,10 @@ import * as vscode from 'vscode';
 import type { Connection } from '@salesforce/core';
 import { ConfigurationService } from '../ConfigurationService/ConfigurationService';
 import { IAuthenticatedOrgDetail } from '../SalesforceCli/SalesforceCli';
-import { SalesforceOrgService } from '../SalesforceOrgService/SalesforceOrgService';
+import {
+    INormalizedOrgField,
+    SalesforceOrgService
+} from '../SalesforceOrgService/SalesforceOrgService';
 import {
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
@@ -230,6 +233,10 @@ export class RecipeCockpitAdapterRecords {
         // WHAT IS READ ONCE THE ORG'S DESCRIBES LEFT OUT THE FIELDS IT WOULD REFUSE (#720)
         const readRequests: IRecipeCockpitUpdaterObjectRequest[] = [];
         let queryRefusal: string | undefined;
+        // EACH OBJECT'S FIELDS AS THE ORG DESCRIBED THEM (#837): WHAT TYPES, AND MAY LOCK, A FIELD READ ONLY FROM THE RECIPE FILE
+        let describedFieldsByObjectApiName = new Map<string, INormalizedOrgField[]>();
+        // AN OBJECT'S COLUMNS PLANNED FOR NEW RECORDS: THE ORG ANSWERS FOR AN INSERT APART FROM AN UPDATE
+        const newRecordColumnPlansByObjectApiName = new Map<string, IRecipeCockpitUpdaterColumnPlan[]>();
         let isConnectionFailed = false;
         let referenceToObjectApiNamesByLookupKey = new Map<string, string>();
         let isCancelled = false;
@@ -251,6 +258,7 @@ export class RecipeCockpitAdapterRecords {
 
             const loadedDescribes = await this.describeLoadedObjects(orgUsername, connection, requests.map(request => request.objectApiName), () => cancellationToken.isCancellationRequested);
             const describedFieldApiNamesByObjectApiName = loadedDescribes.fieldApiNamesByObjectApiName;
+            describedFieldsByObjectApiName = loadedDescribes.fieldsByObjectApiName;
             referenceToObjectApiNamesByLookupKey = loadedDescribes.referenceToObjectApiNamesByLookupKey;
 
             if ( cancellationToken.isCancellationRequested ) {
@@ -274,8 +282,12 @@ export class RecipeCockpitAdapterRecords {
                 treeObjectsByApiName.set(request.objectApiName, readable.treeObject);
                 readRequests.push(readable.request);
                 unreadFieldApiNamesByObjectApiName.set(request.objectApiName, readable.unreadFieldApiNames);
+                const selectedFieldApiNames = RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(readable.treeObject, readable.request.fieldApiNames);
+                const describedFields = describedFieldsByObjectApiName.get(request.objectApiName);
                 plannedColumnsByObjectApiName.set(request.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, request.objectApiName,
-                    RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(readable.treeObject, readable.request.fieldApiNames)));
+                    selectedFieldApiNames, { describedFields: describedFields, writeKind: 'update' }));
+                newRecordColumnPlansByObjectApiName.set(request.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, request.objectApiName,
+                    selectedFieldApiNames, { describedFields: describedFields, writeKind: 'insert' }));
             }
 
             // ONE RECORD CAP AND ONE VALUE BUDGET FOR THE WHOLE LOAD, SO A TREE OF MANY OBJECTS IS HELD TO WHAT ONE QUERY RUN IS
@@ -497,7 +509,7 @@ export class RecipeCockpitAdapterRecords {
             postedPageIndexesByObjectApiName: new Map([...columnFieldApiNamesByObjectApiName.keys()].map(objectApiName => [objectApiName, new Set([0])] as const)),
             columnPlansByObjectApiName: columnPlansByObjectApiName,
             newRecordsTargetsByObjectApiName: new Map(requests.flatMap(request => {
-                const plannedColumns = plannedColumnsByObjectApiName.get(request.objectApiName);
+                const plannedColumns = newRecordColumnPlansByObjectApiName.get(request.objectApiName);
                 const treeObject = treeObjectsByApiName.get(request.objectApiName);
                 return request.narrowingLookup && plannedColumns && treeObject
                     ? [[request.objectApiName, { columnPlans: plannedColumns, parentLookups: this.listNewRecordsParentLookups(treeObject, request.narrowingLookup, requests) }] as const]
@@ -508,10 +520,12 @@ export class RecipeCockpitAdapterRecords {
                 .map(treeObject => [treeObject.objectApiName, RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObject.objectApiName,
                     RecipeCockpitTreeUpdaterQuery.listSelectedFieldApiNames(treeObject, treeObject.fieldApiNames))] as const)),
             requiredColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.keys()]
-                .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitPrerequisiteRequiredFields.planRequiredColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName)] as const)),
+                .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitPrerequisiteRequiredFields.planRequiredColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName,
+                    { describedFields: describedFieldsByObjectApiName.get(treeObjectApiName), writeKind: 'insert' })] as const)),
             nameTagColumnPlansByObjectApiName: new Map([...treeObjectsByApiName.keys()]
                 .map(treeObjectApiName => [treeObjectApiName, RecipeCockpitAdapterParentNameTag.listNameColumnPlans(clickedRecipeDataMessage.recipe, treeObjectApiName,
-                    nameFieldApiNames => RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName, nameFieldApiNames, RecipeCockpitPrerequisiteRequiredFields.findLockReason))] as const)),
+                    nameFieldApiNames => RecipeCockpitAdapterEdits.planColumns(panelState, clickedRecipeDataMessage.recipe, tree, treeObjectApiName, nameFieldApiNames,
+                        { describedFields: describedFieldsByObjectApiName.get(treeObjectApiName), writeKind: 'insert' }))] as const)),
             prerequisiteGraph: {
                 loadParentObjectApiName: requests[0].objectApiName,
                 objects: this.listPrerequisiteObjects(clickedRecipeDataMessage.recipe, tree, [...treeObjectsByApiName.values()], requests, recordsByObjectApiName, referenceToObjectApiNamesByLookupKey)
@@ -529,6 +543,10 @@ export class RecipeCockpitAdapterRecords {
         objectViewModels.forEach(objectViewModel => {
             const newRecordsTarget = heldUpdaterRecords.newRecordsTargetsByObjectApiName.get(objectViewModel.objectApiName);
             const unreadFieldApiNames = unreadFieldApiNamesByObjectApiName.get(objectViewModel.objectApiName) ?? [];
+            const describedFields = describedFieldsByObjectApiName.get(objectViewModel.objectApiName);
+            if ( describedFields ) {
+                objectViewModel.describedRecipeFields = RecipeCockpitAdapterEdits.listDescribedRecipeFields(clickedRecipeDataMessage.recipe, tree, objectViewModel.objectApiName, describedFields);
+            }
             if ( newRecordsTarget && objectViewModel.unreadFieldApiNames === undefined && unreadFieldApiNames.length > 0 ) {
                 objectViewModel.unreadFieldApiNames = unreadFieldApiNames;
             }
@@ -670,9 +688,10 @@ export class RecipeCockpitAdapterRecords {
         described -- the org lacks it, or the describe failed -- and its query says why.
     */
     private static async describeLoadedObjects(orgUsername: string, connection: Connection, objectApiNames: string[],
-                                               isCancellationRequested: () => boolean): Promise<{ fieldApiNamesByObjectApiName: Map<string, string[]>; referenceToObjectApiNamesByLookupKey: Map<string, string> }> {
+                                               isCancellationRequested: () => boolean): Promise<{ fieldApiNamesByObjectApiName: Map<string, string[]>; fieldsByObjectApiName: Map<string, INormalizedOrgField[]>; referenceToObjectApiNamesByLookupKey: Map<string, string> }> {
 
         const describedFieldApiNamesByObjectApiName = new Map<string, string[]>();
+        const describedFieldsByObjectApiName = new Map<string, INormalizedOrgField[]>();
         // "<Object>.<Field>" OF A LOOKUP THAT POINTS AT ONE OBJECT ONLY, AND THAT OBJECT (#822): WHAT Choose existing records SEARCHES, IN THE TREE OR NOT
         const referenceToObjectApiNamesByLookupKey = new Map<string, string>();
         objectApiNames.forEach(objectApiName => SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName));
@@ -682,16 +701,17 @@ export class RecipeCockpitAdapterRecords {
             describeResult.outcomes.forEach(describeOutcome => {
                 if ( describeOutcome.describe ) {
                     describedFieldApiNamesByObjectApiName.set(describeOutcome.objectApiName, describeOutcome.describe.fields.map(describedField => describedField.fieldApiName));
+                    describedFieldsByObjectApiName.set(describeOutcome.objectApiName, describeOutcome.describe.fields);
                     describeOutcome.describe.fields
                         .filter(describedField => describedField.referenceTo.length === 1)
                         .forEach(describedField => referenceToObjectApiNamesByLookupKey.set(`${describeOutcome.objectApiName}.${describedField.fieldApiName}`, describedField.referenceTo[0]));
                 }
             });
         } catch {
-            return { fieldApiNamesByObjectApiName: new Map(), referenceToObjectApiNamesByLookupKey: new Map() };
+            return { fieldApiNamesByObjectApiName: new Map(), fieldsByObjectApiName: new Map(), referenceToObjectApiNamesByLookupKey: new Map() };
         }
 
-        return { fieldApiNamesByObjectApiName: describedFieldApiNamesByObjectApiName, referenceToObjectApiNamesByLookupKey: referenceToObjectApiNamesByLookupKey };
+        return { fieldApiNamesByObjectApiName: describedFieldApiNamesByObjectApiName, fieldsByObjectApiName: describedFieldsByObjectApiName, referenceToObjectApiNamesByLookupKey: referenceToObjectApiNamesByLookupKey };
 
     }
 
@@ -890,9 +910,14 @@ export class RecipeCockpitAdapterRecords {
 
         for ( const plannedObject of plannedObjects ) {
             const describeOutcome = describeOutcomes.get(plannedObject.objectApiName);
-            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(plannedObject.objectApiName, plannedObject.fieldApiNames, describeOutcome?.describe, describeOutcome?.failureMessage);
+            const objectDescribe = describeOutcome?.describe;
+            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(plannedObject.objectApiName, plannedObject.fieldApiNames, objectDescribe, describeOutcome?.failureMessage);
             if ( updateReason ) {
                 return refuse(`Nothing was updated in ${orgLabel}: ${updateReason}`);
+            }
+            const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, plannedObject.objectApiName, plannedObject.fieldApiNames, objectDescribe, 'update');
+            if ( recipeOnlyFieldLock ) {
+                return refuse(`Nothing was updated in ${orgLabel}: ${plannedObject.objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not write: ${recipeOnlyFieldLock.lockReason}. Load the records again.`);
             }
         }
 
@@ -1347,9 +1372,14 @@ export class RecipeCockpitAdapterRecords {
 
         for ( const snapshotObject of snapshotObjects ) {
             const describeOutcome = describeOutcomes.get(snapshotObject.objectApiName);
-            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(snapshotObject.objectApiName, snapshotObject.fieldApiNames, describeOutcome?.describe, describeOutcome?.failureMessage);
+            const objectDescribe = describeOutcome?.describe;
+            const updateReason = RecipeCockpitRecordUpdate.findUpdateReason(snapshotObject.objectApiName, snapshotObject.fieldApiNames, objectDescribe, describeOutcome?.failureMessage);
             if ( updateReason ) {
                 return refuse(`Nothing was restored in ${orgLabel}: ${updateReason}`);
+            }
+            const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, snapshotObject.objectApiName, snapshotObject.fieldApiNames, objectDescribe, 'update');
+            if ( recipeOnlyFieldLock ) {
+                return refuse(`Nothing was restored: ${snapshotName} names ${snapshotObject.objectApiName}.${recipeOnlyFieldLock.fieldApiName}, which the Treecipe Adapter does not write: ${recipeOnlyFieldLock.lockReason}.`);
             }
             for ( const orgOnlyFieldApiName of snapshotObject.orgOnlyFieldApiNames ?? [] ) {
                 if ( objectViewModelsByApiName.get(snapshotObject.objectApiName)?.fields.some(field => field.fieldApiName === orgOnlyFieldApiName) ) {

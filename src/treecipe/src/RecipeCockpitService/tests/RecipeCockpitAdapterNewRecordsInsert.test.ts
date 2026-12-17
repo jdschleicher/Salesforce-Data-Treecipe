@@ -701,6 +701,30 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
             });
 
+            // #837: THE MODEL HAS NO TYPE FOR A FIELD READ ONLY FROM THE RECIPE FILE, SO THE ORG IS ASKED WHAT IT IS ON THE INSERT'S OWN DESCRIBE
+            const readLastNameOnlyFromTheRecipeFile = () => {
+                panelState().recipeDataMessage!.recipe.objects.find(object => object.objectApiName === 'Contact')!.fields.find(field => field.fieldApiName === 'LastName')!.isOnlyInRecipeFile = true;
+            };
+
+            it('refuses records carrying a field read only from the recipe file once the org says it is a dependent picklist, and leaves the lookup to the parent alone', async () => {
+
+                await openLoadAndGenerate();
+                readLastNameOnlyFromTheRecipeFile();
+                await insert('Contact');
+                expect(insertConfirmations()).toHaveLength(1);
+
+                await openLoadAndGenerate();
+                readLastNameOnlyFromTheRecipeFile();
+                const describedLastName = (describeAnswers.Contact as any).fields.find((describedField: any) => describedField.name === 'LastName');
+                describedLastName.type = 'picklist';
+                describedLastName.controllerName = 'Salutation';
+                await insert('Contact');
+
+                expect(warnings().at(-1)).toBe('No new Contact records were inserted: Contact.LastName is a field the Treecipe Adapter does not set: depends on Salutation. Load the records again, then generate them again.');
+                expect(insertConfirmations()).toHaveLength(1);
+
+            });
+
             it('refuses another lookup the org requires, and an object the user cannot create', async () => {
 
                 await openLoadAndGenerate();
@@ -1386,6 +1410,21 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 await insert(CHILD);
                 expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the OtherChildObject__c records. OtherChildObject__c.Contact__c is not in the org.');
 
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('refuses a parent carrying a field read only from the recipe file once the org says it is a dependent picklist (#837)', async () => {
+
+                await openLoadAndGenerateChain();
+                panelState().recipeDataMessage!.recipe.objects.find(object => object.objectApiName === 'Contact')!.fields.find(field => field.fieldApiName === 'LastName')!.isOnlyInRecipeFile = true;
+                const describedLastName = (describeAnswers.Contact as any).fields.find((describedField: any) => describedField.name === 'LastName');
+                describedLastName.type = 'picklist';
+                describedLastName.controllerName = 'Salutation';
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('Contact.LastName is a field the Treecipe Adapter does not set: depends on Salutation. Load the records again, then generate them again.');
                 expect(insertConfirmations()).toEqual([]);
                 expectNothingSent();
 

@@ -719,6 +719,68 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s restore (#419)', () => {
 
         });
 
+        // #837: Account.Name IS READ ONLY FROM THE RECIPE FILE, SO ONLY THE ORG CAN SAY WHAT IT IS, AND IT IS ASKED AGAIN BEFORE ANYTHING IS WRITTEN
+        const describeAccountNameAs = (describedAs: Record<string, unknown>) => {
+            describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', updateable: true, ...describedAs }, { name: 'Legacy_Code__c', type: 'string', updateable: true }, { name: 'Rating__c', type: 'string', updateable: true }] };
+            SalesforceOrgService.clearDescribeCache();
+        };
+
+        it.each([
+            ['a lookup', { type: 'reference', referenceTo: ['User'] }, 'a lookup points to another record, which the Adapter does not change'],
+            ['a dependent picklist', { type: 'picklist', controllerName: 'Rating__c' }, 'depends on Rating__c']
+        ])('refuses a snapshot naming a field read only from the recipe file that the org says is %s, and writes nothing', async (_description, describedAs, expectedReason) => {
+
+            await openCockpit();
+            describeAccountNameAs(describedAs);
+            const snapshot: any = validSnapshot();
+            snapshot.objects[0].fieldApiNames = ['Name'];
+            snapshot.objects[0].records.forEach((record: any) => { record.fieldValues = { Name: '005000000000000AAA' }; });
+            writeWorkspaceSnapshot('20261023-100000-before.json', JSON.stringify(snapshot));
+            await listAndAcknowledgeSnapshots();
+            await requestRestore('20261023-100000-before.json');
+
+            expect(warnings().at(-1)).toBe(`Nothing was restored: 20261023-100000-before.json names Account.Name, which the Treecipe Adapter does not write: ${expectedReason}.`);
+            expect(restoreConfirmations()).toEqual([]);
+            expect(updateCalls).toEqual([]);
+
+        });
+
+        it('restores a field read only from the recipe file that the org says this user can update', async () => {
+
+            await openCockpit();
+            describeAccountNameAs({ type: 'string' });
+            const snapshot: any = validSnapshot();
+            snapshot.objects[0].fieldApiNames = ['Name'];
+            snapshot.objects[0].records.forEach((record: any) => { record.fieldValues = { Name: 'As it was' }; });
+            writeWorkspaceSnapshot('20261023-100000-before.json', JSON.stringify(snapshot));
+            await listAndAcknowledgeSnapshots();
+            await requestRestore('20261023-100000-before.json');
+
+            expect(updateCalls.flatMap(updateCall => updateCall.records.map((record: any) => record.Name))).toEqual(snapshot.objects[0].records.map(() => 'As it was'));
+
+        });
+
+        it('refuses an update of a field read only from the recipe file once the org says it is a lookup, though the load could not say so', async () => {
+
+            await openCockpit();
+            const describeObjects = SalesforceOrgService.describeObjects.bind(SalesforceOrgService);
+            // THE LOAD'S DESCRIBE FAILS, SO Name IS A COLUMN THE ORG DID NOT CONFIRM; THE UPDATE'S DESCRIBE ANSWERS
+            jest.spyOn(SalesforceOrgService, 'describeObjects').mockResolvedValueOnce({ outcomes: [] } as any).mockImplementation(describeObjects);
+            describeAccountNameAs({ type: 'reference', referenceTo: ['User'] });
+            await send({ command: 'loadUpdaterRecords', parentObjectApiName: 'Account', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objects: ['Account', 'Contact', 'OtherChildObject__c'].map(objectApiName => ({ objectApiName: objectApiName, whereClause: '' })) });
+            const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords!;
+            const accountEdits = RecipeCockpitAdapterEdits.readObjectEdits(heldRecords, 'Account');
+            heldRecords.recordsByObjectApiName.get('Account')!.forEach(record => {
+                accountEdits.markedRecordIds.add(String(record.Id));
+                accountEdits.changedValuesByRecordId.set(String(record.Id), new Map([['Name', '005000000000000AAA']]));
+            });
+            await send({ command: 'updateUpdaterRecords', treeKey: ACCOUNT_TREE_KEY });
+
+            expect(warnings().at(-1)).toBe('Nothing was updated in qa · qa@example.com.qa: Account.Name is a field the Treecipe Adapter does not write: a lookup points to another record, which the Adapter does not change. Load the records again.');
+            expect(updateCalls).toEqual([]);
+
+        });
+
         it('refuses a snapshot that was removed, or replaced by a link, after it was listed', async () => {
 
             await openCockpit();

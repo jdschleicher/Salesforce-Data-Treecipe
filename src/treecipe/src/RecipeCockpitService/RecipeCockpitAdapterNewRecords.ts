@@ -482,7 +482,7 @@ export class RecipeCockpitAdapterNewRecords {
                 heldRecords.requiredColumnPlansByObjectApiName.get(step.objectApiName) ?? [], columnPlans, step.lookups.map(wiredLookup => wiredLookup.fieldApiName));
             const untaggedPlannedFields = step.objectApiName === objectApiName
                 ? objectPlannedFields
-                : RecipeCockpitPrerequisiteRequiredFields.withRequiredPlans(columnPlans, requiredColumnPlans).flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? []);
+                : RecipeCockpitPrerequisiteRequiredFields.listFilledPlans(columnPlans, requiredColumnPlans).flatMap(columnPlan => this.planFieldFromItsPlan(columnPlan) ?? []);
             const plannedFields = [...untaggedPlannedFields, ...RecipeCockpitAdapterNewRecordsTag.planTaggedNameField(untaggedPlannedFields, step.objectApiName, parentNameTag, columnPlan => this.planFieldFromItsPlan(columnPlan))];
             return {
                 step: step,

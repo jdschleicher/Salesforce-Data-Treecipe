@@ -27,6 +27,7 @@ import {
 } from './RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
+import { RecipeCockpitAdapterEdits } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import { IDatasetSourceAdapterRunFile } from '../DatasetSourceService/DatasetSourceService';
 import { RecipeCockpitAdapterPrerequisiteInsert } from './RecipeCockpitAdapterPrerequisiteInsert';
@@ -216,14 +217,20 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName);
         const describeResult = await SalesforceOrgService.describeObjects(orgUsername, [objectApiName], async () => connection);
         const describeOutcome = describeResult.outcomes.find(candidateOutcome => candidateOutcome.objectApiName === objectApiName);
+        const objectDescribe = describeOutcome?.describe;
         const insertReason = RecipeCockpitNewRecordInsert.findInsertReason({
             objectApiName: objectApiName,
             sentFieldApiNames: columnFieldApiNames,
-            describe: describeOutcome?.describe,
+            describe: objectDescribe,
             describeFailureMessage: describeOutcome?.failureMessage
         });
         if ( insertReason ) {
             refuse(`${orgLabel} will not take them. ${insertReason}`);
+            return;
+        }
+        const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, objectApiName, columnFieldApiNames, objectDescribe, 'insert');
+        if ( recipeOnlyFieldLock ) {
+            refuse(`${objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not set: ${recipeOnlyFieldLock.lockReason}. Load the records again, then generate them again.`);
             return;
         }
 

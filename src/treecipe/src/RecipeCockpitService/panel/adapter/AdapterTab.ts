@@ -14,15 +14,11 @@ import {
     RECIPE_COCKPIT_UPDATER_PARENT_CHIP_SEPARATOR,
     RECIPE_COCKPIT_UPDATER_PARENT_CHIP_WHERE_PREFIX,
     RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER,
-    RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON,
-    RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON,
     RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_LABEL,
     RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_TITLE,
     RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_SNAPSHOTS_HEADING,
     RECIPE_COCKPIT_UPDATER_STRUCTURE_STEP_HEADING_PREFIX,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON,
     RECIPE_COCKPIT_UPDATER_UPDATE_LABEL,
     RECIPE_COCKPIT_UPDATER_WHERE_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
@@ -49,9 +45,7 @@ import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { runLocks } from '../RecipeCockpitRunLocks';
 import { indexTreeLookupFields } from '../treecipe/fieldRows/FieldRowFixedValue';
 import { formatParentLookups } from '../treecipe/fieldRows/FieldRow';
-import { ReadOnlyFields } from '../../../ObjectInfoWrapper/ReadOnlyFields';
-import { StandardDerivedFields } from '../../../ObjectInfoWrapper/StandardDerivedFields';
-import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX, RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../../RecipeCockpitFieldRowsConstants';
+import { RecipeCockpitAdapterFieldLocks } from '../../RecipeCockpitAdapterFieldLocks';
 import { buildUpdaterObjectViews, selectUpdaterObjectView } from './AdapterNewRecords';
 import { buildAdapterQuickStart, drawAdapterQuickStart } from './AdapterQuickStart';
 import { displayTitleOf } from '../treecipe/navigation/TreePicker';
@@ -79,21 +73,14 @@ export function updaterFieldKeyOf(objectApiName: string, fieldApiName: string): 
     return objectApiName + '\n' + fieldApiName;
 }
 
+// THE HOST'S RULE LIST, RUN ON THE MODEL ALONE: WHAT A LOAD'S DESCRIBE ADDS FOR A FIELD READ ONLY FROM THE RECIPE FILE ARRIVES WITH THE LOAD (AdapterDescribedFields.ts)
 function findUpdaterFieldLockReason(tree: IAdapterTree, objectApiName: string, field: IAdapterField): string {
 
-    if (field.isOnlyInRecipeFile) { return RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON; }
-    if (field.fieldApiName === 'RecordTypeId') { return RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON; }
-
-    const isTreeLookup = hasOwnKey(indexTreeLookupFields(tree), objectApiName + '\n' + field.fieldApiName);
-    if (isTreeLookup || RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) { return RECIPE_COCKPIT_UPDATER_LOOKUP_REASON; }
-    const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, field.fieldApiName);
-    if (derivedField) { return RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName; }
-    const readOnlyReason = ReadOnlyFields.readReason(field.recipeValue);
-    if (readOnlyReason) { return RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX + readOnlyReason; }
-    if (field.controllingField) { return RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + field.controllingField; }
-    if (RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) { return RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON; }
-
-    return '';
+    return RecipeCockpitAdapterFieldLocks.findLockReason({
+        objectApiName: objectApiName,
+        field: field,
+        isTreeLookup: hasOwnKey(indexTreeLookupFields(tree), objectApiName + '\n' + field.fieldApiName)
+    }) || '';
 
 }
 
@@ -633,6 +620,10 @@ export function buildUpdaterFieldRow(treeState: IUpdaterFieldTreeState, updaterO
 
     if (fieldState.lockReason) {
         headerElement.appendChild(createElement('span', 'updaterFieldNote muted', fieldState.lockReason));
+    }
+    // AN EDITABLE FIELD THE ORG DID NOT CONFIRM (#837)
+    if (!fieldState.lockReason && fieldState.orgNote) {
+        headerElement.appendChild(createElement('span', 'updaterFieldNote updaterFieldOrgNote muted', fieldState.orgNote));
     }
 
     fieldState.editBadgeElement = createElement('span', 'fixedValueBadge hidden');

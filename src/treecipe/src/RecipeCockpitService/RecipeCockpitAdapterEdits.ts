@@ -9,7 +9,11 @@ import {
     IRecipeCockpitPreviewRecordLinks,
     RecipeCockpitQuery
 } from './RecipeCockpitQuery';
+import { RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE } from './RecipeCockpitAdapterConstants';
+import { RecipeCockpitAdapterDescribedFieldType } from './RecipeCockpitAdapterDescribedFieldType';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
+import type { AdapterFieldWriteKind } from './RecipeCockpitAdapterFieldLocks';
+import type { INormalizedOrgField } from '../SalesforceOrgService/SalesforceOrgService';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import { RecipeFakerCatalog } from '../RecipeFakerCatalog/RecipeFakerCatalog';
@@ -98,7 +102,8 @@ export interface IRecipeCockpitUpdaterColumnPlan {
     fieldApiName: string;
     lockReason?: string;
     // WHAT A VALUE TYPED INTO A CELL IS CHECKED AGAINST: THE FIELD AS THE MODEL DRAWS IT, AND THE PICKLIST VALUES IT DECLARES
-    typing?: { fieldViewModel: IRecipeCockpitFieldViewModel; declaredPicklistValues: readonly string[] | undefined; recipeNicknames: readonly string[]; isOrgOnly?: true };
+    // isUnconfirmedByOrg: A FIELD READ ONLY FROM THE RECIPE FILE THAT NO DESCRIBE TYPED (#837), SO IT TAKES ANY TEXT
+    typing?: { fieldViewModel: IRecipeCockpitFieldViewModel; declaredPicklistValues: readonly string[] | undefined; recipeNicknames: readonly string[]; isOrgOnly?: true; isUnconfirmedByOrg?: true };
     generation?: {
         source: RecipeCockpitUpdaterValueSource;
         // THE SCALAR A ONE-FIELD RECIPE GENERATES FROM; FOR recipeFixed, THE VALUE ITSELF
@@ -115,6 +120,25 @@ export interface IRecipeCockpitUpdaterColumnEditView {
     lockReason?: string;
     canGenerate: boolean;
     fieldType?: string;
+    // SET ONLY ON AN EDITABLE COLUMN THE ORG DID NOT CONFIRM (#837)
+    note?: string;
+}
+
+// THE LOAD'S DESCRIBE OF AN OBJECT, AND WHETHER ITS COLUMNS ARE PLANNED FOR LOADED RECORDS (update) OR NEW ONES (insert); undefined FIELDS: THE ORG DID NOT DESCRIBE IT
+export interface IRecipeCockpitUpdaterColumnOrgDescribe {
+    describedFields: readonly INormalizedOrgField[] | undefined;
+    writeKind: AdapterFieldWriteKind;
+}
+
+// A SALESFORCE FIELD LABEL IS AT MOST 40 CHARACTERS; AN ORG'S ANSWER IS CUT WELL ABOVE THAT
+const RECIPE_COCKPIT_DESCRIBED_FIELD_LABEL_MAX_LENGTH = 255;
+
+export interface IRecipeCockpitDescribedRecipeFieldView {
+    fieldApiName: string;
+    fieldLabel: string;
+    fieldType: string;
+    fieldTypeWithSize: string;
+    newRecordLockReason?: string;
 }
 
 // ONE OBJECT'S MARKS AND CHANGES, BY RECORD Id, AND THE VALUES A RUN MADE THAT NO CELL HAS TAKEN YET
@@ -183,14 +207,15 @@ export class RecipeCockpitAdapterEdits {
         a field the treecipe does not list are locked, a recipe field keeps findUpdaterFieldLockReason's
         reason, and an unlocked field gets the source its 🎲 generates from, in #417's order -- the
         Treecipe tab's fixed value or edited expression first, then the recipe's own expression.
-        A prerequisite's required fields are planned with their own lock rule (#809).
+        A field read only from the recipe file is typed, and held to the org's own locks, by the
+        load's describe of its object (#837); with no describe it takes any text and says so.
     */
     static planColumns(panelState: IRecipeCockpitPanelState,
                        recipe: IRecipeCockpitRecipeViewModel,
                        tree: IRecipeCockpitTreeViewModel,
                        objectApiName: string,
                        columnFieldApiNames: readonly string[],
-                       findLockReason: typeof RecipeCockpitAdapterState.findUpdaterFieldLockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason): IRecipeCockpitUpdaterColumnPlan[] {
+                       orgDescribe?: IRecipeCockpitUpdaterColumnOrgDescribe): IRecipeCockpitUpdaterColumnPlan[] {
 
         const objectViewModel: IRecipeCockpitObjectViewModel | undefined = recipe.objects.find(object => object.objectApiName === objectApiName);
         // THE OBJECT'S FIRST OCCURRENCE'S EDIT: A LATER OCCURRENCE'S OWN (#467) IS NOT WHAT THE ADAPTER'S ONE TABLE PER OBJECT SHOWS
@@ -227,12 +252,22 @@ export class RecipeCockpitAdapterEdits {
                 return { fieldApiName: fieldApiName, lockReason: RECIPE_COCKPIT_UPDATER_UNLISTED_COLUMN_LOCK_REASON };
             }
 
-            const lockReason = findLockReason(tree, objectApiName, recipeFieldViewModel);
+            const describedField = recipeFieldViewModel.isOnlyInRecipeFile ? this.findDescribedField(orgDescribe?.describedFields, fieldApiName) : undefined;
+            const lockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel,
+                describedField && orgDescribe ? { describedField: describedField, writeKind: orgDescribe.writeKind } : undefined);
             if ( lockReason !== undefined ) {
                 return { fieldApiName: fieldApiName, lockReason: lockReason };
             }
 
-            const typing = { fieldViewModel: recipeFieldViewModel, declaredPicklistValues: RecipeCockpitDrawnModel.listDeclaredPicklistValues(panelState, objectApiName, fieldApiName), recipeNicknames: recipeNicknames };
+            const isUnconfirmedByOrg = recipeFieldViewModel.isOnlyInRecipeFile && !describedField;
+            const typing = {
+                fieldViewModel: describedField ? this.typeFromDescribe(recipeFieldViewModel, describedField) : recipeFieldViewModel,
+                declaredPicklistValues: describedField && RecipeCockpitAdapterDescribedFieldType.picklistTypes.includes(RecipeCockpitAdapterDescribedFieldType.toMetadataType(describedField.fieldType))
+                    ? describedField.picklistValues.filter(picklistValue => picklistValue.isActive).map(picklistValue => picklistValue.value)
+                    : RecipeCockpitDrawnModel.listDeclaredPicklistValues(panelState, objectApiName, fieldApiName),
+                recipeNicknames: recipeNicknames,
+                ...( isUnconfirmedByOrg ? { isUnconfirmedByOrg: true as const } : {} )
+            };
             const recipeFileEdit = recipeFileEditsByFieldApiName.get(fieldApiName);
             if ( recipeFileEdit && recipeFileEdit.kind !== 'expression' ) {
                 return {
@@ -263,12 +298,88 @@ export class RecipeCockpitAdapterEdits {
 
     }
 
+    static findDescribedField(describedFields: readonly INormalizedOrgField[] | undefined, fieldApiName: string): INormalizedOrgField | undefined {
+        const lowerCaseFieldApiName = fieldApiName.toLowerCase();
+        return describedFields?.find(describedField => describedField.fieldApiName.toLowerCase() === lowerCaseFieldApiName);
+    }
+
+    /*
+        Asked again on the describe taken just before an update, a restore or an insert is sent
+        (#837): the first of the fields to write that is read only from the recipe file and that
+        the rule list locks only once the org says what it is. The load's plan cannot stand in for
+        this: its describe may have failed, and a restore's fields come from a snapshot file. A
+        field the model alone locks is not this check's to refuse: an update never plans one, and
+        an insert sets the lookup to each parent itself.
+    */
+    static findRecipeOnlyFieldLockAtWrite(recipe: IRecipeCockpitRecipeViewModel, tree: IRecipeCockpitTreeViewModel, objectApiName: string,
+                                          fieldApiNames: readonly string[],
+                                          describe: { fields: readonly INormalizedOrgField[] } | undefined, writeKind: AdapterFieldWriteKind): { fieldApiName: string; lockReason: string } | undefined {
+
+        const objectFieldViewModels = recipe.objects.find(object => object.objectApiName === objectApiName)?.fields ?? [];
+
+        for ( const fieldApiName of fieldApiNames ) {
+            const recipeFieldViewModel = objectFieldViewModels.find(field => field.fieldApiName === fieldApiName);
+            const describedField = recipeFieldViewModel?.isOnlyInRecipeFile ? this.findDescribedField(describe?.fields, fieldApiName) : undefined;
+            if ( !recipeFieldViewModel || !describedField || RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel) !== undefined ) {
+                continue;
+            }
+            const lockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel, { describedField: describedField, writeKind: writeKind });
+            if ( lockReason !== undefined ) {
+                return { fieldApiName: fieldApiName, lockReason: lockReason };
+            }
+        }
+
+        return undefined;
+
+    }
+
+    // THE RECIPE'S ROW WITH THE TYPE, SIZE AND LABEL THE ORG DESCRIBES: WHAT A TYPED VALUE AND "Faker?" ARE HELD TO
+    static typeFromDescribe(recipeFieldViewModel: IRecipeCockpitFieldViewModel, describedField: INormalizedOrgField): IRecipeCockpitFieldViewModel {
+        const describedType = RecipeCockpitAdapterDescribedFieldType.describeType(describedField);
+        return {
+            ...recipeFieldViewModel,
+            fieldLabel: describedField.fieldLabel.slice(0, RECIPE_COCKPIT_DESCRIBED_FIELD_LABEL_MAX_LENGTH),
+            fieldType: describedType.fieldType,
+            fieldTypeWithSize: describedType.fieldTypeWithSize,
+            ...( RecipeCockpitAdapterDescribedFieldType.picklistTypes.includes(describedType.fieldType) ? { isPicklist: true } : {} )
+        };
+    }
+
+    /*
+        What the panel is told of an object's fields read only from the recipe file, once a load
+        described the object (#837): the type and label each row draws, and why a new record
+        cannot set it. A field the describe lacks is left out; the load names it unread.
+    */
+    static listDescribedRecipeFields(recipe: IRecipeCockpitRecipeViewModel, tree: IRecipeCockpitTreeViewModel, objectApiName: string,
+                                     describedFields: readonly INormalizedOrgField[]): IRecipeCockpitDescribedRecipeFieldView[] {
+
+        const recipeOnlyFieldViewModels = ( recipe.objects.find(object => object.objectApiName === objectApiName)?.fields ?? [] ).filter(field => field.isOnlyInRecipeFile);
+
+        return recipeOnlyFieldViewModels.flatMap(recipeFieldViewModel => {
+            const describedField = this.findDescribedField(describedFields, recipeFieldViewModel.fieldApiName);
+            if ( !describedField ) {
+                return [];
+            }
+            const typedFieldViewModel = this.typeFromDescribe(recipeFieldViewModel, describedField);
+            const newRecordLockReason = RecipeCockpitAdapterState.findUpdaterFieldLockReason(tree, objectApiName, recipeFieldViewModel, { describedField: describedField, writeKind: 'insert' });
+            return [{
+                fieldApiName: recipeFieldViewModel.fieldApiName,
+                fieldLabel: typedFieldViewModel.fieldLabel,
+                fieldType: typedFieldViewModel.fieldType,
+                fieldTypeWithSize: typedFieldViewModel.fieldTypeWithSize,
+                ...( newRecordLockReason !== undefined ? { newRecordLockReason: newRecordLockReason } : {} )
+            }];
+        });
+
+    }
+
     static toColumnEditViews(columnPlans: readonly IRecipeCockpitUpdaterColumnPlan[]): IRecipeCockpitUpdaterColumnEditView[] {
         return columnPlans.map(columnPlan => ({
             ...( columnPlan.lockReason !== undefined ? { lockReason: columnPlan.lockReason } : {} ),
             canGenerate: columnPlan.lockReason === undefined && columnPlan.generation !== undefined,
             // A LOCKED COLUMN IS PLANNED WITH NO typing, SO IT NEVER SAYS ITS TYPE
-            ...( columnPlan.typing ? { fieldType: columnPlan.typing.fieldViewModel.fieldType } : {} )
+            ...( columnPlan.typing ? { fieldType: columnPlan.typing.fieldViewModel.fieldType } : {} ),
+            ...( columnPlan.typing?.isUnconfirmedByOrg ? { note: RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE } : {} )
         }));
     }
 

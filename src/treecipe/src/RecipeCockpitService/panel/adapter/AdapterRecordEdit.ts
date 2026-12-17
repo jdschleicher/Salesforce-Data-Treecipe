@@ -8,6 +8,7 @@ import {
     RECIPE_COCKPIT_UPDATER_EDIT_HEADING,
     RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH,
     RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL,
+    RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL,
     RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL,
     RECIPE_COCKPIT_UPDATER_RESET_GLYPH
 } from '../../RecipeCockpitAdapterConstants';
@@ -65,15 +66,17 @@ interface IColumnEdit {
     lockReason: string;
     canGenerate: boolean;
     fieldType: string;
+    // WHY AN EDITABLE COLUMN TAKES ANY TEXT (#837); '' FOR EVERY OTHER
+    note: string;
 }
 
 function readColumnEdits(candidateColumnEdits: unknown, columnCount: number): IColumnEdit[] {
     const columnEdits: unknown[] = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function (_unused, columnIndex) {
-        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown; fieldType?: unknown } | null | undefined;
+        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown; fieldType?: unknown; note?: unknown } | null | undefined;
         // A COLUMN THE HOST SAID NOTHING OF IS DRAWN AS TEXT ONLY, WITH NO BUTTON
-        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false, fieldType: '' }; }
-        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === 'string' ? columnEdit.fieldType : '' };
+        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false, fieldType: '', note: '' }; }
+        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === 'string' ? columnEdit.fieldType : '', note: typeof columnEdit.note === 'string' ? columnEdit.note : '' };
     });
 }
 
@@ -327,6 +330,11 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             return;
         }
         if (columnEdit.lockReason) { return; }
+        if (columnEdit.note) {
+            const noteElement = createElement('span', 'updaterColumnNote muted', RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL);
+            noteElement.setAttribute('title', column + ': ' + columnEdit.note);
+            headerElement.appendChild(noteElement);
+        }
         if (columnEdit.canGenerate) {
             headerElement.appendChild(editButton('generateColumn:' + columnIndex, createFakerSampleButton('updaterColumnGenerate'), 'Generate ' + column + ' for every marked ' + objectApiName + ' row',
                 editSummary.markedRecordCount === 0, function () { requestUpdaterEdit(treeState, updaterObjectState, 'generateColumn', { columnIndex: columnIndex }); }));

@@ -1,21 +1,9 @@
 import type { Connection } from '@salesforce/core';
-import { ReadOnlyFields } from '../ObjectInfoWrapper/ReadOnlyFields';
-import { StandardDerivedFields } from '../ObjectInfoWrapper/StandardDerivedFields';
+import { RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES } from './RecipeCockpitFieldRowsConstants';
 import {
-    RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX,
-    RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX
-} from './RecipeCockpitFieldRowsConstants';
-import {
-    RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX,
-    RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES
-} from './RecipeCockpitFieldRowsConstants';
-import {
-    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
-    RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON,
-    RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON
-} from './RecipeCockpitAdapterConstants';
+    IAdapterFieldLockInput,
+    RecipeCockpitAdapterFieldLocks
+} from './RecipeCockpitAdapterFieldLocks';
 import {
     INormalizedOrgObjectDescribe,
     SalesforceOrgService
@@ -376,42 +364,21 @@ export class RecipeCockpitAdapterState {
     }
 
     /*
-        Why a field cannot be filled by the Treecipe Adapter (#415, #417), or undefined: the panel's
-        findUpdaterFieldLockReason, held by the host so a forged request is checked against the same
-        rule the box was drawn with. Recipe selections (#219/#220) are no lock here: the Updater is
-        about the org's records, not the recipe's generation.
+        Why a field cannot be filled by the Treecipe Adapter (#415, #417, #837), or undefined:
+        RecipeCockpitAdapterFieldLocks' rule list, which the panel draws its rows with. Recipe
+        selections (#219/#220) are no lock here: the Adapter is about the org's records, not the
+        recipe's generation. orgAnswer is the load's describe of a field read only from the recipe file.
     */
-    static findUpdaterFieldLockReason(tree: IRecipeCockpitTreeViewModel, objectApiName: string, fieldViewModel: IRecipeCockpitFieldViewModel): string | undefined {
+    static findUpdaterFieldLockReason(tree: IRecipeCockpitTreeViewModel, objectApiName: string, fieldViewModel: IRecipeCockpitFieldViewModel,
+                                      orgAnswer?: IAdapterFieldLockInput['orgAnswer']): string | undefined {
 
-        if ( fieldViewModel.isOnlyInRecipeFile ) {
-            return RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON;
-        }
-        if ( fieldViewModel.fieldApiName === 'RecordTypeId' ) {
-            return RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON;
-        }
-
-        const isTreeLookup = tree.objects.some(treeObject => treeObject.objectApiName === objectApiName
-                                                            && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === fieldViewModel.fieldApiName));
-        if ( isTreeLookup || RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(fieldViewModel.fieldType) ) {
-            return RECIPE_COCKPIT_UPDATER_LOOKUP_REASON;
-        }
-        // WHAT SALESFORCE SETS OR CALCULATES ITSELF (#680, #685), AS THE TREECIPE TAB LOCKS IT: AN UPDATE THAT NAMED ONE WOULD BE REFUSED WHOLE
-        const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, fieldViewModel.fieldApiName);
-        if ( derivedField ) {
-            return `${RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX}${derivedField.throughFieldApiName}`;
-        }
-        const readOnlyReason = ReadOnlyFields.readReason(fieldViewModel.recipeValue);
-        if ( readOnlyReason ) {
-            return `${RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX}${readOnlyReason}`;
-        }
-        if ( fieldViewModel.controllingField ) {
-            return `${RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX}${fieldViewModel.controllingField}`;
-        }
-        if ( RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES.includes(fieldViewModel.fieldType) ) {
-            return RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON;
-        }
-
-        return undefined;
+        return RecipeCockpitAdapterFieldLocks.findLockReason({
+            objectApiName: objectApiName,
+            field: fieldViewModel,
+            isTreeLookup: tree.objects.some(treeObject => treeObject.objectApiName === objectApiName
+                                                            && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === fieldViewModel.fieldApiName)),
+            ...( orgAnswer ? { orgAnswer: orgAnswer } : {} )
+        });
 
     }
 

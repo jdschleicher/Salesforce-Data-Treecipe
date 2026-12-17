@@ -1,10 +1,6 @@
 import { RecipeCockpitPrerequisiteRequiredFields } from '../RecipeCockpitPrerequisiteRequiredFields';
-import {
-    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON
-} from '../RecipeCockpitAdapterConstants';
 import type { IRecipeCockpitUpdaterColumnPlan } from '../RecipeCockpitAdapterEdits';
-import type { IRecipeCockpitFieldViewModel, IRecipeCockpitTreeViewModel } from '../RecipeCockpitViewModel';
+import type { IRecipeCockpitFieldViewModel } from '../RecipeCockpitViewModel';
 
 jest.mock('vscode', () => ({}), { virtual: true });
 
@@ -17,18 +13,17 @@ const lockedPlan = (fieldApiName: string, lockReason: string): IRecipeCockpitUpd
 
 describe('RecipeCockpitPrerequisiteRequiredFields, the fields a prerequisite\'s new records must carry (#809)', () => {
 
-    const accountTree = { objects: [{ objectApiName: 'Contact', parentLookups: [{ fieldApiName: 'AccountId' }] }] } as unknown as IRecipeCockpitTreeViewModel;
+    describe('listFilledPlans', () => {
 
-    describe('findLockReason', () => {
+        it('fills a prerequisite from every plan with a field file, and from a field read only from the recipe file only when it is required (#837)', () => {
 
-        it('does not lock a field for being read from the recipe file: a prerequisite runs the recipe\'s expression and types no value', () => {
-            expect(RecipeCockpitPrerequisiteRequiredFields.findLockReason(accountTree, 'Account', fieldViewModel({ fieldApiName: 'Name' }))).toBeUndefined();
-        });
+            const withFieldFile: IRecipeCockpitUpdaterColumnPlan = { ...filledPlan('Legacy_Code__c'), typing: { fieldViewModel: fieldViewModel({ fieldApiName: 'Legacy_Code__c', isOnlyInRecipeFile: false }), declaredPicklistValues: undefined, recipeNicknames: [] } };
+            const requiredLastName = filledPlan('LastName');
+            const lookup = lockedPlan('AccountId', 'a lookup');
 
-        it('keeps every other lock: a lookup of the tree, and a field Salesforce sets itself', () => {
-            expect(RecipeCockpitPrerequisiteRequiredFields.findLockReason(accountTree, 'Contact', fieldViewModel({ fieldApiName: 'AccountId' }))).toBe(RECIPE_COCKPIT_UPDATER_LOOKUP_REASON);
-            expect(RecipeCockpitPrerequisiteRequiredFields.findLockReason(accountTree, 'Account', fieldViewModel({ fieldApiName: 'Number__c', fieldType: 'AutoNumber', isOnlyInRecipeFile: false })))
-                .toBe(RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON);
+            expect(RecipeCockpitPrerequisiteRequiredFields.listFilledPlans([lookup, filledPlan('LastName'), filledPlan('FirstName'), withFieldFile], [requiredLastName]))
+                .toEqual([lookup, requiredLastName, withFieldFile]);
+
         });
 
     });

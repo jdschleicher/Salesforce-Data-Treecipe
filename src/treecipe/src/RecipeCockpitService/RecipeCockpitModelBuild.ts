@@ -28,7 +28,7 @@ import { XMLFieldDetail } from '../XMLProcessingService/XMLFieldDetail';
 import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
 import { RecipeCockpitLoadCache } from './RecipeCockpitLoadCache';
 import { RecipeCockpitPageLayouts } from './RecipeCockpitPageLayouts';
-import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON } from './RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_UPDATER_FORMULA_REASON, RECIPE_COCKPIT_UPDATER_LOOKUP_REASON } from './RecipeCockpitAdapterConstants';
 import {
     ICustomTreecipeDefinition,
     RECIPE_COCKPIT_CUSTOM_TREECIPE_FILE_NAME,
@@ -90,8 +90,8 @@ const FAKER_JS_RUN_FOLDER_PREFIX = 'recipe-fakerjs-';
 
 const RECIPE_FILE_EXTENSIONS = ['.yml', '.yaml'];
 
-// A FIELD ONLY THE ORG HOLDS (#446) IS READ FROM ITS STAGED FILE, WHICH SAYS WHETHER IT IS A FORMULA
-export const RECIPE_COCKPIT_UPDATER_FORMULA_REASON = 'a formula: Salesforce calculates its value';
+// ITS WORDS ARE THE ADAPTER'S; EARLIER IMPORTERS READ IT FROM HERE
+export { RECIPE_COCKPIT_UPDATER_FORMULA_REASON };
 
 export class RecipeCockpitModelBuild {
 
