@@ -321,6 +321,10 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
                 const { panel, stepOf, underOf, rowsOf, totalOf, stepSourceRowsOf } = openSteps();
 
                 expect(underOf().children.map((optionElement: any) => (optionElement.selected ? '*' : '') + optionElement.textContent)).toEqual(['*OwnerAccount__c → Account', 'Region__c → Region']);
+                // THE ROW STANDARD'S BORDERED ROW BOX (#558): EACH STEP A treeField IN THE STEPS' treeFieldsBox, ITS FIRST LINE FIRST
+                expect(stepOf().className.split(' ')).toContain('treeField');
+                expect(stepOf().parentNode.className.split(' ')).toEqual(expect.arrayContaining(['treeFieldsBox', 'updaterPrerequisitesBox']));
+                expect(stepOf().children.map((lineElement: any) => lineElement.className.split(' ')[0])).toEqual(['updaterPrerequisiteLine', 'updaterPrerequisiteUnder', 'treeFieldsBox']);
                 expect(panel.findAll(stepOf(), 'updaterPrerequisiteParents')[0].className.split(' ')).toContain('treeFieldsBox');
                 expect(stepSourceRowsOf()).toEqual([
                     ['OwnerAccount__c → Account', '*Loaded records | Choose existing records'],
