@@ -719,10 +719,12 @@
     .updaterPrerequisitesHeading { font-weight: 600; }
     .updaterPrerequisitesNote { overflow-wrap: anywhere; }
     .updaterPrerequisitesBox { margin: 0.35rem 0; }
-    .updaterPrerequisite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteLine, .updaterPrerequisiteUnder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteUnder { margin-top: 0.3rem; }
     .updaterPrerequisiteName { font-weight: 600; overflow-wrap: anywhere; }
-    .updaterPrerequisitesOptional { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
-    .updaterPrerequisitesOptionalLookup { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+    .updaterPrerequisiteParents { margin: 0.35rem 0 0; }
+    .updaterPrerequisitesTotal { margin-top: 0.3rem; font-weight: 600; overflow-wrap: anywhere; }
+    .updaterPrerequisiteReason, .updaterLookupSourceReason { margin-top: 0.25rem; overflow-wrap: anywhere; }
     .updaterPrerequisiteSummary { margin-top: 0.4rem; }
     /* Parents (#822): A SOURCE PER LOOKUP, AND THE SEARCH UNDER ONE SET TO Choose existing records */
     .updaterLookupSources { margin: 0.35rem 0; }

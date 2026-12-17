@@ -8,6 +8,7 @@ import {
 import {
     LookupSourceReason,
     NewRecordsReason,
+    RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT,
     RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS,
     RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE
@@ -24,7 +25,7 @@ import {
     IRecipeCockpitHeldPrerequisiteStep,
     RecipeCockpitAdapterState
 } from './RecipeCockpitAdapterState';
-import type { INewRecordPrerequisiteChain } from './RecipeCockpitNewRecordPrerequisites';
+import type { NewRecordLookupSource } from './RecipeCockpitNewRecordPrerequisites';
 import type { IRecipeCockpitFoundRecord } from './RecipeCockpitAdapterRecordSearchQuery';
 import { RecipeCockpitNewRecordPrerequisites } from './RecipeCockpitNewRecordPrerequisites';
 import { RecipeCockpitPrerequisiteRequiredFields } from './RecipeCockpitPrerequisiteRequiredFields';
@@ -452,16 +453,21 @@ export class RecipeCockpitAdapterNewRecords {
 
         // THE RECORDS CHOSEN FOR EACH LOOKUP (#822) AS THEY ARE NOW: THE ONES THE ROUTER COUNTED, UNLESS A PICK CHANGED SINCE, WHICH THE CHECKS BELOW CATCH
         const chosenRecordsByFieldApiName = RecipeCockpitAdapterRecordSearch.listChosenRecords(objectApiName);
-        const chosenRecordCounts = Object.fromEntries([...chosenRecordsByFieldApiName].map(([fieldApiName, chosenRecords]) => [fieldApiName, chosenRecords.length]));
+        const chosenRecordCounts = RecipeCockpitAdapterRecordSearch.countChosenRecords(objectApiName);
         const prerequisiteGraph = heldRecords.prerequisiteGraph;
+        // EACH OBJECT TO CREATE FIRST GOES UNDER THE PARENTS ITS OWN STEP CHOSE (#838), PLANNED AGAIN HERE BY THE RULE THE ROUTER RAN
         const chain = RecipeCockpitNewRecordPrerequisites.findChain({ ...prerequisiteGraph, objectApiName: objectApiName, chosenLookupFieldApiName: generateAction.lookupFieldApiName, tickedOptionalLookupKeys: generateAction.tickedOptionalLookupKeys,
-            ...( generateAction.lookupSources ? { lookupSources: generateAction.lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ) });
+            ...( generateAction.lookupSources ? { lookupSources: generateAction.lookupSources, chosenRecordCounts: chosenRecordCounts } : {} ),
+            ...( generateAction.stepChoices ? { stepChoices: RecipeCockpitAdapterRecordSearch.withChosenRecordCounts(generateAction.stepChoices) } : {} ) });
         const steps = chain && !chain.blocker ? RecipeCockpitNewRecordPrerequisites.listSteps(objectApiName, chain) : [];
         const stepCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts(steps, prerequisiteGraph.objects,
             new Map([...generateAction.prerequisiteCounts.map(prerequisiteCount => [prerequisiteCount.objectApiName, prerequisiteCount.countPerParent] as const), [objectApiName, countPerParent]]), chosenRecordCounts);
 
         if ( !chain || chain.blocker || !RecipeCockpitNewRecordPrerequisites.isChainRun(chain) || !stepCounts || chain.underLookupFieldApiName === undefined
-                || chain.prerequisites.length !== generateAction.prerequisiteCounts.length ) {
+                || chain.prerequisites.length !== generateAction.prerequisiteCounts.length
+                // RECORDS CHOSEN SINCE THE ROUTER COUNTED MULTIPLY A STEP'S RECORDS (#838): THE RUN HOLDS ITS TOTAL TO THE LIMIT AGAIN
+                || stepCounts.reduce((total, stepCount) => total + stepCount.recordCount, 0) > RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT
+                || ( generateAction.stepChoices && !RecipeCockpitNewRecordPrerequisites.isEveryStepChoiceOffered(chain.prerequisites, generateAction.stepChoices) ) ) {
             refuse('the objects to create first, or the records chosen for a lookup, are no longer the ones counted. Generate the records again.');
             return;
         }
@@ -496,7 +502,7 @@ export class RecipeCockpitAdapterNewRecords {
                         fieldApiName: wiredLookup.fieldApiName,
                         parentObjectApiName: wiredLookup.parentObjectApiName,
                         isNewParent: wiredLookup.isChosen !== true && prerequisiteObjectApiNames.has(wiredLookup.parentObjectApiName),
-                        ...( wiredLookup.isChosen ? { chosenParents: chosenRecordsByFieldApiName.get(wiredLookup.fieldApiName) ?? [] } : {} )
+                        ...( wiredLookup.isChosen ? { chosenParents: RecipeCockpitAdapterRecordSearch.listChosenRecords(step.objectApiName).get(wiredLookup.fieldApiName) ?? [] } : {} )
                     })),
                 plannedFields: plannedFields
             };
@@ -515,7 +521,7 @@ export class RecipeCockpitAdapterNewRecords {
                 : `Generate ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects: ${objectApiName} and the records it needs first?`,
             {
                 summary: [
-                    ...plannedSteps.map(plannedStep => `${describeRecords(plannedStep.stepCount.recordCount, plannedStep.step.objectApiName)}, ${describeCount(plannedStep.stepCount)}`),
+                    ...plannedSteps.map(plannedStep => RecipeCockpitNewRecordPrerequisites.describeStepTotal(plannedStep.step, plannedStep.stepCount, prerequisiteObjectApiNames)),
                     '',
                     `${steps.length === 1 ? '' : 'Created in this order, parents first. '}Generated by the recipe's own backend, ${fakerService}. ${RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOTE}`
                 ],
@@ -535,7 +541,10 @@ export class RecipeCockpitAdapterNewRecords {
                             ]
                         };
                     }),
-                    this.buildLookupSourcesSection(objectApiName, chain, chosenRecordsByFieldApiName),
+                    ...chain.prerequisites.flatMap(prerequisite => prerequisite.lookupOffers
+                        ? [this.buildLookupSourcesSection(prerequisite.objectApiName, prerequisite.lookupOffers, RecipeCockpitAdapterRecordSearch.listChosenRecords(prerequisite.objectApiName))]
+                        : []),
+                    this.buildLookupSourcesSection(objectApiName, chain.lookupOffers ?? chain.objectLookups.map(objectLookup => ({ fieldApiName: objectLookup.fieldApiName, parentObjectApiName: objectLookup.parentObjectApiName, source: objectLookup.isChosen ? 'chosen' as const : 'loaded' as const })), chosenRecordsByFieldApiName),
                     ...( parentNameTag ? [parentNameTag.section] : [] )
                 ]
             },
@@ -711,9 +720,9 @@ export class RecipeCockpitAdapterNewRecords {
         return heldLookup.isNewParent ? `a new ${heldLookup.parentObjectApiName} record of this run` : `the Id of a loaded ${heldLookup.parentObjectApiName} record`;
     }
 
-    // THE CONFIRMATION'S Parents SECTION (#822): EVERY LOOKUP OF THE OBJECT ASKED ABOUT AND ITS SOURCE, A CHOSEN ONE WITH ITS RECORDS' NAMES, AN OPTIONAL ONE LEFT EMPTY SAID SO
-    private static buildLookupSourcesSection(objectApiName: string, chain: INewRecordPrerequisiteChain, chosenRecordsByFieldApiName: ReadonlyMap<string, IRecipeCockpitFoundRecord[]>) {
-        const lookupOffers = chain.lookupOffers ?? chain.objectLookups.map(objectLookup => ({ fieldApiName: objectLookup.fieldApiName, parentObjectApiName: objectLookup.parentObjectApiName, source: objectLookup.isChosen ? 'chosen' as const : 'loaded' as const }));
+    // A CONFIRMATION'S Parents SECTION (#822, #838): EVERY LOOKUP OF ONE OBJECT AND ITS SOURCE, A CHOSEN ONE WITH ITS RECORDS' NAMES, AN OPTIONAL ONE LEFT EMPTY SAID SO
+    private static buildLookupSourcesSection(objectApiName: string, lookupOffers: ReadonlyArray<{ fieldApiName: string; parentObjectApiName: string; source?: NewRecordLookupSource }>,
+                                             chosenRecordsByFieldApiName: ReadonlyMap<string, IRecipeCockpitFoundRecord[]>) {
         return {
             title: `${RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING} of ${objectApiName}`,
             count: lookupOffers.length,

@@ -53,7 +53,8 @@ import {
 import { RecipeCockpitAdapterRecordSearch, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_NO_NAME_TEXT } from '../RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { NewRecordsReason, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason, RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { RecipeCockpitNewRecordPrerequisites } from '../RecipeCockpitNewRecordPrerequisites';
 import { RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL } from '../RecipeCockpitAdapterHost';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
@@ -505,8 +506,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 expect(confirmations()).toHaveLength(1);
                 expect(confirmations()[0][0]).toBe('Generate 12 new records of 2 objects: OtherChildObject__c and the records it needs first?');
-                expect(confirmations()[0][1].detail).toContain('6 Contact records, 2 per Account record');
-                expect(confirmations()[0][1].detail).toContain('6 OtherChildObject__c records, 1 per Contact record');
+                expect(confirmations()[0][1].detail).toContain('6 Contact records, 2 per loaded Account record under AccountId');
+                expect(confirmations()[0][1].detail).toContain('6 OtherChildObject__c records, 1 per new Contact record under Contact__c');
 
                 // Contact IS FILLED WITH THE FIELDS ITS OWN VIEW STARTS TICKED, BY THE RECIPE'S BACKEND; THE OBJECT ASKED ABOUT HAD NONE TICKED, SO NO BACKEND RAN FOR IT
                 expect(backendRuns().map(backendRun => [backendRun.objectApiName, backendRun.valueCount])).toEqual([['Contact', 6]]);
@@ -821,6 +822,95 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                     await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
                     expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: OtherChildObject__c.Contact__c is set to Choose existing records, and no Contact record is chosen. Search for one and tick it, or pick another source.');
                     expect(confirmations()).toEqual([]);
+
+                });
+
+                describe('the Under and Parents of each object created first (#838)', () => {
+
+                    const searchAccounts = () => send(lookupMessage('searchAdapterLookupRecords', { objectApiName: 'Contact', fieldApiName: 'AccountId', searchText: 'Ac' }));
+                    const chooseAccounts = (recordIndexes: number[]) => send(lookupMessage('chooseAdapterLookupRecords', { objectApiName: 'Contact', fieldApiName: 'AccountId', recordIndexes: recordIndexes }));
+
+                    beforeEach(() => {
+                        recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                        accountNames = ['Acme', 'Acorn', 'Ace'];
+                        describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, nameField: true }] };
+                    });
+
+                    it('refuses step choices for an object the chain does not create first, a source or Under its step does not offer, or of another shape, without a word', async () => {
+
+                        await openCockpitAndLoad();
+                        const generateWithChoices = (stepChoices: unknown) => generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], lookupSources: {}, stepChoices: stepChoices });
+
+                        // Account IS THE OBJECT STEP 1 LOADS: NO NEW ONE IS OFFERED
+                        await generateWithChoices({ Contact: { lookupSources: { AccountId: 'createNew' } } });
+                        await generateWithChoices({ Contact: { underLookupFieldApiName: 'OwnerId', lookupSources: {} } });
+                        await generateWithChoices({ Account: { lookupSources: {} } });
+                        await generateWithChoices({ Contact: { lookupSources: { AccountId: 'everything' } } });
+                        await generateWithChoices('Contact');
+                        // STEP CHOICES COME ONLY BESIDE THE OBJECT'S OWN SOURCES
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], stepChoices: { Contact: { lookupSources: {} } } });
+
+                        expect(confirmations()).toEqual([]);
+                        expect(warnings()).toEqual([]);
+                        expect(generateSpy).not.toHaveBeenCalled();
+
+                    });
+
+                    it('creates a prerequisite under the records chosen for its lookup, N per chosen record, naming its parent and count in the confirmation', async () => {
+
+                        await openCockpitAndLoad();
+                        await searchAccounts();
+                        expect(postedNamed('adapterLookupSearch').at(-1)).toMatchObject({ objectApiName: 'Contact', fieldApiName: 'AccountId', parentObjectApiName: 'Account' });
+                        await chooseAccounts([2]);
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }], lookupSources: {},
+                            stepChoices: { Contact: { underLookupFieldApiName: 'AccountId', lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(confirmations()).toHaveLength(1);
+                        expect(confirmations()[0][0]).toBe('Generate 4 new records of 2 objects: OtherChildObject__c and the records it needs first?');
+                        expect(confirmations()[0][1].detail).toContain('2 Contact records, 2 per chosen Account record under AccountId');
+                        expect(confirmations()[0][1].detail).toContain('2 OtherChildObject__c records, 1 per new Contact record under Contact__c');
+                        expect(confirmations()[0][1].detail).toContain('Parents of Contact · 1\n  AccountId → Account -- Choose existing records: Ace');
+
+                        const held = heldNewRecords('OtherChildObject__c')!;
+                        expect(held.prerequisiteRun!.steps.map(step => [step.objectApiName, step.lookups])).toEqual([
+                            ['Contact', [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isNewParent: false, chosenParents: [{ recordId: fakeRecordId('Account', 2), name: 'Ace' }] }]]
+                        ]);
+                        expect(held.prerequisiteRun!.steps[0].records.map(record => record.AccountId)).toEqual([fakeRecordId('Account', 2), fakeRecordId('Account', 2)]);
+
+                    });
+
+                    it('holds the run\'s total to the limit again when the records counted at the run come to more than the router counted', async () => {
+
+                        await openCockpitAndLoad();
+                        await searchAccounts();
+                        await chooseAccounts([2]);
+                        // THE ROUTER COUNTS FIRST; MORE RECORDS CHOSEN BEFORE THE RUN PLANS AGAIN WOULD MULTIPLY A STEP'S RECORDS
+                        const planRecordCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts.bind(RecipeCockpitNewRecordPrerequisites);
+                        let planCallCount = 0;
+                        jest.spyOn(RecipeCockpitNewRecordPrerequisites, 'planRecordCounts').mockImplementation((...planArguments) => {
+                            planCallCount += 1;
+                            const stepCounts = planRecordCounts(...planArguments);
+                            return planCallCount === 1 || !stepCounts ? stepCounts : stepCounts.map(stepCount => ({ ...stepCount, recordCount: RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT }));
+                        });
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }], lookupSources: {},
+                            stepChoices: { Contact: { underLookupFieldApiName: 'AccountId', lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(planCallCount).toBeGreaterThan(1);
+                        expect(warnings().at(-1)).toContain('no longer the ones counted');
+                        expect(confirmations()).toEqual([]);
+                        expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
+
+                    });
+
+                    it('refuses with the rule\'s reason a step set to chosen records with none chosen', async () => {
+
+                        await openCockpitAndLoad();
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], lookupSources: {}, stepChoices: { Contact: { lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact.AccountId is set to Choose existing records, and no Account record is chosen. Search for one and tick it, or pick another source.');
+                        expect(confirmations()).toEqual([]);
+
+                    });
 
                 });
 

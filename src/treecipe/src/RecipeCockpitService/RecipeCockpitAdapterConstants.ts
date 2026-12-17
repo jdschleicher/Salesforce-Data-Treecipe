@@ -134,6 +134,24 @@ export class NewRecordsReason {
 // THE PARENTS AN OBJECT'S NEW RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM IN Generate new records, EACH WITH A COUNT
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = 'Created first';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = 'Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked and every field it requires.';
+// EACH OBJECT CREATED FIRST (#838): WHICH LOOKUP ITS COUNT IS PER RECORD OF, AND THE OPTION FOR NONE, WHEN NO LOOKUP OF IT IS NEEDED
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_LABEL = 'Under';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_NONE_LABEL = 'No parent: the count is in all';
+export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE = 'Type a whole number of one or more in each count to see how many records Generate records makes.';
+// HOW MANY NEW RECORDS ONE RUN OR ONE BLOCK GENERATES AT MOST: AS MANY AS A LOAD READS. THE ROUTER AND THE GENERATE RUN BOTH HOLD A RUN TO IT
+export const RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT = 50000;
+export class PrerequisiteStepsText {
+    // "= 6 records": A STEP'S TOTAL BESIDE ITS COUNT
+    static describeStepTotal(recordCount: number): string {
+        return '= ' + recordCount + ' ' + ( recordCount === 1 ? 'record' : 'records' );
+    }
+    // "Generate records makes 8 records in all: 1 Opportunity, 1 Project__c, 6 Task__c."
+    static describeRunTotal(stepTotals: ReadonlyArray<{ objectApiName: string; recordCount: number }>): string {
+        const totalRecordCount = stepTotals.reduce(function (total, stepTotal) { return total + stepTotal.recordCount; }, 0);
+        return 'Generate records makes ' + totalRecordCount + ' ' + ( totalRecordCount === 1 ? 'record' : 'records' ) + ' in all: '
+            + stepTotals.map(function (stepTotal) { return stepTotal.recordCount + ' ' + stepTotal.objectApiName; }).join(', ') + '.';
+    }
+}
 // WHY A PREREQUISITE CANNOT BE GENERATED (#809): A FIELD ITS METADATA REQUIRES WOULD BE MISSING FROM ITS RECORDS, AND THE READER TICKS NO FIELD OF A PREREQUISITE
 export class PrerequisiteRequiredFieldReason {
     static describeNoValue(objectApiName: string, fieldApiName: string): string {
@@ -145,7 +163,6 @@ export class PrerequisiteRequiredFieldReason {
 }
 // WHAT Insert records SAYS OF A PREREQUISITE THE ORG REQUIRES MORE OF THAN ITS METADATA DOES: IT HAS NO BOXES TO TICK
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITE_REQUIRED_FIELD_ADVICE = 'Give it a faker value on the Treecipe tab or in the recipe file, load the records again and generate them again.';
-export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = 'Also fill';
 export const RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = 'Generate prerequisites and records';
 // WHERE A LOOKUP OF THE NEW RECORDS GETS ITS PARENTS (#822): THE PICKER'S HEADING AND EACH SOURCE'S LABEL, THE ONE COPY THE PANEL AND BOTH CONFIRMATIONS SAY
 export const RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING = 'Parents';

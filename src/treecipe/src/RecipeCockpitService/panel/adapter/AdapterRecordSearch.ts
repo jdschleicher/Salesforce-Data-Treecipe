@@ -13,8 +13,7 @@ import {
 import { RecipeCockpitNewRecordPrerequisites } from '../../RecipeCockpitNewRecordPrerequisites';
 import type { INewRecordLookupOffer } from '../../RecipeCockpitNewRecordPrerequisites';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
-import { listNewRecordsStates } from './AdapterNewRecords';
-import type { AdapterPanelMessage, IAdapterFoundRecord, IAdapterLookupChoicesMessage, IAdapterLookupSearchMessage, IAdapterLookupSearchState, IAdapterTreeState, IUpdaterNewRecordsState } from './AdapterTypes';
+import type { AdapterLookupControlElement, AdapterPanelMessage, IAdapterFoundRecord, IAdapterLookupChoicesMessage, IAdapterLookupSearchMessage, IAdapterLookupSearchState, IAdapterTreeState } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
@@ -33,11 +32,13 @@ const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVs
 
 const ONE_LOOKUP_SEARCH: IAdapterLookupSearchState = { searchText: '', isSearching: false, hasAnswer: false, records: [], failureText: '', tickedIndexes: Object.create(null) };
 
-export function readLookupSearch(newRecordsState: IUpdaterNewRecordsState, fieldApiName: string): IAdapterLookupSearchState {
-    if (!hasOwnKey(newRecordsState.lookupSearches, fieldApiName)) {
-        newRecordsState.lookupSearches[fieldApiName] = { ...ONE_LOOKUP_SEARCH, tickedIndexes: Object.create(null) };
+// ONE SEARCH PER LOOKUP OF THE TREE, BY "Object.Field": THE OBJECT GENERATED AND EACH ONE CREATED FIRST (#838) SEARCH THE SAME WAY
+export function readLookupSearch(treeState: IAdapterTreeState, objectApiName: string, fieldApiName: string): IAdapterLookupSearchState {
+    const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(objectApiName, fieldApiName);
+    if (!hasOwnKey(treeState.adapterLookupSearches, lookupKey)) {
+        treeState.adapterLookupSearches[lookupKey] = { ...ONE_LOOKUP_SEARCH, tickedIndexes: Object.create(null) };
     }
-    return newRecordsState.lookupSearches[fieldApiName];
+    return treeState.adapterLookupSearches[lookupKey];
 }
 
 // THE RECORDS THE HOST HOLDS AS CHOSEN FOR ONE LOOKUP OF THE OBJECT; NONE BEFORE ONE IS CHOSEN
@@ -47,18 +48,16 @@ export function readChosenRecords(treeState: IAdapterTreeState, objectApiName: s
 }
 
 /*
-    The search block of one lookup, drawn when its source is Choose existing records: the box, its
-    Search button, the answer's records with a tick each in a bordered row box, and the buttons that
-    hand the ticks to the host. Every control is added to the Parents block's list, so a run in
-    flight disables them with the rest.
+    The search block of one lookup of objectApiName, drawn when its source is Choose existing
+    records: the box, its Search button, the answer's records with a tick each in a bordered row
+    box, and the buttons that hand the ticks to the host. Every control is added to its block's
+    controlElements, so a run in flight disables them with the rest.
 */
-export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, lookupOffer: INewRecordLookupOffer): HTMLElement {
+export function buildRecordSearch(treeState: IAdapterTreeState, objectApiName: string, lookupOffer: INewRecordLookupOffer, controlElements: AdapterLookupControlElement[]): HTMLElement {
 
-    const objectApiName = newRecordsState.objectApiName;
     const fieldApiName = lookupOffer.fieldApiName;
     const parentObjectApiName = lookupOffer.parentObjectApiName;
-    const lookupSearch = readLookupSearch(newRecordsState, fieldApiName);
-    const controlElements = newRecordsState.lookupSourceControlElements;
+    const lookupSearch = readLookupSearch(treeState, objectApiName, fieldApiName);
     const searchElement = createElement('div', 'updaterRecordSearch');
 
     const searchRowElement = createElement('div', 'updaterRecordSearchRow');
@@ -70,7 +69,7 @@ export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState:
     inputElement.value = lookupSearch.searchText;
     const searchButtonElement = createButton('secondary', 'updaterRecordSearchButton', lookupSearch.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, 'compact');
     searchButtonElement.setAttribute('aria-label', 'Search ' + parentObjectApiName + ' records');
-    const requestSearch = function (): void { requestLookupSearch(treeState, newRecordsState, fieldApiName); };
+    const requestSearch = function (): void { requestLookupSearch(treeState, objectApiName, fieldApiName); };
     inputElement.addEventListener('input', function () { lookupSearch.searchText = inputElement.value; });
     inputElement.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); requestSearch(); }
@@ -122,7 +121,7 @@ export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState:
         chooseElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL + ' for ' + objectApiName + '.' + fieldApiName);
         chooseElement.addEventListener('click', function () {
             const recordIndexes = Object.keys(lookupSearch.tickedIndexes).map(Number).sort(function (left, right) { return left - right; }).slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT);
-            requestLookupChoice(treeState, newRecordsState, fieldApiName, recordIndexes);
+            requestLookupChoice(treeState, objectApiName, fieldApiName, recordIndexes);
         });
         controlElements.push(chooseElement);
         chooseRowElement.appendChild(chooseElement);
@@ -130,7 +129,7 @@ export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState:
     if (readChosenRecords(treeState, objectApiName, fieldApiName).length > 0) {
         const clearElement = createButton('secondary', 'updaterRecordClear', RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL, 'compact');
         clearElement.setAttribute('aria-label', 'Clear the ' + parentObjectApiName + ' records chosen for ' + objectApiName + '.' + fieldApiName);
-        clearElement.addEventListener('click', function () { requestLookupChoice(treeState, newRecordsState, fieldApiName, []); });
+        clearElement.addEventListener('click', function () { requestLookupChoice(treeState, objectApiName, fieldApiName, []); });
         controlElements.push(clearElement);
         chooseRowElement.appendChild(clearElement);
     }
@@ -140,20 +139,20 @@ export function buildRecordSearch(treeState: IAdapterTreeState, newRecordsState:
 
 }
 
-function requestLookupSearch(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, fieldApiName: string): void {
-    const lookupSearch = readLookupSearch(newRecordsState, fieldApiName);
+function requestLookupSearch(treeState: IAdapterTreeState, objectApiName: string, fieldApiName: string): void {
+    const lookupSearch = readLookupSearch(treeState, objectApiName, fieldApiName);
     if (renderedSequence === null || lookupSearch.isSearching || runLocks.updaterLoadRunningTreeKey !== null) { return; }
     lookupSearch.isSearching = true;
     drawUpdaterLoadButtons();
     vscodeApi.postMessage({
-        command: 'searchAdapterLookupRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName: fieldApiName,
+        command: 'searchAdapterLookupRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, fieldApiName: fieldApiName,
         searchText: lookupSearch.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
     });
 }
 
-function requestLookupChoice(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, fieldApiName: string, recordIndexes: number[]): void {
+function requestLookupChoice(treeState: IAdapterTreeState, objectApiName: string, fieldApiName: string, recordIndexes: number[]): void {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) { return; }
-    vscodeApi.postMessage({ command: 'chooseAdapterLookupRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName, fieldApiName: fieldApiName, recordIndexes: recordIndexes });
+    vscodeApi.postMessage({ command: 'chooseAdapterLookupRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, fieldApiName: fieldApiName, recordIndexes: recordIndexes });
 }
 
 // EACH RECORD OF AN ANSWER WITH AN Id AND A NAME THAT ARE TEXT; ANYTHING ELSE IS DROPPED
@@ -167,11 +166,10 @@ function readFoundRecords(candidateRecords: unknown): IAdapterFoundRecord[] {
 
 // A SEARCH'S ANSWER, DRAWN UNDER ITS LOOKUP ONLY ON THE MODEL IT WAS ASKED ON; THE TICKS OF AN EARLIER ANSWER GO WITH IT
 export function renderAdapterLookupSearch(searchMessage: IAdapterLookupSearchMessage): void {
-    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence || typeof searchMessage.fieldApiName !== 'string') { return; }
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence || typeof searchMessage.objectApiName !== 'string' || typeof searchMessage.fieldApiName !== 'string') { return; }
     const treeState = findTreeState(searchMessage.treeKey);
-    const newRecordsState = treeState ? listNewRecordsStates(treeState).find(function (candidateState) { return candidateState.objectApiName === searchMessage.objectApiName; }) : undefined;
-    if (!newRecordsState) { return; }
-    const lookupSearch = readLookupSearch(newRecordsState, searchMessage.fieldApiName);
+    if (!treeState) { return; }
+    const lookupSearch = readLookupSearch(treeState, searchMessage.objectApiName, searchMessage.fieldApiName);
     lookupSearch.isSearching = false;
     lookupSearch.hasAnswer = true;
     lookupSearch.records = readFoundRecords(searchMessage.records);
@@ -201,6 +199,6 @@ export function renderAdapterLookupChoices(choicesMessage: IAdapterLookupChoices
 export function clearAdapterLookupRecords(): void {
     treeStates.forEach(function (treeState) {
         treeState.adapterLookupChoices = Object.create(null);
-        listNewRecordsStates(treeState).forEach(function (newRecordsState) { newRecordsState.lookupSearches = Object.create(null); });
+        treeState.adapterLookupSearches = Object.create(null);
     });
 }
