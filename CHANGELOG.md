@@ -1,5 +1,25 @@
 # Change Log
 
+## [3.258.1] - Treecipe Adapter: Generate records and Insert records sit directly under each object row (#839)
+
+Before, an object's **Generate records** and **Insert records** were below its field list, so on an object with 100+ fields they were a long scroll away.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Generate records and Insert records come first in an object's generate view**, right under its row, with the reason either is off and the line saying why the last request was refused. Under them, in the same order as before: what the records go under, **Under**, **Parents**, **Created first**, the count, **Tag with parent name**, **Fields to fill** and **Other fields**. The preview of what Generate records made stays at the end.
+- **They stay in view while the object's fields scroll**, held just under the bars pinned at the top (#753), until the object's view itself scrolls away.
+- With no field ticked, they are still first, with the reason either is off.
+
+### Unchanged
+
+- What Generate records and Insert records do, their labels, when they are off and why, their run locks and their confirmations. While the filter holds text they are hidden with the rest of the setup, as before (#830). The loaded table's Update records and Restore are where they were.
+
+### Internal
+
+- `PinnedBars.holdUnderPinnedBars(rowElement)`: a sticky row inside a tab gets the bottom of the held bars as its `top`, written on the row itself, kept current on every draw and forgotten with the model.
+- `IUpdaterNewRecordsState.actionsElement`, the view's first child; `.updaterNewRecordsActions` in the stylesheet.
+- The help-section baseline is rewritten for the new sentence; the generate journey checks the order by role and name.
+
 ## [3.258.0] - Treecipe Adapter: choose which parent each prerequisite goes under, and how many of each are created (#838)
 
 Before, when new records needed parents the load did not have, each object created first was counted per record of a lookup the Adapter picked for it (the one the load narrowed it by, else its first), with nothing on screen to change it. A Project with a Contact lookup first and an Opportunity lookup was created once per loaded Contact: 120 Projects, and their children, for one Opportunity.

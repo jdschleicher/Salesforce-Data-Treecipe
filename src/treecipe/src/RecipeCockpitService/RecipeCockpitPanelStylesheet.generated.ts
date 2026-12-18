@@ -947,6 +947,12 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterRecordSearchName { overflow-wrap: anywhere; }
     .updaterRecordSearchId { font-size: 0.85em; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+    /*
+        Generate records and Insert records, first in the generate view (#839): held under the pinned
+        bars while the fields scroll, over the rows (z-index 1 and 2) and under the bars (7 and up).
+        Its top is the stack's bottom, which PinnedBars writes on it; 0 until the bars are measured.
+    */
+    .updaterNewRecordsActions { position: sticky; top: 0; z-index: 5; background-color: var(--sdt-surface); box-shadow: 0 1px 0 var(--sdt-border); }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }
     .updaterFieldHeader .fieldType { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border-radius: 0.6rem; }
     .updaterFieldNote { font-size: 0.85em; }
