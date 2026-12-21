@@ -9,6 +9,8 @@ Before, an object's **Generate records** and **Insert records** were below its f
 - **Generate records and Insert records come first in an object's generate view**, right under its row, with the reason either is off and the line saying why the last request was refused. Under them, in the same order as before: what the records go under, **Under**, **Parents**, **Created first**, the count, **Tag with parent name**, **Fields to fill** and **Other fields**. The preview of what Generate records made stays at the end.
 - **They stay in view while the object's fields scroll**, held just under the bars pinned at the top (#753), until the object's view itself scrolls away.
 - With no field ticked, they are still first, with the reason either is off.
+- **The same holds for a new child object in org** (#447): its Generate new records panel, under its parent's row, puts the two buttons first and holds them the same way.
+- **A field row you tab to, or that an editor focuses, stops below the held buttons**, never behind them.
 
 ### Unchanged
 
@@ -16,7 +18,7 @@ Before, an object's **Generate records** and **Insert records** were below its f
 
 ### Internal
 
-- `PinnedBars.holdUnderPinnedBars(rowElement)`: a sticky row inside a tab gets the bottom of the held bars as its `top`, written on the row itself, kept current on every draw and forgotten with the model.
+- `PinnedBars.holdUnderPinnedBars(rowElement)`: a sticky row inside a tab gets the bottom of the held bars as its `top`, written on the row itself, kept current on every draw and forgotten with the model. A row taken off the page is dropped with its written style, so its detached view is not kept; `scroll-padding-top` adds the tallest held row on screen.
 - `IUpdaterNewRecordsState.actionsElement`, the view's first child; `.updaterNewRecordsActions` in the stylesheet.
 - The help-section baseline is rewritten for the new sentence; the generate journey checks the order by role and name.
 

@@ -171,10 +171,17 @@ export function drawPinnedBars(): void {
     drawnBarElements = barElements.concat(releasedBarElements);
     document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
 
-    writeStyle(document.documentElement, 'scroll-padding-top', barElements.length > 0 ? (stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
     stackBottomPixels = barElements.length > 0 ? stickyTop : null;
-    heldRowElements = heldRowElements.filter(function (rowElement) { return rowElement.isConnected !== false; });
+    // A ROW TAKEN OFF THE PAGE IS FORGOTTEN WHOLE: A WRITTEN STYLE KEPT FOR IT WOULD KEEP ITS DETACHED VIEW, EVERY FIELD ROW OF IT, ALIVE
+    heldRowElements = heldRowElements.filter(function (rowElement) {
+        if (rowElement.isConnected !== false) { return true; }
+        writtenStylesByElement.delete(rowElement);
+        return false;
+    });
     heldRowElements.forEach(writeHeldRowTop);
+    // A ROW FOCUSED OR SCROLLED TO STOPS BELOW A HELD ROW ON SCREEN TOO, OR IT COULD SIT BEHIND THE BUTTONS (#839 review)
+    const heldRowHeight = heldRowElements.filter(isRendered).reduce(function (tallestHeight, rowElement) { return Math.max(tallestHeight, readHeight(rowElement)); }, 0);
+    writeStyle(document.documentElement, 'scroll-padding-top', barElements.length > 0 ? (stickyTop + heldRowHeight + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
     observeBarSizes(barElements);
 
 }

@@ -247,10 +247,13 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
     describe('a row held under the bars (#839)', () => {
 
         // A ROW INSIDE A TAB, SUCH AS A GENERATE VIEW'S Generate records AND Insert records: ONLY ITS INLINE STYLE AND WHETHER IT IS ON THE PAGE
-        const addHeldRow = (page: IFakePage) => {
+        const addHeldRow = (page: IFakePage, renderedHeight?: number) => {
             const heldRow = { styles: {} as Record<string, string>, isConnected: true, element: {} as FakeElement };
             heldRow.element = {
                 get isConnected() { return heldRow.isConnected; },
+                // A ROW IN A HIDDEN VIEW HAS NO BOX; ONE ON SCREEN IS AS TALL AS ITS BUTTONS
+                getClientRects: () => (renderedHeight === undefined ? [] : [{}]),
+                getBoundingClientRect: () => ({ height: renderedHeight ?? 0 }),
                 style: {
                     setProperty: (propertyName: string, propertyValue: string) => { heldRow.styles[propertyName] = propertyValue; },
                     removeProperty: (propertyName: string) => { delete heldRow.styles[propertyName]; }
@@ -330,6 +333,27 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             orgBar.fullHeight = 150;
             drawAt(page, 0);
             expect(keptRow.styles).toEqual({});
+            // NOTHING KEPT THE ROW TAKEN OFF THE PAGE, SO THE RESET HAD NOTHING OF IT TO CLEAR: ITS DETACHED VIEW CAN BE COLLECTED
+            expect(removedRow.styles).toEqual({ top: '110px' });
+
+        });
+
+        it('stops a row scrolled or tabbed to below the tallest held row on screen too, so a focused field is never behind the buttons', () => {
+
+            const page = buildFakePage();
+            addBar(page, 'org', 90, 110, 50);
+            startBars(page);
+            addHeldRow(page);
+            const shownRow = addHeldRow(page, 36);
+            addHeldRow(page, 30);
+
+            drawAt(page, 0);
+            expect(shownRow.styles).toEqual({ top: '110px' });
+            expect(page.documentStyles['scroll-padding-top']).toBe((110 + 36 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
+
+            shownRow.isConnected = false;
+            drawAt(page, 0);
+            expect(page.documentStyles['scroll-padding-top']).toBe((110 + 30 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
 
         });
 

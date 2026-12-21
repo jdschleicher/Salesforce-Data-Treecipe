@@ -11307,12 +11307,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     drawnBarElements = barElements.concat(releasedBarElements);
     document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
-    writeStyle(document.documentElement, "scroll-padding-top", barElements.length > 0 ? stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
     stackBottomPixels = barElements.length > 0 ? stickyTop : null;
     heldRowElements = heldRowElements.filter(function(rowElement) {
-      return rowElement.isConnected !== false;
+      if (rowElement.isConnected !== false) {
+        return true;
+      }
+      writtenStylesByElement.delete(rowElement);
+      return false;
     });
     heldRowElements.forEach(writeHeldRowTop);
+    const heldRowHeight = heldRowElements.filter(isRendered).reduce(function(tallestHeight, rowElement) {
+      return Math.max(tallestHeight, readHeight(rowElement));
+    }, 0);
+    writeStyle(document.documentElement, "scroll-padding-top", barElements.length > 0 ? stickyTop + heldRowHeight + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
     observeBarSizes(barElements);
   }
   function holdUnderPinnedBars(rowElement) {
