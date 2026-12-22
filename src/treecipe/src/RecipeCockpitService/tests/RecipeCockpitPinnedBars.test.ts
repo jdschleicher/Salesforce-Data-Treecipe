@@ -22,6 +22,7 @@ interface PinnedBars {
     drawPinnedBars(): void;
     scrollPinnedBarToRest(barName: BarName): void;
     resetPinnedBars(): void;
+    holdUnderPinnedBars(rowElement: FakeElement): void;
 }
 
 interface IFakeBar {
@@ -238,6 +239,121 @@ describe('Recipe Cockpit pinned bars (#753)', () => {
             drawAt(page, 1000);
 
             expect(page.bars.org?.styles['margin-bottom']).toBeUndefined();
+
+        });
+
+    });
+
+    describe('a row held under the bars (#839)', () => {
+
+        // A ROW INSIDE A TAB, SUCH AS A GENERATE VIEW'S Generate records AND Insert records: ONLY ITS INLINE STYLE AND WHETHER IT IS ON THE PAGE
+        const addHeldRow = (page: IFakePage, renderedHeight?: number) => {
+            const heldRow = { styles: {} as Record<string, string>, isConnected: true, element: {} as FakeElement };
+            heldRow.element = {
+                get isConnected() { return heldRow.isConnected; },
+                // A ROW IN A HIDDEN VIEW HAS NO BOX; ONE ON SCREEN IS AS TALL AS ITS BUTTONS
+                getClientRects: () => (renderedHeight === undefined ? [] : [{}]),
+                getBoundingClientRect: () => ({ height: renderedHeight ?? 0 }),
+                style: {
+                    setProperty: (propertyName: string, propertyValue: string) => { heldRow.styles[propertyName] = propertyValue; },
+                    removeProperty: (propertyName: string) => { delete heldRow.styles[propertyName]; }
+                }
+            };
+            page.pinnedBars.holdUnderPinnedBars(heldRow.element);
+            return heldRow;
+        };
+
+        it('sticks the row at the bottom of the stack, the same edge a scrolled-to row stops under, and follows the bars as they turn compact', () => {
+
+            const page = buildFakePage();
+            addBar(page, 'org', 90, 110, 50);
+            addBar(page, 'picker', 320, 44, 44);
+            addBar(page, 'header', 400, 64, 36);
+            addBar(page, 'tabs', 464, 42, 38);
+            startBars(page);
+            const heldRow = addHeldRow(page);
+
+            drawAt(page, 0);
+            expect(heldRow.styles).toEqual({ top: '260px' });
+
+            drawAt(page, 1000);
+            expect(heldRow.styles).toEqual({ top: '168px' });
+
+        });
+
+        it('is given the stack\'s bottom at once when the bars were drawn before it was built, and none before any draw', () => {
+
+            const page = buildFakePage();
+            addBar(page, 'org', 90, 110, 50);
+            startBars(page);
+            const rowBeforeAnyDraw = addHeldRow(page);
+            expect(rowBeforeAnyDraw.styles).toEqual({});
+
+            drawAt(page, 0);
+            const rowBuiltLater = addHeldRow(page);
+
+            expect(rowBuiltLater.styles).toEqual({ top: '110px' });
+
+        });
+
+        it('sticks under the bars that are held only, not under one the panel was too short for', () => {
+
+            const page = buildFakePage();
+            page.fakeWindow.innerHeight = 400;
+            addBar(page, 'org', 90, 110, 50);
+            addBar(page, 'picker', 320, 44, 44);
+            addBar(page, 'header', 400, 160, 160);
+            startBars(page);
+            const heldRow = addHeldRow(page);
+
+            drawAt(page, 0);
+
+            expect(page.bars.header?.classNames.has('pinnedReleased')).toBeTrue();
+            expect(heldRow.styles).toEqual({ top: '154px' });
+
+        });
+
+        it('writes nothing more on a row taken off the page, and forgets every row with the model', () => {
+
+            const page = buildFakePage();
+            const orgBar = addBar(page, 'org', 90, 110, 50);
+            startBars(page);
+            const removedRow = addHeldRow(page);
+            const keptRow = addHeldRow(page);
+            drawAt(page, 0);
+
+            removedRow.isConnected = false;
+            orgBar.fullHeight = 130;
+            drawAt(page, 0);
+            expect(removedRow.styles).toEqual({ top: '110px' });
+            expect(keptRow.styles).toEqual({ top: '130px' });
+
+            page.pinnedBars.resetPinnedBars();
+            expect(keptRow.styles).toEqual({});
+            orgBar.fullHeight = 150;
+            drawAt(page, 0);
+            expect(keptRow.styles).toEqual({});
+            // NOTHING KEPT THE ROW TAKEN OFF THE PAGE, SO THE RESET HAD NOTHING OF IT TO CLEAR: ITS DETACHED VIEW CAN BE COLLECTED
+            expect(removedRow.styles).toEqual({ top: '110px' });
+
+        });
+
+        it('stops a row scrolled or tabbed to below the tallest held row on screen too, so a focused field is never behind the buttons', () => {
+
+            const page = buildFakePage();
+            addBar(page, 'org', 90, 110, 50);
+            startBars(page);
+            addHeldRow(page);
+            const shownRow = addHeldRow(page, 36);
+            addHeldRow(page, 30);
+
+            drawAt(page, 0);
+            expect(shownRow.styles).toEqual({ top: '110px' });
+            expect(page.documentStyles['scroll-padding-top']).toBe((110 + 36 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
+
+            shownRow.isConnected = false;
+            drawAt(page, 0);
+            expect(page.documentStyles['scroll-padding-top']).toBe((110 + 30 + page.pinnedBars.PINNED_BARS_SCROLL_GAP_PIXELS) + 'px');
 
         });
 

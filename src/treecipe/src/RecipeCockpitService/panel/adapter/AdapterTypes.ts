@@ -257,6 +257,8 @@ export interface IUpdaterNewRecordsState {
     underSelectElement: HTMLSelectElement;
     // WHAT THE FILTER NARROWS THE ROWS TO (#830), AND THE TWO GROUPS OF CONTROLS AROUND THE ROWS IT HIDES MEANWHILE; null FOR NO NARROWING
     narrowedToLowerFieldNames: Record<string, true> | null;
+    // Generate records, Insert records, THEIR REASON AND THE HOST'S REFUSAL: FIRST IN THE VIEW, HELD UNDER THE PINNED BARS (#839)
+    actionsElement: HTMLElement;
     setupElement: HTMLElement;
     runElement: HTMLElement;
     // "Tag with parent name" (#820), OFF UNTIL THE READER TICKS IT

@@ -323,6 +323,17 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 screen.get('text', `Add new Contact records under the ${ACCOUNT_COUNT} Account records loaded.`);
                 expectEqual(screen.get('button', 'Generate records of Contact').states.includes('disabled'), false, 'Generate records with parents loaded');
             });
+            await journey.step('Generate records and Insert records come first in the view, before what the records go under and the fields to fill (#839)', () => {
+                const screen = journey.screen();
+                const viewLines = screen.lines(screen.get('region', 'Generate new records of Contact')).map(viewLine => viewLine.trim());
+                const lineIndexOf = (linePrefix: string) => viewLines.findIndex(viewLine => viewLine.startsWith(linePrefix));
+                const generateLine = lineIndexOf('button "Generate records of Contact"');
+                const insertLine = lineIndexOf('button "Insert records of Contact"');
+                const headingLine = lineIndexOf(`text "Add new Contact records under`);
+                const fieldsToFillLine = lineIndexOf('text "Fields to fill');
+                expectEqual([generateLine >= 0, insertLine > generateLine, headingLine > insertLine, fieldsToFillLine > headingLine], [true, true, true, true],
+                    `Generate, Insert, the heading and Fields to fill in that order, in ${JSON.stringify(viewLines.slice(0, 12))}`);
+            });
 
             await journey.type('Contact records per loaded Account record', '2');
             await journey.click('button', 'Generate records of Contact');

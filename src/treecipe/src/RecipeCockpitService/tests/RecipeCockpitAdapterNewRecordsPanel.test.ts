@@ -123,6 +123,42 @@ describe('the Treecipe Adapter\'s Generate new records tab, in the panel (#722)'
 
     });
 
+    it('draws Generate records, Insert records and their reason first in the view, held under the pinned bars, before the heading, the setup and the fields (#839)', () => {
+
+        const { panel, objectNamed } = openAdapter();
+        const contactObject = objectNamed('Contact');
+        headerButtonOf(panel, contactObject).dispatch('click');
+        const viewElement = newPanelOf(panel, contactObject);
+
+        expect(viewElement.children.map((childElement: any) => childElement.className.split(' ')[0]))
+            .toEqual(['updaterNewRecordsActions', 'updaterNewRecordsHeading', 'updaterNewRecordsSetup', 'updaterNewRecordsFields', 'updaterNewRecordsRun']);
+        const actionsElement = viewElement.children[0];
+        expect(actionsElement.children.map((childElement: any) => childElement.className.split(' ')[1] ?? childElement.className))
+            .toEqual(['updaterNewRecordsRefusal', 'updaterNewRecordsAction']);
+        expect([generateOf(panel, actionsElement), insertOf(panel, actionsElement)].map((buttonElement: any) => buttonElement.attributes['aria-label']))
+            .toEqual(['Generate records of Contact', 'Insert records of Contact']);
+        expect(panel.findAll(actionsElement, 'updaterNewRecordsReason')).toHaveLength(1);
+        // THE PREVIEW STAYS AFTER THE FIELDS
+        expect(panel.findAll(viewElement.children[4], 'updaterNewRecordsPreview')).toHaveLength(1);
+        expect(panel.findAll(viewElement.children[4], 'updaterNewRecordsGenerate')).toEqual([]);
+
+    });
+
+    it('keeps the buttons first, disabled with their reason, on an object with no field ticked', () => {
+
+        const { panel, objectNamed } = openAdapter();
+        const contactObject = objectNamed('Contact');
+        headerButtonOf(panel, contactObject).dispatch('click');
+        // All fields, PRESSED WITH EVERY FIELD TICKED, UNTICKS THEM ALL: Fields to fill THEN SAYS NO FIELD IS CHOSEN
+        panel.findAll(contactObject, 'updaterNewRecordsSelectAll')[0].dispatch('click');
+        const actionsElement = newPanelOf(panel, contactObject).children[0];
+
+        expect(panel.isHidden(panel.findAll(contactObject, 'updaterFieldsToFillNone')[0])).toBe(false);
+        expect(actionsElement.className.split(' ')).toContain('updaterNewRecordsActions');
+        expect([generateOf(panel, actionsElement).disabled, panel.findAll(actionsElement, 'updaterNewRecordsReason')[0].textContent]).toEqual([true, RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON]);
+
+    });
+
     it('keeps the loaded table in the edit view and what was set in the generate view while switching', () => {
 
         const { panel, open } = openAdapter();

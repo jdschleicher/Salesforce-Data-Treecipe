@@ -61,6 +61,9 @@ const stickyTopsByBarName: Record<string, number> = Object.create(null);
 let drawnHeightsByBarElement: WeakMap<Element, number> = new WeakMap();
 // HOW FAR UNDER WHAT IS DRAWN BEFORE IT EACH BAR RESTS -- THE MARGIN BETWEEN THEM -- READ WHILE THE BAR IS RESTING
 let restingGapsByBarElement: WeakMap<HTMLElement, number> = new WeakMap();
+// ROWS INSIDE A TAB HELD UNDER THE BARS (#839), AND WHERE THE LAST DRAW LEFT THE STACK'S BOTTOM; NONE BEFORE THE FIRST DRAW, SO THE STYLESHEET'S OWN top STANDS
+let heldRowElements: HTMLElement[] = [];
+let stackBottomPixels: number | null = null;
 
 export function startPinnedBars(readElement: ReadPinnedBarElement): void {
 
@@ -168,9 +171,32 @@ export function drawPinnedBars(): void {
     drawnBarElements = barElements.concat(releasedBarElements);
     document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
 
-    writeStyle(document.documentElement, 'scroll-padding-top', barElements.length > 0 ? (stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
+    stackBottomPixels = barElements.length > 0 ? stickyTop : null;
+    // A ROW TAKEN OFF THE PAGE IS FORGOTTEN WHOLE: A WRITTEN STYLE KEPT FOR IT WOULD KEEP ITS DETACHED VIEW, EVERY FIELD ROW OF IT, ALIVE
+    heldRowElements = heldRowElements.filter(function (rowElement) {
+        if (rowElement.isConnected !== false) { return true; }
+        writtenStylesByElement.delete(rowElement);
+        return false;
+    });
+    heldRowElements.forEach(writeHeldRowTop);
+    // A ROW FOCUSED OR SCROLLED TO STOPS BELOW A HELD ROW ON SCREEN TOO, OR IT COULD SIT BEHIND THE BUTTONS (#839 review)
+    const heldRowHeight = heldRowElements.filter(isRendered).reduce(function (tallestHeight, rowElement) { return Math.max(tallestHeight, readHeight(rowElement)); }, 0);
+    writeStyle(document.documentElement, 'scroll-padding-top', barElements.length > 0 ? (stickyTop + heldRowHeight + PINNED_BARS_SCROLL_GAP_PIXELS) + 'px' : null);
     observeBarSizes(barElements);
 
+}
+
+/*
+    A row inside a tab that stays in view while what holds it scrolls (#839): the stylesheet makes
+    it sticky, and this writes its top on the row itself, at the bottom of the bars held now, the
+    edge a row scrolled to stops under. A row taken off the page is dropped at the next draw.
+*/
+export function holdUnderPinnedBars(rowElement: HTMLElement): void {
+    if (heldRowElements.indexOf(rowElement) === -1) { heldRowElements.push(rowElement); }
+    writeHeldRowTop(rowElement);
+}
+function writeHeldRowTop(rowElement: HTMLElement): void {
+    writeStyle(rowElement, 'top', stackBottomPixels === null ? null : stackBottomPixels + 'px');
 }
 
 /*
@@ -199,6 +225,8 @@ export function resetPinnedBars(): void {
     restingGapsByBarElement = new WeakMap();
     drawnHeightsByBarElement = new WeakMap();
     drawnBarElements = [];
+    heldRowElements = [];
+    stackBottomPixels = null;
     if (barResizeObserver) { barResizeObserver.disconnect(); }
     observedBarElements = [];
 

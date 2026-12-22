@@ -24,6 +24,7 @@ import {
     NewRecordsReason
 } from '../../RecipeCockpitAdapterConstants';
 import { buildRecordTable } from '../RecipeCockpitRecordTable';
+import { holdUnderPinnedBars } from '../shell/PinnedBars';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount } from './AdapterTab';
 import { findFixedValue } from '../treecipe/fieldRows/FieldRowFixedValue';
@@ -276,12 +277,21 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     lookupSourcesElement.setAttribute('aria-label', 'Parents of new ' + objectApiName + ' records');
     const prerequisiteSteps = buildPrerequisiteSteps(objectApiName);
 
+    /*
+        Generate records and Insert records come first, right under the object's row (#839), and
+        are held under the pinned bars while the fields scroll, until the view itself scrolls away:
+        on an object of 100+ fields they were a long scroll down. A direct child of the view, since
+        a sticky element is held only within what holds it.
+    */
+    const actionsElement = createElement('div', 'updaterNewRecordsActions');
+    [refusalElement, actionRowElement].forEach(function (childElement) { actionsElement.appendChild(childElement); });
+    holdUnderPinnedBars(actionsElement);
     // WHAT COMES BEFORE THE ROWS AND WHAT COMES AFTER ARE A GROUP EACH, SO THE FILTER HIDES AND SHOWS THEM WITHOUT TOUCHING WHAT EACH PART SHOWS ITSELF (#830)
     const setupElement = createElement('div', 'updaterNewRecordsSetup');
     [underRowElement, lookupSourcesElement, prerequisiteSteps.element, countRowElement, tagRowElement, controlsRowElement].forEach(function (childElement) { setupElement.appendChild(childElement); });
     const runElement = createElement('div', 'updaterNewRecordsRun');
-    [refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function (childElement) { runElement.appendChild(childElement); });
-    [headingElement, setupElement, fieldsElement, runElement].forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
+    [createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function (childElement) { runElement.appendChild(childElement); });
+    [actionsElement, headingElement, setupElement, fieldsElement, runElement].forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
         objectApiName: objectApiName,
@@ -291,6 +301,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         underRowElement: underRowElement,
         underSelectElement: underSelectElement,
         narrowedToLowerFieldNames: null,
+        actionsElement: actionsElement,
         setupElement: setupElement,
         runElement: runElement,
         tagBoxElement: tagBoxElement,
@@ -597,6 +608,7 @@ function chooseFieldScope(newRecordsState: IUpdaterNewRecordsState, fieldScope: 
 */
 export function narrowNewRecords(newRecordsState: IUpdaterNewRecordsState, narrowedToLowerFieldNames: Record<string, true> | null): void {
     newRecordsState.narrowedToLowerFieldNames = narrowedToLowerFieldNames;
+    setShown(newRecordsState.actionsElement, !narrowedToLowerFieldNames);
     setShown(newRecordsState.setupElement, !narrowedToLowerFieldNames);
     setShown(newRecordsState.runElement, !narrowedToLowerFieldNames);
     drawNewRecordsFieldTable(newRecordsState);
