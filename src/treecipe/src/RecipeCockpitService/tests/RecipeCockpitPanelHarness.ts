@@ -252,6 +252,11 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         documentStyleProperties,
         scrollTo: (scrollY: number) => { fakeWindow.scrollY = scrollY; raiseWindowEvent('scroll', { type: 'scroll' }); },
         loadStatusElement,
+        // WHAT THE LOADING SECTION (#836) SAYS: THE RUN AND STEP, ITS COUNT, THEN THE NOTE, EACH ONLY WHILE SHOWN
+        loadStatusText: () => ['loadProgressStatus', 'loadProgressCount', 'loadProgressNote']
+            .map(className => findAll(loadStatusElement, className)[0])
+            .filter(element => !isHidden(element))
+            .map(element => element.textContent),
         cockpitBodyElement,
         cockpitMetaElement,
         cockpitDialogHostElement,

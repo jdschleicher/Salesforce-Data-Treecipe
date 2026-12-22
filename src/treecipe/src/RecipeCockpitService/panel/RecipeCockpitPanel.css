@@ -51,6 +51,7 @@
         border-radius: 4px;
     }
     .loadStatus.failed { border-left-color: var(--sdt-removed); color: var(--sdt-removed); }
+    /* include: shell/LoadProgress.css */
     .runSelect, .tabSearchInput, .treecipesSearchInput {
         color: var(--sdt-text);
         background-color: var(--sdt-surface);

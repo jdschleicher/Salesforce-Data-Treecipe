@@ -483,6 +483,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitLoadProgressConstants.ts
+  var RECIPE_COCKPIT_LOAD_NOTES = Object.freeze({
+    open: "You can close this panel; the cockpit loads again when you reopen it.",
+    switch: "You can choose a different run or close this panel; edits are paused until it opens.",
+    reload: ""
+  });
+  var RECIPE_COCKPIT_LOAD_RING_LABEL = "Loading the Recipe Cockpit";
+  var RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE = "Loading stopped: this run could not be drawn.";
+
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitPanelConstants.ts
   var RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX = "0 0 24 24";
   var RECIPE_COCKPIT_TREE_GLYPH_TRANSFORM = "rotate(45 12 12)";
@@ -4553,22 +4562,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     actionCard.buttonElement.disabled = reason !== "";
     actionCard.buttonElement.setAttribute("title", (reason || title) + (detail && detail !== reason ? "\\n" + detail : ""));
     setTextShown(actionCard.reasonElement, reason === detail ? "" : reason);
-  }
-  function setLoadStatus(statusMessage, isFailure) {
-    if (!loadStatusElement) {
-      return;
-    }
-    if (!statusMessage) {
-      loadStatusElement.classList.add("hidden");
-      return;
-    }
-    loadStatusElement.textContent = String(statusMessage);
-    loadStatusElement.classList.remove("hidden");
-    if (isFailure) {
-      loadStatusElement.classList.add("failed");
-    } else {
-      loadStatusElement.classList.remove("failed");
-    }
   }
   function pluralize(count, singular, plural) {
     return count + " " + (count === 1 ? singular : plural);
@@ -11478,6 +11471,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       paragraphs: [
         "Generate Treecipe reads your object metadata and writes a run: a folder under treecipe/GeneratedRecipes holding the recipe files (.yml) and a list of the objects it read.",
         "The cockpit opens the newest run, or the one you pick in Select Generated Treecipe runs by date:, the first line of the Treecipes section (or at the top of the panel, when a run has no cards to show). Each card is one tree: related objects written to one recipe file, parents before children.",
+        "While a run opens, a line at the top of the panel names the run and the step it is on, with a count where there is one, such as Reading recipes, 12 of 40. When you switch runs, the cards of the run on screen are dimmed and cannot be clicked until the new one opens; you can choose a different run meanwhile. If a run cannot be opened, the line says why and what to do, and the run on screen can be used again.",
         "A tree you saved with Customize and create new recipe is its own entry in that list, under its run, ending in · custom- and the tree's name. Choose it to see that one card, marked custom copy of the tree it came from.",
         "At the top of the panel, the Target Org Manager section picks the org a card can insert into, opens it in your browser or makes a new scratch org, which lives the number of days you choose (1 to 30, 7 unless you change it) and which it creates and selects without deploying anything to it. Its dropdown opens on a Search for org box: type part of an org's alias or address to narrow the list, or choose one from the list below it, where each org shows as its alias, two dashes and the address it logs in at, so two orgs with similar aliases can be told apart. Authorize org, next to it, logs in to a sandbox that already exists: it asks for the sandbox's subdomain, such as acme--qa, and for an alias, which you can leave empty, then opens the Salesforce login page in your browser. Its confirmation offers Authorize with Salesforce CLI, which runs sf org login web so every sf command can use the org, and Authorize with @salesforce/core, which logs in inside VS Code without the CLI, though sf in a terminal set up differently from VS Code may not be able to use that login. Tick the box in its confirmation to also choose the org here and make it this workspace's default org; an org that is not a sandbox or scratch org is authorized, but it is never chosen or made the default here, and it does not get the alias. Beside the chosen org it says what it is: Scratch org with the day it expires, Sandbox, or Production with its edition, as the Salesforce CLI and the org report it. Refresh orgs checks again which authorized orgs are connected, forgets what it had read about each org's objects and checks the chosen org again, so a new login, a permission change or a deploy made elsewhere shows without restarting VS Code; while an insert, a deploy or another run is using the chosen org, it keeps the list and says which run that is. It stays at the top of the panel while you scroll. The Treecipes section below it starts with the run list, then shows one card at a time: pick it in the Treecipe dropdown, which starts on the one you picked last. Each card is named after the folder its tree was written to: its first object thru its last, such as Account-thru-Contact, or Lead-ONLY for a single object, until you rename it with the pencil before its name, beside the star that marks it a favorite. The pencil turns the name into a box where it is: press Enter or click away to save, or Escape to keep the old name, and leave it empty to go back to the folder name. A data set row's pencil works the same way.",
         "While you scroll down a tab, the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top of the panel, each drawn smaller, so you can change the org, the Treecipe or the tab from anywhere. A tab chosen there opens from its top. On a short or narrow panel only as many of them stay as fit in half its height; the Target Org Manager always stays.",
@@ -15559,6 +15553,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (runSelectElement) {
       runSelectElement.value = renderedRunPickerKey;
     }
+  }
+  function readRunPickerElement() {
+    return runSelectElement ? runSelectElement.parentNode : null;
   }
   function renderPanel(recipe) {
     resetPanelState();
@@ -19843,6 +19840,129 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     cockpitChangelogElement.setAttribute("title", label);
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/shell/LoadProgress.ts
+  var loadProgressView = null;
+  var replacedElements = [];
+  var NOT_REPLACED_CLASS_NAMES = ["helpSection"];
+  function startLoadProgress() {
+    if (!loadStatusElement) {
+      return;
+    }
+    const connectingText = loadStatusElement.textContent || "";
+    const ringElement = createElement("span", "dataOrgSpinner loadProgressRing");
+    const textElement = createElement("div", "loadProgressText");
+    const statusElement = createElement("span", "loadProgressStatus", connectingText);
+    const countElement = createElement("span", "loadProgressCount hidden");
+    const noteElement = createElement("div", "loadProgressNote hidden");
+    ringElement.setAttribute("role", "progressbar");
+    ringElement.setAttribute("aria-label", RECIPE_COCKPIT_LOAD_RING_LABEL);
+    ringElement.setAttribute("aria-busy", "true");
+    statusElement.setAttribute("role", "status");
+    loadStatusElement.textContent = "";
+    textElement.appendChild(statusElement);
+    textElement.appendChild(countElement);
+    textElement.appendChild(noteElement);
+    loadStatusElement.appendChild(ringElement);
+    loadStatusElement.appendChild(textElement);
+    loadProgressView = { ringElement, statusElement, countElement, noteElement };
+  }
+  function setTextWhenChanged(element, text) {
+    if (element.textContent !== text) {
+      element.textContent = text;
+    }
+    setShown(element, text !== "");
+  }
+  function isLoadKind(candidate) {
+    return candidate === "open" || candidate === "switch" || candidate === "reload";
+  }
+  function readStepCount(hostMessage) {
+    return typeof hostMessage.doneCount === "number" && typeof hostMessage.totalCount === "number" ? { doneCount: hostMessage.doneCount, totalCount: hostMessage.totalCount } : null;
+  }
+  function drawRingCount(ringElement, stepCount) {
+    if (!stepCount) {
+      ["aria-valuemin", "aria-valuenow", "aria-valuemax"].forEach(function(attributeName) {
+        ringElement.removeAttribute(attributeName);
+      });
+      return;
+    }
+    ringElement.setAttribute("aria-valuemin", "0");
+    ringElement.setAttribute("aria-valuenow", String(stepCount.doneCount));
+    ringElement.setAttribute("aria-valuemax", String(stepCount.totalCount));
+  }
+  function renderLoadPhase(hostMessage, runPickerElement) {
+    if (!hostMessage.message) {
+      endLoadProgress();
+      return;
+    }
+    if (!loadStatusElement || !loadProgressView) {
+      return;
+    }
+    const loadKind = isLoadKind(hostMessage.loadKind) ? hostMessage.loadKind : "open";
+    const stepCount = readStepCount(hostMessage);
+    const openingText = typeof hostMessage.runLabel === "string" && hostMessage.runLabel ? "Opening " + hostMessage.runLabel + ". " : "";
+    loadStatusElement.classList.remove("failed");
+    setShown(loadStatusElement, true);
+    setShown(loadProgressView.ringElement, true);
+    drawRingCount(loadProgressView.ringElement, stepCount);
+    setTextWhenChanged(loadProgressView.statusElement, openingText + String(hostMessage.message));
+    setTextWhenChanged(loadProgressView.countElement, stepCount ? ", " + stepCount.doneCount + " of " + stepCount.totalCount : "");
+    setTextWhenChanged(loadProgressView.noteElement, RECIPE_COCKPIT_LOAD_NOTES[loadKind]);
+    if (loadKind !== "switch") {
+      releaseReplacedRun();
+    } else if (replacedElements.length === 0) {
+      holdReplacedRun(runPickerElement);
+    }
+  }
+  function endLoadProgress() {
+    releaseReplacedRun();
+    if (loadStatusElement) {
+      setShown(loadStatusElement, false);
+    }
+  }
+  function failLoadProgress(failureMessage) {
+    releaseReplacedRun();
+    if (!loadStatusElement || !loadProgressView) {
+      return;
+    }
+    setShown(loadProgressView.ringElement, false);
+    setTextWhenChanged(loadProgressView.statusElement, String(failureMessage));
+    setTextWhenChanged(loadProgressView.countElement, "");
+    setTextWhenChanged(loadProgressView.noteElement, "");
+    loadStatusElement.classList.add("failed");
+    setShown(loadStatusElement, true);
+  }
+  function holdReplacedRun(runPickerElement) {
+    let keptElement = runPickerElement;
+    let levelElement = runPickerElement ? runPickerElement.parentNode : cockpitBodyElement;
+    while (levelElement) {
+      Array.from(levelElement.children).forEach(function(childElement) {
+        if (childElement !== keptElement && !NOT_REPLACED_CLASS_NAMES.some(function(className) {
+          return childElement.classList.contains(className);
+        })) {
+          replacedElements.push(childElement);
+        }
+      });
+      if (levelElement === cockpitBodyElement) {
+        break;
+      }
+      keptElement = levelElement;
+      levelElement = levelElement.parentNode;
+    }
+    replacedElements.forEach(function(replacedElement) {
+      replacedElement.classList.add("runBeingReplaced");
+      replacedElement.setAttribute("inert", "");
+    });
+    cockpitBodyElement.setAttribute("aria-busy", "true");
+  }
+  function releaseReplacedRun() {
+    replacedElements.forEach(function(replacedElement) {
+      replacedElement.classList.remove("runBeingReplaced");
+      replacedElement.removeAttribute("inert");
+    });
+    replacedElements = [];
+    cockpitBodyElement.removeAttribute("aria-busy");
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelHost.ts
   function startRecipeCockpitPanel() {
     connectPanel();
@@ -19859,6 +19979,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
     readRestorablePlace();
+    startLoadProgress();
     renderCockpitMeta();
     window.addEventListener("message", function(hostMessageEvent) {
       const hostMessage = hostMessageEvent && hostMessageEvent.data;
@@ -19918,12 +20039,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     if (hostMessage.command === "loadPhase") {
-      setLoadStatus(hostMessage.message, false);
+      renderLoadPhase(hostMessage, readRunPickerElement());
       return;
     }
     if (hostMessage.command === "recipeData") {
       if (renderPanelGuarded(hostMessage.recipe, hostMessage.renderSequence, hostMessage.focusTree, hostMessage.restorePlace)) {
-        setLoadStatus("", false);
+        endLoadProgress();
+      } else {
+        failLoadProgress(RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE);
       }
       return;
     }
@@ -20168,11 +20291,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     if (hostMessage.command === "runSwitchCancelled") {
+      endLoadProgress();
       restoreRunSelection();
       return;
     }
     if (hostMessage.command === "loadFailed") {
-      setLoadStatus(hostMessage.message, true);
+      failLoadProgress(hostMessage.message);
       restoreRunSelection();
     }
   }

@@ -17,6 +17,7 @@ import {
     RECIPE_COCKPIT_RUN_SWITCH_APPLY_LABEL,
     RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL
 } from '../RecipeCockpitService';
+import { RECIPE_COCKPIT_LOAD_STEPS } from '../RecipeCockpitLoadProgressConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import {
     RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY,
@@ -70,6 +71,7 @@ describe('RecipeCockpitService run switch (#399)', () => {
     let receivedMessageHandler: (panelMessage: any) => Promise<void>;
     let disposeHandler: (() => void) | undefined;
     let postedPanelMessages: any[];
+    let onPanelPost: ((hostMessage: any) => void) | undefined;
     let createdStatusBarItems: { text: string; dispose: jest.Mock }[];
 
     const lastPosted = (command: string) => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === command);
@@ -82,7 +84,7 @@ describe('RecipeCockpitService run switch (#399)', () => {
         onDidDispose: jest.fn().mockImplementation((handler: () => void) => { disposeHandler = handler; return { dispose: jest.fn() }; }),
         webview: {
             html: '',
-            postMessage: jest.fn().mockImplementation((hostMessage: any) => { postedPanelMessages.push(hostMessage); return Promise.resolve(true); }),
+            postMessage: jest.fn().mockImplementation((hostMessage: any) => { postedPanelMessages.push(hostMessage); onPanelPost?.(hostMessage); return Promise.resolve(true); }),
             onDidReceiveMessage: jest.fn().mockImplementation((messageHandler: (panelMessage: any) => Promise<void>) => {
                 receivedMessageHandler = messageHandler;
                 return { dispose: jest.fn() };
@@ -104,6 +106,7 @@ describe('RecipeCockpitService run switch (#399)', () => {
 
     beforeEach(() => {
         postedPanelMessages = [];
+        onPanelPost = undefined;
         createdStatusBarItems = [];
         showWarningMessage.mockReset();
         (vscode.window.createWebviewPanel as jest.Mock).mockImplementation(() => buildWebviewPanel());
@@ -127,10 +130,37 @@ describe('RecipeCockpitService run switch (#399)', () => {
         await receivedMessageHandler({ command: 'selectRun', runFolderName: OLDER_RUN_FOLDER_NAME });
 
         expect(showWarningMessage).not.toHaveBeenCalled();
-        // NO QUESTION, SO NOTHING EXTRA IS POSTED: THE SAME PHASES AND MODEL AS BEFORE #399
-        expect(postedPanelMessages.map(hostMessage => hostMessage.command)).toEqual(['loadPhase', 'loadPhase', 'recipeData']);
+        // NO QUESTION, SO NOTHING EXTRA IS POSTED: ONLY THE LOAD'S STEPS (#836) AND THE MODEL
+        expect(postedPanelMessages.map(hostMessage => hostMessage.command)).toEqual([...Array(postedPanelMessages.length - 1).fill('loadPhase'), 'recipeData']);
+        expect([...new Set(postedPanelMessages.slice(0, -1).map(hostMessage => hostMessage.message))]).toEqual([
+            RECIPE_COCKPIT_LOAD_STEPS.findingRuns,
+            RECIPE_COCKPIT_LOAD_STEPS.readingObjectsWrapper,
+            RECIPE_COCKPIT_LOAD_STEPS.readingRecipes,
+            RECIPE_COCKPIT_LOAD_STEPS.readingLayoutsAndRules,
+            RECIPE_COCKPIT_LOAD_STEPS.drawing
+        ]);
         expect(lastPosted('recipeData').recipe.selectedRunFolderName).toBe(OLDER_RUN_FOLDER_NAME);
         expect(workspaceState.update).not.toHaveBeenCalled();
+
+    });
+
+    it.each([
+        RECIPE_COCKPIT_LOAD_STEPS.readingRecipes,
+        RECIPE_COCKPIT_LOAD_STEPS.drawing
+    ])('a run chosen while another is at "%s" is the only one that opens (#836)', async supersededAtStep => {
+
+        await openAndDraw(buildWorkspaceState());
+        let secondSwitch: Promise<void> | undefined;
+        onPanelPost = hostMessage => {
+            if ( hostMessage.message === supersededAtStep && !secondSwitch ) {
+                secondSwitch = Promise.resolve().then(() => receivedMessageHandler({ command: 'selectRun', runFolderName: CURRENT_RUN_FOLDER_NAME }));
+            }
+        };
+        await receivedMessageHandler({ command: 'selectRun', runFolderName: OLDER_RUN_FOLDER_NAME });
+        await secondSwitch;
+
+        expect(postedPanelMessages.filter(hostMessage => hostMessage.command === 'recipeData').map(hostMessage => hostMessage.recipe.selectedRunFolderName)).toEqual([CURRENT_RUN_FOLDER_NAME]);
+        createdStatusBarItems.forEach(statusBarItem => expect(statusBarItem.dispose).toHaveBeenCalled());
 
     });
 

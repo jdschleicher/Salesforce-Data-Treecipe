@@ -75,6 +75,7 @@ import type {
     IObjectRefreshPlannedItem,
     ObjectRefreshKind
 } from './RecipeCockpitObjectRefresh';
+import type { RecipeCockpitLoadKind } from './RecipeCockpitLoadProgressConstants';
 import type { ObjectRefreshMode } from './RecipeCockpitObjectRefreshConstants';
 import type {
     IObjectSelectionDisabledLookup,
@@ -926,9 +927,17 @@ export interface IRecipeCockpitPanelMessage {
     changeOrg?: unknown;
 }
 
+/*
+    The step a load is on (#836). message is the step's name, or '' when no step is to be shown (a
+    run switch's question is open); the counts are set only for a step whose total is known.
+*/
 export interface IRecipeCockpitLoadPhaseMessage {
     command: 'loadPhase';
     message: string;
+    loadKind?: RecipeCockpitLoadKind;
+    runLabel?: string;
+    doneCount?: number;
+    totalCount?: number;
 }
 
 /*
@@ -1491,7 +1500,7 @@ export type RecipeCockpitPanelAction =
 export interface IRecipeCockpitPanelState {
     workspaceRoot: string;
     isPanelReady: boolean;
-    loadPhaseMessage: string;
+    loadPhaseMessage?: IRecipeCockpitLoadPhaseMessage;
     recipeDataMessage?: IRecipeCockpitRecipeDataMessage;
     picklistDisplayValuesByObjectApiName: RecipeCockpitPicklistDisplayValuesByObjectApiName;
     loadFailedMessage?: IRecipeCockpitLoadFailedMessage;
