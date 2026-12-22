@@ -1,10 +1,12 @@
+import * as matchers from 'jest-extended';
+expect.extend(matchers);
+
 jest.mock('vscode', () => ({}), { virtual: true });
 
 import { IRecipeCockpitLoad, RecipeCockpitLoadProgress } from '../RecipeCockpitLoadProgress';
 import {
     IRecipeCockpitLoadStep,
-    RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN,
-    RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN,
+    RECIPE_COCKPIT_LOAD_FAILED_ADVICE,
     RECIPE_COCKPIT_LOAD_STEPS,
     RecipeCockpitLoadKind
 } from '../RecipeCockpitLoadProgressConstants';
@@ -151,8 +153,10 @@ describe('RecipeCockpitLoadProgress (#836)', () => {
 
     it('says what failed and what to do, for a run on screen and for none', () => {
 
-        expect(RecipeCockpitLoadProgress.buildFailureMessage(new Error('EIO.'), true)).toBe(`The Recipe Cockpit could not finish loading: EIO. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN}`);
-        expect(RecipeCockpitLoadProgress.buildFailureMessage('no disk', false)).toBe(`The Recipe Cockpit could not finish loading: no disk. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN}`);
+        expect(RecipeCockpitLoadProgress.buildFailureMessage(new Error('EIO.'), 'switch')).toBe(`The Recipe Cockpit could not finish loading: EIO. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.switch}`);
+        expect(RecipeCockpitLoadProgress.buildFailureMessage('no disk', 'open')).toBe(`The Recipe Cockpit could not finish loading: no disk. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}`);
+        // THE RUN LIST ALREADY SHOWS A RELOADED RUN, SO IT CANNOT BE CHOSEN AGAIN
+        expect(RecipeCockpitLoadProgress.buildFailureMessage('no disk', 'reload')).toEndWith('Run "Open Recipe Cockpit" to read this run again.');
 
     });
 

@@ -558,6 +558,17 @@ export class RecipeCockpitService {
     // THE CUSTOM TREE A RUN SHOWS INSTEAD OF ITS OWN TREES (#677), KEPT WHILE THE SAME RUN RELOADS; A RUN WITH NONE SHOWS ITS TREES
     static readonly selectedCustomTreeFolderNameByRunFolderName = new Map<string, string>();
 
+    // ONLY ONCE DRAWN: A SWITCH THAT IS REPLACED, CANCELLED OR FAILS MUST NOT CHANGE WHAT THE NEXT RELOAD OF THE RUN ON SCREEN OPENS
+    private static rememberCustomTreeOnScreen(recipeOnScreen: IRecipeCockpitLoadedRecipe['recipeViewModel']) {
+
+        if ( recipeOnScreen.selectedCustomTreeFolderName ) {
+            this.selectedCustomTreeFolderNameByRunFolderName.set(recipeOnScreen.selectedRunFolderName, recipeOnScreen.selectedCustomTreeFolderName);
+        } else {
+            this.selectedCustomTreeFolderNameByRunFolderName.delete(recipeOnScreen.selectedRunFolderName);
+        }
+
+    }
+
     // THE SAME FOR THE CARDS ONE PREDICATE PICKS
     static async refreshDataOrgReadinessForTrees(cockpitPanel: vscode.WebviewPanel,
                                                             panelState: IRecipeCockpitPanelState,
@@ -860,7 +871,8 @@ export class RecipeCockpitService {
                                                 requestedRunFolderName?: string,
                                                 focusTree?: IRecipeCockpitTreeFocus | RecipeCockpitOpenFocusRequest,
                                                 persistedPanelPlace?: IRecipeCockpitPanelPlace,
-                                                confirmBeforeRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>): Promise<void> {
+                                                confirmBeforeRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>,
+                                                customTreeFolderNameByRunFolderName: ReadonlyMap<string, string> = this.selectedCustomTreeFolderNameByRunFolderName): Promise<void> {
 
         const loadSequence = ++this.recipeCockpitLoadSequence;
 
@@ -868,9 +880,9 @@ export class RecipeCockpitService {
             this.recipeCockpitPanel === cockpitPanel && this.recipeCockpitLoadSequence === loadSequence
         );
 
-        const loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('findingRuns'));
+        let loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('findingRuns'));
         const panelState = this.recipeCockpitPanelState;
-        const requestedCustomTreeFolderName = this.selectedCustomTreeFolderNameByRunFolderName.get(requestedRunFolderName ?? '');
+        const requestedCustomTreeFolderName = customTreeFolderNameByRunFolderName.get(requestedRunFolderName ?? '');
         const requestedRun = panelState.recipeDataMessage?.recipe.runs.find(run => (
             run.runFolderName === requestedRunFolderName && run.customTreeFolderName === requestedCustomTreeFolderName
         ));
@@ -892,7 +904,7 @@ export class RecipeCockpitService {
             const recipeRuns = RecipeCockpitModelBuild.findGeneratedRecipeRuns(generatedRecipesFolderPath);
 
             // THE RUNS ON DISK SAY WHICH ONE OPENS: ONE ASKED FOR AND SINCE DELETED IS THE NEWEST INSTEAD
-            const runToLoad = RecipeCockpitModelBuild.resolveRunToLoad(recipeRuns, requestedRunFolderName, this.selectedCustomTreeFolderNameByRunFolderName);
+            const runToLoad = RecipeCockpitModelBuild.resolveRunToLoad(recipeRuns, requestedRunFolderName, customTreeFolderNameByRunFolderName);
             const targetOnDisk = RecipeCockpitLoadProgress.describeTarget(panelState, runToLoad && RecipeCockpitModelBuild.buildRunViewModels(recipeRuns).find(run => (
                 run.runFolderName === runToLoad.selectedRun.runFolderName && run.customTreeFolderName === runToLoad.selectedCustomTreeFolderName
             )));
@@ -900,7 +912,7 @@ export class RecipeCockpitService {
             load.runLabel = targetOnDisk.runLabel;
 
             const loadedRecipe = await RecipeCockpitLoadProgress.runSteps(load,
-                RecipeCockpitModelBuild.loadRecipeRunInSteps(recipeRuns, workspaceRoot, requestedRunFolderName, this.selectedCustomTreeFolderNameByRunFolderName));
+                RecipeCockpitModelBuild.loadRecipeRunInSteps(recipeRuns, workspaceRoot, requestedRunFolderName, customTreeFolderNameByRunFolderName));
 
             if ( !loadedRecipe ) {
                 return;
@@ -923,6 +935,9 @@ export class RecipeCockpitService {
                     return;
                 }
 
+                loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('drawing'));
+                load.loadStatusItem = loadStatusItem;
+
             }
 
             // BUILDING AND SENDING THE MODEL IS PART OF THE WAIT; A RELOAD'S CARDS ARE LIVE, SO IT DOES NOT YIELD AGAIN
@@ -931,6 +946,7 @@ export class RecipeCockpitService {
             }
 
             this.renderRecipeModel(cockpitPanel, loadedRecipe, focusTree, persistedPanelPlace);
+            this.rememberCustomTreeOnScreen(loadedRecipe.recipeViewModel);
 
         } catch (loadError) {
 
@@ -939,7 +955,7 @@ export class RecipeCockpitService {
                 return;
             }
 
-            this.failLoad(cockpitPanel, RecipeCockpitLoadProgress.buildFailureMessage(loadError, load.kind !== 'open'));
+            this.failLoad(cockpitPanel, RecipeCockpitLoadProgress.buildFailureMessage(loadError, load.kind));
 
             throw loadError;
 
@@ -1601,16 +1617,19 @@ export class RecipeCockpitService {
 
             }
 
-            case 'selectRun':
+            case 'selectRun': {
 
+                const chosenCustomTrees = new Map(this.selectedCustomTreeFolderNameByRunFolderName);
                 if ( panelAction.customTreeFolderName ) {
-                    this.selectedCustomTreeFolderNameByRunFolderName.set(panelAction.runFolderName, panelAction.customTreeFolderName);
+                    chosenCustomTrees.set(panelAction.runFolderName, panelAction.customTreeFolderName);
                 } else {
-                    this.selectedCustomTreeFolderNameByRunFolderName.delete(panelAction.runFolderName);
+                    chosenCustomTrees.delete(panelAction.runFolderName);
                 }
                 await this.loadRecipeIntoPanel(cockpitPanel, panelState.workspaceRoot, panelAction.runFolderName, undefined, undefined,
-                    loadedRecipe => this.confirmRunSwitchSelections(panelState, loadedRecipe));
+                    loadedRecipe => this.confirmRunSwitchSelections(panelState, loadedRecipe), chosenCustomTrees);
                 return;
+
+            }
 
             case 'generateTreecipe':
 

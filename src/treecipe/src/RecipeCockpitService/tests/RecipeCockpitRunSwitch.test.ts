@@ -144,6 +144,40 @@ describe('RecipeCockpitService run switch (#399)', () => {
 
     });
 
+    it('a switch says so at every step, with the run it opens, to the last one in the status bar (#836)', async () => {
+
+        await openAndDraw(buildWorkspaceState());
+        createdStatusBarItems = [];
+        await receivedMessageHandler({ command: 'selectRun', runFolderName: OLDER_RUN_FOLDER_NAME });
+
+        const { recipe } = lastPosted('recipeData');
+        const openedRunLabel = recipe.runs.find((run: any) => run.runFolderName === OLDER_RUN_FOLDER_NAME).label;
+        postedPanelMessages.slice(0, -1).forEach(loadPhase => expect(loadPhase).toMatchObject({ loadKind: 'switch', runLabel: openedRunLabel }));
+        const drawingItem = createdStatusBarItems[createdStatusBarItems.length - 1];
+        expect(drawingItem.text).toContain(RECIPE_COCKPIT_LOAD_STEPS.drawing);
+        createdStatusBarItems.forEach(statusBarItem => expect(statusBarItem.dispose).toHaveBeenCalled());
+
+    });
+
+    it('reads the run on screen again in one go: an edit is taken before the read or after the new model, never between (#836)', async () => {
+
+        await openAndDraw(buildWorkspaceState());
+        const events: string[] = [];
+        onPanelPost = hostMessage => {
+            events.push(hostMessage.message ?? hostMessage.command);
+            if ( hostMessage.message === RECIPE_COCKPIT_LOAD_STEPS.rereadingRun ) {
+                setImmediate(() => { events.push('edit before the read'); setImmediate(() => events.push('edit after the model')); });
+            }
+        };
+
+        await receivedMessageHandler({ command: 'selectRun', runFolderName: CURRENT_RUN_FOLDER_NAME });
+        await new Promise(resolve => setImmediate(() => setImmediate(resolve)));
+
+        expect(events).toEqual([RECIPE_COCKPIT_LOAD_STEPS.findingRuns, RECIPE_COCKPIT_LOAD_STEPS.rereadingRun, 'edit before the read', 'recipeData', 'edit after the model']);
+        postedPanelMessages.slice(0, -1).forEach(loadPhase => expect(loadPhase.loadKind).toBe('reload'));
+
+    });
+
     it.each([
         RECIPE_COCKPIT_LOAD_STEPS.readingRecipes,
         RECIPE_COCKPIT_LOAD_STEPS.drawing

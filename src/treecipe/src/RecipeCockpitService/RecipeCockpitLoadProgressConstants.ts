@@ -38,6 +38,9 @@ export const RECIPE_COCKPIT_LOAD_RING_LABEL = 'Loading the Recipe Cockpit';
 
 export const RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE = 'Loading stopped: this run could not be drawn.';
 
-export const RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN = 'Run "Open Recipe Cockpit" again, or "Generate Treecipe" to write a new run.';
-
-export const RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN = 'The run on screen is unchanged and can still be used. Choose the run again to retry, or choose another one.';
+// THE RUN LIST ALREADY SHOWS A RELOADED RUN, SO CHOOSING IT AGAIN DOES NOTHING: ITS ADVICE NAMES THE COMMAND
+export const RECIPE_COCKPIT_LOAD_FAILED_ADVICE: Readonly<Record<RecipeCockpitLoadKind, string>> = Object.freeze({
+    open: 'Run "Open Recipe Cockpit" again, or "Generate Treecipe" to write a new run.',
+    switch: 'The run on screen is unchanged and can still be used. Choose the run again to retry, or choose another one.',
+    reload: 'The cards may not show your latest change. Run "Open Recipe Cockpit" to read this run again.'
+});

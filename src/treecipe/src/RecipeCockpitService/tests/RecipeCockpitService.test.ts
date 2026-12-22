@@ -48,7 +48,7 @@ import {
     RECIPE_COCKPIT_UNGROUPED_TREE_TITLE,
     RECIPE_COCKPIT_NO_RUN_MESSAGE
 } from '../RecipeCockpitModelBuild';
-import { RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN, RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN, RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE, RECIPE_COCKPIT_LOAD_STEPS } from '../RecipeCockpitLoadProgressConstants';
+import { RECIPE_COCKPIT_LOAD_FAILED_ADVICE, RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE, RECIPE_COCKPIT_LOAD_STEPS } from '../RecipeCockpitLoadProgressConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
 import {
@@ -4416,7 +4416,7 @@ describe('RecipeCockpitService', () => {
 
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN}` }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
             expect(createdStatusBarItems[0].dispose).toHaveBeenCalled();
 
         });
@@ -4436,7 +4436,7 @@ describe('RecipeCockpitService', () => {
 
             expect(handleCapturedErrorSpy).toHaveBeenCalledTimes(1);
             expect(handleCapturedErrorSpy.mock.calls[0][1]).toBe('openRecipeCockpit');
-            expect(postedPanelMessages).toContainEqual({ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EIO. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN}` });
+            expect(postedPanelMessages).toContainEqual({ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EIO. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.switch}` });
 
         });
 
@@ -4543,7 +4543,7 @@ describe('RecipeCockpitService', () => {
             await expect(RecipeCockpitService.openRecipeCockpitPanel(MOCK_WORKSPACE_ROOT)).rejects.toBe('EACCES');
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN}` }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
 
         });
 

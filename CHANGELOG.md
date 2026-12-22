@@ -14,6 +14,8 @@ Before, opening the cockpit showed one line, "Reading the generated recipe runâ€
 - **A load that fails stops the ring, says why and what to do**, and gives the run on screen back. A panel you reopen says the same.
 - With reduced motion on, the ring is drawn but does not turn. A screen reader hears each step, not every recipe.
 
+- **A switch to a custom Treecipe that is cancelled, replaced or fails is forgotten.** Before, the next edit of the run on screen could reopen the custom Treecipe instead.
+
 ### Unchanged
 
 - The question a run switch asks about selections (#399), and what Cancel does. A change that reads the run on screen again leaves its cards live, as before.

@@ -94,6 +94,14 @@ const RECIPE_FILE_EXTENSIONS = ['.yml', '.yaml'];
 // ITS WORDS ARE THE ADAPTER'S; EARLIER IMPORTERS READ IT FROM HERE
 export { RECIPE_COCKPIT_UPDATER_FORMULA_REASON };
 
+interface IRecipeSourceRead {
+    recipeSourceFiles: IRecipeSourceFile[];
+    notices: string[];
+    recipeTextsByFilePath: Map<string, string>;
+    scannedRecipesByFilePath: Map<string, IScannedRecipe>;
+    recordTypeBlocks: IRecipeRecordTypeBlocks;
+}
+
 export class RecipeCockpitModelBuild {
 
     /*
@@ -1458,7 +1466,7 @@ export class RecipeCockpitModelBuild {
         links and a notice, not the panel.
     */
     // recipeTextsByFilePath IS EACH FILE'S TEXT AS IT WAS READ HERE, SO THE TREE CARDS' TODO LOOKUPS ARE LISTED WITHOUT READING IT AGAIN (#151)
-    static *readRecipeSourceFilesInSteps(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): Generator<IRecipeCockpitLoadStep, { recipeSourceFiles: IRecipeSourceFile[]; notices: string[]; recipeTextsByFilePath: Map<string, string>; scannedRecipesByFilePath: Map<string, IScannedRecipe>; recordTypeBlocks: IRecipeRecordTypeBlocks }> {
+    static *readRecipeSourceFilesInSteps(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): Generator<IRecipeCockpitLoadStep, IRecipeSourceRead> {
 
         const recipeSourceFiles: IRecipeSourceFile[] = [];
         const notices: string[] = [];

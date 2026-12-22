@@ -1,8 +1,7 @@
 import type * as vscode from 'vscode';
 import {
     IRecipeCockpitLoadStep,
-    RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN,
-    RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN,
+    RECIPE_COCKPIT_LOAD_FAILED_ADVICE,
     RECIPE_COCKPIT_LOAD_STEPS,
     RecipeCockpitLoadKind,
     RecipeCockpitLoadStepName
@@ -129,12 +128,12 @@ export class RecipeCockpitLoadProgress {
 
     }
 
-    static buildFailureMessage(loadError: unknown, isRunOnScreen: boolean): string {
+    static buildFailureMessage(loadError: unknown, loadKind: RecipeCockpitLoadKind): string {
 
         // THE ADVICE IS A SENTENCE OF ITS OWN, WHETHER OR NOT THE ERROR ENDED ITS OWN
         const failureText = RecipeCockpitUntrustedValue.describeThrown(loadError).replace(/[.\s]+$/, '');
 
-        return `The Recipe Cockpit could not finish loading: ${failureText}. ${isRunOnScreen ? RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITH_RUN : RECIPE_COCKPIT_LOAD_FAILED_ADVICE_WITHOUT_RUN}`;
+        return `The Recipe Cockpit could not finish loading: ${failureText}. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE[loadKind]}`;
 
     }
 

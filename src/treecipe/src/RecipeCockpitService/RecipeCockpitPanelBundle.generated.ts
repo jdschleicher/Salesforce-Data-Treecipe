@@ -491,6 +491,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   });
   var RECIPE_COCKPIT_LOAD_RING_LABEL = "Loading the Recipe Cockpit";
   var RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE = "Loading stopped: this run could not be drawn.";
+  var RECIPE_COCKPIT_LOAD_FAILED_ADVICE = Object.freeze({
+    open: 'Run "Open Recipe Cockpit" again, or "Generate Treecipe" to write a new run.',
+    switch: "The run on screen is unchanged and can still be used. Choose the run again to retry, or choose another one.",
+    reload: 'The cards may not show your latest change. Run "Open Recipe Cockpit" to read this run again.'
+  });
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitPanelConstants.ts
   var RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX = "0 0 24 24";
