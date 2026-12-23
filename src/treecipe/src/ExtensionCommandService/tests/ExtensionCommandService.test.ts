@@ -2658,6 +2658,22 @@ describe('ExtensionCommandService', () => {
 
             });
 
+            test.each(backendCases)('given a $fakerService recipe whose merge keys would exhaust the CPU, names the line and generates nothing (#786)', async (backendCase) => {
+
+                const mergeKeyChainLines = Array.from({ length: 1000 }, (_, linkIndex) =>
+                    `    Field${linkIndex}__c: &link${linkIndex} { ${linkIndex === 0 ? '' : `<<: *link${linkIndex - 1}, `}key${linkIndex}: 1 }`);
+                const recipeFilePath = arrangeRecipeContent(backendCase, `- object: Account\n  fields:\n${mergeKeyChainLines.join('\n')}\n`);
+
+                await extensionCommandService.runFakerGenerationByRecipeFile(recipeFilePath);
+
+                expectNothingGenerated(backendCase);
+                expect(openFileInEditorAtSelectionSpy).toHaveBeenCalledTimes(1);
+                expect(showWarningMessageSpy).toHaveBeenCalledTimes(1);
+                const [shownText] = showWarningMessageSpy.mock.calls[0];
+                expect(shownText).toMatch(/: line \d+, column \d+: merge keys exceeded maxTotalMergeKeys/);
+
+            });
+
             test('given yaml.load throws something other than a YAMLException, reports it through the error template as before', async () => {
 
                 const [fakerJsCase] = backendCases;
