@@ -1323,4 +1323,64 @@ export class RecipeCockpitTreeSelectionStore {
 
     }
 
+    static clearFolderSelections(treeSelections: IRecipeCockpitTreeSelections, folderName: string) {
+        treeSelections.excludedObjectApiNamesByFolderName.delete(folderName);
+        treeSelections.excludedFieldApiNamesByFolderName.delete(folderName);
+        treeSelections.objectCountsByFolderName.delete(folderName);
+        treeSelections.validationRulesOffByFolderName.delete(folderName);
+    }
+
+    /*
+        Another run resets the selections on screen (#835): selections are kept by tree FOLDER, so a tree of the next run
+        with the same folder would take over the ones made on the run on screen. Called once the next
+        run is read. False when the reset could not be saved: the run on screen then has to stay.
+    */
+    static async resetForRunSwitch(workspaceState: IRecipeCockpitWorkspaceState | undefined,
+                                    recipeOnScreen: IRecipeCockpitRecipeViewModel | undefined,
+                                    nextRecipe: IRecipeCockpitRecipeViewModel): Promise<boolean> {
+
+        if ( !recipeOnScreen || recipeOnScreen.selectedRunFolderName === nextRecipe.selectedRunFolderName ) {
+            return true;
+        }
+
+        // A RUN WHOSE OBJECTS WRAPPER COULD NOT BE READ HAS NO OBJECTS: THE READER GOES BACK TO THE RUN ON SCREEN
+        if ( nextRecipe.objects.length === 0 ) {
+            return true;
+        }
+
+        const treeSelections = this.readTreeSelections(workspaceState);
+        const resetFolderNames = this.listFolderNamesWithStoredSelections(recipeOnScreen, treeSelections);
+
+        if ( !workspaceState || resetFolderNames.length === 0 ) {
+            return true;
+        }
+
+        const storedBeforeReset = workspaceState.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY);
+
+        resetFolderNames.forEach(folderName => this.clearFolderSelections(treeSelections, folderName));
+
+        if ( !await this.writeTreeSelections(workspaceState, treeSelections) ) {
+            // VS CODE KEEPS A VALUE IT COULD NOT STORE IN MEMORY, SO THE RUN ON SCREEN WOULD LOSE ITS SELECTIONS AT ITS NEXT RELOAD
+            await Promise.resolve(workspaceState.update(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY, storedBeforeReset)).catch(() => undefined);
+            return false;
+        }
+
+        nextRecipe.notices.push(this.buildSelectionsResetNotice(recipeOnScreen, resetFolderNames));
+
+        return true;
+
+    }
+
+    private static buildSelectionsResetNotice(recipeOnScreen: IRecipeCockpitRecipeViewModel, resetFolderNames: string[]): string {
+
+        const treeNames = resetFolderNames.map(folderName => {
+            const tree = recipeOnScreen.trees.find(candidateTree => candidateTree.folderName === folderName);
+            return tree?.customName ?? tree?.title ?? folderName;
+        });
+        const namesText = treeNames.length === 1 ? treeNames[0] : `${treeNames.slice(0, -1).join(', ')} and ${treeNames[treeNames.length - 1]}`;
+
+        return `Selections were reset for ${namesText}: every object and field is included again, with the recipe's own record counts and validation rules.`;
+
+    }
+
 }

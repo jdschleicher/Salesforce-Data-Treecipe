@@ -33,6 +33,7 @@ import { ConfigurationService } from '../ConfigurationService/ConfigurationServi
 import { FakerJSRecipeFakerService } from '../RecipeFakerService.ts/FakerJSRecipeFakerService/FakerJSRecipeFakerService';
 import { SnowfakeryRecipeFakerService } from '../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
+import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
 import { RecipeCockpitUnlinkChildren } from './RecipeCockpitUnlinkChildren';
 
 /*
@@ -750,10 +751,7 @@ export class RecipeCockpitTreecipeSelection {
 
         // READ AGAIN AFTER THE DIALOG: A CHOICE MADE ELSEWHERE WHILE IT WAS OPEN IS NOT WRITTEN BACK
         const currentSelections = hub.readTreeSelections(hub.recipeCockpitWorkspaceState);
-        currentSelections.excludedObjectApiNamesByFolderName.delete(folderName);
-        currentSelections.excludedFieldApiNamesByFolderName.delete(folderName);
-        currentSelections.objectCountsByFolderName.delete(folderName);
-        currentSelections.validationRulesOffByFolderName.delete(folderName);
+        RecipeCockpitTreeSelectionStore.clearFolderSelections(currentSelections, folderName);
 
         await this.saveAndPostTreeSelections(hub, cockpitPanel, panelState, folderName, currentSelections);
 

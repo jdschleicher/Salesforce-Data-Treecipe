@@ -928,8 +928,8 @@ export interface IRecipeCockpitPanelMessage {
 }
 
 /*
-    The step a load is on (#836). message is the step's name, or '' when no step is to be shown (a
-    run switch's question is open); the counts are set only for a step whose total is known.
+    The step a load is on (#836). message is the step's name, and an empty one takes the loading
+    line down; the counts are set only for a step whose total is known.
 */
 export interface IRecipeCockpitLoadPhaseMessage {
     command: 'loadPhase';
@@ -998,7 +998,7 @@ export interface IRecipeCockpitLoadFailedMessage {
     message: string;
 }
 
-// A RUN SWITCH THE READER CANCELLED (#399): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
+// A RUN SWITCH WHOSE SELECTION RESET COULD NOT BE SAVED (#835): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
 export interface IRecipeCockpitRunSwitchCancelledMessage {
     command: 'runSwitchCancelled';
 }

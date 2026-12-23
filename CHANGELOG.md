@@ -1,5 +1,26 @@
 # Change Log
 
+## [3.260.0] - Recipe Cockpit: choosing another run resets the selections on screen, with no question (#835)
+
+Before, choosing another run while a tree on screen had excluded objects, unticked fields, record counts or validation rules switched off stopped on a question: Reset selections, Apply same selections or Cancel.
+
+### Recipe Cockpit
+
+- **Another run opens straight away.** The selections of the trees on screen are cleared once the new run has been read, so they do not carry over to it.
+- **A line at the top of the new run names the trees that were reset.** With nothing to reset, there is no line.
+- **Apply same selections is gone**.
+
+### Unchanged
+
+- Choosing the run already on screen, or a custom Treecipe of the same run, clears nothing.
+- A run that cannot be read, or a reset that cannot be saved, leaves the run on screen and its selections as they were.
+- Fixed values and edited expressions are in the recipe file, so a switch does not touch them.
+- Selections of a tree that is not on screen stay, such as those of a run's own trees while one of its custom Treecipes is shown. A tree with the same folder name in the other run opens with them.
+
+### Internal
+
+- `RecipeCockpitTreeSelectionStore.resetForRunSwitch` replaces the hub's `confirmRunSwitchSelections`. A card's **Reset Selections** clears through the same `clearFolderSelections`.
+
 ## [3.259.0] - Recipe Cockpit: opening and switching runs show each step, and what you can do meanwhile (#836)
 
 Before, opening the cockpit showed one line, "Reading the generated recipe run…", for the whole wait, and choosing another run left the old run on screen as if nothing was happening.

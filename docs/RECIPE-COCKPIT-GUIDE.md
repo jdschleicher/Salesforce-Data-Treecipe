@@ -163,7 +163,10 @@ When an object could not be counted, its Records cell says why. A count that tim
 
 The settings that leave the YAML alone are kept by VS Code for this workspace on this machine, per tree.
 They carry over when you regenerate the same objects, but they are not in your repository, so a teammate or a fresh clone starts without them.
-Switching to another run while a tree on screen has settings asks first: Reset selections clears them, Apply same selections keeps them for the trees of that run with the same folder, and Cancel stays on the run.
+Switching to another run clears the settings of the trees on screen, and a line at the top of the run that opens names those trees.
+Settings of a tree that is not on screen are kept, such as those of a run's own trees while one of its custom Treecipes is shown, and a tree with the same folder name in the other run opens with them.
+Fixed values and edited expressions are in the recipe file, so they stay.
+Choosing the run already on screen, or a custom Treecipe of the same run, clears nothing.
 
 When you generate, the cockpit applies them to a copy of the recipe.
 The data set keeps that copy as `filteredRecipe-…` beside `originalRecipe-…` in its `BaseArtifactFiles` folder, and `datasetSource.json` lists what was changed.

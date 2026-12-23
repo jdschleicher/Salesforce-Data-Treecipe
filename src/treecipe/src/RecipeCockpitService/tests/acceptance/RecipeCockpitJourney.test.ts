@@ -219,18 +219,30 @@ describe('RecipeCockpitJourney (#577)', () => {
         await journey.click('button', 'Contact: Included — click to exclude');
         // CONTACT'S CHILDREN WOULD BE LEFT WITH NO INCLUDED PARENT, SO THE UNLINK POP-UP ASKS FIRST (#824)
         await journey.click('button', 'Unlink');
-        await journey.chooseOption(RECIPE_COCKPIT_RUN_PICKER_LABEL, OLDER_RUN_LABEL);
+        await journey.click('button', 'Reset Selections');
 
         await journey.waitForConfirmation();
         const screen = journey.screen();
-        const confirmation = screen.get('dialog', `Switch to ${OLDER_RUN_LABEL}?`);
-        expect(screen.findAll('button', undefined, confirmation).map(button => button.name)).toEqual(expect.arrayContaining(['Reset selections', 'Cancel']));
+        const confirmation = screen.get('dialog', 'Reset the selection of Account-thru-OtherChildObject__c?');
+        expect(screen.findAll('button', undefined, confirmation).map(button => button.name)).toEqual(expect.arrayContaining(['Reset', 'Cancel']));
 
-        await journey.answerConfirmation('Reset selections');
+        await journey.answerConfirmation('Reset');
+
+        expect(journey.screen().findAll('dialog')).toEqual([]);
+        expect(journey.screen().findAll('button', 'Contact: Included — click to exclude')).toHaveLength(1);
+
+    });
+
+    test('choosing another run opens it with no question, and says whose selections were reset (#835)', async () => {
+
+        await journey.click('button', 'Contact: Included — click to exclude');
+        await journey.click('button', 'Unlink');
+        await journey.chooseOption(RECIPE_COCKPIT_RUN_PICKER_LABEL, OLDER_RUN_LABEL);
 
         expect(journey.screen().findAll('dialog')).toEqual([]);
         expect(journey.screen().get('combobox', RECIPE_COCKPIT_RUN_PICKER_LABEL).value).toBe(OLDER_RUN_LABEL);
         expect(journey.shownTreeName()).toBe('Account-thru-Contact');
+        expect(journey.screen().lines()).toContainEqual(expect.stringContaining('Selections were reset for Account-thru-OtherChildObject__c: '));
 
     });
 
