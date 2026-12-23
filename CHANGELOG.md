@@ -1,5 +1,31 @@
 # Change Log
 
+## [3.261.0] - Security: the Salesforce library and the packages under it are updated (#785)
+
+`npm audit --omit=dev` listed 9 vulnerable packages in what the extension installs, one of them critical (`websocket-driver`). It now lists none.
+
+### Dependencies
+
+- **`@salesforce/core` 8.10.0 to 8.31.3**, and `jsforce` (development only) 3.8.1 to 3.10.16.
+- **Three packages under it are pinned with `overrides`**: `websocket-driver` 0.8.3, `csv-parse` 7.0.3 and `@jsforce/jsforce-node` 3.10.16.
+- `fast-uri`, `form-data`, `jws`, `ajv`, `fast-copy` and `semver` move to fixed versions with them.
+
+### What you may notice
+
+- **The first time an org is opened or checked, the library also reads its Organization record** and saves the edition and whether it is a sandbox or scratch org with the CLI's login for that org. Before, a check saved only a refreshed login.
+- The extension loads about 85 ms slower, once per VS Code window, and is about 1 MB larger to download.
+
+### Unchanged
+
+- **Authorize org** still waits five minutes for a login through the library, whose own limit is now two.
+- The oldest VS Code the extension supports (1.94). `@salesforce/core` 9 needs Node 22, which VS Code 1.94 does not have, so it is not used.
+
+### Internal
+
+- `SalesforceCoreNodeSupport.test.ts` fails when a shipped package needs a newer Node than VS Code 1.94 runs.
+- `dependencyPins.test.js` holds each override to one exact version that every locked copy matches, and every locked package to the npm registry.
+- `tsconfig.json` sets `skipLibCheck`, because `zod`'s type files need a setting this project does not use. `.vscodeignore` leaves out `.d.cts` and `.d.mts` files.
+
 ## [3.260.0] - Recipe Cockpit: choosing another run resets the selections on screen, with no question (#835)
 
 Before, choosing another run while a tree on screen had excluded objects, unticked fields, record counts or validation rules switched off stopped on a question: Reset selections, Apply same selections or Cancel.

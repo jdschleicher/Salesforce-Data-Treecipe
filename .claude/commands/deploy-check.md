@@ -46,7 +46,7 @@ ls ./*.vsix 2>/dev/null && echo "VSIX produced" || echo "No VSIX found"
 
 The `rm` comes FIRST and the exit code is printed, because neither is cosmetic: without the `rm`, a `.vsix` left by an earlier run makes `ls` print `VSIX produced` after a packaging failure, and without `pipefail` the `| tail -3` reports the exit status of `tail` rather than of `vsce`.
 
-**Pass:** Exits 0, produces a `.vsix` of roughly **5 MB across ~2,261 files**.
+**Pass:** Exits 0, produces a `.vsix` of roughly **7 MB across ~2,920 files**.
 **Fail:** BLOCKER — the exact package Marketplace users would install cannot be built.
 
 **Both of those details are load-bearing, and getting either wrong reports a green check on an artifact nobody ships:**
@@ -205,7 +205,7 @@ ls ./*.vsix 2>/dev/null && echo "STILL PRESENT" || echo "none remain"
 
 **The `rm` is the check, and `git status` is NOT a substitute for it.** `.gitignore` line 7 is `*.vsix`, so a leftover package is invisible to `git status` — while `vsce` packages the WORKING DIRECTORY rather than the git index, which is exactly how an ignored artifact ends up inside the next run's package. Confirm by listing, not by asking git.
 
-**Always report the real package size in the Step 3 verdict.** Two figures circulate for this extension and only one of them is real — ~5 MB / ~2,261 files is what publishes; ~770 KB / 20 files is a `--no-dependencies` build that cannot run. Quoting the smaller one into release notes or a PR body is how the wrong number spreads.
+**Always report the real package size in the Step 3 verdict.** Two figures circulate for this extension and only one of them is real — ~7 MB / ~2,920 files is what publishes; ~770 KB / 20 files is a `--no-dependencies` build that cannot run. Quoting the smaller one into release notes or a PR body is how the wrong number spreads.
 
 ---
 

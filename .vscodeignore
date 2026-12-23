@@ -13,6 +13,11 @@ esbuild.panel.js
 esbuild.panel.test.js
 **/*.map
 **/*.ts
+**/*.d.cts
+**/*.d.mts
+
+# zod's ES module build: @salesforce/core requires zod, which loads only its .cjs files.
+node_modules/zod/**/*.js
 **/.vscode-test.*
 extensionDevelopmentScriptsAndArtifacts/**
 developmentSupportScripts/**

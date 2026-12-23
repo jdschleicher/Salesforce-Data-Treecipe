@@ -932,7 +932,7 @@ export class SalesforceOrgService {
     /*
         The authorization file is untrusted. A scratch org's file records devHubUsername (which is
         what AuthInfo.listAllAuthorizations derives isScratchOrg from) and, when its Dev Hub found
-        it, isScratch: true; either is read. A date that is not a real yyyy-MM-dd is no date, never
+        it or core read its Organization row, isScratch: true; either is read. A date that is not a real yyyy-MM-dd is no date, never
         a refusal.
     */
     static parseScratchOrgAuthorizationFields(authorizationFields: unknown): IScratchOrgDetail | undefined {
@@ -1126,7 +1126,8 @@ export class SalesforceOrgService {
     /*
         One org: a scratch org past its expiration date is "expired" with no request, and an
         authorization @salesforce/core could not read is not pinged. Anything else is opened by
-        USERNAME and asked Org.refreshAuth() -- the HEAD request "sf org list" pings with -- whose
+        USERNAME (Org.create reads the Organization row of an org core has not seen yet, and saves
+        it with the authorization) and asked Org.refreshAuth() -- one GET, as "sf org list" pings -- whose
         connection refreshes an expired access token and saves it where the CLI reads it. Org.create
         resolves its argument as an alias first, so an org that opens under another username (an
         alias spelled like this username) is not pinged and reads "notConnected". NEVER
