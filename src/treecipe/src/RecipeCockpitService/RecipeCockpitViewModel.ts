@@ -998,7 +998,7 @@ export interface IRecipeCockpitLoadFailedMessage {
     message: string;
 }
 
-// A RUN SWITCH THE READER CANCELLED (#399): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
+// A RUN SWITCH WHOSE SELECTION RESET COULD NOT BE SAVED (#835): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
 export interface IRecipeCockpitRunSwitchCancelledMessage {
     command: 'runSwitchCancelled';
 }

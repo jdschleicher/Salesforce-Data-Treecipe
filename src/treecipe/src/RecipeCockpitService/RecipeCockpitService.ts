@@ -138,10 +138,6 @@ export const RECIPE_COCKPIT_GENERATE_TREECIPE_OPTIONS = { isCompletionNotificati
 // ONE workspaceState WRITE OF THE PLACE (#230) PER THIS MANY ms: A RELOAD OR A CRASH MAY NEVER RUN onDidDispose, SO IT IS WRITTEN AS IT CHANGES
 export const RECIPE_COCKPIT_PANEL_PLACE_PERSIST_DELAY = 500;
 
-// WHAT A RUN SWITCH ASKS WHEN A TREE ON SCREEN HAS A STORED SELECTION (#399)
-export const RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL = 'Reset selections';
-export const RECIPE_COCKPIT_RUN_SWITCH_APPLY_LABEL = 'Apply same selections';
-
 export const RECIPE_COCKPIT_INSERT_DATASET_COMMAND = 'treecipe.insertDataSetBySelectedDirectory';
 
 export const RECIPE_COCKPIT_RECORD_TYPE_SELECTION_NOT_SAVED_MESSAGE = 'The record type selection could not be saved in treecipe.config.json, so it was used for this run only.';
@@ -482,79 +478,6 @@ export class RecipeCockpitService {
         return RecipeCockpitTreeSelectionStore.applyObjectSelections(recipeViewModel, treeSelections.excludedObjectApiNamesByFolderName, treeSelections.excludedFieldApiNamesByFolderName, undefined, treeSelections.objectCountsByFolderName, treeSelections.fixedValuesByFolderName, treeSelections.validationRulesOffByFolderName, treeSelections.chainLinkCascadeFolderNames);
     }
 
-    /*
-        A run switch (#399): selections are kept by tree FOLDER, so a tree of the next run with the same
-        folder would take them over unseen. When a tree on screen holds one, the reader chooses: Reset
-        clears every such folder of the run on screen, Apply (offered only when a tree of the next run
-        has one of those folders) keeps them, and Cancel keeps the run on screen. Pins and edited
-        expressions are in the recipe files (#342), so neither choice touches them.
-    */
-    static async confirmRunSwitchSelections(panelState: IRecipeCockpitPanelState, loadedRecipe: IRecipeCockpitLoadedRecipe): Promise<boolean> {
-
-        const currentRecipe = panelState.recipeDataMessage?.recipe;
-        const nextRecipe = loadedRecipe.recipeViewModel;
-
-        if ( !currentRecipe || currentRecipe.selectedRunFolderName === nextRecipe.selectedRunFolderName ) {
-            return true;
-        }
-
-        const storedFolderNames = RecipeCockpitTreeSelectionStore.listFolderNamesWithStoredSelections(currentRecipe, RecipeCockpitTreeSelectionStore.readTreeSelections(this.recipeCockpitWorkspaceState));
-
-        if ( storedFolderNames.length === 0 ) {
-            return true;
-        }
-
-        const storedFolderNameSet = new Set(storedFolderNames);
-        const matchingTreeCount = nextRecipe.trees.filter(tree => !!tree.folderName && storedFolderNameSet.has(tree.folderName)).length;
-        const nextRunLabel = nextRecipe.runs.find(run => run.runFolderName === nextRecipe.selectedRunFolderName)?.label ?? nextRecipe.selectedRunFolderName;
-        const storedTreeText = storedFolderNames.length === 1 ? '1 tree on screen has' : `${storedFolderNames.length} trees on screen have`;
-        const matchingText = matchingTreeCount === 0
-            ? 'No tree of that run has the same folder name, so the selections cannot be applied to it.'
-            : `${matchingTreeCount === 1 ? '1 tree' : `${matchingTreeCount} trees`} of that run ${matchingTreeCount === 1 ? 'has' : 'have'} the same folder name. Apply same selections keeps them for ${matchingTreeCount === 1 ? 'it' : 'those trees'}; a selection naming an object or field that run does not have is ignored.`;
-        const buttonLabels = matchingTreeCount > 0
-            ? [RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL, RECIPE_COCKPIT_RUN_SWITCH_APPLY_LABEL]
-            : [RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL];
-
-        // THE STATUS LINE WOULD OTHERWISE SAY "READING" FOR AS LONG AS THE QUESTION IS OPEN
-        panelState.loadPhaseMessage = undefined;
-        if ( this.recipeCockpitPanel ) {
-            this.postToPanel(this.recipeCockpitPanel, { command: 'loadPhase', message: '' });
-        }
-
-        const confirmation = await this.confirmInPanel(
-            `Switch to ${nextRunLabel}?`,
-            {
-                summary: [`${storedTreeText} excluded objects, unticked fields, record counts or validation rules switched off.`, '', matchingText],
-                sections: [
-                    { title: 'Trees with selections', count: storedFolderNames.length, lines: storedFolderNames },
-                    { title: 'What each choice does', lines: ['Reset selections clears them for every tree on screen.', 'Fixed values and edited expressions are written in each recipe file, so neither choice changes them.'] }
-                ]
-            },
-            ...buttonLabels
-        );
-
-        if ( confirmation === RECIPE_COCKPIT_RUN_SWITCH_APPLY_LABEL && matchingTreeCount > 0 ) {
-            return true;
-        }
-
-        if ( confirmation !== RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL ) {
-            return false;
-        }
-
-        // READ AGAIN AFTER THE DIALOG: A CHOICE MADE ELSEWHERE WHILE IT WAS OPEN IS NOT WRITTEN BACK
-        const currentSelections = RecipeCockpitTreeSelectionStore.readTreeSelections(this.recipeCockpitWorkspaceState);
-        storedFolderNames.forEach(folderName => {
-            currentSelections.excludedObjectApiNamesByFolderName.delete(folderName);
-            currentSelections.excludedFieldApiNamesByFolderName.delete(folderName);
-            currentSelections.objectCountsByFolderName.delete(folderName);
-            currentSelections.validationRulesOffByFolderName.delete(folderName);
-        });
-
-        // A RESET THAT COULD NOT BE SAVED WOULD LET THE NEXT RUN TAKE THE SELECTIONS OVER, SO THE RUN ON SCREEN STAYS
-        return RecipeCockpitTreeSelectionStore.writeTreeSelections(this.recipeCockpitWorkspaceState, currentSelections);
-
-    }
-
     // THE CUSTOM TREE A RUN SHOWS INSTEAD OF ITS OWN TREES (#677), KEPT WHILE THE SAME RUN RELOADS; A RUN WITH NONE SHOWS ITS TREES
     static readonly selectedCustomTreeFolderNameByRunFolderName = new Map<string, string>();
 
@@ -871,7 +794,7 @@ export class RecipeCockpitService {
                                                 requestedRunFolderName?: string,
                                                 focusTree?: IRecipeCockpitTreeFocus | RecipeCockpitOpenFocusRequest,
                                                 persistedPanelPlace?: IRecipeCockpitPanelPlace,
-                                                confirmBeforeRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>,
+                                                prepareRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>,
                                                 customTreeFolderNameByRunFolderName: ReadonlyMap<string, string> = this.selectedCustomTreeFolderNameByRunFolderName): Promise<void> {
 
         const loadSequence = ++this.recipeCockpitLoadSequence;
@@ -880,7 +803,7 @@ export class RecipeCockpitService {
             this.recipeCockpitPanel === cockpitPanel && this.recipeCockpitLoadSequence === loadSequence
         );
 
-        let loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('findingRuns'));
+        const loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('findingRuns'));
         const panelState = this.recipeCockpitPanelState;
         const requestedCustomTreeFolderName = customTreeFolderNameByRunFolderName.get(requestedRunFolderName ?? '');
         const requestedRun = panelState.recipeDataMessage?.recipe.runs.find(run => (
@@ -918,31 +841,26 @@ export class RecipeCockpitService {
                 return;
             }
 
-            if ( confirmBeforeRender ) {
+            // BUILDING AND SENDING THE MODEL IS PART OF THE WAIT; A RELOAD'S CARDS ARE LIVE, SO IT DOES NOT YIELD AGAIN
+            if ( load.kind !== 'reload' && !await RecipeCockpitLoadProgress.reportStep(load, { stepName: 'drawing' }) ) {
+                return;
+            }
 
-                // THE RUN IS READ: A SPINNER LEFT UP WOULD SAY "READING" FOR AS LONG AS A QUESTION STAYS OPEN
-                loadStatusItem.dispose();
+            if ( prepareRender ) {
 
-                const isConfirmed = await confirmBeforeRender(loadedRecipe);
+                const isReadyToRender = await prepareRender(loadedRecipe);
 
-                // A NEWER LOAD ANSWERED THIS ONE'S QUESTION CANCEL, AND OWNS THE PANEL NOW
+                // A NEWER LOAD STARTED WHILE THIS ONE WAITED, AND OWNS THE PANEL NOW
                 if ( !isCurrentLoad() ) {
                     return;
                 }
 
-                if ( !isConfirmed ) {
+                if ( !isReadyToRender ) {
+                    panelState.loadPhaseMessage = undefined;
                     this.postToPanel(cockpitPanel, { command: 'runSwitchCancelled' });
                     return;
                 }
 
-                loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('drawing'));
-                load.loadStatusItem = loadStatusItem;
-
-            }
-
-            // BUILDING AND SENDING THE MODEL IS PART OF THE WAIT; A RELOAD'S CARDS ARE LIVE, SO IT DOES NOT YIELD AGAIN
-            if ( load.kind !== 'reload' && !await RecipeCockpitLoadProgress.reportStep(load, { stepName: 'drawing' }) ) {
-                return;
             }
 
             this.renderRecipeModel(cockpitPanel, loadedRecipe, focusTree, persistedPanelPlace);
@@ -1626,7 +1544,7 @@ export class RecipeCockpitService {
                     chosenCustomTrees.delete(panelAction.runFolderName);
                 }
                 await this.loadRecipeIntoPanel(cockpitPanel, panelState.workspaceRoot, panelAction.runFolderName, undefined, undefined,
-                    loadedRecipe => this.confirmRunSwitchSelections(panelState, loadedRecipe), chosenCustomTrees);
+                    loadedRecipe => RecipeCockpitTreeSelectionStore.resetForRunSwitch(this.recipeCockpitWorkspaceState, panelState.recipeDataMessage?.recipe, loadedRecipe.recipeViewModel), chosenCustomTrees);
                 return;
 
             }
