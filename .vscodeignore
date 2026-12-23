@@ -13,6 +13,8 @@ esbuild.panel.js
 esbuild.panel.test.js
 **/*.map
 **/*.ts
+**/*.d.cts
+**/*.d.mts
 **/.vscode-test.*
 extensionDevelopmentScriptsAndArtifacts/**
 developmentSupportScripts/**

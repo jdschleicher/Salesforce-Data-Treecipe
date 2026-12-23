@@ -10,6 +10,7 @@
 		"rootDir": "src",
 		"strict": false,
 		"isolatedModules": true,
+		"skipLibCheck": true,
 		"types": [
 			"jest",
 			"node"
@@ -22,6 +23,9 @@
 	//
 	// isolatedModules: ts-jest then transpiles each file without type checking it, which
 	// npm run compile already does; a cold cockpit suite went from 15 s to 5.5 s (#562).
+	//
+	// skipLibCheck: zod, under @salesforce/core, ships .d.cts files that need esModuleInterop (#785).
+	// Only .d.ts files are skipped; every call into a library is still checked against its types.
 	//
 	// src/**/panel/** is webview code with a DOM lib of its own: tsconfig.panel.json checks it (#637).
 	"exclude": [

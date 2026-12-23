@@ -1,5 +1,25 @@
 # Change Log
 
+## [3.261.0] - Security: the Salesforce library and the packages under it are updated (#785)
+
+`npm audit` listed 9 vulnerable packages in what the extension installs, one of them critical (`websocket-driver`). It now lists none.
+
+### Dependencies
+
+- **`@salesforce/core` 8.10.0 to 8.31.3**, and `jsforce` (development only) 3.8.1 to 3.10.16.
+- **Three packages under it are pinned with `overrides`**: `websocket-driver` 0.8.3, `csv-parse` 7.0.3 and `@jsforce/jsforce-node` 3.10.16.
+- `fast-uri`, `form-data`, `jws`, `ajv`, `fast-copy` and `semver` move to fixed versions with them.
+
+### Unchanged
+
+- What the extension does, and the oldest VS Code it supports (1.94). `@salesforce/core` 9 needs Node 22, which VS Code 1.94 does not have, so it is not used.
+
+### Internal
+
+- `SalesforceCoreNodeSupport.test.ts` fails when a shipped package needs a newer Node than VS Code 1.94 runs.
+- `dependencyPins.test.js` holds each override to one exact version that every locked copy matches.
+- `tsconfig.json` sets `skipLibCheck`, because `zod`'s type files need a setting this project does not use. `.vscodeignore` leaves out `.d.cts` and `.d.mts` files.
+
 ## [3.260.0] - Recipe Cockpit: choosing another run resets the selections on screen, with no question (#835)
 
 Before, choosing another run while a tree on screen had excluded objects, unticked fields, record counts or validation rules switched off stopped on a question: Reset selections, Apply same selections or Cancel.

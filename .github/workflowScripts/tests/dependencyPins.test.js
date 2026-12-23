@@ -26,6 +26,20 @@ function findUnpinnedDependencies(manifest) {
         .filter(({ versionSpec }) => !EXACT_VERSION_PATTERN.test(versionSpec));
 }
 
+// A nested override ({ "parent": { "child": "1.2.3" } }) is refused too: it pins one copy and leaves the others.
+function findUnpinnedOverrides(overrides) {
+    return Object.entries(overrides)
+        .filter(([, versionSpec]) => typeof versionSpec !== 'string' || !EXACT_VERSION_PATTERN.test(versionSpec))
+        .map(([packageName]) => packageName);
+}
+
+function listLockedVersionsOfEveryCopy(packageLock, packageName) {
+    const lockedVersions = Object.entries(packageLock.packages)
+        .filter(([packagePath]) => packagePath === `node_modules/${packageName}` || packagePath.endsWith(`/node_modules/${packageName}`))
+        .map(([, lockedPackage]) => lockedPackage.version);
+    return [...new Set(lockedVersions)];
+}
+
 function describeUnpinnedDependency({ sectionName, packageName, versionSpec }, lockedVersion) {
     return `${packageName} in ${sectionName} is "${versionSpec}", not an exact version. `
         + `Pin it to the locked version${lockedVersion ? ` "${lockedVersion}"` : ''} `
@@ -58,6 +72,11 @@ describe('every package.json dependency is pinned to its locked version', () => 
                 + `but package-lock.json locks "${lockedVersion}". Run "npm install --ignore-scripts" so the lockfile `
                 + 'matches, in a PR that names this package and runs /supply-chain-check.');
         }
+    });
+
+    test.each(Object.entries(manifest.overrides || {}))('override %s is one exact version, and every locked copy is that version', (packageName, versionSpec) => {
+        expect(findUnpinnedOverrides({ [packageName]: versionSpec })).toEqual([]);
+        expect(listLockedVersionsOfEveryCopy(lockfile, packageName)).toEqual([versionSpec]);
     });
 
     test('the lockfile root entry carries the same exact specs as package.json', () => {
@@ -110,6 +129,32 @@ describe('findUnpinnedDependencies', () => {
     ])('refuses "%s"', (versionSpec) => {
         expect(findUnpinnedDependencies({ dependencies: { somePackage: versionSpec } }))
             .toEqual([{ sectionName: 'dependencies', packageName: 'somePackage', versionSpec }]);
+    });
+
+});
+
+describe('overrides', () => {
+
+    test.each(['^1.2.3', '>=1.0.0', 'latest', '$other-package', { child: '1.2.3' }])('refuses %j', (versionSpec) => {
+        expect(findUnpinnedOverrides({ 'some-package': versionSpec })).toEqual(['some-package']);
+    });
+
+    test('accepts an exact version', () => {
+        expect(findUnpinnedOverrides({ '@scope/some-package': '1.2.3' })).toEqual([]);
+    });
+
+    test('a nested copy at another version is listed, and a package with a longer name is not', () => {
+        const packageLock = { packages: {
+            'node_modules/csv-parse': { version: '7.0.3' },
+            'node_modules/jsforce/node_modules/csv-parse': { version: '5.6.0' },
+            'node_modules/other-csv-parse': { version: '1.0.0' }
+        } };
+
+        expect(listLockedVersionsOfEveryCopy(packageLock, 'csv-parse')).toEqual(['7.0.3', '5.6.0']);
+    });
+
+    test('an override that no longer applies to any package is listed with no version', () => {
+        expect(listLockedVersionsOfEveryCopy({ packages: {} }, 'csv-parse')).toEqual([]);
     });
 
 });
