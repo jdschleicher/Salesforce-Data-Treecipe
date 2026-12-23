@@ -6,7 +6,7 @@ jest.mock('vscode', () => ({}), { virtual: true });
     A recipe can arrive with a cloned repository, and js-yaml 4.1.0 took time that grew with the square
     of these recipes' size, freezing VS Code (#786). Each is sized so that 4.1.0 needs well over the limit.
 */
-const LOAD_TIME_LIMIT_MILLISECONDS = 1000;
+const LOAD_CPU_TIME_LIMIT_MILLISECONDS = 1000;
 
 const repeatLine = (lineCount: number, buildLine: (lineIndex: number) => string): string =>
     Array.from({ length: lineCount }, (_, lineIndex) => buildLine(lineIndex)).join('\n');
@@ -39,13 +39,19 @@ function buildNestedFriendsRecipe(nestingLevelCount: number): string {
     return `- object: Account\n${nestedLines}\n`;
 }
 
-function loadWithTiming(recipeYaml: string): { loadedRecipe?: unknown; refusalReason?: string; elapsedMilliseconds: number } {
-    const startedAt = performance.now();
+// CPU TIME, NOT THE CLOCK: A BUSY BUILD MACHINE STRETCHES THE CLOCK PAST THE LIMIT ON ITS OWN
+function readCpuMillisecondsSince(startedAt: NodeJS.CpuUsage): number {
+    const { user, system } = process.cpuUsage(startedAt);
+    return ( user + system ) / 1000;
+}
+
+function loadWithTiming(recipeYaml: string): { loadedRecipe?: unknown; refusalReason?: string; cpuMilliseconds: number } {
+    const startedAt = process.cpuUsage();
     try {
         const loadedRecipe = FakerJSRecipeProcessor.loadRecipeYaml(recipeYaml);
-        return { loadedRecipe: loadedRecipe, elapsedMilliseconds: performance.now() - startedAt };
+        return { loadedRecipe: loadedRecipe, cpuMilliseconds: readCpuMillisecondsSince(startedAt) };
     } catch (loadError) {
-        return { refusalReason: ( loadError as { reason?: string } ).reason, elapsedMilliseconds: performance.now() - startedAt };
+        return { refusalReason: ( loadError as { reason?: string } ).reason, cpuMilliseconds: readCpuMillisecondsSince(startedAt) };
     }
 }
 
@@ -57,18 +63,18 @@ describe('FakerJSRecipeProcessor.loadRecipeYaml, given a recipe built to exhaust
         ['thousands of empty merge sources', buildEmptyMergeSourcesRecipe(16000), 'abnormal merge sequence size']
     ])('refuses %s, in time', (_attack, recipeYaml, expectedReason) => {
 
-        const { refusalReason, elapsedMilliseconds } = loadWithTiming(recipeYaml);
+        const { refusalReason, cpuMilliseconds } = loadWithTiming(recipeYaml);
 
-        expect(elapsedMilliseconds).toBeLessThan(LOAD_TIME_LIMIT_MILLISECONDS);
+        expect(cpuMilliseconds).toBeLessThan(LOAD_CPU_TIME_LIMIT_MILLISECONDS);
         expect(refusalReason).toBe(expectedReason);
 
     });
 
     test('loads an !!omap of many entries, in time', () => {
 
-        const { loadedRecipe, elapsedMilliseconds } = loadWithTiming(buildOrderedMapRecipe(60000));
+        const { loadedRecipe, cpuMilliseconds } = loadWithTiming(buildOrderedMapRecipe(60000));
 
-        expect(elapsedMilliseconds).toBeLessThan(LOAD_TIME_LIMIT_MILLISECONDS);
+        expect(cpuMilliseconds).toBeLessThan(LOAD_CPU_TIME_LIMIT_MILLISECONDS);
         expect(( loadedRecipe as Array<{ fields: unknown[] }> )[0].fields).toHaveLength(60000);
 
     });

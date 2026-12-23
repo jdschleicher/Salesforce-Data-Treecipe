@@ -2,7 +2,7 @@
 
 ## [3.261.1] - Security: a crafted recipe can no longer freeze VS Code while it is read (#786)
 
-A recipe file written to abuse YAML merge keys, repeated aliases or `!!omap` could keep VS Code busy for seconds or longer, since the time grew with the square of the file's size. Such a recipe is now refused, or loaded, in well under a second. A refused one shows the usual message and opens at the line.
+A recipe file written to abuse YAML merge keys (long chains of them, or one alias merged over and over) or `!!omap` could keep VS Code busy for seconds or longer, since the time grew with the square of the file's size. Such a recipe is now refused, or loaded, in well under a second. A refused one shows the usual message and opens at the line.
 
 ### Dependencies
 
@@ -10,12 +10,15 @@ A recipe file written to abuse YAML merge keys, repeated aliases or `!!omap` cou
 
 ### What you may notice
 
-- **A number typed into a recipe by hand with underscores, such as `1_000`, is now read as text.** Write `1000`. The extension never writes numbers with underscores.
-- **A recipe with objects nested under `friends:` 49 or more levels deep is refused**, with "nesting exceeded maxDepth (100)".
+These affect only recipes edited by hand, except for very deep nesting. The extension writes no underscores in numbers and no merge keys.
+
+- **A number typed with underscores, such as `1_000`, is now read as text.** With faker-js, a field gets the text `1_000`, and **an object with `count: 1_000` generates no records**, with no error. Write `1000`.
+- **A recipe with objects nested under `friends:` 49 or more levels deep is refused**, with "nesting exceeded maxDepth".
+- **A recipe that merges more than about 10,000 keys in all with `<<`, or more than 100 sources in one `<<` list, is refused.** For example, 500 objects that each merge the same 20 fields.
 
 ### Internal
 
-- `FakerJSRecipeProcessor.untrustedRecipe.test.ts` holds each crafted recipe to one second, and both limits above.
+- `FakerJSRecipeProcessor.untrustedRecipe.test.ts` holds each crafted recipe to one second of CPU time, and the underscore and nesting changes above.
 
 ## [3.261.0] - Security: the Salesforce library and the packages under it are updated (#785)
 
