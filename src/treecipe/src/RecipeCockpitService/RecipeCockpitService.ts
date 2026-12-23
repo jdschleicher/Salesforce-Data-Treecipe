@@ -117,6 +117,7 @@ import type {
     RecipeCockpitOpenFocusRequest,
     RecipeCockpitPanelAction
 } from './RecipeCockpitViewModel';
+import { IRecipeCockpitLoad, RecipeCockpitLoadProgress } from './RecipeCockpitLoadProgress';
 import { RecipeCockpitModelBuild } from './RecipeCockpitModelBuild';
 import { RecipeCockpitOrgRuns } from './RecipeCockpitOrgRuns';
 import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
@@ -129,11 +130,6 @@ import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
 
 // SHARED WITH THE TESTS SO THE PANEL'S VIEW TYPE CANNOT DRIFT FROM WHAT IS ASSERTED
 export const RECIPE_COCKPIT_VIEW_TYPE = 'treecipe.recipeCockpit';
-
-export const RECIPE_COCKPIT_LOAD_PHASES = {
-    findingRuns: 'Finding generated recipe runs…',
-    readingRun: 'Reading the generated recipe run…'
-};
 
 export const RECIPE_COCKPIT_GENERATE_TREECIPE_COMMAND = 'treecipe.generateTreecipe';
 // THE COCKPIT RELOADS THE RUN GENERATION WROTE, SO ITS COMPLETION TOAST WOULD ONLY PULL THE READER OUT OF THE PANEL (#206)
@@ -520,7 +516,7 @@ export class RecipeCockpitService {
             : [RECIPE_COCKPIT_RUN_SWITCH_RESET_LABEL];
 
         // THE STATUS LINE WOULD OTHERWISE SAY "READING" FOR AS LONG AS THE QUESTION IS OPEN
-        panelState.loadPhaseMessage = '';
+        panelState.loadPhaseMessage = undefined;
         if ( this.recipeCockpitPanel ) {
             this.postToPanel(this.recipeCockpitPanel, { command: 'loadPhase', message: '' });
         }
@@ -561,6 +557,17 @@ export class RecipeCockpitService {
 
     // THE CUSTOM TREE A RUN SHOWS INSTEAD OF ITS OWN TREES (#677), KEPT WHILE THE SAME RUN RELOADS; A RUN WITH NONE SHOWS ITS TREES
     static readonly selectedCustomTreeFolderNameByRunFolderName = new Map<string, string>();
+
+    // ONLY ONCE DRAWN: A SWITCH THAT IS REPLACED, CANCELLED OR FAILS MUST NOT CHANGE WHAT THE NEXT RELOAD OF THE RUN ON SCREEN OPENS
+    private static rememberCustomTreeOnScreen(recipeOnScreen: IRecipeCockpitLoadedRecipe['recipeViewModel']) {
+
+        if ( recipeOnScreen.selectedCustomTreeFolderName ) {
+            this.selectedCustomTreeFolderNameByRunFolderName.set(recipeOnScreen.selectedRunFolderName, recipeOnScreen.selectedCustomTreeFolderName);
+        } else {
+            this.selectedCustomTreeFolderNameByRunFolderName.delete(recipeOnScreen.selectedRunFolderName);
+        }
+
+    }
 
     // THE SAME FOR THE CARDS ONE PREDICATE PICKS
     static async refreshDataOrgReadinessForTrees(cockpitPanel: vscode.WebviewPanel,
@@ -626,7 +633,6 @@ export class RecipeCockpitService {
         return {
             workspaceRoot: workspaceRoot,
             isPanelReady: false,
-            loadPhaseMessage: '',
             picklistDisplayValuesByObjectApiName: new Map(),
             pendingOpenableSourceKeys: new Set(),
             pendingOpenableValidationRuleKeys: new Set(),
@@ -855,7 +861,7 @@ export class RecipeCockpitService {
     }
 
     /*
-        Walks the phases of one load and renders its result.
+        Walks the steps of one load (RecipeCockpitLoadProgress, #836) and renders its result.
 
         Rethrows after putting the failure in the panel: the command that opened the panel owns the
         error report for the first load, and the run selector's handler owns it for the rest.
@@ -865,7 +871,8 @@ export class RecipeCockpitService {
                                                 requestedRunFolderName?: string,
                                                 focusTree?: IRecipeCockpitTreeFocus | RecipeCockpitOpenFocusRequest,
                                                 persistedPanelPlace?: IRecipeCockpitPanelPlace,
-                                                confirmBeforeRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>): Promise<void> {
+                                                confirmBeforeRender?: (loadedRecipe: IRecipeCockpitLoadedRecipe) => Promise<boolean>,
+                                                customTreeFolderNameByRunFolderName: ReadonlyMap<string, string> = this.selectedCustomTreeFolderNameByRunFolderName): Promise<void> {
 
         const loadSequence = ++this.recipeCockpitLoadSequence;
 
@@ -873,26 +880,41 @@ export class RecipeCockpitService {
             this.recipeCockpitPanel === cockpitPanel && this.recipeCockpitLoadSequence === loadSequence
         );
 
-        const loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(
-            this.buildStatusBarText(RECIPE_COCKPIT_LOAD_PHASES.findingRuns)
-        );
+        let loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('findingRuns'));
+        const panelState = this.recipeCockpitPanelState;
+        const requestedCustomTreeFolderName = customTreeFolderNameByRunFolderName.get(requestedRunFolderName ?? '');
+        const requestedRun = panelState.recipeDataMessage?.recipe.runs.find(run => (
+            run.runFolderName === requestedRunFolderName && run.customTreeFolderName === requestedCustomTreeFolderName
+        ));
+        const load: IRecipeCockpitLoad = {
+            ...RecipeCockpitLoadProgress.describeTarget(panelState, requestedRun),
+            panelState: panelState,
+            loadStatusItem: loadStatusItem,
+            postToPanel: loadPhaseMessage => this.postToPanel(cockpitPanel, loadPhaseMessage),
+            isCurrentLoad: isCurrentLoad
+        };
 
         try {
 
-            await this.reportLoadPhase(cockpitPanel, loadStatusItem, RECIPE_COCKPIT_LOAD_PHASES.findingRuns);
+            if ( !await RecipeCockpitLoadProgress.reportStep(load, { stepName: 'findingRuns' }) ) {
+                return;
+            }
 
             const generatedRecipesFolderPath = path.join(workspaceRoot, ConfigurationService.getGeneratedRecipesFolderPath());
             const recipeRuns = RecipeCockpitModelBuild.findGeneratedRecipeRuns(generatedRecipesFolderPath);
 
-            if ( !isCurrentLoad() ) {
-                return;
-            }
+            // THE RUNS ON DISK SAY WHICH ONE OPENS: ONE ASKED FOR AND SINCE DELETED IS THE NEWEST INSTEAD
+            const runToLoad = RecipeCockpitModelBuild.resolveRunToLoad(recipeRuns, requestedRunFolderName, customTreeFolderNameByRunFolderName);
+            const targetOnDisk = RecipeCockpitLoadProgress.describeTarget(panelState, runToLoad && RecipeCockpitModelBuild.buildRunViewModels(recipeRuns).find(run => (
+                run.runFolderName === runToLoad.selectedRun.runFolderName && run.customTreeFolderName === runToLoad.selectedCustomTreeFolderName
+            )));
+            load.kind = targetOnDisk.kind;
+            load.runLabel = targetOnDisk.runLabel;
 
-            await this.reportLoadPhase(cockpitPanel, loadStatusItem, RECIPE_COCKPIT_LOAD_PHASES.readingRun);
+            const loadedRecipe = await RecipeCockpitLoadProgress.runSteps(load,
+                RecipeCockpitModelBuild.loadRecipeRunInSteps(recipeRuns, workspaceRoot, requestedRunFolderName, customTreeFolderNameByRunFolderName));
 
-            const loadedRecipe = RecipeCockpitModelBuild.loadRecipeRunByRuns(recipeRuns, workspaceRoot, requestedRunFolderName, this.selectedCustomTreeFolderNameByRunFolderName);
-
-            if ( !isCurrentLoad() ) {
+            if ( !loadedRecipe ) {
                 return;
             }
 
@@ -913,9 +935,18 @@ export class RecipeCockpitService {
                     return;
                 }
 
+                loadStatusItem = VSCodeWorkspaceService.createStatusBarPhaseItem(RecipeCockpitLoadProgress.buildStatusBarText('drawing'));
+                load.loadStatusItem = loadStatusItem;
+
+            }
+
+            // BUILDING AND SENDING THE MODEL IS PART OF THE WAIT; A RELOAD'S CARDS ARE LIVE, SO IT DOES NOT YIELD AGAIN
+            if ( load.kind !== 'reload' && !await RecipeCockpitLoadProgress.reportStep(load, { stepName: 'drawing' }) ) {
+                return;
             }
 
             this.renderRecipeModel(cockpitPanel, loadedRecipe, focusTree, persistedPanelPlace);
+            this.rememberCustomTreeOnScreen(loadedRecipe.recipeViewModel);
 
         } catch (loadError) {
 
@@ -924,42 +955,13 @@ export class RecipeCockpitService {
                 return;
             }
 
-            this.failLoad(cockpitPanel, `The Recipe Cockpit could not finish loading: ${loadError?.message ?? loadError}`);
+            this.failLoad(cockpitPanel, RecipeCockpitLoadProgress.buildFailureMessage(loadError, load.kind));
 
             throw loadError;
 
         } finally {
             loadStatusItem.dispose();
         }
-
-    }
-
-    private static buildStatusBarText(phaseMessage: string): string {
-
-        return `$(sync~spin) Recipe Cockpit: ${phaseMessage}`;
-
-    }
-
-    /*
-        VS Code batches webview posts and status bar writes and flushes them when the event-loop
-        turn ends, so a load that never yields narrates nothing however many phases it reports.
-    */
-    private static async yieldToExtensionHost(): Promise<void> {
-
-        return new Promise<void>(resolveYield => setImmediate(resolveYield));
-
-    }
-
-    private static async reportLoadPhase(cockpitPanel: vscode.WebviewPanel,
-                                            loadStatusItem: vscode.StatusBarItem,
-                                            phaseMessage: string) {
-
-        this.recipeCockpitPanelState.loadPhaseMessage = phaseMessage;
-        loadStatusItem.text = this.buildStatusBarText(phaseMessage);
-
-        this.postToPanel(cockpitPanel, { command: 'loadPhase', message: phaseMessage });
-
-        await this.yieldToExtensionHost();
 
     }
 
@@ -1217,7 +1219,7 @@ export class RecipeCockpitService {
         panelState.pendingJourneyFiles = new Map();
         panelState.journeyFiles = new Map();
         panelState.loadFailedMessage = undefined;
-        panelState.loadPhaseMessage = '';
+        panelState.loadPhaseMessage = undefined;
         panelState.reportedFailureDescriptions = new Set();
         panelState.pendingOpenableSourceKeys = new Set(RecipeCockpitDrawnModel.collectOpenableSourceKeys(recipeViewModel));
         panelState.pendingOpenableValidationRuleKeys = new Set(RecipeCockpitDrawnModel.collectOpenableValidationRuleKeys(recipeViewModel));
@@ -1292,7 +1294,7 @@ export class RecipeCockpitService {
         const loadFailedMessage: IRecipeCockpitLoadFailedMessage = { command: 'loadFailed', message: failureMessage };
 
         this.recipeCockpitPanelState.loadFailedMessage = loadFailedMessage;
-        this.recipeCockpitPanelState.loadPhaseMessage = '';
+        this.recipeCockpitPanelState.loadPhaseMessage = undefined;
 
         this.postToPanel(cockpitPanel, loadFailedMessage);
 
@@ -1615,16 +1617,19 @@ export class RecipeCockpitService {
 
             }
 
-            case 'selectRun':
+            case 'selectRun': {
 
+                const chosenCustomTrees = new Map(this.selectedCustomTreeFolderNameByRunFolderName);
                 if ( panelAction.customTreeFolderName ) {
-                    this.selectedCustomTreeFolderNameByRunFolderName.set(panelAction.runFolderName, panelAction.customTreeFolderName);
+                    chosenCustomTrees.set(panelAction.runFolderName, panelAction.customTreeFolderName);
                 } else {
-                    this.selectedCustomTreeFolderNameByRunFolderName.delete(panelAction.runFolderName);
+                    chosenCustomTrees.delete(panelAction.runFolderName);
                 }
                 await this.loadRecipeIntoPanel(cockpitPanel, panelState.workspaceRoot, panelAction.runFolderName, undefined, undefined,
-                    loadedRecipe => this.confirmRunSwitchSelections(panelState, loadedRecipe));
+                    loadedRecipe => this.confirmRunSwitchSelections(panelState, loadedRecipe), chosenCustomTrees);
                 return;
+
+            }
 
             case 'generateTreecipe':
 
@@ -2613,7 +2618,7 @@ export class RecipeCockpitService {
         if ( panelState.loadFailedMessage ) {
             replayMessages.push(panelState.loadFailedMessage);
         } else if ( panelState.loadPhaseMessage ) {
-            replayMessages.push({ command: 'loadPhase', message: panelState.loadPhaseMessage });
+            replayMessages.push(panelState.loadPhaseMessage);
         }
 
         return replayMessages;

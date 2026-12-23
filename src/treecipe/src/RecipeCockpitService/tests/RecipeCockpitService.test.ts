@@ -19,7 +19,6 @@ import {
     RECIPE_COCKPIT_VIEW_TYPE,
     RECIPE_COCKPIT_ISSUES_URL,
     RECIPE_COCKPIT_PREVIEW_WARNING_DETAIL,
-    RECIPE_COCKPIT_LOAD_PHASES,
     RECIPE_COCKPIT_GENERATE_TREECIPE_COMMAND,
     RECIPE_COCKPIT_INSERT_DATASET_COMMAND
 } from '../RecipeCockpitService';
@@ -49,6 +48,7 @@ import {
     RECIPE_COCKPIT_UNGROUPED_TREE_TITLE,
     RECIPE_COCKPIT_NO_RUN_MESSAGE
 } from '../RecipeCockpitModelBuild';
+import { RECIPE_COCKPIT_LOAD_FAILED_ADVICE, RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE, RECIPE_COCKPIT_LOAD_STEPS } from '../RecipeCockpitLoadProgressConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
 import {
@@ -1456,11 +1456,11 @@ describe('RecipeCockpitService', () => {
 
             it('given nothing loaded yet, replays the phase the load is in', () => {
 
-                panelState.loadPhaseMessage = RECIPE_COCKPIT_LOAD_PHASES.findingRuns;
+                panelState.loadPhaseMessage = { command: 'loadPhase', message: RECIPE_COCKPIT_LOAD_STEPS.findingRuns, loadKind: 'open' };
 
                 expect(RecipeCockpitService.routePanelMessage({ command: 'ready' }, panelState)).toEqual({
                     kind: 'replay',
-                    hostMessages: [{ command: 'loadPhase', message: RECIPE_COCKPIT_LOAD_PHASES.findingRuns }]
+                    hostMessages: [{ command: 'loadPhase', message: RECIPE_COCKPIT_LOAD_STEPS.findingRuns, loadKind: 'open' }]
                 });
 
             });
@@ -2812,7 +2812,7 @@ describe('RecipeCockpitService', () => {
             const panel = runPanelScript();
 
             expect(panel.postedHostMessages).toEqual([{ command: 'ready' }]);
-            expect(panel.loadStatusElement.textContent).toBe(RECIPE_COCKPIT_PENDING_ACKNOWLEDGEMENT);
+            expect(panel.loadStatusText()).toEqual([RECIPE_COCKPIT_PENDING_ACKNOWLEDGEMENT]);
 
         });
 
@@ -2820,9 +2820,9 @@ describe('RecipeCockpitService', () => {
 
             const panel = runPanelScript();
 
-            panel.postToPanel({ command: 'loadPhase', message: RECIPE_COCKPIT_LOAD_PHASES.readingRun });
+            panel.postToPanel({ command: 'loadPhase', message: RECIPE_COCKPIT_LOAD_STEPS.readingObjectsWrapper, loadKind: 'reload' });
 
-            expect(panel.loadStatusElement.textContent).toBe(RECIPE_COCKPIT_LOAD_PHASES.readingRun);
+            expect(panel.loadStatusText()).toEqual([RECIPE_COCKPIT_LOAD_STEPS.readingObjectsWrapper]);
             expect(panel.isHidden(panel.loadStatusElement)).toBe(false);
 
         });
@@ -3173,7 +3173,9 @@ describe('RecipeCockpitService', () => {
             expect(panel.findAll(panel.cockpitBodyElement, 'emptyState')[0].textContent).toContain('could not draw');
             expect(panel.postedHostMessages.map(hostMessage => hostMessage.command)).not.toContain('rendered');
             expect(panel.postedHostMessages).toContainEqual(expect.objectContaining({ command: 'renderFailed', phase: 'render' }));
-            // THE STATUS LINE IS LEFT ALONE -- CLEARING IT WOULD READ AS A FINISHED LOAD
+            // THE LINE STAYS, SAYING LOADING STOPPED -- CLEARING IT WOULD READ AS A FINISHED LOAD
+            expect(panel.loadStatusText()).toEqual([RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE]);
+            expect(panel.isHidden(panel.findAll(panel.loadStatusElement, 'loadProgressRing')[0])).toBe(true);
             expect(panel.isHidden(panel.loadStatusElement)).toBe(false);
 
         });
@@ -3212,7 +3214,7 @@ describe('RecipeCockpitService', () => {
 
             panel.postToPanel({ command: 'loadFailed', message: 'The Recipe Cockpit could not finish loading: disk' });
 
-            expect(panel.loadStatusElement.textContent).toBe('The Recipe Cockpit could not finish loading: disk');
+            expect(panel.loadStatusText()).toEqual(['The Recipe Cockpit could not finish loading: disk']);
             expect(panel.loadStatusElement.classList.contains('failed')).toBe(true);
 
         });
@@ -3224,7 +3226,7 @@ describe('RecipeCockpitService', () => {
             panel.postToPanel({ command: 'renderModel' });
             panel.postToPanel(undefined);
 
-            expect(panel.loadStatusElement.textContent).toBe(RECIPE_COCKPIT_PENDING_ACKNOWLEDGEMENT);
+            expect(panel.loadStatusText()).toEqual([RECIPE_COCKPIT_PENDING_ACKNOWLEDGEMENT]);
             expect(panel.cockpitBodyElement.children).toEqual([]);
 
         });
@@ -4239,7 +4241,7 @@ describe('RecipeCockpitService', () => {
             await RecipeCockpitService.openRecipeCockpitPanel(MOCK_WORKSPACE_ROOT);
 
             expect(createdStatusBarItems).toHaveLength(1);
-            expect(createdStatusBarItems[0].text).toContain(RECIPE_COCKPIT_LOAD_PHASES.readingRun);
+            expect(createdStatusBarItems[0].text).toContain(RECIPE_COCKPIT_LOAD_STEPS.drawing);
             expect(createdStatusBarItems[0].dispose).toHaveBeenCalled();
 
         });
@@ -4274,8 +4276,8 @@ describe('RecipeCockpitService', () => {
 
             await receivedMessageHandler({ command: 'selectRun', runFolderName: FAKER_JS_RUN_FOLDER_NAME });
 
-            expect(postedPanelMessages.map(hostMessage => hostMessage.command)).toEqual(['loadPhase', 'loadPhase', 'recipeData']);
-            expect(postedPanelMessages[2].recipe.selectedRunFolderName).toBe(FAKER_JS_RUN_FOLDER_NAME);
+            expect(postedPanelMessages.map(hostMessage => hostMessage.command)).toEqual([...Array(5).fill('loadPhase'), 'recipeData']);
+            expect(postedPanelMessages[5].recipe.selectedRunFolderName).toBe(FAKER_JS_RUN_FOLDER_NAME);
 
         });
 
@@ -4414,7 +4416,7 @@ describe('RecipeCockpitService', () => {
 
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: 'The Recipe Cockpit could not finish loading: EACCES' }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
             expect(createdStatusBarItems[0].dispose).toHaveBeenCalled();
 
         });
@@ -4427,14 +4429,14 @@ describe('RecipeCockpitService', () => {
             await receivedMessageHandler({ command: 'ready' });
             await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
 
-            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunByRuns').mockImplementation(() => {
+            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunInSteps').mockImplementation(() => {
                 throw new Error('EIO');
             });
             await receivedMessageHandler({ command: 'selectRun', runFolderName: FAKER_JS_RUN_FOLDER_NAME });
 
             expect(handleCapturedErrorSpy).toHaveBeenCalledTimes(1);
             expect(handleCapturedErrorSpy.mock.calls[0][1]).toBe('openRecipeCockpit');
-            expect(postedPanelMessages).toContainEqual({ command: 'loadFailed', message: 'The Recipe Cockpit could not finish loading: EIO' });
+            expect(postedPanelMessages).toContainEqual({ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EIO. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.switch}` });
 
         });
 
@@ -4470,27 +4472,53 @@ describe('RecipeCockpitService', () => {
             await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
             postedPanelMessages.length = 0;
 
-            const loadRecipeRunByRuns = RecipeCockpitModelBuild.loadRecipeRunByRuns.bind(RecipeCockpitModelBuild);
-            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunByRuns').mockImplementation((recipeRuns, workspaceRoot, requestedRunFolderName) => {
-                if ( requestedRunFolderName === FAKER_JS_RUN_FOLDER_NAME ) {
+            const loadRecipeRunInSteps = RecipeCockpitModelBuild.loadRecipeRunInSteps.bind(RecipeCockpitModelBuild);
+            let isFailingReadReached = false;
+            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunInSteps').mockImplementation(function* (...loadArguments) {
+                if ( loadArguments[2] === FAKER_JS_RUN_FOLDER_NAME ) {
+                    yield { stepName: 'readingObjectsWrapper' };
+                    isFailingReadReached = true;
                     throw new Error('EIO');
                 }
-                return loadRecipeRunByRuns(recipeRuns, workspaceRoot, requestedRunFolderName);
+                return yield* loadRecipeRunInSteps(...loadArguments);
             });
 
-            /*
-                The first load is let through its first phase so it is inside the reading phase --
-                past every isCurrentLoad check -- when the second supersedes it. Started together,
-                the first would bail out at a check and never reach the throw this is about.
-            */
+            // THE FIRST LOAD IS INSIDE ITS READING STEP WHEN THE SECOND REPLACES IT, SO IT STOPS THERE (#836)
             const firstSelection = receivedMessageHandler({ command: 'selectRun', runFolderName: FAKER_JS_RUN_FOLDER_NAME });
             await new Promise(resolveTick => setImmediate(resolveTick));
             const secondSelection = receivedMessageHandler({ command: 'selectRun', runFolderName: LATEST_RUN_FOLDER_NAME });
             await Promise.all([firstSelection, secondSelection]);
 
-            expect(RecipeCockpitModelBuild.loadRecipeRunByRuns).toHaveBeenCalledWith(expect.anything(), MOCK_WORKSPACE_ROOT, FAKER_JS_RUN_FOLDER_NAME, expect.any(Map));
+            expect(isFailingReadReached).toBe(false);
             expect(handleCapturedErrorSpy).not.toHaveBeenCalled();
             expect(postedPanelMessages.map(hostMessage => hostMessage.command)).not.toContain('loadFailed');
+
+        });
+
+        it('given a load fails in the very step it was replaced in, neither shows nor reports its failure', async () => {
+
+            const handleCapturedErrorSpy = jest.spyOn(ErrorHandlingService, 'handleCapturedError').mockImplementation(() => undefined);
+            await RecipeCockpitService.openRecipeCockpitPanel(MOCK_WORKSPACE_ROOT);
+            await receivedMessageHandler({ command: 'ready' });
+            await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
+            postedPanelMessages.length = 0;
+
+            let secondSelection: Promise<void> | undefined;
+            const loadRecipeRunInSteps = RecipeCockpitModelBuild.loadRecipeRunInSteps.bind(RecipeCockpitModelBuild);
+            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunInSteps').mockImplementation((...loadArguments) => {
+                if ( loadArguments[2] === FAKER_JS_RUN_FOLDER_NAME ) {
+                    secondSelection = receivedMessageHandler({ command: 'selectRun', runFolderName: LATEST_RUN_FOLDER_NAME });
+                    throw new Error('EIO');
+                }
+                return loadRecipeRunInSteps(...loadArguments);
+            });
+
+            await receivedMessageHandler({ command: 'selectRun', runFolderName: FAKER_JS_RUN_FOLDER_NAME });
+            await secondSelection;
+
+            expect(handleCapturedErrorSpy).not.toHaveBeenCalled();
+            expect(postedPanelMessages.map(hostMessage => hostMessage.command)).not.toContain('loadFailed');
+            expect(postedPanelMessages[postedPanelMessages.length - 1].recipe.selectedRunFolderName).toBe(LATEST_RUN_FOLDER_NAME);
 
         });
 
@@ -4515,7 +4543,7 @@ describe('RecipeCockpitService', () => {
             await expect(RecipeCockpitService.openRecipeCockpitPanel(MOCK_WORKSPACE_ROOT)).rejects.toBe('EACCES');
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: 'The Recipe Cockpit could not finish loading: EACCES' }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
 
         });
 

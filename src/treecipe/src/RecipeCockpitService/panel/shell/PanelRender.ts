@@ -105,6 +105,11 @@ export function restoreRunSelection(): void {
 
 }
 
+// WHAT STAYS LIVE WHILE ANOTHER RUN OPENS (#836)
+export function readRunPickerElement(): HTMLElement | null {
+    return runSelectElement ? runSelectElement.parentNode as HTMLElement | null : null;
+}
+
 function renderPanel(recipe: ICardModel): void {
 
     resetPanelState();

@@ -27,6 +27,7 @@ import { SfdxProjectService } from '../SfdxProjectService/SfdxProjectService';
 import { XMLFieldDetail } from '../XMLProcessingService/XMLFieldDetail';
 import { RecipeCockpitAdaptedDataset } from './RecipeCockpitAdaptedDataset';
 import { RecipeCockpitLoadCache } from './RecipeCockpitLoadCache';
+import type { IRecipeCockpitLoadStep } from './RecipeCockpitLoadProgressConstants';
 import { RecipeCockpitPageLayouts } from './RecipeCockpitPageLayouts';
 import { RECIPE_COCKPIT_UPDATER_FORMULA_REASON, RECIPE_COCKPIT_UPDATER_LOOKUP_REASON } from './RecipeCockpitAdapterConstants';
 import {
@@ -92,6 +93,14 @@ const RECIPE_FILE_EXTENSIONS = ['.yml', '.yaml'];
 
 // ITS WORDS ARE THE ADAPTER'S; EARLIER IMPORTERS READ IT FROM HERE
 export { RECIPE_COCKPIT_UPDATER_FORMULA_REASON };
+
+interface IRecipeSourceRead {
+    recipeSourceFiles: IRecipeSourceFile[];
+    notices: string[];
+    recipeTextsByFilePath: Map<string, string>;
+    scannedRecipesByFilePath: Map<string, IScannedRecipe>;
+    recordTypeBlocks: IRecipeRecordTypeBlocks;
+}
 
 export class RecipeCockpitModelBuild {
 
@@ -282,7 +291,7 @@ export class RecipeCockpitModelBuild {
     }
 
     /*
-        The card's TODO lookups, from the text the load already read for the file (readRecipeSourceFiles)
+        The card's TODO lookups, from the text the load already read for the file (readRecipeSourceFilesInSteps)
         when it has it, else read from disk; a file that cannot be read offers none.
     */
     static listTreeLookupWirings(recipeFilePath: string,
@@ -568,8 +577,26 @@ export class RecipeCockpitModelBuild {
                                 requestedRunFolderName?: string,
                                 customTreeFolderNameByRunFolderName: ReadonlyMap<string, string> = new Map()): IRecipeCockpitLoadedRecipe {
 
-        // EACH RUN, THEN ITS CUSTOM TREES (#677) UNDER IT
-        const runViewModels: IRecipeCockpitRunViewModel[] = recipeRuns.flatMap((recipeRun, runIndex) => {
+        return this.runLoadStepsToEnd(this.loadRecipeRunInSteps(recipeRuns, workspaceRoot, requestedRunFolderName, customTreeFolderNameByRunFolderName));
+
+    }
+
+    // A LOAD'S STEPS WITH NOBODY WATCHING THEM
+    static runLoadStepsToEnd<TLoaded>(loadSteps: Generator<IRecipeCockpitLoadStep, TLoaded>): TLoaded {
+
+        let nextStep = loadSteps.next();
+        while ( nextStep.done !== true ) {
+            nextStep = loadSteps.next();
+        }
+
+        return nextStep.value;
+
+    }
+
+    // EACH RUN, THEN ITS CUSTOM TREES (#677) UNDER IT
+    static buildRunViewModels(recipeRuns: IRecipeCockpitRun[]): IRecipeCockpitRunViewModel[] {
+
+        return recipeRuns.flatMap((recipeRun, runIndex) => {
             const runLabel = this.buildRunLabel(recipeRun, runIndex === 0);
             return [
                 { runFolderName: recipeRun.runFolderName, label: runLabel },
@@ -581,7 +608,43 @@ export class RecipeCockpitModelBuild {
             ];
         });
 
-        if ( recipeRuns.length === 0 ) {
+    }
+
+    // THE RUN A LOAD OPENS: THE ONE ASKED FOR WHILE IT IS ON DISK, ELSE THE NEWEST, AND ITS CUSTOM TREE (#677) WHEN ONE IS CHOSEN
+    static resolveRunToLoad(recipeRuns: IRecipeCockpitRun[],
+                            requestedRunFolderName: string | undefined,
+                            customTreeFolderNameByRunFolderName: ReadonlyMap<string, string>): { selectedRun: IRecipeCockpitRun; selectedCustomTreeFolderName?: string } | undefined {
+
+        const selectedRun = recipeRuns.find(recipeRun => recipeRun.runFolderName === requestedRunFolderName) ?? recipeRuns[0];
+
+        if ( !selectedRun ) {
+            return undefined;
+        }
+
+        const requestedCustomTreeFolderName = customTreeFolderNameByRunFolderName.get(selectedRun.runFolderName);
+
+        return {
+            selectedRun: selectedRun,
+            selectedCustomTreeFolderName: requestedCustomTreeFolderName && ( selectedRun.customTreeFolderNames ?? [] ).includes(requestedCustomTreeFolderName)
+                ? requestedCustomTreeFolderName
+                : undefined
+        };
+
+    }
+
+    /*
+        The load itself, naming each step BEFORE it does it (#836), so RecipeCockpitLoadProgress can
+        show the step and let the host breathe between two; loadRecipeRunByRuns runs it straight through.
+    */
+    static *loadRecipeRunInSteps(recipeRuns: IRecipeCockpitRun[],
+                                    workspaceRoot: string,
+                                    requestedRunFolderName: string | undefined,
+                                    customTreeFolderNameByRunFolderName: ReadonlyMap<string, string>): Generator<IRecipeCockpitLoadStep, IRecipeCockpitLoadedRecipe> {
+
+        const runViewModels = this.buildRunViewModels(recipeRuns);
+        const runToLoad = this.resolveRunToLoad(recipeRuns, requestedRunFolderName, customTreeFolderNameByRunFolderName);
+
+        if ( !runToLoad ) {
             return {
                 recipeViewModel: { runs: [], selectedRunFolderName: '', objects: [], trees: [], notices: [], emptyStateMessage: RECIPE_COCKPIT_NO_RUN_MESSAGE },
                 picklistDisplayValuesByObjectApiName: new Map(),
@@ -589,13 +652,7 @@ export class RecipeCockpitModelBuild {
             };
         }
 
-        const requestedRun = recipeRuns.find(recipeRun => recipeRun.runFolderName === requestedRunFolderName);
-        const selectedRun = requestedRun ?? recipeRuns[0];
-
-        const requestedCustomTreeFolderName = customTreeFolderNameByRunFolderName.get(selectedRun.runFolderName);
-        const selectedCustomTreeFolderName = requestedCustomTreeFolderName && ( selectedRun.customTreeFolderNames ?? [] ).includes(requestedCustomTreeFolderName)
-            ? requestedCustomTreeFolderName
-            : undefined;
+        const { selectedRun, selectedCustomTreeFolderName } = runToLoad;
 
         const recipeViewModel: IRecipeCockpitRecipeViewModel = {
             runs: runViewModels,
@@ -608,6 +665,8 @@ export class RecipeCockpitModelBuild {
         };
 
         let normalizedObjectsWrapper: IRecipeCockpitNormalizedObjectsWrapper;
+
+        yield { stepName: 'readingObjectsWrapper' };
 
         // KEPT BETWEEN LOADS WHILE THE FILE IS UNCHANGED (#802): SHARED, SO ONLY A COPY OF ITS OBJECTS IS HANDED ON BELOW
         try {
@@ -622,7 +681,7 @@ export class RecipeCockpitModelBuild {
             };
         }
 
-        const recipeSourceRead = this.readRecipeSourceFiles(selectedRun.runFolderPath, workspaceRoot, selectedCustomTreeFolderName);
+        const recipeSourceRead = yield* this.readRecipeSourceFilesInSteps(selectedRun.runFolderPath, workspaceRoot, selectedCustomTreeFolderName);
 
         /*
             An object the wrapper holds with no Fields is one a lookup points at. RelationshipService
@@ -637,6 +696,9 @@ export class RecipeCockpitModelBuild {
                                         && ( !selectedCustomTreeFolderName || isInRecipeFile(objectViewModel.objectApiName) ));
         recipeViewModel.objects = this.attachRecipeSources(structuredClone(keptWrapperObjects), recipeSourceRead.recipeSourceFiles);
         this.applyGeneratedRecordTypes(recipeViewModel.objects, recipeSourceRead.recordTypeBlocks);
+
+        yield { stepName: 'readingLayoutsAndRules' };
+
         this.attachValidationRuleSources(recipeViewModel.objects, workspaceRoot);
         this.attachLayoutRequirements(recipeViewModel.objects, workspaceRoot);
 
@@ -712,7 +774,7 @@ export class RecipeCockpitModelBuild {
             ? [RecipeCockpitTreeHistory.buildUnmatchedDatasetsNotice(treeHistoryBuild.unmatchedDatasetCount)]
             : [];
 
-        const missingRunNotices = requestedRunFolderName && !requestedRun
+        const missingRunNotices = requestedRunFolderName && selectedRun.runFolderName !== requestedRunFolderName
             ? [`The run "${requestedRunFolderName}" is no longer on disk, so the latest run is shown instead.`]
             : [];
 
@@ -1404,7 +1466,7 @@ export class RecipeCockpitModelBuild {
         links and a notice, not the panel.
     */
     // recipeTextsByFilePath IS EACH FILE'S TEXT AS IT WAS READ HERE, SO THE TREE CARDS' TODO LOOKUPS ARE LISTED WITHOUT READING IT AGAIN (#151)
-    static readRecipeSourceFiles(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): { recipeSourceFiles: IRecipeSourceFile[]; notices: string[]; recipeTextsByFilePath: Map<string, string>; scannedRecipesByFilePath: Map<string, IScannedRecipe>; recordTypeBlocks: IRecipeRecordTypeBlocks } {
+    static *readRecipeSourceFilesInSteps(runFolderPath: string, workspaceRoot: string, onlyCustomTreeFolderName?: string): Generator<IRecipeCockpitLoadStep, IRecipeSourceRead> {
 
         const recipeSourceFiles: IRecipeSourceFile[] = [];
         const notices: string[] = [];
@@ -1412,30 +1474,33 @@ export class RecipeCockpitModelBuild {
         const scannedRecipesByFilePath = new Map<string, IScannedRecipe>();
         const recordTypeBlocks = RecipeCockpitRecipeWriter.buildEmptyRecordTypeBlocks();
 
-        this.collectRecipeFilePaths(runFolderPath, onlyCustomTreeFolderName)
-            .filter(recipeFilePath => SfdxProjectService.isPathContainedInWorkspace(path.resolve(recipeFilePath), path.resolve(workspaceRoot)))
-            .forEach(recipeFilePath => {
+        const recipeFilePaths = this.collectRecipeFilePaths(runFolderPath, onlyCustomTreeFolderName)
+            .filter(recipeFilePath => SfdxProjectService.isPathContainedInWorkspace(path.resolve(recipeFilePath), path.resolve(workspaceRoot)));
 
-                try {
-                    const recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
-                    // THE SCAN AND PARSE OF THE SAME TEXT ARE KEPT BETWEEN LOADS (#802); NOTHING BELOW WRITES TO THEM
-                    const parsedRecipe = RecipeCockpitLoadCache.deriveFromText('recipeSource', recipeFilePath, recipeText, () => {
-                        const scannedRecipe = RecipeCockpitRecipeWriter.toScannedRecipe(recipeText);
-                        const fileRecordTypeBlocks = RecipeCockpitRecipeWriter.buildEmptyRecordTypeBlocks();
-                        return { scannedRecipe: scannedRecipe, objectEntries: this.parseRecipeSource(scannedRecipe, fileRecordTypeBlocks), recordTypeBlocks: fileRecordTypeBlocks };
-                    });
-                    recipeSourceFiles.push({
-                        filePath: recipeFilePath,
-                        objectEntries: parsedRecipe.objectEntries
-                    });
-                    this.mergeRecordTypeBlocks(recordTypeBlocks, parsedRecipe.recordTypeBlocks);
-                    recipeTextsByFilePath.set(recipeFilePath, recipeText);
-                    scannedRecipesByFilePath.set(recipeFilePath, parsedRecipe.scannedRecipe);
-                } catch (readError) {
-                    notices.push(`The recipe file "${path.basename(recipeFilePath)}" could not be read (${readError?.message ?? readError}), so its objects and fields cannot be opened from here.`);
-                }
+        for ( const [recipeFileIndex, recipeFilePath] of recipeFilePaths.entries() ) {
 
-            });
+            yield { stepName: 'readingRecipes', doneCount: recipeFileIndex + 1, totalCount: recipeFilePaths.length };
+
+            try {
+                const recipeText = fs.readFileSync(recipeFilePath, 'utf-8');
+                // THE SCAN AND PARSE OF THE SAME TEXT ARE KEPT BETWEEN LOADS (#802); NOTHING BELOW WRITES TO THEM
+                const parsedRecipe = RecipeCockpitLoadCache.deriveFromText('recipeSource', recipeFilePath, recipeText, () => {
+                    const scannedRecipe = RecipeCockpitRecipeWriter.toScannedRecipe(recipeText);
+                    const fileRecordTypeBlocks = RecipeCockpitRecipeWriter.buildEmptyRecordTypeBlocks();
+                    return { scannedRecipe: scannedRecipe, objectEntries: this.parseRecipeSource(scannedRecipe, fileRecordTypeBlocks), recordTypeBlocks: fileRecordTypeBlocks };
+                });
+                recipeSourceFiles.push({
+                    filePath: recipeFilePath,
+                    objectEntries: parsedRecipe.objectEntries
+                });
+                this.mergeRecordTypeBlocks(recordTypeBlocks, parsedRecipe.recordTypeBlocks);
+                recipeTextsByFilePath.set(recipeFilePath, recipeText);
+                scannedRecipesByFilePath.set(recipeFilePath, parsedRecipe.scannedRecipe);
+            } catch (readError) {
+                notices.push(`The recipe file "${path.basename(recipeFilePath)}" could not be read (${readError?.message ?? readError}), so its objects and fields cannot be opened from here.`);
+            }
+
+        }
 
         return { recipeSourceFiles: recipeSourceFiles, notices: notices, recipeTextsByFilePath: recipeTextsByFilePath, scannedRecipesByFilePath: scannedRecipesByFilePath, recordTypeBlocks: recordTypeBlocks };
 

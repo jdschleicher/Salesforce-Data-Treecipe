@@ -14,6 +14,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (filePath: string) => ({ scheme: 'file', fsPath: filePath }) }
 }), { virtual: true });
 
+import { ErrorHandlingService } from '../../ErrorHandlingService/ErrorHandlingService';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
@@ -659,6 +660,30 @@ describe('RecipeCockpitService, "Customize and create new recipe" (#677)', () =>
 
             await receivedMessageHandler({ command: 'selectRun', runFolderName: RUN_FOLDER_NAME });
             expect((await drawLatestModel()).recipe.trees.map((tree: any) => tree.folderName)).toEqual([SOURCE_TREE_KEY, 'Lead-ONLY']);
+
+        });
+
+        it.each(['fails', 'is replaced'])('a switch to a custom tree that %s leaves the next reload on the trees on screen (#836)', async howItEnds => {
+
+            const customFolderPath = path.join(runFolderPath, CUSTOM_FOLDER_NAME);
+            fs.mkdirSync(customFolderPath);
+            fs.copyFileSync(path.join(runFolderPath, SOURCE_TREE_KEY, SOURCE_RECIPE_FILE_NAME), path.join(customFolderPath, `recipe--${CUSTOM_FOLDER_NAME}-2026-11-20T22-24-09.yml`));
+            await openAndDraw();
+            postedPanelMessages = [];
+            const reloadRunOnScreen = () => RecipeCockpitService.loadRecipeIntoPanel(RecipeCockpitService.recipeCockpitPanel!, workspaceRoot, RUN_FOLDER_NAME);
+
+            let replacingReload: Promise<void> | undefined;
+            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunInSteps').mockImplementationOnce(() => {
+                if ( howItEnds === 'fails' ) { throw new Error('EIO'); }
+                replacingReload = reloadRunOnScreen();
+                return (function* () { yield { stepName: 'readingObjectsWrapper' as const }; throw new Error('read on after it was replaced'); })();
+            });
+            jest.spyOn(ErrorHandlingService, 'handleCapturedError').mockImplementation(() => undefined);
+            await receivedMessageHandler({ command: 'selectRun', runFolderName: RUN_FOLDER_NAME, customTreeFolderName: CUSTOM_FOLDER_NAME });
+            await ( replacingReload ?? reloadRunOnScreen() );
+
+            expect(lastPosted('recipeData').recipe.selectedCustomTreeFolderName).toBeUndefined();
+            expect(lastPosted('recipeData').recipe.trees.map((tree: any) => tree.folderName)).toEqual([SOURCE_TREE_KEY, 'Lead-ONLY']);
 
         });
 

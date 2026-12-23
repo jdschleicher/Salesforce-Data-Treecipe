@@ -53,6 +53,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
         border-radius: 4px;
     }
     .loadStatus.failed { border-left-color: var(--sdt-removed); color: var(--sdt-removed); }
+    .loadStatus:not(.hidden) { display: flex; align-items: flex-start; gap: 0.6rem; }
+    /* ITS OWN LAYER FROM THE START, SO IT KEEPS TURNING WHILE THE CARDS ARE DRAWN */
+    .loadProgressRing { flex: none; margin-top: 0.1rem; will-change: transform; }
+    .loadProgressText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .loadProgressStatus, .loadProgressCount { color: var(--sdt-text); }
+    .loadStatus.failed .loadProgressStatus { color: var(--sdt-removed); }
+    .loadProgressNote { margin-top: 0.15rem; font-size: 0.9em; }
+    /* THE RUN ON SCREEN WHILE ANOTHER ONE OPENS */
+    .runBeingReplaced { opacity: 0.45; }
     .runSelect, .tabSearchInput, .treecipesSearchInput {
         color: var(--sdt-text);
         background-color: var(--sdt-surface);

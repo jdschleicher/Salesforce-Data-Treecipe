@@ -1,5 +1,30 @@
 # Change Log
 
+## [3.259.0] - Recipe Cockpit: opening and switching runs show each step, and what you can do meanwhile (#836)
+
+Before, opening the cockpit showed one line, "Reading the generated recipe run…", for the whole wait, and choosing another run left the old run on screen as if nothing was happening.
+
+### Recipe Cockpit
+
+- **A line at the top names the run being opened and the step it is on**, beside a ring that keeps turning: finding runs, reading the objects wrapper, reading recipes, reading page layouts and validation rules, drawing the cards.
+- **A step with a known count shows it**, such as **Reading recipes, 12 of 40**. The others show no measure.
+- **It says what you can do meanwhile**: close the panel, and during a switch, choose a different run.
+- **While another run opens, the cards on screen are dimmed and cannot be clicked.** The run list and the ? help still work.
+- **Choosing another run during a load stops the first one** at its next step and opens the one you chose last.
+- **A load that fails stops the ring, says why and what to do**, and gives the run on screen back. A panel you reopen says the same.
+- With reduced motion on, the ring is drawn but does not turn. A screen reader hears each step, not every recipe.
+
+- **A switch to a custom Treecipe that is cancelled, replaced or fails is forgotten.** Before, the next edit of the run on screen could reopen the custom Treecipe instead.
+
+### Unchanged
+
+- The question a run switch asks about selections (#399), and what Cancel does. A change that reads the run on screen again leaves its cards live, as before.
+
+### Internal
+
+- `RecipeCockpitModelBuild.loadRecipeRunInSteps` is the load as a generator, which `loadRecipeRunByRuns` runs to its end; `RecipeCockpitLoadProgress` reports its steps. `panel/shell/LoadProgress.ts` is the loading line. The hub's import limit is 47.
+- Drawing the 1,000-object project takes 63–130 ms in Chromium, so cards are not drawn in batches.
+
 ## [3.258.1] - Treecipe Adapter: Generate records and Insert records sit directly under each object row (#839)
 
 Before, an object's **Generate records** and **Insert records** were below its field list, so on an object with 100+ fields they were a long scroll away.

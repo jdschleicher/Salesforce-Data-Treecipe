@@ -1,4 +1,5 @@
 import { connectConfirmDialog, renderConfirmRequest } from '../../CockpitKit/panel/CockpitConfirmDialogPanel';
+import { RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE } from '../RecipeCockpitLoadProgressConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../RecipeCockpitPanelConstants';
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
@@ -15,11 +16,11 @@ import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from '
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
 import { runLocks } from './RecipeCockpitRunLocks';
-import { setLoadStatus } from './RecipeCockpitPanelShared';
 import { renderCockpitMeta, renderExtensionInfo } from './shell/CockpitMeta';
+import { endLoadProgress, failLoadProgress, renderLoadPhase, startLoadProgress } from './shell/LoadProgress';
 import { readRestorablePlace, saveScrolledPlace } from './shell/PanelPlace';
 import { startPinnedBars } from './shell/PinnedBars';
-import { postRenderFailure, readPinnedBarElement, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
+import { postRenderFailure, readPinnedBarElement, readRunPickerElement, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
 import { renderPermissionSetAssignState } from './troubleshooting/TroubleshootingActions';
 import { renderTroubleshootingHistory } from './troubleshooting/TroubleshootingHistory';
 import { renderTroubleshootingSummary } from './troubleshooting/TroubleshootingTab';
@@ -62,6 +63,7 @@ export function startRecipeCockpitPanel(): void {
         toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
     readRestorablePlace();
+    startLoadProgress();
 
     renderCockpitMeta();
 
@@ -140,15 +142,17 @@ function routeHostMessage(hostMessage: any): void {
     }
 
     if (hostMessage.command === 'loadPhase') {
-        setLoadStatus(hostMessage.message, false);
+        renderLoadPhase(hostMessage, readRunPickerElement());
         return;
     }
 
     if (hostMessage.command === 'recipeData') {
 
-        // THE STATUS LINE IS LEFT ALONE WHEN THE RENDER FAILED -- CLEARING IT WOULD READ AS FINISHED
+        // A RENDER THAT FAILED STOPS THE RING AND SAYS SO -- CLEARING THE LINE WOULD READ AS FINISHED
         if (renderPanelGuarded(hostMessage.recipe, hostMessage.renderSequence, hostMessage.focusTree, hostMessage.restorePlace)) {
-            setLoadStatus('', false);
+            endLoadProgress();
+        } else {
+            failLoadProgress(RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE);
         }
 
         return;
@@ -441,13 +445,14 @@ function routeHostMessage(hostMessage: any): void {
     }
 
     if (hostMessage.command === 'runSwitchCancelled') {
+        endLoadProgress();
         restoreRunSelection();
         return;
     }
 
     if (hostMessage.command === 'loadFailed') {
 
-        setLoadStatus(hostMessage.message, true);
+        failLoadProgress(hostMessage.message);
 
         // A RUN THAT FAILED TO LOAD LEAVES THE PREVIOUS ONE'S ROWS ON SCREEN, SO THE SELECTOR NAMES THAT ONE AGAIN
         restoreRunSelection();
