@@ -40,6 +40,14 @@ function listLockedVersionsOfEveryCopy(packageLock, packageName) {
     return [...new Set(lockedVersions)];
 }
 
+// "npm ci" installs whatever "resolved" and "integrity" say, so a version alone does not say what is installed
+function listPackagesFromAnotherSource(packageLock) {
+    return Object.entries(packageLock.packages)
+        .filter(([packagePath]) => packagePath !== '')
+        .filter(([, { resolved, integrity }]) => !resolved?.startsWith('https://registry.npmjs.org/') || !integrity?.startsWith('sha512-'))
+        .map(([packagePath]) => packagePath);
+}
+
 function describeUnpinnedDependency({ sectionName, packageName, versionSpec }, lockedVersion) {
     return `${packageName} in ${sectionName} is "${versionSpec}", not an exact version. `
         + `Pin it to the locked version${lockedVersion ? ` "${lockedVersion}"` : ''} `
@@ -74,9 +82,15 @@ describe('every package.json dependency is pinned to its locked version', () => 
         }
     });
 
-    test.each(Object.entries(manifest.overrides || {}))('override %s is one exact version, and every locked copy is that version', (packageName, versionSpec) => {
-        expect(findUnpinnedOverrides({ [packageName]: versionSpec })).toEqual([]);
-        expect(listLockedVersionsOfEveryCopy(lockfile, packageName)).toEqual([versionSpec]);
+    test('every override is one exact version, and every locked copy is that version', () => {
+        expect(findUnpinnedOverrides(manifest.overrides || {})).toEqual([]);
+        for (const [packageName, versionSpec] of Object.entries(manifest.overrides || {})) {
+            expect([packageName, listLockedVersionsOfEveryCopy(lockfile, packageName)]).toEqual([packageName, [versionSpec]]);
+        }
+    });
+
+    test('every locked package comes from the npm registry with a sha512 integrity', () => {
+        expect(listPackagesFromAnotherSource(lockfile)).toEqual([]);
     });
 
     test('the lockfile root entry carries the same exact specs as package.json', () => {
@@ -129,6 +143,21 @@ describe('findUnpinnedDependencies', () => {
     ])('refuses "%s"', (versionSpec) => {
         expect(findUnpinnedDependencies({ dependencies: { somePackage: versionSpec } }))
             .toEqual([{ sectionName: 'dependencies', packageName: 'somePackage', versionSpec }]);
+    });
+
+});
+
+describe('listPackagesFromAnotherSource', () => {
+
+    test('lists a package from another host, one with no integrity, and nothing else', () => {
+        const packageLock = { packages: {
+            '': {},
+            'node_modules/from-registry': { resolved: 'https://registry.npmjs.org/a/-/a-1.0.0.tgz', integrity: 'sha512-abc' },
+            'node_modules/from-elsewhere': { resolved: 'https://registry.npmjs.org.example.com/a.tgz', integrity: 'sha512-abc' },
+            'node_modules/no-integrity': { resolved: 'https://registry.npmjs.org/b/-/b-1.0.0.tgz' }
+        } };
+
+        expect(listPackagesFromAnotherSource(packageLock)).toEqual(['node_modules/from-elsewhere', 'node_modules/no-integrity']);
     });
 
 });

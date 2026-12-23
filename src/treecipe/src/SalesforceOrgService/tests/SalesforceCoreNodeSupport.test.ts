@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+// @salesforce/core depends on semver, and npm installs it at the top level
 const semver = require('semver');
 
 /*
