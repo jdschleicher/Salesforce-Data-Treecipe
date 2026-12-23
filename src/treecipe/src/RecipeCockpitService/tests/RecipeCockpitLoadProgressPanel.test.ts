@@ -118,8 +118,8 @@ describe('the panel\'s loading section (#836)', () => {
     });
 
     it.each([
-        ['a question about the switch', { command: 'loadPhase', message: '' }],
-        ['a cancelled switch', { command: 'runSwitchCancelled' }]
+        ['a step with no name', { command: 'loadPhase', message: '' }],
+        ['a switch whose reset was not saved', { command: 'runSwitchCancelled' }]
     ])('ends on %s, giving the run back', (_ending, endingMessage) => {
 
         const panel = drawnPanel();

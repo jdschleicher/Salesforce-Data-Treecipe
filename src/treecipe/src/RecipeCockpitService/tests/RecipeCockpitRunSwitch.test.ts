@@ -2,6 +2,7 @@ import * as matchers from 'jest-extended';
 expect.extend(matchers);
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
@@ -92,8 +93,8 @@ describe('RecipeCockpitService run switch (#835)', () => {
         }
     });
 
-    const openAndDraw = async (workspaceState: ReturnType<typeof buildWorkspaceState>) => {
-        await RecipeCockpitService.openRecipeCockpitPanel(HISTORY_WORKSPACE_ROOT, workspaceState);
+    const openAndDraw = async (workspaceState: ReturnType<typeof buildWorkspaceState>, workspaceRoot = HISTORY_WORKSPACE_ROOT) => {
+        await RecipeCockpitService.openRecipeCockpitPanel(workspaceRoot, workspaceState);
         await receivedMessageHandler({ command: 'ready' });
         const recipeDataMessage = lastPosted('recipeData');
         await receivedMessageHandler({ command: 'rendered', renderSequence: recipeDataMessage.renderSequence });
@@ -270,6 +271,30 @@ describe('RecipeCockpitService run switch (#835)', () => {
 
     });
 
+    it('a run whose objects wrapper cannot be read clears nothing, so going back finds the selections', async () => {
+
+        const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'treecipe-unreadable-run-'));
+        try {
+            fs.cpSync(HISTORY_WORKSPACE_ROOT, workspaceRoot, { recursive: true });
+            fs.writeFileSync(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', OLDER_RUN_FOLDER_NAME, 'treecipeObjectsWrapper-2026-09-01T00-00-00.json'), '{ not json');
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [LEAD_TREE_KEY]: { Lead: 3 } }) });
+            await openAndDraw(workspaceState, workspaceRoot);
+
+            await receivedMessageHandler({ command: 'selectRun', runFolderName: OLDER_RUN_FOLDER_NAME });
+            const unreadableRun = lastPosted('recipeData');
+            expect(unreadableRun.recipe.emptyStateMessage).toContain('could not be read');
+            expect(resetNoticesOf(unreadableRun.recipe)).toEqual([]);
+            await receivedMessageHandler({ command: 'rendered', renderSequence: unreadableRun.renderSequence });
+
+            await receivedMessageHandler({ command: 'selectRun', runFolderName: CURRENT_RUN_FOLDER_NAME });
+            expect(treeOf(lastPosted('recipeData').recipe, LEAD_TREE_KEY)?.objectCounts).toEqual([{ objectApiName: 'Lead', count: 3 }]);
+            expect(workspaceState.update).not.toHaveBeenCalled();
+        } finally {
+            fs.rmSync(workspaceRoot, { recursive: true, force: true });
+        }
+
+    });
+
     it('a switch replaced by going back to the run on screen, even at its last step, clears nothing', async () => {
 
         const initialSelections = storedSelections({ [LEAD_TREE_KEY]: { Lead: 3 } });
@@ -315,12 +340,17 @@ describe('RecipeCockpitService run switch (#835)', () => {
         const initialSelections = storedSelections({ [LEAD_TREE_KEY]: { Lead: 3 } });
         const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: initialSelections });
         const recipeDataMessage = await openAndDraw(workspaceState);
-        workspaceState.update.mockRejectedValueOnce(new Error('disk full'));
+        // AS VS CODE'S MEMENTO DOES: THE VALUE IS HELD IN MEMORY BEFORE THE STORE REFUSES IT
+        workspaceState.update.mockImplementation((key: string, value: unknown) => {
+            workspaceState.storedValues.set(key, value);
+            return Promise.reject(new Error('disk full'));
+        });
 
         await receivedMessageHandler({ command: 'selectRun', runFolderName: OLDER_RUN_FOLDER_NAME });
 
         expect(lastPosted('recipeData')).toBeUndefined();
         expect(lastPosted('runSwitchCancelled')).toBeDefined();
+        expect(showWarningMessage).toHaveBeenCalledOnce();
         expect(showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('could not be saved: disk full'));
         expect(storedOf(workspaceState)).toEqual(initialSelections);
 
@@ -336,7 +366,7 @@ describe('RecipeCockpitService run switch (#835)', () => {
 
         const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [LEAD_TREE_KEY]: { Lead: 3 } }) });
         const { recipe } = await openAndDraw(workspaceState);
-        const customTreecipe = { ...recipe, trees: [], selectedCustomTreeFolderName: `custom-${LEAD_TREE_KEY}`, notices: [] };
+        const customTreecipe = { ...recipe, selectedCustomTreeFolderName: `custom-${LEAD_TREE_KEY}`, notices: [] };
 
         expect(await RecipeCockpitTreeSelectionStore.resetForRunSwitch(workspaceState, recipe, customTreecipe)).toBeTrue();
         expect(workspaceState.update).not.toHaveBeenCalled();

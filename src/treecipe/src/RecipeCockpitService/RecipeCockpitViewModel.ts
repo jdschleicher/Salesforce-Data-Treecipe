@@ -928,8 +928,8 @@ export interface IRecipeCockpitPanelMessage {
 }
 
 /*
-    The step a load is on (#836). message is the step's name, or '' when no step is to be shown (a
-    run switch's question is open); the counts are set only for a step whose total is known.
+    The step a load is on (#836). message is the step's name, and an empty one takes the loading
+    line down; the counts are set only for a step whose total is known.
 */
 export interface IRecipeCockpitLoadPhaseMessage {
     command: 'loadPhase';

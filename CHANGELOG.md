@@ -1,21 +1,21 @@
 # Change Log
 
-## [3.260.0] - Recipe Cockpit: choosing another run opens it clean, with no question (#835)
+## [3.260.0] - Recipe Cockpit: choosing another run resets the selections on screen, with no question (#835)
 
 Before, choosing another run while a tree on screen had excluded objects, unticked fields, record counts or validation rules switched off stopped on a question: Reset selections, Apply same selections or Cancel.
 
 ### Recipe Cockpit
 
-- **Another run opens straight away, as it was generated.** The selections of the trees on screen are cleared once the new run has been read.
+- **Another run opens straight away.** The selections of the trees on screen are cleared once the new run has been read, so they do not carry over to it.
 - **A line at the top of the new run names the trees that were reset.** With nothing to reset, there is no line.
-- **Apply same selections is gone**, so choices made on one run no longer carry over to another when you switch.
+- **Apply same selections is gone**.
 
 ### Unchanged
 
 - Choosing the run already on screen, or a custom Treecipe of the same run, clears nothing.
-- A run that fails to load, or a reset that cannot be saved, leaves the run on screen and its selections as they were.
+- A run that cannot be read, or a reset that cannot be saved, leaves the run on screen and its selections as they were.
 - Fixed values and edited expressions are in the recipe file, so a switch does not touch them.
-- Selections kept for a tree that is not on screen stay.
+- Selections of a tree that is not on screen stay, such as those of a run's own trees while one of its custom Treecipes is shown. A tree with the same folder name in the other run opens with them.
 
 ### Internal
 
@@ -2680,7 +2680,7 @@ Sessions had skipped `/next-task`'s plan approval (#571 was started without one)
 - **The row is shown even under the object's own filters.** Opening a row (this link, a Treecipes search result, a nickname link) already cleared the card's search and checks when they hid the field; it now also turns off that object's own **Hide unselected** (#483) and **TODOs only**, which hide exactly the unticked field this link points at. An object written more than once opens the copy that unticks the field (#467), else its first.
 - **No link where the cockpit has no fix.** A production or unreadable org, a connection failure, a polymorphic required lookup, an unreadable block, the busy states, every object excluded and the readiness check still running draw the reason alone. With no org chosen the button stays enabled with no link (#375).
 - **Navigation only.** The link is a `link`-kind button with its label set by `textContent`. A click goes through `applyTreeFocus` or `revealTreeObjectRow`, posts nothing and writes nothing. A disabled card (Deploy fields… before the project is read, or with nothing to deploy) cannot take focus, so focus stays on its sub-tab, next to the card and its reason.
-- **Reset Selections sits right of the button.** A card's **Reset Selections** button, which sat in the row above, is now drawn right after **Generate fake data and insert** (a card with no insert keeps it where it was) and reads **Reset Selections** (`RECIPE_COCKPIT_RESET_SELECTION_LABEL`). It still appears only while the card leaves something out, and still asks before it clears anything.
+- **Reset Selections sits right of the button.** A card's **Reset selection** button, which sat in the row above, is now drawn right after **Generate fake data and insert** (a card with no insert keeps it where it was) and reads **Reset Selections** (`RECIPE_COCKPIT_RESET_SELECTION_LABEL`). It still appears only while the card leaves something out, and still asks before it clears anything.
 - **Help.** The ? help, `docs/RECIPE-COCKPIT-GUIDE.md` and the README describe the link and the moved button.
 - **Tests.** `RecipeCockpitRecordCreation.test.ts` covers each code and that no other reason has one. `RecipeCockpitInsertReasonLink.test.ts` clicks each link in the panel and checks the tab, sub-tab and focused element. It also covers the cases with no link, a reason that clears, and that every linked sub-tab is in `RECIPE_COCKPIT_TROUBLESHOOTING_SUB_TABS`.
 ## [3.182.0] - Recipe Cockpit: a data set's Insert… uses the Target Org Manager selection and confirms in the panel

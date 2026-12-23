@@ -1331,7 +1331,7 @@ export class RecipeCockpitTreeSelectionStore {
     }
 
     /*
-        Another run opens clean (#835): selections are kept by tree FOLDER, so a tree of the next run
+        Another run resets the selections on screen (#835): selections are kept by tree FOLDER, so a tree of the next run
         with the same folder would take over the ones made on the run on screen. Called once the next
         run is read. False when the reset could not be saved: the run on screen then has to stay.
     */
@@ -1343,16 +1343,25 @@ export class RecipeCockpitTreeSelectionStore {
             return true;
         }
 
+        // A RUN WHOSE OBJECTS WRAPPER COULD NOT BE READ HAS NO OBJECTS: THE READER GOES BACK TO THE RUN ON SCREEN
+        if ( nextRecipe.objects.length === 0 ) {
+            return true;
+        }
+
         const treeSelections = this.readTreeSelections(workspaceState);
         const resetFolderNames = this.listFolderNamesWithStoredSelections(recipeOnScreen, treeSelections);
 
-        if ( resetFolderNames.length === 0 ) {
+        if ( !workspaceState || resetFolderNames.length === 0 ) {
             return true;
         }
+
+        const storedBeforeReset = workspaceState.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY);
 
         resetFolderNames.forEach(folderName => this.clearFolderSelections(treeSelections, folderName));
 
         if ( !await this.writeTreeSelections(workspaceState, treeSelections) ) {
+            // VS CODE KEEPS A VALUE IT COULD NOT STORE IN MEMORY, SO THE RUN ON SCREEN WOULD LOSE ITS SELECTIONS AT ITS NEXT RELOAD
+            await Promise.resolve(workspaceState.update(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY, storedBeforeReset)).catch(() => undefined);
             return false;
         }
 
