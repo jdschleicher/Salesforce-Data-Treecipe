@@ -8,6 +8,15 @@ const CHECK_CPU_TIME_LIMIT_MILLISECONDS = 1000;
 
 const findRefusalReason = (recipeYaml: string): string | undefined => RecipeAliasExpansion.findRefusalReason(yaml.load(recipeYaml), recipeYaml);
 
+function doesLoad(recipeYaml: string): boolean {
+    try {
+        yaml.load(recipeYaml);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function buildDoublingFriendsRecipe(levelCount: number): string {
     const doublingLines = Array.from({ length: levelCount }, (_, levelIndex) =>
         `- &level${levelIndex + 1} { object: Contact, friends: [*level${levelIndex}, *level${levelIndex}] }`);
@@ -22,6 +31,29 @@ function buildDoublingFieldValueRecipe(levelCount: number): string {
 
 function buildRepeatedTextRecipe(textLength: number, aliasCount: number): string {
     return `- object: Account\n  fields:\n    Name: &text ${'x'.repeat(textLength)}\n    Copies__c: [${Array(aliasCount).fill('*text').join(', ')}]\n`;
+}
+
+// 100 LEVELS IS js-yaml's LIMIT IN THE FILE, SO DEPTH PAST IT IS REACHED BY CHAINING ONE ALIAS TO THE NEXT
+function buildChainedFriendsRecipe(linkCount: number): string {
+    const chainLines = Array.from({ length: linkCount }, (_, linkIndex) => `- &link${linkIndex + 1} { object: Contact, friends: [*link${linkIndex}] }`);
+    return `- &link0 { object: Contact }\n${chainLines.join('\n')}\n`;
+}
+
+function buildChainedFieldValueRecipe(linkCount: number): string {
+    const chainLines = Array.from({ length: linkCount }, (_, linkIndex) => `    Link${linkIndex + 1}__c: &link${linkIndex + 1} [*link${linkIndex}]`);
+    return `- object: Account\n  fields:\n    Link0__c: &link0 [1]\n${chainLines.join('\n')}\n`;
+}
+
+// js-yaml TURNS THE LIST USED AS A KEY INTO SHORT TEXT, SO THE BLOCKS ANCHORED IN IT ARE MET ONLY THROUGH THE LAST ALIAS
+function buildChainAnchoredInAKeyRecipe(linkCount: number): string {
+    const links = Array.from({ length: linkCount }, (_, linkIndex) => `&link${linkIndex + 1} { object: Contact, friends: [*link${linkIndex}] }`);
+    return `- ? [&link0 { object: Contact }, ${links.join(', ')}]\n  : 1\n- *link${linkCount}\n`;
+}
+
+// WHOLE NUMBER KEYS ARE LISTED LOWEST FIRST WHATEVER THE FILE'S ORDER, SO THE DEEPEST LINK IS MET FIRST
+function buildChainInReverseKeyOrderRecipe(linkCount: number): string {
+    const chainLines = Array.from({ length: linkCount }, (_, linkIndex) => `    ${linkCount - linkIndex}: &link${linkIndex + 1} [*link${linkIndex}]`);
+    return `- object: Account\n  fields:\n    ${linkCount + 1}: &link0 [1]\n${chainLines.join('\n')}\n`;
 }
 
 const listRecipeFilePaths = (folderPath: string): string[] => fs.readdirSync(folderPath, { recursive: true, encoding: 'utf8' })
@@ -47,6 +79,41 @@ describe('RecipeAliasExpansion.findRefusalReason (#856)', () => {
         expect(refusalReason).toBe('its YAML aliases (*name) add more than 1,000,000 characters when written out in full.'
             + ' Replace some aliases with the text they stand for, or remove them, and run again.');
         expect(( user + system ) / 1000).toBeLessThan(CHECK_CPU_TIME_LIMIT_MILLISECONDS);
+
+    });
+
+    test.each([
+        ['under friends:', buildChainedFriendsRecipe(60)],
+        ['in a field value', buildChainedFieldValueRecipe(110)],
+        ['with its anchors hidden in a key', buildChainAnchoredInAKeyRecipe(300)],
+        ['met from its deepest link, far past what the stack holds', buildChainInReverseKeyOrderRecipe(20000)]
+    ])('refuses a short recipe whose aliases chain past the depth limit %s', (_case, recipeYaml) => {
+
+        expect(findRefusalReason(recipeYaml)).toBe('its YAML aliases (*name) nest blocks more than 100 levels deep when written out in full.'
+            + ' Replace some aliases with the text they stand for, or remove them, and run again.');
+
+    });
+
+    test('allows aliases that chain up to the depth limit', () => {
+
+        // A LIST, THEN A MAP AND A LIST FOR EACH LINK, AND THE LAST MAP: 100 LEVELS AT 49 LINKS
+        expect(findRefusalReason(buildChainedFriendsRecipe(49))).toBeUndefined();
+        expect(findRefusalReason(buildChainedFriendsRecipe(50))).toContain('more than 100 levels deep');
+
+    });
+
+    test('allows the deepest nesting js-yaml loads from a file with no aliases', () => {
+
+        const buildNestedLists = (levelCount: number): string => `${'['.repeat(levelCount)}${']'.repeat(levelCount)}`;
+        const buildNestedMaps = (levelCount: number): string => `${'{a: '.repeat(levelCount)}${'}'.repeat(levelCount)}`;
+        [buildNestedLists, buildNestedMaps].forEach(buildNested => {
+            let deepestLoadedLevelCount = 1;
+            while ( doesLoad(buildNested(deepestLoadedLevelCount + 1)) ) {
+                deepestLoadedLevelCount++;
+            }
+            expect(deepestLoadedLevelCount).toBeGreaterThan(90);
+            expect(findRefusalReason(buildNested(deepestLoadedLevelCount))).toBeUndefined();
+        });
 
     });
 

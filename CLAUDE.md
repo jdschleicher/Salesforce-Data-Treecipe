@@ -155,7 +155,7 @@ src/
     │       └── mocks/                       # A pre-3.29.1 recipe per backend (bare record-type variants) and a recipe with an unrelated YAML error
     ├── FakerRecipeProcessor/
     │   ├── IFakerRecipeProcessor.ts         # Interface both processors implement
-    │   ├── RecipeAliasExpansion.ts          # Refuses a loaded recipe whose YAML aliases add more than 1,000,000 characters (#856); imports nothing
+    │   ├── RecipeAliasExpansion.ts          # Refuses a loaded recipe whose YAML aliases add too many characters or nest too deep (#856); imports nothing
     │   ├── RecipeFakerServiceFactory.ts     # The faker service and processor the selectedFakerService setting names (#574)
     │   ├── FakerJSRecipeProcessor/
     │   │   └── FakerJSRecipeProcessor.ts

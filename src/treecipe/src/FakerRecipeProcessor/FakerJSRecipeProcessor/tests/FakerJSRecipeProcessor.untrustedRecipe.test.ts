@@ -138,3 +138,27 @@ describe('FakerJSRecipeProcessor.generateFakeDataBySelectedRecipeFile, given a r
     });
 
 });
+
+describe('FakerJSRecipeProcessor.buildRecipeDataStructureSummary, given a recipe with very many entries (#856)', () => {
+
+    const buildAccountEntries = (entryCount: number): { object: string, count: number }[] => Array.from({ length: entryCount }, () => ({ object: 'Account', count: 2 }));
+
+    test('lists the first 1,000, says how many more there are, and still counts every record', () => {
+
+        const summary = FakerJSRecipeProcessor.buildRecipeDataStructureSummary([{ object: 'Account', friends: buildAccountEntries(1500) }]);
+
+        expect(summary.match(/Account:/g)).toHaveLength(1000);
+        expect(summary).toEndWith('\n  … and 501 more, counted in the total\n\nTotal records: 3001');
+
+    });
+
+    test('lists all of 1,000 entries, with no such line', () => {
+
+        const summary = FakerJSRecipeProcessor.buildRecipeDataStructureSummary(buildAccountEntries(1000));
+
+        expect(summary.match(/Account:/g)).toHaveLength(1000);
+        expect(summary).not.toContain('more, counted in the total');
+
+    });
+
+});

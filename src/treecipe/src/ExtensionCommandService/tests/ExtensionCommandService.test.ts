@@ -2533,9 +2533,11 @@ describe('ExtensionCommandService', () => {
                 `- &level${levelIndex + 1} { object: Contact, friends: [*level${levelIndex}, *level${levelIndex}] }\n`).join('')}`;
 
             let showWarningMessageSpy: jest.SpyInstance;
+            let buildSummarySpy: jest.SpyInstance;
 
             beforeEach(() => {
                 jest.spyOn(ConfigurationService, 'getGeneratedRecipesFolderPath').mockReturnValue('treecipe/GeneratedRecipes');
+                buildSummarySpy = jest.spyOn(FakerJSRecipeProcessor, 'buildRecipeDataStructureSummary');
                 showWarningMessageSpy = jest.spyOn(VSCodeWorkspaceService, 'showWarningMessage').mockImplementation(() => undefined);
                 // A jest.fn FROM THE vscode MOCK FACTORY, WHICH KEEPS EVERY EARLIER TEST'S CALLS
                 (vscode.window.showInformationMessage as jest.Mock).mockClear();
@@ -2547,6 +2549,8 @@ describe('ExtensionCommandService', () => {
                     `Run Faker did not run ${shownRecipeFileName}: its YAML aliases (*name) add more than 1,000,000 characters when written out in full.`
                     + ' Replace some aliases with the text they stand for, or remove them, and run again.'
                 ]]);
+                // THE SUMMARY IS WHAT RAN OUT OF MEMORY, SO THE CHECK COMES BEFORE IT, NOT ONLY BEFORE THE CONFIRMATION
+                expect(buildSummarySpy).not.toHaveBeenCalled();
                 expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
                 expect(ErrorHandlingService.handleCapturedError).not.toHaveBeenCalled();
                 expect(backendCase.processorPrototype.generateFakeDataBySelectedRecipeFile).not.toHaveBeenCalled();
