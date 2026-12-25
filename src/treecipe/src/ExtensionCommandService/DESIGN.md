@@ -17,6 +17,13 @@ Design notes moved out of CLAUDE.md (#563). Read this before changing the servic
 
   The comparison is byte for byte, line endings included; `.gitattributes` marks `tests/golden/` `-text` so a checkout never rewrites them. faker-js nests every child under `friends:` (#46), so its run is also the nested-`friends:` run. Snowfakery compares generation only, since generating data needs its CLI.
 
+- **Run Faker refuses a recipe whose aliases expand too far, before it walks it** (#856). js-yaml loads an alias as a second reference to one block, so a file under 1 KB loads at once and then doubles at each level of any walk that visits every copy. Three do: `buildRecipeDataStructureSummary` (before the confirmation), generation's `friends:` recursion, and `JSON.stringify` of a field's value. js-yaml's own limits cover merge keys and nesting depth, not this.
+  - **`RecipeAliasExpansion` counts what the aliases add**: the characters of the recipe written out in full, less the file's length. Text loads to no more characters than its YAML, so a recipe with no aliases adds nothing and is never refused for its size. Characters rather than blocks, because an alias of a long text leaves no shared object to see.
+  - **Each shared block is measured once**, so the check takes time in step with the file. A block that contains itself measures as infinite.
+  - **1,000,000 is measured, not derived**: recipes adding 0.8 to 1.7 million took about half a second in all steps and under 150 MB.
+  - It runs on the recipe and on the cockpit's filtered copy in `runFakerGenerationByRecipeFile`, for both backends, and again in `FakerJSRecipeProcessor.generateFakeDataBySelectedRecipeFile`, which the cockpit's "Test faker value" and Adapter values call without Run Faker. Snowfakery expands the recipe in its own process.
+  - `count:` is not part of it: a very large one still needs the user's confirmation first.
+
 ## Files
 
 What CLAUDE.md's Project Structure said about these files before #563 trimmed it to one line each.

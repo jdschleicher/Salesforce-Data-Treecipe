@@ -4,6 +4,7 @@ import * as yaml from 'js-yaml';
 import { faker } from '@faker-js/faker';
 
 import { IFakerRecipeProcessor } from '../IFakerRecipeProcessor';
+import { RecipeAliasExpansion } from '../RecipeAliasExpansion';
 import { ErrorHandlingService } from '../../ErrorHandlingService/ErrorHandlingService';
 import { GeneratedRecord, GeneratedRecordContext, ProcessedYamlWrapper } from '../../RecipeFakerService.ts/FakerJSRecipeFakerService/ProcessedYamlWrapper';
 import { StandardDerivedFields } from '../../ObjectInfoWrapper/StandardDerivedFields';
@@ -56,6 +57,11 @@ export class FakerJSRecipeProcessor implements IFakerRecipeProcessor {
 
         const yamlContent = fs.readFileSync(fullRecipeFileNamePath, 'utf8'); // Read the YAML file
         const parsedData = FakerJSRecipeProcessor.loadRecipeYaml(yamlContent) as any[];
+
+        const aliasRefusalReason = RecipeAliasExpansion.findRefusalReason(parsedData, yamlContent);
+        if ( aliasRefusalReason ) {
+            throw new Error(`The recipe was not run: ${aliasRefusalReason}`);
+        }
     
         let processedYamlWrapper:ProcessedYamlWrapper = {
             ObjectPropertyToExistingProcessedYaml: {},

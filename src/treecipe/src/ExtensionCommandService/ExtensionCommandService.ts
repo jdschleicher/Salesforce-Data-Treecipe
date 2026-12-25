@@ -11,6 +11,7 @@ import { RecordTypeSelection } from "../RecordTypeService/RecordTypeSelection";
 import { CHANGE_RECORD_TYPES_ACTION_LABEL, SavedRecordTypeSelection } from "../RecordTypeSelectionService/SavedRecordTypeSelection";
 import { IFakerRecipeProcessor } from "../FakerRecipeProcessor/IFakerRecipeProcessor";
 import { FakerJSRecipeProcessor } from "../FakerRecipeProcessor/FakerJSRecipeProcessor/FakerJSRecipeProcessor";
+import { RecipeAliasExpansion } from "../FakerRecipeProcessor/RecipeAliasExpansion";
 import { GlobalValueSetSingleton } from "../GlobalValueSetSingleton/GlobalValueSetSingleton";
 import { DatasetSourceService, IDatasetSourceFieldConstraint } from "../DatasetSourceService/DatasetSourceService";
 import { SfdxProjectService } from "../SfdxProjectService/SfdxProjectService";
@@ -252,10 +253,17 @@ export class ExtensionCommandService {
                 return;
             }
 
+            if ( ExtensionCommandService.isRefusedForItsAliases(recipeFullFileNamePath, parsedRecipeYaml, recipeYamlContent) ) {
+                return;
+            }
+
             // THE RECIPE LOADED, SO A COPY THAT DOES NOT IS THE COCKPIT'S FAULT, NOT A LINE FOR THE READER TO FIX
             let generationRecipeFilePath = recipeFullFileNamePath;
             if ( filteredRecipe ) {
                 parsedRecipeYaml = yaml.load(filteredRecipe.recipeText) as any[];
+                if ( ExtensionCommandService.isRefusedForItsAliases(recipeFullFileNamePath, parsedRecipeYaml, filteredRecipe.recipeText) ) {
+                    return;
+                }
                 filteredRecipeDirectoryPath = fs.mkdtempSync(path.join(os.tmpdir(), 'treecipe-filtered-recipe-'));
                 generationRecipeFilePath = path.join(filteredRecipeDirectoryPath, `${FILTERED_RECIPE_FILE_PREFIX}${path.basename(recipeFullFileNamePath)}`);
                 fs.writeFileSync(generationRecipeFilePath, filteredRecipe.recipeText, { encoding: 'utf8', flag: 'wx' });
@@ -466,6 +474,18 @@ export class ExtensionCommandService {
                 && isConstraintMap
                 && isValidationRulesOffMap
                 && excludedObjectApiNames.length + excludedFieldCount + objectCountCount + fixedValueCount + constraintCount + validationRulesOffCount + recordTypeSelectionCount > 0;
+
+    }
+
+    // BEFORE ANYTHING WALKS THE LOADED RECIPE: THE CONFIRMATION'S OWN SUMMARY EXPANDS EVERY ALIAS (#856)
+    private static isRefusedForItsAliases(recipeFilePath: string, loadedRecipe: unknown, recipeYamlContent: string): boolean {
+
+        const aliasRefusalReason = RecipeAliasExpansion.findRefusalReason(loadedRecipe, recipeYamlContent);
+        if ( !aliasRefusalReason ) {
+            return false;
+        }
+        VSCodeWorkspaceService.showWarningMessage(`Run Faker did not run ${RecipeYamlScalar.escapeForNotification(path.basename(recipeFilePath))}: ${aliasRefusalReason}`);
+        return true;
 
     }
 

@@ -1,5 +1,16 @@
 # Change Log
 
+## [3.261.2] - Security: a small recipe with nested aliases can no longer crash VS Code (#856)
+
+A recipe can write a block once and reuse it with a YAML alias (`*name`). Aliases nested inside aliases let a file under 1 KB stand for gigabytes, and **Run Faker by Recipe** ran out of memory before it could ask you to confirm. Such a recipe is now refused with a warning, and no data set is written.
+
+- **The limit is 1,000,000 characters added by aliases.** Reusing a few blocks still works, and a recipe with no aliases is never refused for its size.
+- **The Recipe Cockpit's runs are covered too**: Run Faker, **Test faker value** and the Treecipe Adapter's values.
+
+### Internal
+
+- `RecipeAliasExpansion` holds the limit and the count, and measures each shared block once. Reasons are in `ExtensionCommandService/DESIGN.md`.
+
 ## [3.261.1] - Security: a crafted recipe can no longer freeze VS Code while it is read (#786)
 
 A recipe file written to abuse YAML merge keys (long chains of them, or one alias merged over and over) or `!!omap` could keep VS Code busy for seconds or longer, since the time grew with the square of the file's size. Such a recipe is now refused, or loaded, in well under a second. A refused one shows the usual message and opens at the line.

@@ -1,3 +1,7 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
 import { FakerJSRecipeProcessor } from '../FakerJSRecipeProcessor';
 
 jest.mock('vscode', () => ({}), { virtual: true });
@@ -94,6 +98,42 @@ describe('FakerJSRecipeProcessor.loadRecipeYaml, what js-yaml 4.3.3 limits in an
 
         expect(FakerJSRecipeProcessor.loadRecipeYaml('- fields:\n    Typed__c: 1_000\n    Plain__c: 1000\n    Decimal__c: 10.5\n'))
             .toEqual([{ fields: { Typed__c: '1_000', Plain__c: 1000, Decimal__c: 10.5 } }]);
+
+    });
+
+});
+
+describe('FakerJSRecipeProcessor.generateFakeDataBySelectedRecipeFile, given a recipe with aliases (#856)', () => {
+
+    let recipeFolderPath: string;
+
+    beforeEach(() => { recipeFolderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'alias-recipe-')); });
+    afterEach(() => fs.rmSync(recipeFolderPath, { recursive: true, force: true }));
+
+    const generateRecords = async (recipeYaml: string): Promise<unknown> => {
+        const recipeFilePath = path.join(recipeFolderPath, 'recipe.yml');
+        fs.writeFileSync(recipeFilePath, recipeYaml);
+        return JSON.parse(await new FakerJSRecipeProcessor().generateFakeDataBySelectedRecipeFile(recipeFilePath));
+    };
+
+    test('refuses one whose aliases stand for far more than the file', async () => {
+
+        // 18 LEVELS: OVER THE LIMIT, YET SMALL ENOUGH TO RUN IF THE CHECK IS EVER LOST
+        const doublingLines = Array.from({ length: 18 }, (_, levelIndex) => `    Level${levelIndex + 1}__c: &level${levelIndex + 1} [*level${levelIndex}, *level${levelIndex}]\n`);
+        await expect(generateRecords(`- object: Account\n  fields:\n    Level0__c: &level0 [1, 1]\n${doublingLines.join('')}`))
+            .rejects.toThrow('The recipe was not run: its YAML aliases (*name) add more than 1,000,000 characters');
+
+    });
+
+    test('generates the same records from a block reused by alias as from the block written out', async () => {
+
+        const buildRecipe = (firstFields: string, reusedFields: string): string =>
+            `- object: Account\n  nickname: Account_1\n  fields: ${firstFields}\n  friends:\n    - object: Contact\n      nickname: Contact_1\n      count: 2\n      fields: ${reusedFields}\n`;
+        const sharedFields = "{ Description: Acme, Website: '${{ 1 + 1 }}' }";
+
+        const recordsFromAlias = await generateRecords(buildRecipe(`&shared ${sharedFields}`, '*shared'));
+        expect(recordsFromAlias).toBeArrayOfSize(3);
+        expect(recordsFromAlias).toEqual(await generateRecords(buildRecipe(sharedFields, sharedFields)));
 
     });
 
