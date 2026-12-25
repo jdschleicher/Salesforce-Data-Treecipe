@@ -12,7 +12,7 @@ export class RecipeAliasExpansion {
 
     static readonly MAXIMUM_CHARACTERS_ADDED_BY_ALIASES = 1_000_000;
 
-    // js-yaml's OWN LIMIT ON NESTING WRITTEN IN THE FILE, WHICH DOES NOT FOLLOW ALIASES: ONLY THEY CAN PASS IT HERE
+    // js-yaml's OWN LIMIT ON NESTING WRITTEN IN THE FILE, WHICH DOES NOT FOLLOW ALIASES
     static readonly MAXIMUM_EXPANDED_DEPTH = 100;
 
     private static readonly LIMITS: { describeBreach: string, isBroken: (expandedSize: ExpandedSize, recipeLength: number) => boolean }[] = [
