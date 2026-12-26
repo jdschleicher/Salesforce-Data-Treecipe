@@ -1,5 +1,13 @@
 # Change Log
 
+## [3.261.3] - Recipe Cockpit: the cog menu's actions look like buttons (#861)
+
+The cog at the end of an object row opens **Get latest metadata deltas** and **Get existing metadata detail from org**. Both were drawn as plain coloured text, like the links in the nickname and friends menus. They are now outlined buttons of the same width. What they do has not changed, and the nickname, parent and friends menus still list links.
+
+### Internal
+
+- `openReferenceMenu` takes an entry kind, `'action'` or `'goTo'`, which picks the button kind. The rule is in `CockpitKit/DESIGN.md`, Menu entries.
+
 ## [3.261.2] - Security: a small recipe with nested aliases can no longer crash VS Code before you confirm the run (#856)
 
 A recipe can write a block once and reuse it with a YAML alias (`*name`). Aliases nested inside aliases let a file under 1 KB stand for gigabytes, and **Run Faker by Recipe** ran out of memory before it could ask you to confirm. Such a recipe is now refused with a warning, and no data set is written.

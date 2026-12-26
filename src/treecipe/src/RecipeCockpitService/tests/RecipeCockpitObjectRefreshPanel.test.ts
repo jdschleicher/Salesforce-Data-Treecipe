@@ -947,6 +947,9 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
                 ['menuitem', OBJECT_REFRESH_MODE_LABELS.deltas],
                 ['menuitem', OBJECT_REFRESH_MODE_LABELS.existing]
             ]);
+            // EACH ENTRY STARTS AN ORG READ, SO IT IS AN OUTLINED BUTTON, NEVER A GO-TO LINK (#861)
+            expect(menuItemsOf(panel).map(itemElement => itemElement.className)).toEqual(Array(2).fill('sdtButton sdtButton-secondary sdtButton-compact treeNicknameMenuItem'));
+            expect(panel.findAll(accountRowOf(panel).children[0], 'treeNicknameMenuActions')).toHaveLength(1);
 
             cogElement.dispatch('click');
             expect(menuItemsOf(panel)).toEqual([]);

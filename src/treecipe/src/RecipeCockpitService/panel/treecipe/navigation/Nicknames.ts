@@ -6,7 +6,7 @@ import type { IFieldRowFieldState } from '../fieldRows/FieldRowTypes';
 import { buildChipEmoji, drawFriendsButton } from './Friends';
 import { revealTreeObjectRow } from './TreecipesSearch';
 import { asNavigationObjectState, asNavigationTreeState } from './NavigationTypes';
-import type { INavigationObject, INavigationObjectState, INavigationTreeState, INicknameIndex, INicknameUsage, IOpenReferenceMenu, IReferenceMenuEntry, IReferenceMenuOwner, ITreeObjectStateView, ITreeStateView } from './NavigationTypes';
+import type { INavigationObject, INavigationObjectState, INavigationTreeState, INicknameIndex, INicknameUsage, IOpenReferenceMenu, IReferenceMenuEntry, IReferenceMenuOwner, ITreeObjectStateView, ITreeStateView, ReferenceMenuEntryKind } from './NavigationTypes';
 import { pluralize } from '../../RecipeCockpitPanelShared';
 import { navigationState } from './NavigationState';
 
@@ -225,7 +225,7 @@ function openNicknameMenuOf(treeObjectState: INavigationObjectState): void {
 
     const usages = listNicknameUsages(treeObjectState) || [];
 
-    openReferenceMenu(treeObjectState, treeObjectState.headerElement, function () { return treeObjectState.nicknameChipElement; }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, usages.map(function (usage) {
+    openReferenceMenu(treeObjectState, treeObjectState.headerElement, function () { return treeObjectState.nicknameChipElement; }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, 'goTo', usages.map(function (usage) {
         return { label: describeNicknameUsage(usage), choose: function () { chooseNicknameUsage(usage); } };
     }));
 
@@ -236,7 +236,7 @@ function openNicknameMenuOf(treeObjectState: INavigationObjectState): void {
     EXCLUSION SINCE IS SHOWN. ITS FIRST LINE SAYS WHERE A CLICK GOES (#491): TEXT THE KEYS NEVER STOP ON,
     AND THE LIST'S NAME. IT SITS BESIDE THE role="menu" ELEMENT, NOT IN IT, SINCE A MENU OWNS ONLY ITS ITEMS
 */
-export function openReferenceMenu(menuOwner: IReferenceMenuOwner, hostElement: HTMLElement, openerOf: () => HTMLElement | null, hintText: string, entries: IReferenceMenuEntry[]): void {
+export function openReferenceMenu(menuOwner: IReferenceMenuOwner, hostElement: HTMLElement, openerOf: () => HTMLElement | null, hintText: string, entryKind: ReferenceMenuEntryKind, entries: IReferenceMenuEntry[]): void {
 
     closeNicknameMenu(false);
 
@@ -254,14 +254,16 @@ export function openReferenceMenu(menuOwner: IReferenceMenuOwner, hostElement: H
     hintElement.setAttribute('id', hintId);
     menuElement.appendChild(hintElement);
 
-    const itemsElement = createElement('div', 'treeNicknameMenuItems');
+    const itemsElement = createElement('div', 'treeNicknameMenuItems' + (entryKind === 'action' ? ' treeNicknameMenuActions' : ''));
     itemsElement.setAttribute('role', 'menu');
     itemsElement.setAttribute('aria-labelledby', hintId);
     menuElement.appendChild(itemsElement);
 
     const itemElements = entries.map(function (entry, entryIndex) {
 
-        const itemElement = createButton('link', 'treeNicknameMenuItem', entry.label);
+        const itemElement = entryKind === 'action'
+            ? createButton('secondary', 'treeNicknameMenuItem', entry.label, 'compact')
+            : createButton('link', 'treeNicknameMenuItem', entry.label);
         itemElement.setAttribute('role', 'menuitem');
         itemElement.setAttribute('tabindex', entryIndex === 0 ? '0' : '-1');
         itemElement.addEventListener('click', function () { entry.choose(); });
@@ -396,7 +398,7 @@ export function buildNicknameBackLink(treeStateView: ITreeStateView, ownerState:
             return;
         }
 
-        openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, [{
+        openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, 'goTo', [{
             label: describeMenuObject(ownerState) + describeExclusion(ownerState),
             choose: function () {
                 closeNicknameMenu(false);

@@ -169,6 +169,9 @@ export interface ITreecipesSearch {
     resultsElement: HTMLElement;
 }
 
+// AN 'action' DOES SOMETHING AND IS DRAWN AS A BUTTON; A 'goTo' ONLY MOVES THE READER AND IS DRAWN AS A LINK (#861)
+export type ReferenceMenuEntryKind = 'action' | 'goTo';
+
 export interface IReferenceMenuEntry {
     label: string;
     choose: () => void;
