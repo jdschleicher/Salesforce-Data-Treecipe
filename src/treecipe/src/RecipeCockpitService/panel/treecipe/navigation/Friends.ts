@@ -52,7 +52,7 @@ function openFriendsMenuOf(treeObjectState: INavigationObjectState): void {
 
     const treeState = treeObjectState.treeState;
 
-    openReferenceMenu(treeObjectState.friendsMenuOwner, treeObjectState.headerElement, function () { return treeObjectState.friendsButtonElement; }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, listFriendsOf(treeObjectState).map(function (friend) {
+    openReferenceMenu(treeObjectState.friendsMenuOwner, treeObjectState.headerElement, function () { return treeObjectState.friendsButtonElement; }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, 'goTo', listFriendsOf(treeObjectState).map(function (friend) {
         return {
             label: friend.label + ': ' + describeMenuObject(friend.friendState) + describeExclusion(friend.friendState),
             choose: function () {

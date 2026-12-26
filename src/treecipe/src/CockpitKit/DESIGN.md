@@ -25,6 +25,17 @@ One action, one icon, wherever it is drawn. The icons are `COCKPIT_GLYPHS` in `C
 - **What leaving an editor does depends on its buttons, not its pencil.** A box with no buttons of its own (the record count, a name) keeps the value when it is left, and Escape puts it back. An editor with its own Save and Cancel (a field's, a record table cell's) decides nothing when it is left, so Tab can reach Cancel and a redraw from another save cannot save it (#738 review).
 - **A button beside a pencil is the same compact size** (☆ on a tree card and a data set row), so the pair lines up.
 
+### Menu entries (#861)
+
+What an entry does decides its button kind, so a reader can tell an action from a way to move about.
+
+| Entry | Draw it as | Used by |
+|---|---|---|
+| **Does something**: reads an org, opens a dialog, changes a value | `secondary`, compact, every entry in the menu the same width | The actions cog's menu |
+| **Only moves the reader** to another row | `link` | The nickname, parent reference and friends menus |
+
+- **The menu's caller names the kind** (`openReferenceMenu`'s `entryKind`, `'action'` or `'goTo'`). It has no default, so a new menu has to choose, and one menu never mixes the two.
+
 ### Field markers (#747) — what a field is, never an action
 
 `COCKPIT_FIELD_MARKERS` in the same file; `buildCockpitFieldMarker(kind, title)` in `panel/CockpitGlyphPanel.ts` draws one: a `span` with `role="img"`, an `aria-label` and a `title` (the cockpit's words, naming the field and why), around an `aria-hidden` `svg` holding a circle path and the letters as `<text>`, so the name is read once.

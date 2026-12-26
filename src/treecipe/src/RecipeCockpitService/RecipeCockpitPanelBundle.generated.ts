@@ -6547,13 +6547,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const usages = listNicknameUsages(treeObjectState) || [];
     openReferenceMenu(treeObjectState, treeObjectState.headerElement, function() {
       return treeObjectState.nicknameChipElement;
-    }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, usages.map(function(usage) {
+    }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, "goTo", usages.map(function(usage) {
       return { label: describeNicknameUsage(usage), choose: function() {
         chooseNicknameUsage(usage);
       } };
     }));
   }
-  function openReferenceMenu(menuOwner, hostElement, openerOf, hintText, entries) {
+  function openReferenceMenu(menuOwner, hostElement, openerOf, hintText, entryKind, entries) {
     closeNicknameMenu(false);
     if (!menuOwner.nicknameMenuElement) {
       menuOwner.nicknameMenuElement = createElement("div", "treeNicknameMenu hidden");
@@ -6566,12 +6566,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const hintElement = createElement("span", "treeNicknameMenuHint", hintText);
     hintElement.setAttribute("id", hintId);
     menuElement.appendChild(hintElement);
-    const itemsElement = createElement("div", "treeNicknameMenuItems");
+    const itemsElement = createElement("div", "treeNicknameMenuItems" + (entryKind === "action" ? " treeNicknameMenuActions" : ""));
     itemsElement.setAttribute("role", "menu");
     itemsElement.setAttribute("aria-labelledby", hintId);
     menuElement.appendChild(itemsElement);
     const itemElements = entries.map(function(entry, entryIndex) {
-      const itemElement = createButton("link", "treeNicknameMenuItem", entry.label);
+      const itemElement = entryKind === "action" ? createButton("secondary", "treeNicknameMenuItem", entry.label, "compact") : createButton("link", "treeNicknameMenuItem", entry.label);
       itemElement.setAttribute("role", "menuitem");
       itemElement.setAttribute("tabindex", entryIndex === 0 ? "0" : "-1");
       itemElement.addEventListener("click", function() {
@@ -6708,7 +6708,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         closeNicknameMenu(true);
         return;
       }
-      openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, [{
+      openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, "goTo", [{
         label: describeMenuObject(ownerState) + describeExclusion(ownerState),
         choose: function() {
           closeNicknameMenu(false);
@@ -6754,7 +6754,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const treeState = treeObjectState.treeState;
     openReferenceMenu(treeObjectState.friendsMenuOwner, treeObjectState.headerElement, function() {
       return treeObjectState.friendsButtonElement;
-    }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, listFriendsOf(treeObjectState).map(function(friend) {
+    }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, "goTo", listFriendsOf(treeObjectState).map(function(friend) {
       return {
         label: friend.label + ": " + describeMenuObject(friend.friendState) + describeExclusion(friend.friendState),
         choose: function() {
@@ -7377,7 +7377,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       openReferenceMenu(menuOwner, objectHeaderElement, function() {
         return cogElement;
-      }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, OBJECT_REFRESH_MODES.map(function(mode) {
+      }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, "action", OBJECT_REFRESH_MODES.map(function(mode) {
         return {
           label: OBJECT_REFRESH_MODE_LABELS[mode],
           choose: function() {

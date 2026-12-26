@@ -670,6 +670,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     }
     .treeNicknameMenuHint { color: var(--sdt-muted); }
     .treeNicknameMenuItems { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+    .treeNicknameMenuItems.treeNicknameMenuActions { align-items: stretch; gap: 0.4rem; }
     .treeNicknameBackLink { font-size: 0.85em; }
     .treeFriendSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
     .treeFriendChip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85em; }

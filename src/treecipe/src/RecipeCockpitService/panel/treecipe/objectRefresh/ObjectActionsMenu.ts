@@ -30,7 +30,7 @@ export function buildObjectActionsButton(treeKey: string, object: { objectApiNam
             return;
         }
 
-        openReferenceMenu(menuOwner, objectHeaderElement, function () { return cogElement; }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, OBJECT_REFRESH_MODES.map(function (mode) {
+        openReferenceMenu(menuOwner, objectHeaderElement, function () { return cogElement; }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, 'action', OBJECT_REFRESH_MODES.map(function (mode) {
             return {
                 label: OBJECT_REFRESH_MODE_LABELS[mode],
                 choose: function () {
