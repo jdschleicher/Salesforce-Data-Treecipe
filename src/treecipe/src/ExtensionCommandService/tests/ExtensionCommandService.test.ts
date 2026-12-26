@@ -2621,7 +2621,7 @@ describe('ExtensionCommandService', () => {
             const recipeWriterMocksFolderPath = path.join(__dirname, '..', '..', 'RecipeCockpitService', 'tests', 'mocks', 'recipeWriter');
 
             const preV3291Cases = [
-                { ...backendCases[0], fixtureFileName: 'preV3291-recipe-fakerjs--RelationshipTree_1.yml', bareLineNumbers: [247, 249, 258, 260] },
+                { ...backendCases[0], fixtureFileName: 'preV3291-recipe-fakerjs--RelationshipTree_1.yml', bareLineNumbers: [248, 250, 259, 261] },
                 { ...backendCases[1], fixtureFileName: 'preV3291-recipe-snowfakery--RelationshipTree_1.yml', bareLineNumbers: [234, 236, 242, 244] }
             ];
 

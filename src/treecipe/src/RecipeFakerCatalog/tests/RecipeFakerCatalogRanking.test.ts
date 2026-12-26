@@ -99,6 +99,63 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
 
     });
 
+    describe('dates and the recommended entries (#859)', () => {
+
+        const isRecommendedOf = (entries: Array<{ isRecommended: boolean }>) => entries.map(entry => entry.isRecommended);
+        const sortedCopy = (values: string[]) => values.slice().sort((first, second) => first < second ? -1 : first > second ? 1 : 0);
+
+        test('the recommended entries are today, a near future and a past year for a Date field, now and a past year for a DateTime field', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.entries.filter(entry => entry.isRecommended))).toEqual(['date.today', 'date.next90Days', 'date.past', 'datetime.now', 'datetime.past']);
+
+        });
+
+        test('a Date field whose name suggests nothing lists the recommended entries first, then the rest in catalog order', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'Zzyzx__c' });
+
+            expect(ranking.suggestedEntries).toEqual([]);
+            expect(entryIdsOf(ranking.otherEntries)).toEqual(['date.today', 'date.next90Days', 'date.past', 'date.recent', 'date.soon', 'date.future', 'date.past90Days', 'date.past5Years', 'date.thisMonth', 'date.thisYear', 'date.birthdate']);
+
+        });
+
+        test('Opportunity.CloseDate suggests the next 90 days first: more keywords matched outrank a recommendation, which only breaks a tie', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'CloseDate', fieldLabel: 'Close Date' });
+
+            expect(entryIdsOf(ranking.suggestedEntries)).toEqual(['date.next90Days', 'date.future']);
+            expect(isRecommendedOf(ranking.otherEntries).slice(0, 3)).toEqual([true, true, false]);
+
+            const tiedRanking = RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Start_Time__c' });
+            expect(entryIdsOf(tiedRanking.suggestedEntries)).toEqual(['datetime.past', 'datetime.next30Days']);
+
+        });
+
+        test('a DateTime field lists six entries, Now and the past year first', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Zzyzx__c' }).otherEntries))
+                .toEqual(['datetime.now', 'datetime.past', 'datetime.recent', 'datetime.future', 'datetime.past90Days', 'datetime.next30Days']);
+
+        });
+
+        test('a date written as text is offered on a Text field only, and a Date entry never on a Text field named for a date', () => {
+
+            const dateAsTextEntryIds = ['dateText.dayFirst', 'dateText.monthFirst', 'dateText.monthName'];
+            const textRanking = RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Close_Date_Text__c' });
+            const listedEntryIds = entryIdsOf(textRanking.suggestedEntries.concat(textRanking.otherEntries));
+
+            expect(sortedCopy(entryIdsOf(textRanking.suggestedEntries).filter(entryId => entryId.startsWith('dateText.')))).toEqual(dateAsTextEntryIds);
+            expect(listedEntryIds.filter(entryId => /^date(time)?\.(?!month$|weekday$)/.test(entryId))).toEqual([]);
+
+            ['Date', 'DateTime'].forEach(fieldType => {
+                const dateFieldEntryIds = entryIdsOf(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'CloseDate' }));
+                expect(dateFieldEntryIds.filter(entryId => entryId.startsWith('dateText.') || entryId === 'date.month' || entryId === 'date.weekday')).toEqual([]);
+            });
+
+        });
+
+    });
+
     test.each([['Picklist'], ['Lookup'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
 
         expect(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'Website' })).toEqual([]);

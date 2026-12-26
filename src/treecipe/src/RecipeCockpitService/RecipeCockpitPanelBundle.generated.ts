@@ -4716,6 +4716,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX = "Suggested for ";
   var RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX = "Other ";
   var RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX = " functions";
+  var RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL = "Recommended";
+  var RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE = "A good first choice for this field. Salesforce accepts the value it generates as written.";
   var RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX = "Use ";
   var RECIPE_COCKPIT_FAKER_PICKER_GENERATING = "Generating…";
   var RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX = "Example: ";
@@ -8586,6 +8588,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
   var ANY_TEXT_TYPES = ["Text", "TextArea", "LongTextArea", "Html"];
   var SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
+  var FAKER_JS_THIS_MONTH = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)) }";
+  var FAKER_JS_THIS_YEAR = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), 11, 31)) }";
+  var DATE_AS_TEXT_KEYWORDS = ["date", "dated", "day"];
+  var RECOMMENDED_ENTRY_IDS = ["date.today", "date.next90Days", "date.past", "datetime.now", "datetime.past"];
   var GEOLOCATION_COMPONENT_SUFFIXES = ["__Latitude__s", "__Longitude__s"];
   var _RecipeFakerCatalog = class _RecipeFakerCatalog {
     static defineEntry(entryId, label, category, fakerJsBody, snowfakeryBody, fieldTypes, keywords) {
@@ -8595,7 +8601,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         category,
         expressions: Object.freeze({ "faker-js": "\${{" + fakerJsBody + "}}", snowfakery: "\${{" + snowfakeryBody + "}}" }),
         fieldTypes: Object.freeze(fieldTypes.slice()),
-        keywords: Object.freeze(keywords.slice())
+        keywords: Object.freeze(keywords.slice()),
+        isRecommended: RECOMMENDED_ENTRY_IDS.includes(entryId)
       });
     }
     // AN ID THE PANEL POSTED: ONLY A STRING THAT NAMES AN ENTRY, NEVER A PROTOTYPE KEY
@@ -8624,15 +8631,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         Every entry for the field's type: first those whose keywords appear in its api name or label,
         most keywords matched first, under "Suggested"; then the rest under "Other", in catalog order.
         A keyword of several words matches only where they follow each other in one name.
+        Within either group a recommended entry comes before one that is not, where they otherwise tie.
     */
     static rankForField(field) {
       const fieldNames = [field.fieldApiName, field.fieldLabel ?? ""].map((name) => " " + this.splitNameIntoWords(name).join(" ") + " ");
       const countMatchedKeywords = (entry) => entry.keywords.filter((keyword) => fieldNames.some((fieldName) => fieldName.includes(" " + keyword + " "))).length;
+      const recommendedFirst = (first, second) => Number(second.isRecommended) - Number(first.isRecommended);
       const scoredEntries = this.listEntriesForField(field).map((entry, catalogIndex) => ({ entry, catalogIndex, matchCount: countMatchedKeywords(entry) }));
-      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
+      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
       return {
         suggestedEntries,
-        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).map((scored) => scored.entry)
+        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).sort((first, second) => recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry)
       };
     }
     // WHAT THE LIST'S SEARCH BOX MATCHES: LABEL, CATEGORY, KEYWORDS AND THE EXPRESSION SHOWN, WITHOUT CASE
@@ -8721,16 +8730,28 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("system.fileName", "File name", "Identifier", "faker.system.fileName()", "fake.file_name", SHORT_TEXT_TYPES, ["file", "filename", "attachment", "document"]),
     _RecipeFakerCatalog.defineEntry("system.fileExt", "File extension", "Identifier", "faker.system.fileExt()", "fake.file_extension", SHORT_TEXT_TYPES, ["file extension", "file ext", "file type"]),
     _RecipeFakerCatalog.defineEntry("system.mimeType", "MIME type", "Identifier", "faker.system.mimeType()", "fake.mime_type", SHORT_TEXT_TYPES, ["mime", "content type", "contenttype", "format"]),
+    _RecipeFakerCatalog.defineEntry("date.today", "Today", "Date", "faker.defaultRefDate().toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='today')", ["Date"], ["today", "current", "now"]),
+    _RecipeFakerCatalog.defineEntry("date.next90Days", "Date in the next 90 days", "Date", "faker.date.soon({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+90d')", ["Date"], ["close", "forecast", "expected", "estimated", "delivery", "ship"]),
     _RecipeFakerCatalog.defineEntry("date.past", "Date in the past year", "Date", "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ["Date"], ["created", "start", "opened", "signed", "joined", "hired", "purchase", "purchased", "since", "past", "effective", "order"]),
     _RecipeFakerCatalog.defineEntry("date.recent", "Date in the past 30 days", "Date", "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ["Date"], ["recent", "last", "contacted", "activity", "modified", "updated", "visit", "visited"]),
     _RecipeFakerCatalog.defineEntry("date.soon", "Date in the next 30 days", "Date", "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ["Date"], ["upcoming", "soon", "reminder"]),
     _RecipeFakerCatalog.defineEntry("date.future", "Date in the next year", "Date", "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ["Date"], ["due", "end", "close", "expiry", "expiration", "expires", "renewal", "deadline", "next", "followup", "follow up", "future", "target", "planned"]),
+    _RecipeFakerCatalog.defineEntry("date.past90Days", "Date in the past 90 days", "Date", "faker.date.recent({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='-90d', end_date='today')", ["Date"], ["quarter", "previous", "prior"]),
+    _RecipeFakerCatalog.defineEntry("date.past5Years", "Date in the past 5 years", "Date", "faker.date.past({ years: 5 }).toISOString().split('T')[0]", "fake.date_between(start_date='-5y', end_date='today')", ["Date"], ["founded", "established", "original", "first", "anniversary", "history"]),
+    _RecipeFakerCatalog.defineEntry("date.thisMonth", "Date in this month", "Date", "faker.date.between(" + FAKER_JS_THIS_MONTH + ").toISOString().split('T')[0]", "fake.date_this_month(before_today=True, after_today=True)", ["Date"], ["month", "monthly", "billing", "invoice", "statement"]),
+    _RecipeFakerCatalog.defineEntry("date.thisYear", "Date in this year", "Date", "faker.date.between(" + FAKER_JS_THIS_YEAR + ").toISOString().split('T')[0]", "fake.date_this_year(before_today=True, after_today=True)", ["Date"], ["year", "yearly", "annual", "fiscal"]),
     _RecipeFakerCatalog.defineEntry("date.birthdate", "Birth date, age 18 to 80", "Date", "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", "fake.date_of_birth(minimum_age=18, maximum_age=80)", ["Date"], ["birth", "birthday", "birthdate", "dob", "born"]),
     _RecipeFakerCatalog.defineEntry("date.month", "Month name", "Date", "faker.date.month()", "fake.month_name", SHORT_TEXT_TYPES, ["month"]),
     _RecipeFakerCatalog.defineEntry("date.weekday", "Day of the week", "Date", "faker.date.weekday()", "fake.day_of_week", SHORT_TEXT_TYPES, ["day", "weekday"]),
+    _RecipeFakerCatalog.defineEntry("dateText.monthFirst", "Date as text, MM/DD/YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%m/%d/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("dateText.dayFirst", "Date as text, DD/MM/YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%d/%m/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("dateText.monthName", "Date as text, Month DD, YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%B %d, %Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("datetime.now", "Now", "Date and time", "faker.defaultRefDate().toISOString()", "(fake.date_time_between(start_date='now', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["now", "current", "timestamp", "today"]),
     _RecipeFakerCatalog.defineEntry("datetime.past", "Date and time in the past year", "Date and time", "faker.date.past({ years: 1 }).toISOString()", "(fake.date_time_between(start_date='-1y', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["created", "start", "opened", "signed", "submitted", "logged", "received", "past", "since"]),
     _RecipeFakerCatalog.defineEntry("datetime.recent", "Date and time in the past 7 days", "Date and time", "faker.date.recent({ days: 7 }).toISOString()", "(fake.date_time_between(start_date='-7d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["recent", "last", "activity", "modified", "updated", "login", "seen", "viewed"]),
-    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"])
+    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"]),
+    _RecipeFakerCatalog.defineEntry("datetime.past90Days", "Date and time in the past 90 days", "Date and time", "faker.date.recent({ days: 90 }).toISOString()", "(fake.date_time_between(start_date='-90d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["quarter", "previous", "prior"]),
+    _RecipeFakerCatalog.defineEntry("datetime.next30Days", "Date and time in the next 30 days", "Date and time", "faker.date.soon({ days: 30 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+30d'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["upcoming", "soon", "reminder", "start"])
   ]);
   var RecipeFakerCatalog = _RecipeFakerCatalog;
 
@@ -8870,6 +8891,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
     primaryElement.appendChild(pickElement);
     primaryElement.appendChild(createElement("span", "fakerPickerCategory muted", entry.category));
+    if (entry.isRecommended) {
+      const recommendedElement = primaryElement.appendChild(createElement("span", "fakerPickerRecommended", RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL));
+      recommendedElement.title = RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE;
+    }
     detailElement.appendChild(createElement("code", "fakerPickerExpression", expression));
     detailElement.appendChild(exampleElement);
     rowElement.appendChild(primaryElement);
@@ -11526,7 +11551,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
         "Edit values (under a picklist's faker value): opens a tile for each of its values, ticked for what the field generates now. Untick the values you do not want and Save, which is enabled once the ticks change: the field's expression is rewritten to choose only the ticked ones, by the recipe's own backend, and saved like an edit. Once the field has an edit, Reset to generated, beside Save, puts the old lines back. While the tiles are open Edit values is hidden: Save or Cancel ends the edit (× and Escape also close it without saving, and are the way out while the values load). Each record type's own values are listed under the tiles; saving replaces the field's commented record type lines until Reset to generated puts them back.",
         "Test faker value (the sample die, a die with a white play triangle, at the right end of a field's row, before ↗ yml): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. On a field whose saved edit is an expression (edited), it runs the edit instead; Clear brings back the original's. A lookup, a dependent picklist, a read-only field, or a field with a fixed value (fixed), has none.",
-        "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is.",
+        "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. An entry marked Recommended is a good first choice and comes first where nothing else sets the order; for a Date or Date/Time field those are today or now, the next 90 days and the past year, and every entry listed for such a field writes the one format Salesforce accepts. A date written another way (MM/DD/YYYY, DD/MM/YYYY, Month DD, YYYY) is offered for a Text field only. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is.",
         "Hard-coded value or Faker function (at the top of the pencil's editor, wherever a field has one): choose how the field gets its value. Faker function opens the Faker? list inside the editor, and a pick puts its expression in the box, where you can change it before Save. A field that holds an expression, nothing or a TODO opens on Faker function, with the list open when the box is empty; one that holds a fixed value opens on Hard-coded value. Each choice keeps what you typed while the editor is open. A field no function fits says so and keeps only the box, and a lookup keeps its record Id box."
       ],
       closingParagraphs: [

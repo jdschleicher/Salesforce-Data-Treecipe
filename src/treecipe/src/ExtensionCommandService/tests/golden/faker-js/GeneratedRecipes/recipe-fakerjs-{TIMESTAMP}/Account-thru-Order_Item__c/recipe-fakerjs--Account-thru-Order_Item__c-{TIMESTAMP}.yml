@@ -59,7 +59,8 @@
                         ${{faker.phone.number({style:'national'})}}
         Title: ${{faker.job}}
         Department: ${{faker.helpers.arrayElement(['Sales', 'Marketing', 'IT', 'Finance', 'HR', 'Operations'])}}
-        Birthdate: ${{faker.date.birthdate()}}
+        Birthdate: |
+                        ${{faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]}}
         Description: ${{faker.lorem.paragraph()}}
         MailingStreet: ${{faker.location.streetAddress()}}
         MailingCity: ${{faker.location.city()}}
@@ -319,7 +320,7 @@
         Amount: |
                         ${{ faker.finance.amount({min: 0, max: 999999, dec: 2}) }}
         CloseDate: |
-                        ${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }) }}
+                        ${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }).toISOString().split('T')[0] }}
         Description: ${{faker.lorem.paragraph()}}
         LeadSource: ${{faker.helpers.arrayElement(['Web', 'Phone Inquiry', 'Partner', 'Purchased List', 'Other'])}}
         NextStep: ${{faker.lorem.sentence()}}

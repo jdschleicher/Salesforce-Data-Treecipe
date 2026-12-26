@@ -288,6 +288,7 @@ src/
     │       └── mocks/                        # Workspace fixtures, listed in DESIGN.md
     ├── RecipeFakerService.ts/               # DIRECTORY (not a file)
     │   ├── IRecipeFakerService.ts           # Interface both faker services implement
+    │   ├── tests/                           # StandardDateFieldGeneration.test.ts: every standard field of both backends generates a date Salesforce accepts (#859)
     │   ├── FakerJSRecipeFakerService/
     │   │   ├── FakerJSRecipeFakerService.ts # faker-js YAML recipe generation per field type
     │   │   ├── ProcessedYamlWrapper.ts
