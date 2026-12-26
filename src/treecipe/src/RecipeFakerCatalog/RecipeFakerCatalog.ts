@@ -40,9 +40,11 @@ const ANY_TEXT_TYPES = ['Text', 'TextArea', 'LongTextArea', 'Html'];
 // SNOWFAKERY'S DateTime FORMAT, AS SnowfakeryRecipeFakerService WRITES IT
 const SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
 
-// faker-js: THE FIRST AND LAST DAY OF THIS MONTH AND THIS YEAR, IN UTC AS toISOString WRITES THEM
-const FAKER_JS_THIS_MONTH = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)) }';
-const FAKER_JS_THIS_YEAR = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), 11, 31)) }';
+// faker-js: THE FIRST INSTANT OF THIS MONTH AND THIS YEAR TO THE LAST, IN UTC AS toISOString WRITES THEM; "- 1" IS THE MILLISECOND BEFORE THE NEXT ONE STARTS
+const FAKER_JS_THIS_MONTH = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1) - 1) }';
+const FAKER_JS_THIS_YEAR = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1) - 1) }';
+// faker-js: TODAY ON THIS COMPUTER'S CLOCK, AS snowfakery's 'today' IS; toISOString ALONE GIVES THE UTC DATE, WHICH IS TOMORROW IN AN AMERICAN EVENING
+const FAKER_JS_LOCAL_TODAY = "faker.helpers.arrayElement([new Date(Date.now() - new Date().getTimezoneOffset() * 60000)]).toISOString().split('T')[0]";
 
 /*
     A date written as text, for a Text field that holds one. Never listed for a Date or DateTime
@@ -160,7 +162,7 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('system.fileExt', 'File extension', 'Identifier', 'faker.system.fileExt()', 'fake.file_extension', SHORT_TEXT_TYPES, ['file extension', 'file ext', 'file type']),
         RecipeFakerCatalog.defineEntry('system.mimeType', 'MIME type', 'Identifier', 'faker.system.mimeType()', 'fake.mime_type', SHORT_TEXT_TYPES, ['mime', 'content type', 'contenttype', 'format']),
 
-        RecipeFakerCatalog.defineEntry('date.today', 'Today', 'Date', "faker.defaultRefDate().toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='today')", ['Date'], ['today', 'current', 'now']),
+        RecipeFakerCatalog.defineEntry('date.today', 'Today', 'Date', FAKER_JS_LOCAL_TODAY, "fake.date_between(start_date='today', end_date='today')", ['Date'], ['today', 'current', 'now']),
         RecipeFakerCatalog.defineEntry('date.next90Days', 'Date in the next 90 days', 'Date', "faker.date.soon({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+90d')", ['Date'], ['close', 'forecast', 'expected', 'estimated', 'delivery', 'ship']),
         RecipeFakerCatalog.defineEntry('date.past', 'Date in the past year', 'Date', "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ['Date'], ['created', 'start', 'opened', 'signed', 'joined', 'hired', 'purchase', 'purchased', 'since', 'past', 'effective', 'order']),
         RecipeFakerCatalog.defineEntry('date.recent', 'Date in the past 30 days', 'Date', "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ['Date'], ['recent', 'last', 'contacted', 'activity', 'modified', 'updated', 'visit', 'visited']),

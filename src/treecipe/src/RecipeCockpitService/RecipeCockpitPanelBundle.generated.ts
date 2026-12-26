@@ -8588,8 +8588,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
   var ANY_TEXT_TYPES = ["Text", "TextArea", "LongTextArea", "Html"];
   var SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
-  var FAKER_JS_THIS_MONTH = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)) }";
-  var FAKER_JS_THIS_YEAR = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), 11, 31)) }";
+  var FAKER_JS_THIS_MONTH = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1) - 1) }";
+  var FAKER_JS_THIS_YEAR = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1) - 1) }";
+  var FAKER_JS_LOCAL_TODAY = "faker.helpers.arrayElement([new Date(Date.now() - new Date().getTimezoneOffset() * 60000)]).toISOString().split('T')[0]";
   var DATE_AS_TEXT_KEYWORDS = ["date", "dated", "day"];
   var RECOMMENDED_ENTRY_IDS = ["date.today", "date.next90Days", "date.past", "datetime.now", "datetime.past"];
   var GEOLOCATION_COMPONENT_SUFFIXES = ["__Latitude__s", "__Longitude__s"];
@@ -8730,7 +8731,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("system.fileName", "File name", "Identifier", "faker.system.fileName()", "fake.file_name", SHORT_TEXT_TYPES, ["file", "filename", "attachment", "document"]),
     _RecipeFakerCatalog.defineEntry("system.fileExt", "File extension", "Identifier", "faker.system.fileExt()", "fake.file_extension", SHORT_TEXT_TYPES, ["file extension", "file ext", "file type"]),
     _RecipeFakerCatalog.defineEntry("system.mimeType", "MIME type", "Identifier", "faker.system.mimeType()", "fake.mime_type", SHORT_TEXT_TYPES, ["mime", "content type", "contenttype", "format"]),
-    _RecipeFakerCatalog.defineEntry("date.today", "Today", "Date", "faker.defaultRefDate().toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='today')", ["Date"], ["today", "current", "now"]),
+    _RecipeFakerCatalog.defineEntry("date.today", "Today", "Date", FAKER_JS_LOCAL_TODAY, "fake.date_between(start_date='today', end_date='today')", ["Date"], ["today", "current", "now"]),
     _RecipeFakerCatalog.defineEntry("date.next90Days", "Date in the next 90 days", "Date", "faker.date.soon({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+90d')", ["Date"], ["close", "forecast", "expected", "estimated", "delivery", "ship"]),
     _RecipeFakerCatalog.defineEntry("date.past", "Date in the past year", "Date", "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ["Date"], ["created", "start", "opened", "signed", "joined", "hired", "purchase", "purchased", "since", "past", "effective", "order"]),
     _RecipeFakerCatalog.defineEntry("date.recent", "Date in the past 30 days", "Date", "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ["Date"], ["recent", "last", "contacted", "activity", "modified", "updated", "visit", "visited"]),

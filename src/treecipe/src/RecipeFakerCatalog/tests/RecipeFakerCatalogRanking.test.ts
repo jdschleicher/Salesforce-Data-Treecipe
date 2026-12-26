@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { faker } from '@faker-js/faker';
 import { RecipeFakerCatalog } from '../RecipeFakerCatalog';
 
 /*
@@ -135,6 +136,43 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
 
             expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Zzyzx__c' }).otherEntries))
                 .toEqual(['datetime.now', 'datetime.past', 'datetime.recent', 'datetime.future', 'datetime.past90Days', 'datetime.next30Days']);
+
+        });
+
+        describe('what the faker-js date ranges cover', () => {
+
+            const drawDates = (entryId: string, drawCount: number): string[] => {
+                const expression = RecipeFakerCatalog.findEntry(entryId)?.expressions['faker-js'] ?? '';
+                const generateDate = new Function('faker', `return (${expression.slice('${{'.length, -'}}'.length)})`) as (fakerModule: typeof faker) => string;
+                return Array.from({ length: drawCount }, () => generateDate(faker));
+            };
+            const sortedDistinct = (dates: string[]) => [...new Set(dates)].sort((first, second) => first < second ? -1 : 1);
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            test('Today is the date on this computer\'s clock, not the UTC date: 6 pm in Los Angeles on the 26th is the 26th', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-27T02:00:00Z'));
+                jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(480);
+
+                expect(drawDates('date.today', 1)).toEqual(['2026-12-26']);
+
+            });
+
+            test('this month runs from its first day to its last, and this year from 1 January to 31 December', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+                const monthDates = sortedDistinct(drawDates('date.thisMonth', 3000));
+                const yearDates = sortedDistinct(drawDates('date.thisYear', 20000));
+
+                expect(monthDates).toHaveLength(31);
+                expect([monthDates[0], monthDates[30]]).toEqual(['2026-12-01', '2026-12-31']);
+                expect([yearDates[0], yearDates[yearDates.length - 1]]).toEqual(['2026-01-01', '2026-12-31']);
+
+            });
 
         });
 

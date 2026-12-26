@@ -4,7 +4,7 @@
 
 With faker-js, an insert failed on standard date fields such as `Opportunity.CloseDate`: the generated value was `Wed Dec 16 2026 00:58:12 GMT+0000 (Coordinated Universal Time)` and not `2026-12-16`.
 
-- **Fixed for every standard date field a faker-js recipe writes**: `Opportunity.CloseDate`, `Contact.Birthdate`, Campaign and Contract `StartDate` and `EndDate`, Task `ActivityDate`, Asset `InstallDate` and `PurchaseDate` now generate `YYYY-MM-DD`, and Event `StartDateTime` and `EndDateTime` a full ISO date and time. Snowfakery recipes and custom date fields were already right and are unchanged.
+- **Fixed for every standard date field a faker-js recipe writes**: `Opportunity.CloseDate`, `Contact.Birthdate`, Campaign `StartDate` and `EndDate`, Contract `StartDate`, Task `ActivityDate`, Asset `InstallDate` and `PurchaseDate` now generate `YYYY-MM-DD`, and Event `StartDateTime` and `EndDateTime` a full ISO date and time. Snowfakery recipes and custom date fields were already right and are unchanged.
 - **A recipe generated before this version keeps its old line.** Run **Generate Treecipe** again, or in the Recipe Cockpit pick a date with **Faker?** on the field.
 - **Faker? lists more dates.** A Date field adds Today, the next 90 days, the past 90 days, the past 5 years, this month and this year. A Date/Time field adds Now, the next 30 days and the past 90 days. Each works in both faker-js and snowfakery.
 - **Recommended entries are marked** and come first where the field's name suggests nothing else: today or now, the next 90 days and the past year.
