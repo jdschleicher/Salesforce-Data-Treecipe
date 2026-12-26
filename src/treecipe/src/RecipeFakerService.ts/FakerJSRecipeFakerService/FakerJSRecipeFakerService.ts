@@ -481,7 +481,9 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                     \${{faker.phone.number({style:'national'})}}`,
                 "Title": `\${{faker.job}}`,
                 "Department": `\${{faker.helpers.arrayElement(['Sales', 'Marketing', 'IT', 'Finance', 'HR', 'Operations'])}}`,
-                "Birthdate": `\${{faker.date.birthdate()}}`,
+                // THE AGE RANGE IS faker's DEFAULT, STATED: THE PROCESSOR READS "birthdate().toISOString()" AS ITS OWN date(...) SHORTHAND
+                "Birthdate": `|
+                    \${{faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]}}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,
                 "MailingStreet": `\${{faker.location.streetAddress()}}`,
                 "MailingCity": `\${{faker.location.city()}}`,
@@ -505,7 +507,7 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                 "Amount": `|
                     \${{ faker.finance.amount({min: 0, max: 999999, dec: 2}) }}`,
                 "CloseDate": `|
-                    \${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }) }}`,
+                    \${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }).toISOString().split('T')[0] }}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,
                 "LeadSource": `\${{faker.helpers.arrayElement(['Web', 'Phone Inquiry', 'Partner', 'Purchased List', 'Other'])}}`,
                 "NextStep": `\${{faker.lorem.sentence()}}`,
@@ -559,9 +561,9 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                 "Type": `\${{faker.helpers.arrayElement(['Email', 'Webinar', 'Conference', 'Direct Mail', 'Advertisement'])}}`,
                 "Status": `\${{faker.helpers.arrayElement(['Planned', 'In Progress', 'Completed', 'Aborted'])}}`,
                 "StartDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }).toISOString().split('T')[0]}}`,
                 "EndDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() + 91)), to: (new Date().setDate(new Date().getDate() + 180)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() + 91)), to: (new Date().setDate(new Date().getDate() + 180)) }).toISOString().split('T')[0]}}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,
                 "BudgetedCost": `|
                     \${{ faker.finance.amount({min: 0, max: 99999, dec: 2}) }}`,
@@ -579,7 +581,7 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                 "Status": `\${{faker.helpers.arrayElement(['Not Started', 'In Progress', 'Completed', 'Waiting on someone else', 'Deferred'])}}`,
                 "Priority": `\${{faker.helpers.arrayElement(['High', 'Normal', 'Low'])}}`,
                 "ActivityDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 7)), to: (new Date().setDate(new Date().getDate() + 30)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 7)), to: (new Date().setDate(new Date().getDate() + 30)) }).toISOString().split('T')[0]}}`,
                 "Type": `\${{faker.helpers.arrayElement(['Call', 'Meeting', 'Other'])}}`,
                 "CallType": `\${{faker.helpers.arrayElement(['Inbound', 'Outbound'])}}`
             },
@@ -588,9 +590,9 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                 "Subject": `\${{faker.company.catchPhrase()}}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,
                 "StartDateTime": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 7)), to: (new Date().setDate(new Date().getDate() + 30)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 7)), to: (new Date().setDate(new Date().getDate() + 30)) }).toISOString()}}`,
                 "EndDateTime": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() + 31)), to: (new Date().setDate(new Date().getDate() + 38)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() + 31)), to: (new Date().setDate(new Date().getDate() + 38)) }).toISOString()}}`,
                 "Location": `\${{faker.location.streetAddress()}}, \${{faker.location.city()}}, \${{faker.location.state()}} \${{faker.location.zipCode()}}`,
                 "ShowAs": `\${{faker.helpers.arrayElement(['Busy', 'Free', 'OutOfOffice', 'Working'])}}`,
                 "Type": `\${{faker.helpers.arrayElement(['Meeting', 'Call', 'Other'])}}`,
@@ -618,9 +620,9 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
                 "Name": `\${{faker.commerce.productName()}}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,
                 "InstallDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 365)), to: (new Date()) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 365)), to: (new Date()) }).toISOString().split('T')[0]}}`,
                 "PurchaseDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 730)), to: (new Date().setDate(new Date().getDate() - 366)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 730)), to: (new Date().setDate(new Date().getDate() - 366)) }).toISOString().split('T')[0]}}`,
                 "SerialNumber": `\${{faker.string.alphanumeric(10)}}-\${{faker.string.numeric(6)}}`,
                 "Status": `\${{faker.helpers.arrayElement(['Purchased', 'Shipped', 'Installed', 'Registered'])}}`,
                 "Price": `|
@@ -631,7 +633,7 @@ ${this.generateTabs(5)}${randomChoicesBreakdown}`;
             "Contract": {
                 "Status": `\${{faker.helpers.arrayElement(['Draft', 'In Approval Process', 'Activated', 'Terminated'])}}`,
                 "StartDate": `|
-                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) })}}`,
+                    \${{faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }).toISOString().split('T')[0]}}`,
                 "ContractTerm": `\${{faker.string.numeric(2)}}`,
                 "OwnerExpirationNotice": `\${{faker.helpers.arrayElement(['15', '30', '45', '60', '90'])}}`,
                 "Description": `\${{faker.lorem.paragraph()}}`,

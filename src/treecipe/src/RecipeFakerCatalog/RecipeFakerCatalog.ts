@@ -18,6 +18,8 @@ export interface IRecipeFakerCatalogEntry {
     fieldTypes: readonly string[];
     // ONE WORD, OR WORDS THAT FOLLOW EACH OTHER IN A FIELD'S NAME ("account number")
     keywords: readonly string[];
+    // A GOOD FIRST CHOICE FOR ITS <type>, LISTED FIRST AND MARKED "Recommended" (#859)
+    isRecommended: boolean;
 }
 
 export interface IRecipeFakerCatalogField {
@@ -38,6 +40,21 @@ const ANY_TEXT_TYPES = ['Text', 'TextArea', 'LongTextArea', 'Html'];
 // SNOWFAKERY'S DateTime FORMAT, AS SnowfakeryRecipeFakerService WRITES IT
 const SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
 
+// faker-js: THE FIRST INSTANT OF THIS MONTH AND THIS YEAR TO THE LAST, IN UTC AS toISOString WRITES THEM; "- 1" IS THE MILLISECOND BEFORE THE NEXT ONE STARTS
+const FAKER_JS_THIS_MONTH = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1) - 1) }';
+const FAKER_JS_THIS_YEAR = '{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1) - 1) }';
+// faker-js: TODAY ON THIS COMPUTER'S CLOCK, AS snowfakery's 'today' IS; toISOString ALONE GIVES THE UTC DATE, WHICH IS TOMORROW IN AN AMERICAN EVENING
+const FAKER_JS_LOCAL_TODAY = "faker.helpers.arrayElement([new Date(Date.now() - new Date().getTimezoneOffset() * 60000)]).toISOString().split('T')[0]";
+
+/*
+    A date written as text, for a Text field that holds one. Never listed for a Date or DateTime
+    field: Salesforce takes only YYYY-MM-DD and ISO 8601 there, which every Date and DateTime entry writes.
+*/
+const DATE_AS_TEXT_KEYWORDS = ['date', 'dated', 'day'];
+
+// THE DATE AND DATE AND TIME ENTRIES TO REACH FOR FIRST: TODAY, A NEAR FUTURE AND A PAST RANGE (#859)
+const RECOMMENDED_ENTRY_IDS = ['date.today', 'date.next90Days', 'date.past', 'datetime.now', 'datetime.past'];
+
 
 
 // A CUSTOM GEOLOCATION FIELD'S COMPONENTS ARE TYPED Text BUT TAKE ONLY A NUMBER IN RANGE, WHICH NO ENTRY GIVES
@@ -52,7 +69,8 @@ export class RecipeFakerCatalog {
             category: category,
             expressions: Object.freeze({ 'faker-js': '${{' + fakerJsBody + '}}', snowfakery: '${{' + snowfakeryBody + '}}' }),
             fieldTypes: Object.freeze(fieldTypes.slice()),
-            keywords: Object.freeze(keywords.slice())
+            keywords: Object.freeze(keywords.slice()),
+            isRecommended: RECOMMENDED_ENTRY_IDS.includes(entryId)
         });
     }
 
@@ -144,17 +162,29 @@ export class RecipeFakerCatalog {
         RecipeFakerCatalog.defineEntry('system.fileExt', 'File extension', 'Identifier', 'faker.system.fileExt()', 'fake.file_extension', SHORT_TEXT_TYPES, ['file extension', 'file ext', 'file type']),
         RecipeFakerCatalog.defineEntry('system.mimeType', 'MIME type', 'Identifier', 'faker.system.mimeType()', 'fake.mime_type', SHORT_TEXT_TYPES, ['mime', 'content type', 'contenttype', 'format']),
 
+        RecipeFakerCatalog.defineEntry('date.today', 'Today', 'Date', FAKER_JS_LOCAL_TODAY, "fake.date_between(start_date='today', end_date='today')", ['Date'], ['today', 'current', 'now']),
+        RecipeFakerCatalog.defineEntry('date.next90Days', 'Date in the next 90 days', 'Date', "faker.date.soon({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+90d')", ['Date'], ['close', 'forecast', 'expected', 'estimated', 'delivery', 'ship']),
         RecipeFakerCatalog.defineEntry('date.past', 'Date in the past year', 'Date', "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ['Date'], ['created', 'start', 'opened', 'signed', 'joined', 'hired', 'purchase', 'purchased', 'since', 'past', 'effective', 'order']),
         RecipeFakerCatalog.defineEntry('date.recent', 'Date in the past 30 days', 'Date', "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ['Date'], ['recent', 'last', 'contacted', 'activity', 'modified', 'updated', 'visit', 'visited']),
         RecipeFakerCatalog.defineEntry('date.soon', 'Date in the next 30 days', 'Date', "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ['Date'], ['upcoming', 'soon', 'reminder']),
         RecipeFakerCatalog.defineEntry('date.future', 'Date in the next year', 'Date', "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ['Date'], ['due', 'end', 'close', 'expiry', 'expiration', 'expires', 'renewal', 'deadline', 'next', 'followup', 'follow up', 'future', 'target', 'planned']),
+        RecipeFakerCatalog.defineEntry('date.past90Days', 'Date in the past 90 days', 'Date', "faker.date.recent({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='-90d', end_date='today')", ['Date'], ['quarter', 'previous', 'prior']),
+        RecipeFakerCatalog.defineEntry('date.past5Years', 'Date in the past 5 years', 'Date', "faker.date.past({ years: 5 }).toISOString().split('T')[0]", "fake.date_between(start_date='-5y', end_date='today')", ['Date'], ['founded', 'established', 'original', 'first', 'anniversary', 'history']),
+        RecipeFakerCatalog.defineEntry('date.thisMonth', 'Date in this month', 'Date', "faker.date.between(" + FAKER_JS_THIS_MONTH + ").toISOString().split('T')[0]", 'fake.date_this_month(before_today=True, after_today=True)', ['Date'], ['month', 'monthly', 'billing', 'invoice', 'statement']),
+        RecipeFakerCatalog.defineEntry('date.thisYear', 'Date in this year', 'Date', "faker.date.between(" + FAKER_JS_THIS_YEAR + ").toISOString().split('T')[0]", 'fake.date_this_year(before_today=True, after_today=True)', ['Date'], ['year', 'yearly', 'annual', 'fiscal']),
         RecipeFakerCatalog.defineEntry('date.birthdate', 'Birth date, age 18 to 80', 'Date', "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", 'fake.date_of_birth(minimum_age=18, maximum_age=80)', ['Date'], ['birth', 'birthday', 'birthdate', 'dob', 'born']),
         RecipeFakerCatalog.defineEntry('date.month', 'Month name', 'Date', 'faker.date.month()', 'fake.month_name', SHORT_TEXT_TYPES, ['month']),
         RecipeFakerCatalog.defineEntry('date.weekday', 'Day of the week', 'Date', 'faker.date.weekday()', 'fake.day_of_week', SHORT_TEXT_TYPES, ['day', 'weekday']),
+        RecipeFakerCatalog.defineEntry('dateText.monthFirst', 'Date as text, MM/DD/YYYY', 'Date as text', "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%m/%d/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+        RecipeFakerCatalog.defineEntry('dateText.dayFirst', 'Date as text, DD/MM/YYYY', 'Date as text', "faker.date.past({ years: 1 }).toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%d/%m/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+        RecipeFakerCatalog.defineEntry('dateText.monthName', 'Date as text, Month DD, YYYY', 'Date as text', "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%B %d, %Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
 
+        RecipeFakerCatalog.defineEntry('datetime.now', 'Now', 'Date and time', 'faker.defaultRefDate().toISOString()', "(fake.date_time_between(start_date='now', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['now', 'current', 'timestamp', 'today']),
         RecipeFakerCatalog.defineEntry('datetime.past', 'Date and time in the past year', 'Date and time', 'faker.date.past({ years: 1 }).toISOString()', "(fake.date_time_between(start_date='-1y', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['created', 'start', 'opened', 'signed', 'submitted', 'logged', 'received', 'past', 'since']),
         RecipeFakerCatalog.defineEntry('datetime.recent', 'Date and time in the past 7 days', 'Date and time', 'faker.date.recent({ days: 7 }).toISOString()', "(fake.date_time_between(start_date='-7d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['recent', 'last', 'activity', 'modified', 'updated', 'login', 'seen', 'viewed']),
-        RecipeFakerCatalog.defineEntry('datetime.future', 'Date and time in the next year', 'Date and time', 'faker.date.soon({ days: 365 }).toISOString()', "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['due', 'end', 'close', 'expiry', 'expiration', 'expires', 'scheduled', 'appointment', 'meeting', 'next', 'deadline', 'future'])
+        RecipeFakerCatalog.defineEntry('datetime.future', 'Date and time in the next year', 'Date and time', 'faker.date.soon({ days: 365 }).toISOString()', "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['due', 'end', 'close', 'expiry', 'expiration', 'expires', 'scheduled', 'appointment', 'meeting', 'next', 'deadline', 'future']),
+        RecipeFakerCatalog.defineEntry('datetime.past90Days', 'Date and time in the past 90 days', 'Date and time', 'faker.date.recent({ days: 90 }).toISOString()', "(fake.date_time_between(start_date='-90d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['quarter', 'previous', 'prior']),
+        RecipeFakerCatalog.defineEntry('datetime.next30Days', 'Date and time in the next 30 days', 'Date and time', 'faker.date.soon({ days: 30 }).toISOString()', "(fake.date_time_between(start_date='now', end_date='+30d'))" + SNOWFAKERY_DATETIME_FORMAT, ['DateTime'], ['upcoming', 'soon', 'reminder', 'start'])
 
     ]);
 
@@ -194,6 +224,7 @@ export class RecipeFakerCatalog {
         Every entry for the field's type: first those whose keywords appear in its api name or label,
         most keywords matched first, under "Suggested"; then the rest under "Other", in catalog order.
         A keyword of several words matches only where they follow each other in one name.
+        Within either group a recommended entry comes before one that is not, where they otherwise tie.
     */
     static rankForField(field: IRecipeFakerCatalogField): IRecipeFakerCatalogRanking {
 
@@ -201,14 +232,18 @@ export class RecipeFakerCatalog {
         const countMatchedKeywords = (entry: IRecipeFakerCatalogEntry) =>
             entry.keywords.filter(keyword => fieldNames.some(fieldName => fieldName.includes(' ' + keyword + ' '))).length;
 
+        const recommendedFirst = (first: IRecipeFakerCatalogEntry, second: IRecipeFakerCatalogEntry) => Number(second.isRecommended) - Number(first.isRecommended);
+
         const scoredEntries = this.listEntriesForField(field).map((entry, catalogIndex) => ({ entry, catalogIndex, matchCount: countMatchedKeywords(entry) }));
         const suggestedEntries = scoredEntries.filter(scored => scored.matchCount > 0)
-            .sort((first, second) => second.matchCount - first.matchCount || first.catalogIndex - second.catalogIndex)
+            .sort((first, second) => second.matchCount - first.matchCount || recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex)
             .map(scored => scored.entry);
 
         return {
             suggestedEntries: suggestedEntries,
-            otherEntries: scoredEntries.filter(scored => scored.matchCount === 0).map(scored => scored.entry)
+            otherEntries: scoredEntries.filter(scored => scored.matchCount === 0)
+                .sort((first, second) => recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex)
+                .map(scored => scored.entry)
         };
 
     }

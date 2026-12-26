@@ -48,6 +48,9 @@ export const RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER = 'Search faker func
 export const RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX = 'Suggested for ';
 export const RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX = 'Other ';
 export const RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX = ' functions';
+// THE MARK ON AN ENTRY THE CATALOG RECOMMENDS (#859), AFTER ITS CATEGORY
+export const RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL = 'Recommended';
+export const RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE = 'A good first choice for this field. Salesforce accepts the value it generates as written.';
 export const RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX = 'Use ';
 export const RECIPE_COCKPIT_FAKER_PICKER_GENERATING = 'Generating…';
 export const RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX = 'Example: ';

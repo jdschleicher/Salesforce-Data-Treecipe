@@ -23,6 +23,7 @@
     .fakerPickerList { display: flex; flex-direction: column; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
     .fakerPickerHeading { font-weight: bold; margin-top: 0.2rem; }
     .fakerPickerEntry { padding: 0.2rem 0 0.25rem 0; border-bottom: 1px solid var(--sdt-border); }
+    .fakerPickerRecommended { padding: 0 0.45rem; border-radius: 999px; font-size: 0.85em; font-weight: 600; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); }
     .fakerPickerExpression { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
     .fakerPickerExample { white-space: pre-wrap; overflow-wrap: anywhere; }
     .treeFieldFakerPicker, .updaterFieldFakerPicker, .updaterCellFakerPicker { white-space: nowrap; }
