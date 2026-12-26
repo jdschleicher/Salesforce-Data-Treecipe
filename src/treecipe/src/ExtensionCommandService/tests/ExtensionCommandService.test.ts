@@ -2526,6 +2526,89 @@ describe('ExtensionCommandService', () => {
 
         });
 
+        // 18 LEVELS: OVER THE LIMIT, YET SMALL ENOUGH TO RUN IF THE CHECK IS EVER LOST, SO THESE FAIL RATHER THAN CRASH
+        describe('given a recipe whose aliases stand for far more than the file (#856)', () => {
+
+            const doublingRecipeContent = `- &level0 { object: Contact }\n${Array.from({ length: 18 }, (_, levelIndex) =>
+                `- &level${levelIndex + 1} { object: Contact, friends: [*level${levelIndex}, *level${levelIndex}] }\n`).join('')}`;
+
+            let showWarningMessageSpy: jest.SpyInstance;
+            let buildSummarySpy: jest.SpyInstance;
+
+            beforeEach(() => {
+                jest.spyOn(ConfigurationService, 'getGeneratedRecipesFolderPath').mockReturnValue('treecipe/GeneratedRecipes');
+                buildSummarySpy = jest.spyOn(FakerJSRecipeProcessor, 'buildRecipeDataStructureSummary');
+                showWarningMessageSpy = jest.spyOn(VSCodeWorkspaceService, 'showWarningMessage').mockImplementation(() => undefined);
+                // A jest.fn FROM THE vscode MOCK FACTORY, WHICH KEEPS EVERY EARLIER TEST'S CALLS
+                (vscode.window.showInformationMessage as jest.Mock).mockClear();
+            });
+
+            const expectRefusedBeforeTheConfirmation = (backendCase: typeof backendCases[number], shownRecipeFileName: string) => {
+
+                expect(showWarningMessageSpy.mock.calls).toEqual([[
+                    `Run Faker did not run ${shownRecipeFileName}: its YAML aliases (*name) add more than 1,000,000 characters when written out in full.`
+                    + ' Replace some aliases with the text they stand for, or remove them, and run again.'
+                ]]);
+                // THE SUMMARY IS WHAT RAN OUT OF MEMORY, SO THE CHECK COMES BEFORE IT, NOT ONLY BEFORE THE CONFIRMATION
+                expect(buildSummarySpy).not.toHaveBeenCalled();
+                expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+                expect(ErrorHandlingService.handleCapturedError).not.toHaveBeenCalled();
+                expect(backendCase.processorPrototype.generateFakeDataBySelectedRecipeFile).not.toHaveBeenCalled();
+                expect(fs.existsSync(path.join(workspaceRoot, 'treecipe', 'FakeDataSets'))).toBeFalse();
+
+            };
+
+            test.each(backendCases)('refuses a $fakerService recipe before the confirmation, and writes no data set', async (backendCase) => {
+
+                arrangeRun(backendCase, `treecipe/GeneratedRecipes/${backendCase.runFolderName}/Account-thru-Contact`, backendCase.recipeFileName, doublingRecipeContent);
+
+                await expect(extensionCommandService.runFakerGenerationByRecipeFile()).resolves.toBeUndefined();
+
+                expectRefusedBeforeTheConfirmation(backendCase, backendCase.recipeFileName);
+
+            });
+
+            test.each(backendCases)('refuses the filtered $fakerService copy the Recipe Cockpit hands in', async (backendCase) => {
+
+                const recipeRelativeFolderPath = `treecipe/GeneratedRecipes/${backendCase.runFolderName}/Account-thru-Contact`;
+                arrangeRun(backendCase, recipeRelativeFolderPath);
+
+                await expect(extensionCommandService.runFakerGenerationByRecipeFile(
+                    path.join(workspaceRoot, recipeRelativeFolderPath, backendCase.recipeFileName),
+                    { recipeText: doublingRecipeContent, excludedObjectApiNames: ['Case'] }
+                )).resolves.toBeUndefined();
+
+                expectRefusedBeforeTheConfirmation(backendCase, backendCase.recipeFileName);
+
+            });
+
+            test('escapes a recipe file name that would be a link in the warning', async () => {
+
+                const [fakerJsCase] = backendCases;
+                arrangeRun(fakerJsCase, `treecipe/GeneratedRecipes/${fakerJsCase.runFolderName}/Account-thru-Contact`, 'recipe-fakerjs-[x](command:git.push).yml', doublingRecipeContent);
+
+                await extensionCommandService.runFakerGenerationByRecipeFile();
+
+                expect(showWarningMessageSpy).toHaveBeenCalledTimes(1);
+                expect(showWarningMessageSpy.mock.calls[0][0]).not.toContain('](command:');
+
+            });
+
+            test.each(backendCases)('still runs a $fakerService recipe that reuses a block by alias', async (backendCase) => {
+
+                arrangeRun(backendCase, `treecipe/GeneratedRecipes/${backendCase.runFolderName}/Account-thru-Contact`, backendCase.recipeFileName,
+                    '- object: Account\n  nickname: Account_1\n  fields: &shared { Description: Acme }\n- object: Contact\n  nickname: Contact_1\n  fields: *shared\n');
+
+                await extensionCommandService.runFakerGenerationByRecipeFile();
+
+                expect(showWarningMessageSpy).not.toHaveBeenCalled();
+                expect(ErrorHandlingService.handleCapturedError).not.toHaveBeenCalled();
+                expect(readDatasetFolderNames()).toHaveLength(1);
+
+            });
+
+        });
+
         /*
             #232: a recipe that is not YAML is opened at the line to fix, with a warning naming the
             file, the line and the parser's reason. A recipe from before v3.29.1 (#153) has its
