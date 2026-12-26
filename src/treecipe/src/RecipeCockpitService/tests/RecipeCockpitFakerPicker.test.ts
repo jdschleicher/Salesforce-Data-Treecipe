@@ -43,6 +43,7 @@ const URL_EXPRESSION = '${{ faker.internet.url() }}';
 const TEXT_EXPRESSION = '${{ faker.lorem.text(5).substring(0, 255) }}';
 const PHONE_EXPRESSION = "${{ faker.phone.number({style:'national'}) }}";
 const NUMBER_EXPRESSION = '${{ faker.number.int({min: 0, max: 999}) }}';
+const DATE_EXPRESSION = "${{ faker.date.past({ years: 1 }).toISOString().split('T')[0] }}";
 const PICKLIST_EXPRESSION = '${{ faker.helpers.arrayElement([`cle`,`eastlake`]) }}';
 
 const GIZMO_RECIPE = [
@@ -55,6 +56,8 @@ const GIZMO_RECIPE = [
     '    Fax__c: |',
     `      ${PHONE_EXPRESSION}`,
     `    Q9__c: ${NUMBER_EXPRESSION}`,
+    '    Close_Date__c: |',
+    `      ${DATE_EXPRESSION}`,
     `    Status__c: ${PICKLIST_EXPRESSION}`,
     '    Account__c: Account_NickName',
     '    Total__c: READ ONLY -- formula',
@@ -81,6 +84,7 @@ describe('RecipeCockpitService, "Faker?" beside a field row\'s ✎ (#734)', () =
                         wrapperField('Billing_City__c', 'Billing City', 'Text', TEXT_EXPRESSION, { length: 80 }),
                         wrapperField('Fax__c', 'Fax', 'Phone', PHONE_EXPRESSION),
                         wrapperField('Q9__c', 'Q9', 'Number', NUMBER_EXPRESSION, { precision: 3, scale: 0 }),
+                        wrapperField('Close_Date__c', 'Close Date', 'Date', DATE_EXPRESSION),
                         wrapperField('Status__c', 'Status', 'Picklist', PICKLIST_EXPRESSION, { picklistValues: [{ fullName: 'cle' }, { fullName: 'eastlake' }] }),
                         wrapperField('Account__c', 'Account', 'Lookup', 'Account_NickName', { referenceTo: 'Account' }),
                         wrapperField('Total__c', 'Total', 'Currency', 'READ ONLY -- formula', { readOnlyReason: 'formula' })
@@ -297,6 +301,23 @@ describe('RecipeCockpitService, "Faker?" beside a field row\'s ✎ (#734)', () =
 
         });
 
+        test('a recommended entry carries the "Recommended" mark after its category, and comes first among the others; no other entry carries it (#859)', () => {
+
+            const panel = renderModel();
+            openPicker(panel, 'Close_Date__c');
+            const todayElement = entryRowOf(panel, 'Close_Date__c', 'Today');
+            const recommendedElement = panel.findAll(todayElement, 'fakerPickerRecommended')[0];
+
+            expect(todayElement.children[0].children.map((child: any) => child.textContent)).toEqual(['Today', 'Date', 'Recommended']);
+            expect(recommendedElement.title).toBe('A good first choice for this field. Salesforce accepts the value it generates as written.');
+            expect(panel.findAll(entryRowOf(panel, 'Close_Date__c', 'Date in this month'), 'fakerPickerRecommended')).toEqual([]);
+            expect(visiblePickLabels(panel, 'Close_Date__c').slice(0, 5)).toEqual(['Date in the next 90 days', 'Date in the next year', 'Today', 'Date in the past year', 'Date in the past 30 days']);
+
+            openPicker(panel, 'Billing_City__c');
+            expect(panel.findAll(pickerOf(panel, 'Billing_City__c'), 'fakerPickerRecommended')).toEqual([]);
+
+        });
+
         test('asks for the suggested entries\' examples one at a time, showing "Generating…" until each is answered', () => {
 
             const panel = renderModel();
@@ -498,6 +519,7 @@ describe('RecipeCockpitService, "Faker?" beside a field row\'s ✎ (#734)', () =
             expect(pickerRule).toContain('var(--sdt-surface)');
             expect(pickerRule).toContain('var(--sdt-border)');
             expect(RECIPE_COCKPIT_PANEL_STYLESHEET).not.toMatch(/\.fakerPicker[A-Za-z]*\s*\{[^}]*#[0-9a-fA-F]{3,6}/);
+            expect(RECIPE_COCKPIT_PANEL_STYLESHEET.match(/\.fakerPickerRecommended\s*\{[^}]*\}/)?.[0]).toContain('var(--sdt-chip-bg)');
 
         });
 

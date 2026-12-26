@@ -13,6 +13,8 @@ import {
     RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX,
     RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX,
     RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX,
+    RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL,
+    RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE,
     RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER,
     RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX,
     RECIPE_COCKPIT_FAKER_PICKER_TITLE
@@ -241,6 +243,10 @@ function buildEntryRow(picker: IOpenFakerPicker, entry: IRecipeFakerCatalogEntry
 
     primaryElement.appendChild(pickElement);
     primaryElement.appendChild(createElement('span', 'fakerPickerCategory muted', entry.category));
+    if ( entry.isRecommended ) {
+        const recommendedElement = primaryElement.appendChild(createElement('span', 'fakerPickerRecommended', RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL));
+        recommendedElement.title = RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE;
+    }
     detailElement.appendChild(createElement('code', 'fakerPickerExpression', expression));
     detailElement.appendChild(exampleElement);
     rowElement.appendChild(primaryElement);

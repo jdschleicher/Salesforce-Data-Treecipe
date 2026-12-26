@@ -1,5 +1,20 @@
 # Change Log
 
+## [3.262.0] - Standard date fields generate a date Salesforce accepts, and "Faker?" offers more dates with recommended ones marked (#859)
+
+With faker-js, an insert failed on standard date fields such as `Opportunity.CloseDate`: the generated value was `Wed Dec 16 2026 00:58:12 GMT+0000 (Coordinated Universal Time)` and not `2026-12-16`.
+
+- **Fixed for every standard date field a faker-js recipe writes**: `Opportunity.CloseDate`, `Contact.Birthdate`, Campaign `StartDate` and `EndDate`, Contract `StartDate`, Task `ActivityDate`, Asset `InstallDate` and `PurchaseDate` now generate `YYYY-MM-DD`, and Event `StartDateTime` and `EndDateTime` a full ISO date and time. Snowfakery recipes and custom date fields were already right and are unchanged.
+- **A recipe generated before this version keeps its old line.** Run **Generate Treecipe** again, or in the Recipe Cockpit pick a date with **Faker?** on the field.
+- **Faker? lists more dates.** A Date field adds Today, the next 90 days, the past 90 days, the past 5 years, this month and this year. A Date/Time field adds Now, the next 30 days and the past 90 days. Each works in both faker-js and snowfakery.
+- **Recommended entries are marked** and come first where the field's name suggests nothing else: today or now, the next 90 days and the past year.
+- **A date written another way is offered for Text fields only**: MM/DD/YYYY, DD/MM/YYYY and Month DD, YYYY. Salesforce accepts only one format in a Date or Date/Time field, so these are never listed there.
+
+### Internal
+
+- `RecipeFakerService.ts/tests/StandardDateFieldGeneration.test.ts` runs every standard field of both backends and fails on a date out of its format.
+- `Contact.Birthdate` states faker's default age range, 18 to 80: `FakerJSRecipeProcessor` reads `birthdate().toISOString()` as its own `date(...)` shorthand. A hand-written expression of that shape still fails; not changed here.
+
 ## [3.261.2] - Security: a small recipe with nested aliases can no longer crash VS Code before you confirm the run (#856)
 
 A recipe can write a block once and reuse it with a YAML alias (`*name`). Aliases nested inside aliases let a file under 1 KB stand for gigabytes, and **Run Faker by Recipe** ran out of memory before it could ask you to confirm. Such a recipe is now refused with a warning, and no data set is written.

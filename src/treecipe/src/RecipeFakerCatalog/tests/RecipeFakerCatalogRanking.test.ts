@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { faker } from '@faker-js/faker';
 import { RecipeFakerCatalog } from '../RecipeFakerCatalog';
 
 /*
@@ -96,6 +97,100 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
 
         expect(ranking.suggestedEntries).toEqual([]);
         expect(ranking.otherEntries).toEqual(RecipeFakerCatalog.entries.filter(entry => entry.fieldTypes.includes('Text')));
+
+    });
+
+    describe('dates and the recommended entries (#859)', () => {
+
+        const isRecommendedOf = (entries: Array<{ isRecommended: boolean }>) => entries.map(entry => entry.isRecommended);
+        const sortedCopy = (values: string[]) => values.slice().sort((first, second) => first < second ? -1 : first > second ? 1 : 0);
+
+        test('the recommended entries are today, a near future and a past year for a Date field, now and a past year for a DateTime field', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.entries.filter(entry => entry.isRecommended))).toEqual(['date.today', 'date.next90Days', 'date.past', 'datetime.now', 'datetime.past']);
+
+        });
+
+        test('a Date field whose name suggests nothing lists the recommended entries first, then the rest in catalog order', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'Zzyzx__c' });
+
+            expect(ranking.suggestedEntries).toEqual([]);
+            expect(entryIdsOf(ranking.otherEntries)).toEqual(['date.today', 'date.next90Days', 'date.past', 'date.recent', 'date.soon', 'date.future', 'date.past90Days', 'date.past5Years', 'date.thisMonth', 'date.thisYear', 'date.birthdate']);
+
+        });
+
+        test('Opportunity.CloseDate suggests the next 90 days first: more keywords matched outrank a recommendation, which only breaks a tie', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'CloseDate', fieldLabel: 'Close Date' });
+
+            expect(entryIdsOf(ranking.suggestedEntries)).toEqual(['date.next90Days', 'date.future']);
+            expect(isRecommendedOf(ranking.otherEntries).slice(0, 3)).toEqual([true, true, false]);
+
+            const tiedRanking = RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Start_Time__c' });
+            expect(entryIdsOf(tiedRanking.suggestedEntries)).toEqual(['datetime.past', 'datetime.next30Days']);
+
+        });
+
+        test('a DateTime field lists six entries, Now and the past year first', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Zzyzx__c' }).otherEntries))
+                .toEqual(['datetime.now', 'datetime.past', 'datetime.recent', 'datetime.future', 'datetime.past90Days', 'datetime.next30Days']);
+
+        });
+
+        describe('what the faker-js date ranges cover', () => {
+
+            const drawDates = (entryId: string, drawCount: number): string[] => {
+                const expression = RecipeFakerCatalog.findEntry(entryId)?.expressions['faker-js'] ?? '';
+                const generateDate = new Function('faker', `return (${expression.slice('${{'.length, -'}}'.length)})`) as (fakerModule: typeof faker) => string;
+                return Array.from({ length: drawCount }, () => generateDate(faker));
+            };
+            const sortedDistinct = (dates: string[]) => [...new Set(dates)].sort((first, second) => first < second ? -1 : 1);
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            test('Today is the date on this computer\'s clock, not the UTC date: 6 pm in Los Angeles on the 26th is the 26th', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-27T02:00:00Z'));
+                jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(480);
+
+                expect(drawDates('date.today', 1)).toEqual(['2026-12-26']);
+
+            });
+
+            test('this month runs from its first day to its last, and this year from 1 January to 31 December', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+                const monthDates = sortedDistinct(drawDates('date.thisMonth', 3000));
+                const yearDates = sortedDistinct(drawDates('date.thisYear', 20000));
+
+                expect(monthDates).toHaveLength(31);
+                expect([monthDates[0], monthDates[30]]).toEqual(['2026-12-01', '2026-12-31']);
+                expect([yearDates[0], yearDates[yearDates.length - 1]]).toEqual(['2026-01-01', '2026-12-31']);
+
+            });
+
+        });
+
+        test('a date written as text is offered on a Text field only, and a Date entry never on a Text field named for a date', () => {
+
+            const dateAsTextEntryIds = ['dateText.dayFirst', 'dateText.monthFirst', 'dateText.monthName'];
+            const textRanking = RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Close_Date_Text__c' });
+            const listedEntryIds = entryIdsOf(textRanking.suggestedEntries.concat(textRanking.otherEntries));
+
+            expect(sortedCopy(entryIdsOf(textRanking.suggestedEntries).filter(entryId => entryId.startsWith('dateText.')))).toEqual(dateAsTextEntryIds);
+            expect(listedEntryIds.filter(entryId => /^date(time)?\.(?!month$|weekday$)/.test(entryId))).toEqual([]);
+
+            ['Date', 'DateTime'].forEach(fieldType => {
+                const dateFieldEntryIds = entryIdsOf(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'CloseDate' }));
+                expect(dateFieldEntryIds.filter(entryId => entryId.startsWith('dateText.') || entryId === 'date.month' || entryId === 'date.weekday')).toEqual([]);
+            });
+
+        });
 
     });
 
