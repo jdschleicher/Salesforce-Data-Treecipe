@@ -1,6 +1,7 @@
 import { ConfigurationService, ITreecipeHomeResolution } from '../ConfigurationService';
 import { SfdxProjectService } from '../../SfdxProjectService/SfdxProjectService';
 
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -261,6 +262,68 @@ describe('ConfigurationService.resolveTreecipeHomes', () => {
                 reason: '"domains/sales/treecipe/treecipe.config.json" resolves to a file outside this workspace, so it is not read. Move the Treecipe home inside the workspace folder.'
             }]);
             expect(readFileSpy).not.toHaveBeenCalledWith(salesConfigurationPath, 'utf-8');
+
+        });
+
+        test('a config that cannot be looked at is reported by file and does not hide the other homes', async () => {
+
+            const salesConfigurationPath = path.join(workspaceRoot, 'domains', 'sales', 'treecipe', configurationFileName);
+            const lstatSync = fs.lstatSync.bind(fs) as typeof fs.lstatSync;
+            jest.spyOn(fs, 'lstatSync').mockImplementation(((statPath: fs.PathLike, options?: fs.StatSyncOptions) => {
+                if ( statPath === salesConfigurationPath ) {
+                    throw new Error('EACCES: permission denied, lstat');
+                }
+                return lstatSync(statPath, options);
+            }) as typeof fs.lstatSync);
+
+            const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+
+            expect(homeFolderPaths(homeResolution)).toEqual(['domains/legacy/treecipe', 'domains/service/treecipe', 'treecipe']);
+            expect(homeResolution.skippedConfigurations).toEqual([{
+                workspaceRelativeConfigurationFilePath: 'domains/sales/treecipe/treecipe.config.json',
+                reason: '"domains/sales/treecipe/treecipe.config.json" could not be looked at: EACCES: permission denied, lstat. Check the permissions of its "treecipe" folder.'
+            }]);
+
+        });
+
+        // WINDOWS HAS NO mkfifo; CI RUNS ON LINUX
+        const testWherePipesExist = process.platform === 'win32' ? test.skip : test;
+        testWherePipesExist('a treecipe.config.json that is a pipe is never opened', async () => {
+
+            const pipeHomePath = path.join(workspaceRoot, 'domains', 'pipe', 'treecipe');
+            fs.mkdirSync(pipeHomePath, { recursive: true });
+            execFileSync('mkfifo', [path.join(pipeHomePath, configurationFileName)]);
+
+            const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+
+            expect(homeFolderPaths(homeResolution)).not.toContain('domains/pipe/treecipe');
+            expect(homeResolution.skippedConfigurations).toEqual([]);
+
+        });
+
+        test('a config larger than a megabyte is reported by file and never read', async () => {
+
+            writeWorkspaceFile(`domains/huge/treecipe/${configurationFileName}`, `{"salesforceObjectsPath":"${'a'.repeat(1024 * 1024)}"}`);
+            const readFileSpy = jest.spyOn(fs, 'readFileSync');
+
+            const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+
+            expect(homeFolderPaths(homeResolution)).not.toContain('domains/huge/treecipe');
+            expect(homeResolution.skippedConfigurations).toHaveLength(1);
+            expect(homeResolution.skippedConfigurations[0].reason).toStartWith('"domains/huge/treecipe/treecipe.config.json" is 1048604 bytes, more than the 1048576 a Treecipe configuration is read up to.');
+            expect(readFileSpy).not.toHaveBeenCalledWith(path.join(workspaceRoot, 'domains', 'huge', 'treecipe', configurationFileName), 'utf-8');
+
+        });
+
+        test('a workspace wider than one batch of directories is searched to the end', async () => {
+
+            for ( let domainNumber = 0; domainNumber < 70; domainNumber++ ) {
+                writeWorkspaceFile(`wide/domain${domainNumber}/nested/treecipe/${configurationFileName}`, validConfigurationText);
+            }
+
+            const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+
+            expect(homeFolderPaths(homeResolution).filter((homeFolderPath) => homeFolderPath.startsWith('wide/'))).toHaveLength(70);
 
         });
 

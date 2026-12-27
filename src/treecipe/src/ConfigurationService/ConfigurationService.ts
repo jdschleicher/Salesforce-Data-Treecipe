@@ -448,7 +448,16 @@ export class ConfigurationService {
         const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
         const homeResolution: ITreecipeHomeResolution = { homes: [], skippedConfigurations: [] };
 
-        await this.collectTreecipeHomesUnderDirectory(resolvedWorkspaceRoot, resolvedWorkspaceRoot, homeResolution);
+        // A FEW DIRECTORIES AT A TIME: LISTING A LARGE MONOREPO ALL AT ONCE HELD HUNDREDS OF MEGABYTES OF PENDING READS
+        const directoriesListedAtOnce = 32;
+        const directoryPathsToSearch = [resolvedWorkspaceRoot];
+        while ( directoryPathsToSearch.length > 0 ) {
+            const subdirectoryPathLists = await Promise.all(
+                directoryPathsToSearch.splice(0, directoriesListedAtOnce)
+                    .map((directoryPath) => this.collectTreecipeHomesInDirectory(directoryPath, resolvedWorkspaceRoot, homeResolution))
+            );
+            directoryPathsToSearch.push(...subdirectoryPathLists.flat());
+        }
 
         const byText = (leftText: string, rightText: string) => ( leftText < rightText ? -1 : leftText > rightText ? 1 : 0 );
         homeResolution.homes.sort((leftHome, rightHome) => byText(leftHome.workspaceRelativeFolderPath, rightHome.workspaceRelativeFolderPath));
@@ -458,21 +467,23 @@ export class ConfigurationService {
 
     }
 
-    private static async collectTreecipeHomesUnderDirectory(directoryPath: string,
-                                                            resolvedWorkspaceRoot: string,
-                                                            homeResolution: ITreecipeHomeResolution): Promise<void> {
+    // ADDS THE HOME THIS DIRECTORY HOLDS, IF ANY, AND RETURNS THE SUBDIRECTORIES STILL TO SEARCH
+    private static async collectTreecipeHomesInDirectory(directoryPath: string,
+                                                         resolvedWorkspaceRoot: string,
+                                                         homeResolution: ITreecipeHomeResolution): Promise<string[]> {
 
         let directoryEntries: fs.Dirent[];
         try {
             directoryEntries = await fs.promises.readdir(directoryPath, { withFileTypes: true });
         } catch {
             // A DIRECTORY THAT CANNOT BE READ HOLDS NO HOME THIS USER COULD GENERATE INTO
-            return;
+            return [];
         }
 
         const homeFolderName = this.getDefaultTreecipeConfigurationFolderName();
+        const subdirectoryPathsToSearch: string[] = [];
 
-        await Promise.all(directoryEntries.map(async (directoryEntry) => {
+        for ( const directoryEntry of directoryEntries ) {
 
             const entryPath = path.join(directoryPath, directoryEntry.name);
             const isHomeFolderName = directoryEntry.name === homeFolderName;
@@ -482,25 +493,27 @@ export class ConfigurationService {
                     workspaceRelativeConfigurationFilePath: this.toWorkspaceRelativeForwardSlashPath(path.join(entryPath, this.getTreecipeConfigurationFileName()), resolvedWorkspaceRoot),
                     reason: `"${this.toWorkspaceRelativeForwardSlashPath(entryPath, resolvedWorkspaceRoot)}" is a link, and a Treecipe home behind a link is not read. Replace the link with a real "${homeFolderName}" folder.`
                 });
-                return;
+                continue;
             }
 
             // A DIRENT FROM readdir DESCRIBES THE LINK ITSELF, SO A LINKED DIRECTORY IS NOT A DIRECTORY HERE
             if ( !VSCodeWorkspaceService.isPossibleTreecipeUsableDirectory(directoryEntry) ) {
-                return;
+                continue;
             }
 
             // A HOME'S OWN FOLDERS HOLD RECIPES AND DATA SETS, NEVER ANOTHER HOME, AND CAN BE LARGE
             const isTreecipeHome = isHomeFolderName && this.addTreecipeHomeInFolder(entryPath, resolvedWorkspaceRoot, homeResolution);
             if ( !isTreecipeHome ) {
-                await this.collectTreecipeHomesUnderDirectory(entryPath, resolvedWorkspaceRoot, homeResolution);
+                subdirectoryPathsToSearch.push(entryPath);
             }
 
-        }));
+        }
+
+        return subdirectoryPathsToSearch;
 
     }
 
-    // false ONLY WHEN THE FOLDER HOLDS NO treecipe.config.json FILE AT ALL, SO IT IS AN ORDINARY FOLDER
+    // false ONLY WHEN THE FOLDER HOLDS NO treecipe.config.json FILE AT ALL, SO IT IS AN ORDINARY FOLDER TO SEARCH
     private static addTreecipeHomeInFolder(homeFolderPath: string,
                                            resolvedWorkspaceRoot: string,
                                            homeResolution: ITreecipeHomeResolution): boolean {
@@ -512,13 +525,27 @@ export class ConfigurationService {
             return true;
         };
 
-        const configurationFileStats = fs.lstatSync(configurationFilePath, { throwIfNoEntry: false });
-        if ( !configurationFileStats || configurationFileStats.isDirectory() ) {
+        let configurationFileStats: fs.Stats | undefined;
+        try {
+            configurationFileStats = fs.lstatSync(configurationFilePath, { throwIfNoEntry: false });
+        } catch (error) {
+            const failureReason = error instanceof Error ? error.message : String(error);
+            return skip(`"${workspaceRelativeConfigurationFilePath}" could not be looked at: ${failureReason}. Check the permissions of its "${this.getDefaultTreecipeConfigurationFolderName()}" folder.`);
+        }
+
+        if ( configurationFileStats?.isSymbolicLink() ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" is a link, and a Treecipe configuration behind a link is not read. Replace the link with the file itself.`);
+        }
+
+        // A DIRECTORY, OR A PIPE THAT WOULD NEVER FINISH BEING READ, IS NOT A CONFIG FILE
+        if ( !configurationFileStats?.isFile() ) {
             return false;
         }
 
-        if ( configurationFileStats.isSymbolicLink() ) {
-            return skip(`"${workspaceRelativeConfigurationFilePath}" is a link, and a Treecipe configuration behind a link is not read. Replace the link with the file itself.`);
+        // A CONFIG IS A FEW HUNDRED BYTES; THE FILE ARRIVES WITH A CLONED REPOSITORY AND IS READ ON THE EXTENSION HOST'S THREAD
+        const largestConfigurationFileBytes = 1024 * 1024;
+        if ( configurationFileStats.size > largestConfigurationFileBytes ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" is ${configurationFileStats.size} bytes, more than the ${largestConfigurationFileBytes} a Treecipe configuration is read up to. Replace it by re-running "Initiate Configuration File".`);
         }
 
         if ( !SfdxProjectService.isPathContainedInWorkspace(configurationFilePath, resolvedWorkspaceRoot) ) {
