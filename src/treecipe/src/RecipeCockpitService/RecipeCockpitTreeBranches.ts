@@ -133,18 +133,26 @@ export class RecipeCockpitTreeBranches {
     }
 
     /*
-        The object a record count starts from (#766): the first shared object in insert order, or
-        the tree's first object when none is shared. One rule, so the panel names the root the host
-        counts under. Undefined for a tree with no object.
+        The object a record count starts from (#766): the object the reader chose with "Count from
+        here" (#797) while the tree still lists it, otherwise the first shared object in insert
+        order, or the tree's first object when none is shared. One rule, so the panel names the root
+        the host counts under. Undefined for a tree with no object.
     */
-    static findCountRootObjectApiName(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices = NO_BRANCH_SHARED_CHOICES): string | undefined {
+    static findCountRootObjectApiName(treeObjects: readonly IBranchTreeObject[], sharedChoices: IBranchSharedChoices = NO_BRANCH_SHARED_CHOICES,
+                                      chosenRootObjectApiName?: string): string | undefined {
 
-        return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices));
+        return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices), chosenRootObjectApiName);
     }
 
     // THE SAME ROOT, FOR A CALLER THAT ALREADY HOLDS THE BRANCHES
-    static findCountRootOfBranches(treeBranches: ITreeBranches): string | undefined {
-        return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
+    static findCountRootOfBranches(treeBranches: ITreeBranches, chosenRootObjectApiName?: string): string | undefined {
+
+        const isChosenRootListed = chosenRootObjectApiName !== undefined && (
+            treeBranches.sharedObjects.some(sharedObject => sharedObject.objectApiName === chosenRootObjectApiName)
+            || treeBranches.branches.some(branch => branch.objectApiNames.includes(chosenRootObjectApiName)) );
+
+        return isChosenRootListed ? chosenRootObjectApiName
+            : treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
 
     /*

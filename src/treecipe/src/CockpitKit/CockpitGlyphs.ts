@@ -1,11 +1,11 @@
 /*
     The icons every Treecipe cockpit draws for an ACTION (#738), so one action looks the same
     wherever it is: the pencil edits or types a value, the faker sample die shows a value a faker
-    expression makes. Each is one or more paths in a 24-unit box, drawn by the kit's
+    expression makes, the cog opens a row's menu of actions (#806). Each is one or more paths in a 24-unit box, drawn by the kit's
     buildCockpitGlyph and coloured only by panel/CockpitGlyphs.css from the palette. Imports
     nothing, so a cockpit's panel bundle reads it. The rules for using them are DESIGN.md's Icons.
 */
-export type CockpitGlyphKind = 'pencil' | 'fakerSample';
+export type CockpitGlyphKind = 'pencil' | 'fakerSample' | 'actionsMenu';
 export type CockpitGlyphSize = 'default' | 'large';
 
 export interface ICockpitGlyphPath {
@@ -39,6 +39,13 @@ export const COCKPIT_GLYPHS: Readonly<Record<CockpitGlyphKind, ICockpitGlyph>> =
             { className: 'cockpitGlyphDie', d: 'M5.5 2.5 H18.5 A3 3 0 0 1 21.5 5.5 V18.5 A3 3 0 0 1 18.5 21.5 H5.5 A3 3 0 0 1 2.5 18.5 V5.5 A3 3 0 0 1 5.5 2.5 Z' },
             { className: 'cockpitGlyphPip', d: [dot(6.5, 6.5, 1.4), dot(17.5, 6.5, 1.4), dot(6.5, 17.5, 1.4), dot(17.5, 17.5, 1.4)].join(' ') },
             { className: 'cockpitGlyphPlay', d: 'M9.5 7.5 L17 12 L9.5 16.5 Z' }
+        ])
+    }),
+    // AN EIGHT-TOOTH COG ROUND (12, 12): TEETH OUT TO 9.6, ROOTS AT 7.2, A HUB OF RADIUS 3
+    actionsMenu: Object.freeze({
+        action: 'Open a row\'s menu of actions: an object row\'s metadata actions',
+        paths: Object.freeze([
+            { className: 'cockpitGlyphStroke', d: 'M9.89 5.11 L10.5 2.52 L13.5 2.52 L14.11 5.11 L15.38 5.64 L17.64 4.23 L19.77 6.36 L18.36 8.62 L18.89 9.89 L21.48 10.5 L21.48 13.5 L18.89 14.11 L18.36 15.38 L19.77 17.64 L17.64 19.77 L15.38 18.36 L14.11 18.89 L13.5 21.48 L10.5 21.48 L9.89 18.89 L8.62 18.36 L6.36 19.77 L4.23 17.64 L5.64 15.38 L5.11 14.11 L2.52 13.5 L2.52 10.5 L5.11 9.89 L5.64 8.62 L4.23 6.36 L6.36 4.23 L8.62 5.64 Z ' + dot(12, 12, 3) }
         ])
     })
 });

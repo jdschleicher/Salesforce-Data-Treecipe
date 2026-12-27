@@ -20,12 +20,19 @@ import {
     IRemovedTodoComment,
     RecipeCockpitRecipeWriter
 } from '../RecipeWriter/RecipeCockpitRecipeWriter';
-import { RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE } from './RecipeCockpitFieldRowsConstants';
+import {
+    RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE,
+    RECIPE_COCKPIT_UNLINK_CHILDREN_MAX
+} from './RecipeCockpitFieldRowsConstants';
 import {
     OBJECT_REFRESH_KINDS,
+    OBJECT_REFRESH_MODES,
+    OBJECT_REFRESH_MODE_KINDS
+} from './RecipeCockpitObjectRefreshConstants';
+import type {
     ObjectRefreshKind,
-    RecipeCockpitObjectRefresh
-} from './RecipeCockpitObjectRefresh';
+    ObjectRefreshMode
+} from './RecipeCockpitObjectRefreshConstants';
 import { RECIPE_COCKPIT_TREE_NAME_MAX_LENGTH } from './RecipeCockpitShellConstants';
 import { SalesforceApiName } from '../SalesforceApiName/SalesforceApiName';
 import { RecipeCockpitTreecipeSelection } from './RecipeCockpitTreecipeSelection';
@@ -56,7 +63,7 @@ import { RecipeFakerCatalog } from '../RecipeFakerCatalog/RecipeFakerCatalog';
     its recipe or what a run takes from it, and the actions they route to. The host holds the
     router, the executor and the card's name and favourite. What the actions run is
     RecipeCockpitTreecipeSelection (objects, fields, counts, fixed values, picklist choices, rule
-    toggles, reset), RecipeCockpitTreecipeObjectRefresh ("Get latest object detail") and
+    toggles, reset), RecipeCockpitTreecipeObjectRefresh (an object row's two metadata actions, #806) and
     RecipeCockpitTreecipeSelfReference ("Set up self-reference", #733) and
     RecipeCockpitTreecipeRecipeEdits (lookups, parents, TODOs, and the recipe and sidecar writes the
     others share). They load one way: this file loads the other four, and Selection, ObjectRefresh
@@ -76,6 +83,7 @@ export type IRecipeCockpitHubForTreecipeTab = Readonly<Pick<typeof RecipeCockpit
     'buildLookupWiringContext' |
     'buildObjectsByApiName' |
     'buildPinnedFieldRestoreRequests' |
+    'buildUnlinkInput' |
     'confirmInPanel' |
     'describeOccurrence' |
     'discardObjectRefreshStaging' |
@@ -181,7 +189,8 @@ export type RecipeCockpitTreecipePanelAction =
     | { kind: 'restoreTodo'; treeKey: string; recipeFilePath: string; removed: IRemovedTodoComment }
     | { kind: 'renameTree'; treeKey: string; folderName: string; name: string; renderSequence: number }
     | { kind: 'toggleFavoriteTree'; folderName: string }
-    | { kind: 'setObjectIncluded'; treeKey: string; folderName: string; objectApiName: string; isIncluded: boolean }
+    // alsoUnlinkedObjectApiNames IS SET ONLY BY THE UNLINK POP-UP'S ANSWER (#824), EVEN WHEN NOTHING WAS TICKED
+    | { kind: 'setObjectIncluded'; treeKey: string; folderName: string; objectApiName: string; isIncluded: boolean; alsoUnlinkedObjectApiNames?: string[] }
     | { kind: 'setFieldIncluded'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; fieldApiName: string; isIncluded: boolean }
     | { kind: 'setAllFieldsIncluded'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; isIncluded: boolean; fieldScope?: typeof RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE }
     | { kind: 'resetTreeSelection'; folderName: string }
@@ -190,8 +199,8 @@ export type RecipeCockpitTreecipePanelAction =
     | { kind: 'setPicklistValueChoice'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; fieldApiName: string; picklistValues: string[] }
     | { kind: 'resetPicklistValueChoice'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; fieldApiName: string }
     | { kind: 'setFieldValidationRuleApplied'; treeKey: string; folderName: string; objectApiName: string; nickname?: string; fieldApiName: string; isApplied: boolean }
-    // "Get latest object detail from target org" (#612): THE ROW ON SCREEN, THEN ONLY THE OPEN DIALOG'S ID, KINDS AND ITEM INDEXES
-    | { kind: 'openObjectRefresh'; treeKey: string; renderSequence: number; objectApiName: string; nickname?: string }
+    // AN OBJECT ROW'S METADATA ACTIONS (#612, #806): THE ROW ON SCREEN, THEN ONLY THE OPEN DIALOG'S ID, KINDS AND ITEM INDEXES
+    | { kind: 'openObjectRefresh'; treeKey: string; renderSequence: number; objectApiName: string; nickname?: string; mode: ObjectRefreshMode }
     | { kind: 'startObjectRefresh'; refreshId: string; kinds: ObjectRefreshKind[] }
     | { kind: 'cancelObjectRefresh'; refreshId: string }
     | { kind: 'applyObjectRefresh'; refreshId: string; itemIndexes: number[] }
@@ -457,13 +466,18 @@ export class RecipeCockpitTreecipeHost {
                 A tree icon (#219) posts NAMES only: the card, the object, and whether it should now
                 be included. The pair must be one the confirmed-drawn model drew clickable; a nickname,
                 when sent, must be the one that object is drawn with. What that excludes is computed
-                by the host, never read from the message.
+                by the host, never read from the message. An unlink the pop-up answers (#824) adds the
+                children ticked, as names, which the host plans again and refuses unless it offered.
             */
             case 'setObjectIncluded': {
 
-                const { treeKey, objectApiName, nickname, included } = panelMessage;
+                const { treeKey, objectApiName, nickname, included, alsoUnlinked } = panelMessage;
+                const isAlsoUnlinkedReadable = alsoUnlinked === undefined
+                    || ( included === false && Array.isArray(alsoUnlinked) && alsoUnlinked.length <= RECIPE_COCKPIT_UNLINK_CHILDREN_MAX
+                            && alsoUnlinked.every(childObjectApiName => SalesforceApiName.isApiName(childObjectApiName)) );
 
                 if ( typeof treeKey !== 'string' || typeof objectApiName !== 'string' || typeof included !== 'boolean'
+                        || !isAlsoUnlinkedReadable
                         || ( nickname !== undefined && typeof nickname !== 'string' )
                         || !panelState.recipeDataMessage
                         || !panelState.treeHistoryAllowLists.selectableObjectKeys.has(RecipeCockpitDrawnModel.buildSelectableObjectKey(treeKey, objectApiName)) ) {
@@ -478,7 +492,10 @@ export class RecipeCockpitTreecipeHost {
 
                 const folderName = recipeViewModel.trees.find(tree => tree.treeKey === treeKey)?.folderName;
 
-                return folderName ? { kind: 'setObjectIncluded', treeKey: treeKey, folderName: folderName, objectApiName: objectApiName, isIncluded: included } : undefined;
+                return folderName ? {
+                    kind: 'setObjectIncluded', treeKey: treeKey, folderName: folderName, objectApiName: objectApiName, isIncluded: included,
+                    ...( Array.isArray(alsoUnlinked) ? { alsoUnlinkedObjectApiNames: alsoUnlinked as string[] } : {} )
+                } : undefined;
 
             }
 
@@ -712,7 +729,7 @@ export class RecipeCockpitTreecipeHost {
             }
 
             /*
-                "Get latest object detail from target org" (#612). Open: a row the model on screen
+                An object row's metadata actions (#612, #806). Open: a row the model on screen
                 draws on a card with a folder, never an iteration. Every later message names only
                 the open dialog's id -- with the kinds from the fixed list, or the indexes of the
                 items it was shown -- never an object, a path, an org or a value.
@@ -720,6 +737,7 @@ export class RecipeCockpitTreecipeHost {
             case 'openObjectRefresh': {
 
                 const { treeKey, renderSequence, objectApiName, nickname } = panelMessage;
+                const mode = OBJECT_REFRESH_MODES.find(candidateMode => candidateMode === panelMessage.mode);
                 const runningState = panelState.objectRefreshSession?.stateMessage;
 
                 if ( runningState && ( runningState.step === 'retrieving' || runningState.step === 'applying' || runningState.step === 'confirming' ) ) {
@@ -732,6 +750,7 @@ export class RecipeCockpitTreecipeHost {
                     : undefined;
 
                 if ( !resolved
+                        || !mode
                         || !recipeDataMessage
                         || renderSequence !== recipeDataMessage.renderSequence
                         || !resolved.tree.folderName
@@ -746,7 +765,8 @@ export class RecipeCockpitTreecipeHost {
                     treeKey: resolved.tree.treeKey,
                     renderSequence: recipeDataMessage.renderSequence,
                     objectApiName: resolved.occurrence.objectApiName,
-                    ...RecipeCockpitTreecipeSelection.withOccurrenceNickname(resolved.occurrence)
+                    ...RecipeCockpitTreecipeSelection.withOccurrenceNickname(resolved.occurrence),
+                    mode: mode
                 };
 
             }
@@ -756,7 +776,10 @@ export class RecipeCockpitTreecipeHost {
                 const session = RecipeCockpitTreecipeObjectRefresh.findOpenObjectRefreshSession(panelState, panelMessage.refreshId, 'choose');
                 const postedKinds: unknown = panelMessage.kinds;
 
-                if ( !session || !Array.isArray(postedKinds) || postedKinds.length === 0 || !postedKinds.every(postedKind => RecipeCockpitObjectRefresh.isKind(postedKind)) ) {
+                // ONLY THE KINDS THE OPEN DIALOG'S MODE OFFERS
+                const offeredKinds: readonly unknown[] = session ? OBJECT_REFRESH_MODE_KINDS[session.stateMessage.mode] : [];
+
+                if ( !session || !Array.isArray(postedKinds) || postedKinds.length === 0 || !postedKinds.every(postedKind => offeredKinds.includes(postedKind)) ) {
                     return undefined;
                 }
 

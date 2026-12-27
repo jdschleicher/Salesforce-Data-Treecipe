@@ -44,7 +44,7 @@ import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
     The Treecipe tab's recipe edits (moved out of the hub by #688): lookup wiring, a parent object
     added from a template, "Use existing … from org", and
     a TODO removed or restored. It also holds the line patches and sidecar file writes a fixed value
-    and Get latest object detail make, so the Treecipe tab's files load one way and this one loads
+    and an object row's metadata actions make, so the Treecipe tab's files load one way and this one loads
     no other host.
 */
 

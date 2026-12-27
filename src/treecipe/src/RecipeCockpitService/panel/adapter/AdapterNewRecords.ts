@@ -14,26 +14,28 @@ import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNDER_LABEL,
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL,
+    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE,
-    RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING,
     RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON,
     NewRecordsReason
 } from '../../RecipeCockpitAdapterConstants';
 import { buildRecordTable } from '../RecipeCockpitRecordTable';
+import { holdUnderPinnedBars } from '../shell/PinnedBars';
 import { drawUpdaterLoadButtons } from './AdapterLoadAndUpdate';
 import { buildUpdaterFieldRow, drawUpdaterFieldChoice, drawUpdaterObjectCount } from './AdapterTab';
-import { findFixedValue, isExpressionValue } from '../treecipe/fieldRows/FieldRowFixedValue';
-import { buildScopeCheckElement, drawFieldScopeCheck, drawHideUnselectedCheck, isStandardFieldApiName } from '../treecipe/fieldRows/FieldScope';
-import { buildFieldMarkerFilterChecks, describeNoFilteredFields, drawFieldMarkerFilterChecks, hasAnyFieldMarker, isFieldMarkerFilterMatch, readActiveMarkerFilterKinds } from '../treecipe/fieldRows/FieldMarkerFilters';
+import { findFixedValue } from '../treecipe/fieldRows/FieldRowFixedValue';
+import { buildResetTicksButton, isTickedOnTreecipeTab } from './AdapterNewRecordsStartingTicks';
+import { buildFieldsToFill, drawFieldsToFill } from './AdapterFieldsToFill';
+import { buildScopeCheckElement, drawFieldScopeCheck, isStandardFieldApiName } from '../treecipe/fieldRows/FieldScope';
+import { buildFieldMarkerFilterChecks, drawFieldMarkerFilterChecks, hasAnyFieldMarker, isFieldMarkerFilterMatch, readActiveMarkerFilterKinds } from '../treecipe/fieldRows/FieldMarkerFilters';
 import { buildFieldRowTrailing } from '../treecipe/fieldRows/FieldRowTrailing';
 import { buildFakerValueTestElements, canTestFakerValue } from '../treecipe/fieldRows/FieldRowFakerValueTest';
 import type { IFakerValueTestObject } from '../treecipe/fieldRows/FieldRowFakerValueTest';
-import { RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE, RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, RECIPE_COCKPIT_STANDARD_FIELDS_LABEL } from '../../RecipeCockpitFieldRowsConstants';
+import { RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, RECIPE_COCKPIT_STANDARD_FIELDS_LABEL } from '../../RecipeCockpitFieldRowsConstants';
 import { buildSourceLink } from '../RecipeCockpitPanelShared';
 import type {
     AdapterPanelMessage,
@@ -47,6 +49,7 @@ import type {
     IUpdaterNewRecordsPageMessage,
     IUpdaterNewRecordsState,
     IUpdaterObjectState,
+    IUpdaterPreviewObject,
     UpdaterObjectView
 } from './AdapterTypes';
 import { hasOwnKey } from '../RecipeCockpitOwnKey';
@@ -56,6 +59,10 @@ import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRende
 import { pluralize } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { applyDescribedRecipeFields } from './AdapterDescribedFields';
+import { drawLookupSources, findChosenUnderOffer, readLookupSourceInput } from './AdapterLookupSources';
+import { clearAdapterLookupRecords, readChosenRecords } from './AdapterRecordSearch';
+import { buildPrerequisiteSteps, drawPrerequisiteSteps, listPostedStepChoices, readPrerequisiteCounts, readStepChoices } from './AdapterPrerequisiteSteps';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -117,8 +124,8 @@ export function selectUpdaterObjectView(newRecordsState: IUpdaterNewRecordsState
 
 /*
     The two views of an object below the parent, built with its section (#735). editViewElement
-    holds the loaded table and the object's field rows as AdapterTab built them; the generate view
-    is built here with field rows of its own. Both are kept while the other shows, so switching
+    holds the loaded table as AdapterTab built it; the generate view is built here, and is the
+    one place the object's fields are rows (#829). Both are kept while the other shows, so switching
     keeps what each holds. The header button, already on the object's row, switches them.
 */
 export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState, editViewElement: HTMLElement, headerButtonElement: HTMLButtonElement): HTMLElement {
@@ -137,20 +144,19 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
             const fieldState: IUpdaterFieldRowState = {
                 fieldChange: null, childObject: null, field: recipeFieldState.field, fieldKey: recipeFieldState.fieldKey,
                 lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
-                orgChange: null, orgChipElement: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
+                orgChange: null, isMatch: true, rowElement: null, chooseElement: null, editButtonElement: null, editBadgeElement: null,
                 editedValueElement: null, expressionRowElement: null, editorElement: null, isEditorOpen: false
             };
-            // A FIELD THE HOST CAN GENERATE STARTS TICKED, AS THE TREECIPE TAB'S FIELDS DO: ONE WITH AN EXPRESSION LINE, OR A VALUE FIXED ON THE TREECIPE TAB.
-            // ANY OTHER (A TODO, A LITERAL TYPED INTO THE RECIPE) WAITS FOR A VALUE
-            const hasExpression = String(fieldState.field.recipeValue || '').split('\n').some(function (valueLine) { return isExpressionValue(valueLine.trim()); });
-            return { fieldState: fieldState, isTicked: hasExpression || findFixedValue(treeState.tree, objectApiName, fieldState.field.fieldApiName, undefined) !== null };
+            return { fieldState: fieldState, isTicked: isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState) };
         }),
+        readTreecipeTick: function (fieldState: IUpdaterFieldRowState) { return isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState); },
         fixedValues: treeState.tree.fixedValues,
         recipeFilePath: updaterObjectState.object.recipeFilePath,
         // THE HOST RUNS A DIE ONLY FOR A FIELD IT OFFERS: NONE OF AN OBJECT WITH INDISTINCT OCCURRENCES, AS ON THE TREECIPE TAB (#757 review)
         fakerValueTestObject: { tree: { treeKey: treeState.tree.treeKey }, object: updaterObjectState.object, canSelectFields: !updaterObjectState.object.hasIndistinctOccurrences },
         readCardEditValue: function (fieldApiName: string) { return findFixedValue(treeState.tree, objectApiName, fieldApiName, updaterObjectState.object.nickname) ?? undefined; },
         readParents: function () { return readLoadedParents(updaterObjectState); },
+        readLoadedRecords: function () { return updaterObjectState.loadedRecords; },
         readUnreadFieldApiNames: function () {
             const loadedRecords = updaterObjectState.loadedRecords;
             return loadedRecords && Array.isArray(loadedRecords.unreadFieldApiNames) ? loadedRecords.unreadFieldApiNames.map(String) : [];
@@ -160,6 +166,8 @@ export function buildUpdaterObjectViews(treeState: IAdapterTreeState, updaterObj
     newRecordsState.headerButtonElement = headerButtonElement;
     newRecordsState.viewElements = { edit: editViewElement, new: newViewElement };
     updaterObjectState.newRecords = newRecordsState;
+    // A SECTION THE FILTER OPENED IS BUILT NARROWED
+    narrowNewRecords(newRecordsState, updaterObjectState.narrowedToLowerFieldNames);
     selectUpdaterObjectView(newRecordsState, 'edit');
 
     return newViewElement;
@@ -174,11 +182,15 @@ export interface INewRecordsPanelOptions {
     fixedValues: IAdapterTreeState['tree']['fixedValues'];
     readParents: () => INewRecordsParent[];
     readUnreadFieldApiNames: () => string[];
+    // THE OBJECT'S PART OF THE LAST LOAD, WHOSE DESCRIBE TYPES A FIELD READ ONLY FROM THE RECIPE FILE (#837); AN ORG-ONLY CHILD HAS NONE
+    readLoadedRecords?: () => IUpdaterPreviewObject | null;
     // A TREE OBJECT'S OWN (#748): ITS RECIPE FILE FOR ↗ yml AND THE TREE OBJECT ITS DIE RUNS; AN ORG-ONLY CHILD HAS NEITHER, SO NO ROW OF IT DRAWS EITHER
     recipeFilePath?: string;
     fakerValueTestObject?: IFakerValueTestObject;
     // THE CARD'S SAVED EDIT OF A FIELD ON THE TREECIPE TAB: A LITERAL ONE IS NOTHING THE DIE CAN RUN, SO ITS ROW DRAWS NONE
     readCardEditValue?: (fieldApiName: string) => string | undefined;
+    // A TREE OBJECT'S OWN (#820): WHETHER THE TREECIPE TAB TICKS A FIELD NOW, WHICH "Reset to Treecipe selection" COPIES; AN ORG-ONLY CHILD HAS NO SELECTION, SO NO RESET
+    readTreecipeTick?: (fieldState: IUpdaterFieldRowState) => boolean;
 }
 
 /*
@@ -216,21 +228,30 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     countRowElement.appendChild(countInputElement);
     countRowElement.appendChild(countLabelElement);
     countRowElement.appendChild(fieldObjectState.countElement);
+    // "Tag with parent name" (#820): OFF UNTIL TICKED, POSTED WITH Generate records; THE HOST DECIDES WHICH OBJECTS IT TAGS AND SAYS SO IN THE CONFIRMATION
+    const tagRowElement = createElement('label', 'updaterNewRecordsTag');
+    const tagBoxElement = createElement('input', 'updaterNewRecordsTagBox');
+    tagBoxElement.setAttribute('type', 'checkbox');
+    tagRowElement.setAttribute('title', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE);
+    tagRowElement.appendChild(tagBoxElement);
+    tagRowElement.appendChild(createElement('span', 'updaterNewRecordsTagText', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL));
 
     const fieldsElement = createElement('div', 'updaterNewRecordsFields');
+    // A ROW OF ITS OWN KIND, TOLD APART FROM updaterField, A NEW CHILD OBJECT'S ROW AND ITS FIELDS
+    const buildFieldRow = function (fieldRow: INewRecordsPanelOptions['fieldRows'][number]): void {
+        const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldRow.fieldState);
+        rowElement.classList.remove('updaterField');
+        rowElement.classList.add('updaterNewRecordsField');
+        if (fieldRow.decorateRow) { fieldRow.decorateRow(rowElement); }
+        appendNewRecordsFieldTrailing(panelOptions, fieldRow.fieldState, rowElement);
+    };
     const fieldStates = panelOptions.fieldRows.map(function (fieldRow) {
         const fieldState = fieldRow.fieldState;
         if (!fieldState.lockReason && fieldRow.isTicked) {
             fieldTreeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
             fieldObjectState.chosenFieldCount++;
         }
-        // A ROW OF ITS OWN KIND: THE SECTION'S FILTER AND COUNTS READ updaterField, WHICH DESCRIBES THE OBJECT'S FIELDS ONCE
-        const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldState);
-        rowElement.classList.remove('updaterField');
-        rowElement.classList.add('updaterNewRecordsField');
-        if (fieldRow.decorateRow) { fieldRow.decorateRow(rowElement); }
-        appendNewRecordsFieldTrailing(panelOptions, fieldState, rowElement);
-        fieldsElement.appendChild(rowElement);
+        buildFieldRow(fieldRow);
         return fieldState;
     });
     drawUpdaterObjectCount(fieldObjectState);
@@ -239,14 +260,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     const controlsRowElement = createElement('div', 'treeFieldSelectAllRow updaterNewRecordsControls');
     const selectAll = buildScopeCheckElement('treeFieldInclude updaterNewRecordsSelectAll', 'treeFieldSelectAllLabel', RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, function () { chooseFieldScope(newRecordsState, 'all'); });
     const selectStandard = buildScopeCheckElement('updaterNewRecordsSelectStandard', 'treeFieldSelectStandardLabel', RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, function () { chooseFieldScope(newRecordsState, 'standard'); });
-    const hideUnselected = buildScopeCheckElement('treeHideUnselectedToggle updaterNewRecordsHideUnselected', 'treeHideUnselectedLabel', RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function () {
-        newRecordsState.isHidingUnselected = !newRecordsState.isHidingUnselected;
-        drawNewRecordsFieldTable(newRecordsState);
-    });
-    hideUnselected.toggleElement.setAttribute('aria-label', RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL + ' (' + objectApiName + ')');
-    hideUnselected.checkElement.classList.add('treeHideUnselectedCheck');
-    [selectAll.checkElement, selectStandard.checkElement, hideUnselected.checkElement].forEach(function (checkElement) { controlsRowElement.appendChild(checkElement); });
-    const emptyNoteElement = createElement('div', 'treeMarkerFilterEmptyNote muted hidden');
+    [selectAll.checkElement, selectStandard.checkElement].forEach(function (checkElement) { controlsRowElement.appendChild(checkElement); });
 
     const refusalElement = createElement('div', 'adapterChildRefusal updaterNewRecordsRefusal hidden');
     refusalElement.setAttribute('role', 'alert');
@@ -258,12 +272,26 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement('div', 'updaterNewRecordsPreview hidden');
-    const prerequisitesElement = createElement('div', 'updaterPrerequisites hidden');
-    prerequisitesElement.setAttribute('role', 'group');
-    prerequisitesElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ', before ' + objectApiName);
+    const lookupSourcesElement = createElement('div', 'updaterLookupSources hidden');
+    lookupSourcesElement.setAttribute('role', 'group');
+    lookupSourcesElement.setAttribute('aria-label', 'Parents of new ' + objectApiName + ' records');
+    const prerequisiteSteps = buildPrerequisiteSteps(objectApiName);
 
-    [headingElement, underRowElement, prerequisitesElement, countRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement]
-        .forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
+    /*
+        Generate records and Insert records come first, right under the object's row (#839), and
+        are held under the pinned bars while the fields scroll, until the view itself scrolls away:
+        on an object of 100+ fields they were a long scroll down. A direct child of the view, since
+        a sticky element is held only within what holds it.
+    */
+    const actionsElement = createElement('div', 'updaterNewRecordsActions');
+    [refusalElement, actionRowElement].forEach(function (childElement) { actionsElement.appendChild(childElement); });
+    holdUnderPinnedBars(actionsElement);
+    // WHAT COMES BEFORE THE ROWS AND WHAT COMES AFTER ARE A GROUP EACH, SO THE FILTER HIDES AND SHOWS THEM WITHOUT TOUCHING WHAT EACH PART SHOWS ITSELF (#830)
+    const setupElement = createElement('div', 'updaterNewRecordsSetup');
+    [underRowElement, lookupSourcesElement, prerequisiteSteps.element, countRowElement, tagRowElement, controlsRowElement].forEach(function (childElement) { setupElement.appendChild(childElement); });
+    const runElement = createElement('div', 'updaterNewRecordsRun');
+    [createElement('div', 'adapterChildPreviewNote muted', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function (childElement) { runElement.appendChild(childElement); });
+    [actionsElement, headingElement, setupElement, fieldsElement, runElement].forEach(function (childElement) { panelOptions.containerElement.appendChild(childElement); });
 
     const newRecordsState: IUpdaterNewRecordsState = {
         objectApiName: objectApiName,
@@ -272,17 +300,32 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         chosenLookupFieldApiName: null,
         underRowElement: underRowElement,
         underSelectElement: underSelectElement,
+        narrowedToLowerFieldNames: null,
+        actionsElement: actionsElement,
+        setupElement: setupElement,
+        runElement: runElement,
+        tagBoxElement: tagBoxElement,
         drawnParentsKey: '',
-        prerequisitesElement: prerequisitesElement,
-        prerequisiteControlElements: [],
-        prerequisiteCountTexts: Object.create(null),
-        tickedOptionalLookupKeys: Object.create(null),
-        drawnPrerequisitesKey: '',
+        prerequisiteSteps: prerequisiteSteps,
+        lookupSources: Object.create(null),
+        lookupSourcesElement: lookupSourcesElement,
+        lookupSourceControlElements: [],
+        drawnLookupSourcesKey: '',
         selectedView: 'edit',
         fieldTreeState: fieldTreeState,
         fieldStates: fieldStates,
         fieldObjectState: fieldObjectState,
         baseLockReasons: fieldStates.map(function (fieldState) { return fieldState.lockReason; }),
+        describedFields: {
+            recipeFields: fieldStates.map(function (fieldState) { return fieldState.field; }),
+            recipeLockReasons: fieldStates.map(function (fieldState) { return fieldState.lockReason; }),
+            drawnForLoadedRecords: null,
+            readLoadedRecords: panelOptions.readLoadedRecords || function () { return null; },
+            rebuildFieldRow: function (fieldState: IUpdaterFieldRowState) {
+                const fieldRow = panelOptions.fieldRows.find(function (candidateRow) { return candidateRow.fieldState === fieldState; });
+                if (fieldRow) { buildFieldRow(fieldRow); }
+            }
+        },
         headingElement: headingElement,
         countInputElement: countInputElement,
         countLabelElement: countLabelElement,
@@ -301,17 +344,18 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         selectStandardCheckElement: selectStandard.checkElement,
         selectStandardElement: selectStandard.toggleElement,
         selectStandardCheckedState: null,
-        hideUnselectedCheckElement: hideUnselected.checkElement,
-        hideUnselectedElement: hideUnselected.toggleElement,
-        hideUnselectedLabelElement: hideUnselected.labelElement,
-        isHidingUnselected: false,
-        markerFilterKinds: [],
-        emptyNoteElement: emptyNoteElement
+        fieldsToFill: buildFieldsToFill(objectApiName, fieldsElement, function () { drawNewRecordsFieldTable(newRecordsState); }),
+        markerFilterKinds: []
     };
     // Required, VR AND Formula: THE TREECIPE TAB'S OWN BOXES, REDRAWING ONLY THIS PANEL'S ROWS
     if (hasAnyFieldMarker(newRecordsState)) {
         buildFieldMarkerFilterChecks(newRecordsState, function () { drawNewRecordsFieldTable(newRecordsState); })
             .forEach(function (checkElement) { controlsRowElement.appendChild(checkElement); });
+    }
+
+    const readTreecipeTick = panelOptions.readTreecipeTick;
+    if (readTreecipeTick) {
+        controlsRowElement.appendChild(buildResetTicksButton(newRecordsState, readTreecipeTick, function () { drawNewRecordsFieldTable(newRecordsState); }));
     }
 
     generateElement.addEventListener('click', function () { requestNewRecords(treeState, newRecordsState); });
@@ -323,6 +367,8 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     countInputElement.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); requestNewRecords(treeState, newRecordsState); }
     });
+    // THE RUN'S TOTAL UNDER "Created first" COUNTS THIS OBJECT'S RECORDS TOO (#838)
+    countInputElement.addEventListener('input', function () { prerequisiteSteps.redrawTotals(); });
 
     drawNewRecordsControls(treeState, newRecordsState);
     drawNewRecordsPreview(treeState, newRecordsState);
@@ -340,7 +386,7 @@ function findNewRecordsReason(treeState: IAdapterTreeState, newRecordsState: IUp
     // THE PARENTS ITS RECORDS NEED FIRST (#751): A RULE THAT STOPS THE CHAIN IS THE REASON; A CHAIN THAT CAN BE CREATED IS NONE, SINCE Generate records MAKES IT
     const chain = foundChain === undefined ? findPrerequisiteChain(treeState, newRecordsState) : foundChain;
     if (chain && chain.blocker) { return chain.blocker.reason; }
-    if (chain && chain.prerequisites.length > 0) { return ''; }
+    if (chain && RecipeCockpitNewRecordPrerequisites.isChainRun(chain)) { return ''; }
     if (!chosenParent.isParentRead) { return NewRecordsReason.describeParentNotRead(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     if (chosenParent.parentRecordCount === 0) { return NewRecordsReason.describeNoParents(newRecordsState.objectApiName, chosenParent.parentObjectApiName); }
     return '';
@@ -364,94 +410,10 @@ function findPrerequisiteChain(treeState: IAdapterTreeState, newRecordsState: IU
         ...prerequisiteGraph,
         objectApiName: newRecordsState.objectApiName,
         chosenLookupFieldApiName: chosenParent.lookupFieldApiName,
-        tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
+        // ALWAYS GIVEN (#822, #838), SO THE CHAIN OFFERS EVERY LOOKUP OF THE OBJECT, AND OF EACH ONE CREATED FIRST, ITS SOURCES UNDER Parents
+        ...readLookupSourceInput(treeState, newRecordsState),
+        stepChoices: readStepChoices(treeState, newRecordsState.prerequisiteSteps)
     });
-}
-
-/*
-    The block that lists what Generate records creates first (#751): one row per prerequisite,
-    parents first, with how many to create, and a box per optional lookup the chain offers. It is
-    redrawn only when the chain or the offer changes, so a count being typed is not replaced; the
-    counts and ticks are kept by name, so they survive a redraw that still lists their object.
-*/
-function drawNewRecordsPrerequisites(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, chain: INewRecordPrerequisiteChain | undefined): void {
-
-    const prerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    // A CHAIN A RULE STOPS STILL LISTS THE LOOKUPS TICKED, SO THE ONE THAT BROKE THE RULE CAN BE UNTICKED BESIDE THE REASON
-    const optionalLookups = chain ? chain.optionalLookups : [];
-    const prerequisitesElement = newRecordsState.prerequisitesElement;
-    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
-    const prerequisitesKey = JSON.stringify([prerequisites, optionalLookups]);
-
-    setShown(prerequisitesElement, prerequisites.length > 0 || optionalLookups.length > 0);
-
-    if (prerequisitesKey !== newRecordsState.drawnPrerequisitesKey) {
-
-        newRecordsState.drawnPrerequisitesKey = prerequisitesKey;
-        newRecordsState.prerequisiteControlElements = [];
-        prerequisitesElement.textContent = '';
-
-        if (prerequisites.length > 0) {
-            prerequisitesElement.appendChild(createElement('div', 'updaterPrerequisitesHeading', RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING));
-            prerequisitesElement.appendChild(createElement('div', 'updaterPrerequisitesNote muted',
-                RecipeCockpitNewRecordPrerequisites.describeChain(newRecordsState.objectApiName, prerequisites) + ' ' + RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE));
-            const boxElement = createElement('div', 'treeFieldsBox updaterPrerequisitesBox');
-            prerequisites.forEach(function (prerequisite) {
-                const rowElement = createElement('div', 'treeField updaterPrerequisite');
-                const countLabel = RecipeCockpitNewRecordPrerequisites.describeStepCount(prerequisite);
-                const countInputElement = createElement('input', 'adapterChildCountInput updaterPrerequisiteCountInput');
-                countInputElement.setAttribute('type', 'text');
-                countInputElement.setAttribute('inputmode', 'numeric');
-                countInputElement.setAttribute('maxlength', '6');
-                countInputElement.setAttribute('aria-label', countLabel);
-                countInputElement.setAttribute('data-object-api-name', prerequisite.objectApiName);
-                countInputElement.value = hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisite.objectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] : '1';
-                countInputElement.addEventListener('input', function () { newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] = countInputElement.value; });
-                countInputElement.addEventListener('keydown', function (event) {
-                    if (event.key === 'Enter') { event.preventDefault(); requestNewRecords(treeState, newRecordsState); }
-                });
-                newRecordsState.prerequisiteControlElements.push(countInputElement);
-                rowElement.appendChild(createElement('span', 'updaterPrerequisiteName', prerequisite.objectApiName));
-                rowElement.appendChild(createElement('span', 'updaterPrerequisiteState muted', RecipeCockpitNewRecordPrerequisites.describeLoadState(prerequisite.loadState)));
-                rowElement.appendChild(createElement('span', 'adapterChildCountText', 'Create'));
-                rowElement.appendChild(countInputElement);
-                rowElement.appendChild(createElement('span', 'adapterChildCountText', countLabel));
-                boxElement.appendChild(rowElement);
-            });
-            prerequisitesElement.appendChild(boxElement);
-        }
-
-        if (optionalLookups.length > 0) {
-            const optionalElement = createElement('div', 'updaterPrerequisitesOptional');
-            optionalElement.appendChild(createElement('span', 'updaterPrerequisitesOptionalHeading', RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING));
-            optionalLookups.forEach(function (optionalLookup) {
-                const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName);
-                const labelElement = createElement('label', 'updaterPrerequisitesOptionalLookup');
-                const boxElement = createElement('input', 'updaterPrerequisitesOptionalBox');
-                boxElement.setAttribute('type', 'checkbox');
-                boxElement.checked = optionalLookup.isTicked;
-                boxElement.addEventListener('change', function () {
-                    if (boxElement.checked) { newRecordsState.tickedOptionalLookupKeys[lookupKey] = true; } else { delete newRecordsState.tickedOptionalLookupKeys[lookupKey]; }
-                    drawUpdaterLoadButtons();
-                });
-                newRecordsState.prerequisiteControlElements.push(boxElement);
-                labelElement.appendChild(boxElement);
-                labelElement.appendChild(createElement('span', 'updaterPrerequisitesOptionalText', lookupKey + ' → new ' + optionalLookup.parentObjectApiName + ' records'));
-                optionalElement.appendChild(labelElement);
-            });
-            prerequisitesElement.appendChild(optionalElement);
-        }
-
-    }
-
-    // A TICK FOR A LOOKUP THE CHAIN NO LONGER OFFERS WOULD BE REFUSED BY THE HOST, SO IT IS LET GO
-    Object.keys(newRecordsState.tickedOptionalLookupKeys).forEach(function (lookupKey) {
-        const isOffered = optionalLookups.some(function (optionalLookup) { return RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName) === lookupKey; });
-        if (!isOffered) { delete newRecordsState.tickedOptionalLookupKeys[lookupKey]; }
-    });
-
-    newRecordsState.prerequisiteControlElements.forEach(function (controlElement) { controlElement.disabled = isHeld; });
-
 }
 
 // Under LISTS EACH LOOKUP THE LOAD OFFERS, "ContactId → Contact (12)"; REDRAWN ONLY WHEN A LOAD OFFERS OTHER LOOKUPS, SO THE READER'S CHOICE STAYS
@@ -523,20 +485,32 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     const hasPrerequisites = !!chain && !chain.blocker && chain.prerequisites.length > 0;
     // THE OBJECT CHOSEN IN Under MAY ITSELF BE CREATED FIRST (#751): THE RECORDS THEN GO UNDER ITS NEW ONES
     const isParentCreatedFirst = hasPrerequisites && !!chain && chain.prerequisites.some(function (prerequisite) { return prerequisite.objectApiName === parentName; });
-    const countLabel = objectApiName + ' records per ' + (isParentCreatedFirst ? 'new ' : 'loaded ') + parentName + ' record';
+    // THE READER MAY CHOOSE THE RECORDS UNDER GOES UNDER FROM THE ORG (#822): THE COUNT IS THEN PER CHOSEN RECORD
+    const chosenUnderOffer = findChosenUnderOffer(chain);
+    const chosenUnderCount = chosenUnderOffer ? readChosenRecords(treeState, objectApiName, chosenUnderOffer.fieldApiName).length : 0;
+    const countLabel = objectApiName + ' records per ' + (chosenUnderOffer ? 'chosen ' : isParentCreatedFirst ? 'new ' : 'loaded ') + parentName + ' record';
     const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
-    drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
+    drawLookupSources(treeState, newRecordsState, chain);
+    const prerequisiteGraph = treeState.updaterRecordsMessage ? readPostedGraph(treeState.updaterRecordsMessage) : undefined;
+    drawPrerequisiteSteps(treeState, newRecordsState.prerequisiteSteps, chain, {
+        objectApiName: objectApiName,
+        objects: prerequisiteGraph ? prerequisiteGraph.objects : [],
+        readObjectCountText: function () { return String(newRecordsState.countInputElement.value || ''); },
+        requestGenerate: function () { requestNewRecords(treeState, newRecordsState); }
+    });
     const reason = findNewRecordsReason(treeState, newRecordsState, chain || null);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
     const isGenerating = runLocks.updaterRunKind === 'generateNew' && isThisObjectRunning;
     const isInserting = runLocks.updaterRunKind === 'insertNew' && isThisObjectRunning;
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState, chain || null);
 
-    newRecordsState.headingElement.textContent = isParentCreatedFirst
-        ? 'Add new ' + objectApiName + ' records under new ' + parentName + ' records, created first.'
-        : newRecordsParent
-            ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
-            : 'Add new ' + objectApiName + ' records under the records a load read of the object above it.';
+    newRecordsState.headingElement.textContent = chosenUnderOffer
+        ? 'Add new ' + objectApiName + ' records under the ' + pluralize(chosenUnderCount, parentName + ' record', parentName + ' records') + ' chosen.'
+        : isParentCreatedFirst
+            ? 'Add new ' + objectApiName + ' records under new ' + parentName + ' records, created first.'
+            : newRecordsParent
+                ? 'Add new ' + objectApiName + ' records under the ' + pluralize(newRecordsParent.parentRecordCount, parentName + ' record', parentName + ' records') + ' loaded.'
+                : 'Add new ' + objectApiName + ' records under the records a load read of the object above it.';
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute('aria-label', countLabel);
     newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : generateLabel;
@@ -549,9 +523,11 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     newRecordsState.insertElement.disabled = insertReason !== '';
     newRecordsState.insertElement.setAttribute('title', insertReason || (hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE));
     newRecordsState.underSelectElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
+    newRecordsState.tagBoxElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
 
     // A FIELD THE LAST LOAD LEFT OUT IS LOCKED AND UNTICKED UNTIL A LOAD READS IT: THE HOST WOULD REFUSE THE WHOLE REQUEST FOR IT
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
+    applyDescribedRecipeFields(newRecordsState);
     newRecordsState.fieldStates.forEach(function (fieldState, fieldIndex) {
         const lockReason = unreadFieldApiNames.indexOf(fieldState.field.fieldApiName) !== -1 ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON : newRecordsState.baseLockReasons[fieldIndex];
         if (lockReason === fieldState.lockReason) { return; }
@@ -625,9 +601,23 @@ function chooseFieldScope(newRecordsState: IUpdaterNewRecordsState, fieldScope: 
 }
 
 /*
+    The Adapter's filter narrows the panel to the rows of the fields it found (#830). Everything
+    around the rows is hidden meanwhile, Generate records and Insert records included, so nothing
+    acts on a row that is not on screen; each part keeps what it held, and is back when the
+    filter is cleared.
+*/
+export function narrowNewRecords(newRecordsState: IUpdaterNewRecordsState, narrowedToLowerFieldNames: Record<string, true> | null): void {
+    newRecordsState.narrowedToLowerFieldNames = narrowedToLowerFieldNames;
+    setShown(newRecordsState.actionsElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.setupElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.runElement, !narrowedToLowerFieldNames);
+    drawNewRecordsFieldTable(newRecordsState);
+}
+
+/*
     The controls row's boxes and which rows show (#748): All fields and Standard fields read this
-    panel's ticks; Required, VR and Formula widen each other and Hide unselected then narrows them,
-    as on the Treecipe tab. A locked row is not the reader's to untick, so Hide unselected keeps it.
+    panel's ticks; Required, VR and Formula widen each other, as on the Treecipe tab. Which of the
+    two sections a shown row sits in is AdapterFieldsToFill's (#831).
 */
 function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): void {
 
@@ -649,27 +639,28 @@ function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): voi
     newRecordsState.selectAllCheckedState = drawFieldScopeCheck(newRecordsState.selectAllElement, newRecordsState.selectAllCheckElement, counts.all, false, objectApiName, RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, 'field', 'fields');
     newRecordsState.selectStandardCheckedState = drawFieldScopeCheck(newRecordsState.selectStandardElement, newRecordsState.selectStandardCheckElement, counts.standard, false, objectApiName, RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, 'standard field', 'standard fields');
 
-    // WITH NOTHING UNTICKED IT HIDES NOTHING, SO IT TURNS ITSELF OFF AND WAITS, AS THE TREECIPE TAB'S DOES
-    const unselectedCount = counts.all.untickable - counts.all.ticked;
-    if (unselectedCount === 0) { newRecordsState.isHidingUnselected = false; }
-    drawHideUnselectedCheck({ toggleElement: newRecordsState.hideUnselectedElement, labelElement: newRecordsState.hideUnselectedLabelElement, checkElement: newRecordsState.hideUnselectedCheckElement },
-        objectApiName, { reason: unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE : '', unselectedCount: unselectedCount }, newRecordsState.isHidingUnselected);
-
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
-    let shownFieldCount = 0;
-    newRecordsState.fieldStates.forEach(function (fieldState) {
-        const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field)
-            && ( !newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey) );
-        if (fieldState.rowElement) { setShown(fieldState.rowElement, isShown); }
-        if (isShown) { shownFieldCount++; }
+    const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
+    const chosenParent = findChosenParent(newRecordsState);
+    drawFieldsToFill(newRecordsState, {
+        parentLookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : null,
+        // WHILE THE ADAPTER'S FILTER NARROWS THE VIEW, ITS OWN BOXES ARE HIDDEN AND DO NOT APPLY: A ROW THE FILTER FOUND IS NEVER HIDDEN BY A BOX THE READER CANNOT SEE
+        isRowShown: function (fieldState) {
+            return narrowedToLowerFieldNames
+                ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase())
+                : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field);
+        },
+        isNarrowedByFilter: !!narrowedToLowerFieldNames,
+        tickField: function (fieldState) {
+            if (fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey)) { return; }
+            chosenFieldKeys[fieldState.fieldKey] = true;
+            newRecordsState.fieldObjectState.chosenFieldCount++;
+            drawUpdaterFieldChoice(newRecordsState.fieldTreeState, newRecordsState.fieldObjectState, fieldState);
+            drawUpdaterObjectCount(newRecordsState.fieldObjectState);
+            drawNewRecordsFieldTable(newRecordsState);
+        }
     });
-
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
-    newRecordsState.emptyNoteElement.textContent = isEmpty
-        ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : [])
-        : '';
-    setShown(newRecordsState.emptyNoteElement, isEmpty);
 
 }
 
@@ -692,16 +683,11 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     // EACH OBJECT TO CREATE FIRST (#751) WITH THE COUNT TYPED FOR IT, AS THE HOST'S OWN CHAIN LISTS THEM
     const chain = findPrerequisiteChain(treeState, newRecordsState);
     const chainPrerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    const prerequisites: Array<{ objectApiName: string; countPerParent: number }> = [];
-    for (let prerequisiteIndex = 0; prerequisiteIndex < chainPrerequisites.length; prerequisiteIndex++) {
-        const prerequisiteObjectApiName = chainPrerequisites[prerequisiteIndex].objectApiName;
-        const prerequisiteCountText = (hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisiteObjectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisiteObjectApiName] : '1').trim();
-        if (!/^[1-9][0-9]*$/.test(prerequisiteCountText) || !Number.isSafeInteger(Number(prerequisiteCountText))) {
-            newRecordsState.refusalElement.textContent = 'The count of ' + prerequisiteObjectApiName + ' records to create first must be a whole number of one or more.';
-            setShown(newRecordsState.refusalElement, true);
-            return;
-        }
-        prerequisites.push({ objectApiName: prerequisiteObjectApiName, countPerParent: Number(prerequisiteCountText) });
+    const prerequisiteCounts = readPrerequisiteCounts(newRecordsState.prerequisiteSteps, chainPrerequisites);
+    if (prerequisiteCounts.refusalText !== '') {
+        newRecordsState.refusalElement.textContent = prerequisiteCounts.refusalText;
+        setShown(newRecordsState.refusalElement, true);
+        return;
     }
 
     const fields: IAdapterChildFieldRequest[] = [];
@@ -719,7 +705,9 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     const chosenParent = findChosenParent(newRecordsState);
     vscodeApi.postMessage({
         command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : undefined, countPerParent: countPerParent,
-        ...(prerequisites.length > 0 ? { prerequisites: prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {}),
+        ...(chain && !chain.blocker && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ? { prerequisites: prerequisiteCounts.counts, optionalLookupKeys: [] } : {}),
+        ...(chain && chain.lookupOffers ? { lookupSources: newRecordsState.lookupSources, stepChoices: listPostedStepChoices(newRecordsState.prerequisiteSteps, chainPrerequisites) } : {}),
+        tagWithParentName: newRecordsState.tagBoxElement.checked === true,
         fields: fields
     });
 
@@ -782,6 +770,7 @@ export function renderUpdaterNewRecordsPage(pageMessage: IUpdaterNewRecordsPageM
 
 // A NEW LOAD, A PARENT CHANGE OR A SPENT UPDATE LETS THE NEW RECORDS GO WITH THE LOADED ONES THEY WERE GENERATED UNDER
 export function clearUpdaterNewRecords(): void {
+    clearAdapterLookupRecords();
     treeStates.forEach(function (treeState) {
         treeState.updaterNewRecordsMessages = Object.create(null);
         listNewRecordsStates(treeState).forEach(function (newRecordsState) {

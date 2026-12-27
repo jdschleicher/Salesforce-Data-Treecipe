@@ -5,12 +5,17 @@
     cascade is computed on the HOST from what the reader excluded directly, and posted to the panel,
     so the panel never decides what is generated.
 
-    The reader excludes objects directly. Every other object is included unless the exclusion cuts
-    it off: an object stays included when it is not a descendant of an excluded object at all, when
-    it has no parent in the tree (a root), or when at least one of its parents in the tree is still
-    included. A self-lookup is never "another parent" -- the object cannot keep itself. What is
-    left is AUTO-excluded, and it is never stored: including the parent again brings back exactly
-    what it cut off, while what the reader excluded stays excluded.
+    The reader excludes objects directly with the chain link, and since #824 that excludes the object
+    alone: a child it was the last included parent of stays included, generated without its lookup
+    to it (a disabledLookup, drawn impacted). Which children go with it is the reader's choice, made
+    in the unlink pop-up (RecipeCockpitUnlinkChildren) and stored as more direct exclusions.
+
+    chainLinkCascades keeps the rule #219 shipped, for a folder stored before #824 and for the
+    Customize modal: every other object is included unless the exclusion cuts it off -- an object
+    stays included when it is not a descendant of an excluded object at all, when it has no parent
+    in the tree (a root), or when at least one of its parents in the tree is still included. A
+    self-lookup is never "another parent" -- the object cannot keep itself. What is left is
+    AUTO-excluded, and it is never stored.
 
     An object whose every field is unticked (#611) is cut off the same way, as noFieldsSelected:
     no record is generated for it, so it is no parent. A chain-link exclusion outranks it.
@@ -71,7 +76,8 @@ export class RecipeCockpitObjectSelection {
     static computeObjectSelection(treeObjects: readonly IObjectSelectionTreeObject[],
                                     directlyExcludedObjectApiNames: Iterable<string>,
                                     noFieldsSelectedObjectApiNames: Iterable<string> = [],
-                                    removedLookups: Iterable<IObjectSelectionRemovedLookup> = []): IObjectSelection {
+                                    removedLookups: Iterable<IObjectSelectionRemovedLookup> = [],
+                                    chainLinkCascades = false): IObjectSelection {
 
         // EVERY STEP BELOW IS LINEAR IN THE TREE: A WIDE ROOT WITH THOUSANDS OF CHILDREN IS WHAT A GENERATED TREE CAN BE
         const lookupsByObjectApiName = new Map<string, IObjectSelectionLookup[]>();
@@ -136,7 +142,6 @@ export class RecipeCockpitObjectSelection {
             }
             return descendants;
         };
-        const descendantsOfExcluded = collectDescendants(directlyExcluded, () => true);
         // AN OBJECT A REMOVED LOOKUP TOUCHES IS CUT OFF, DOWN INSERT ORDER ONLY, UNTIL AN INCLUDED PARENT IT KEPT REACHES IT
         const cutByRemovedLookup = collectDescendants(removedTreeLookupFieldsByObject.keys(), (childObjectApiName, parentObjectApiName) => (
             ( insertPositionByObjectApiName.get(parentObjectApiName) as number ) < ( insertPositionByObjectApiName.get(childObjectApiName) as number )
@@ -144,19 +149,28 @@ export class RecipeCockpitObjectSelection {
         [...removedTreeLookupFieldsByObject.keys()].forEach(objectApiName => cutByRemovedLookup.add(objectApiName));
 
         // THE LEAST SET REACHABLE FROM WHAT THE EXCLUSION DOES NOT TOUCH: TWO OBJECTS CUT OFF TOGETHER DO NOT KEEP EACH OTHER
-        const included = new Set(objectApiNames.filter(objectApiName => !directlyExcluded.has(objectApiName)
-                                                                        && ( !descendantsOfExcluded.has(objectApiName) || !hasTreeParent.has(objectApiName) )
-                                                                        && ( !cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName) )));
-        // AN OBJECT WITH ONE INCLUDED PARENT IS INCLUDED: SPREAD FROM WHAT IS INCLUDED, EACH OBJECT ENTERED ONCE
-        const pendingIncluded = [...included];
-        while ( pendingIncluded.length > 0 ) {
-            ( childrenByParent.get(pendingIncluded.pop() as string) ?? [] ).forEach(childObjectApiName => {
-                if ( !included.has(childObjectApiName) && !directlyExcluded.has(childObjectApiName) ) {
-                    included.add(childObjectApiName);
-                    pendingIncluded.push(childObjectApiName);
-                }
-            });
-        }
+        const includedWhenLeftOut = (leftOutObjectApiNames: ReadonlySet<string>) => {
+            const descendantsOfLeftOut = collectDescendants(leftOutObjectApiNames, () => true);
+            const included = new Set(objectApiNames.filter(objectApiName => !leftOutObjectApiNames.has(objectApiName)
+                                                                            && ( !descendantsOfLeftOut.has(objectApiName) || !hasTreeParent.has(objectApiName) )
+                                                                            && ( !cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName) )));
+            // AN OBJECT WITH ONE INCLUDED PARENT IS INCLUDED: SPREAD FROM WHAT IS INCLUDED, EACH OBJECT ENTERED ONCE
+            const pendingIncluded = [...included];
+            while ( pendingIncluded.length > 0 ) {
+                ( childrenByParent.get(pendingIncluded.pop() as string) ?? [] ).forEach(childObjectApiName => {
+                    if ( !included.has(childObjectApiName) && !leftOutObjectApiNames.has(childObjectApiName) ) {
+                        included.add(childObjectApiName);
+                        pendingIncluded.push(childObjectApiName);
+                    }
+                });
+            }
+            return included;
+        };
+        // SINCE #824 A CHAIN LINK LEAVES OUT ITS OWN OBJECT ONLY: WHAT STAYS IS WHAT WOULD STAY WITH EVERY CHAIN LINK JOINED, LESS THE UNLINKED
+        const included = chainLinkCascades || excludedByChainLink.size === 0
+            ? includedWhenLeftOut(directlyExcluded)
+            : new Set([...includedWhenLeftOut(new Set([...noFieldsSelectedObjectApiNames].filter(objectApiName => lookupsByObjectApiName.has(objectApiName))))]
+                .filter(objectApiName => !excludedByChainLink.has(objectApiName)));
 
         const exclusions: IObjectSelectionExclusion[] = objectApiNames
             .filter(objectApiName => !included.has(objectApiName))

@@ -145,18 +145,23 @@ const storedSelections = (objectCountsByFolderName: Record<string, unknown>, exc
     excludedObjectApiNamesByFolderName: excludedObjectApiNamesByFolderName,
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: objectCountsByFolderName,
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
 
 const treeOf = (recipe: IRecipeCockpitRecipeViewModel, treeKey: string) => recipe.trees.find(tree => tree.treeKey === treeKey) as IRecipeCockpitTreeViewModel;
 const objectOf = (recipe: IRecipeCockpitRecipeViewModel, objectApiName: string) => recipe.objects.find(objectViewModel => objectViewModel.objectApiName === objectApiName) as IRecipeCockpitObjectViewModel;
 
+// AN EXCLUSION HERE CASCADES AS #219'S DID (A FOLDER STORED BEFORE #824), SO A CHILD IT CUTS OFF IS AUTO-EXCLUDED
 const applyCounts = (recipe: IRecipeCockpitRecipeViewModel, countsByFolderName: Record<string, Record<string, number>>, excludedObjectApiNamesByFolderName: Record<string, string[]> = {}) => RecipeCockpitTreeSelectionStore.applyObjectSelections(
     recipe,
     new Map(Object.entries(excludedObjectApiNamesByFolderName).map(([folderName, objectApiNames]) => [folderName, new Set(objectApiNames)])),
     new Map(),
     undefined,
-    new Map(Object.entries(countsByFolderName).map(([folderName, countsByObject]) => [folderName, new Map(Object.entries(countsByObject))]))
+    new Map(Object.entries(countsByFolderName).map(([folderName, countsByObject]) => [folderName, new Map(Object.entries(countsByObject))])),
+    undefined,
+    undefined,
+    new Set(Object.keys(excludedObjectApiNamesByFolderName))
 );
 
 answerInPanelConfirmationsThroughWarningMock();
@@ -453,14 +458,15 @@ describe('RecipeCockpitService -- record counts (#255)', () => {
                     ['__proto__', new Map([['Lead', 3]])]
                 ]),
                 fixedValuesByFolderName: new Map(),
-                validationRulesOffByFolderName: new Map()
+                validationRulesOffByFolderName: new Map(),
+                chainLinkCascadeFolderNames: new Set<string>()
             };
 
             await expect(RecipeCockpitTreeSelectionStore.writeTreeSelections(workspaceState, treeSelections)).resolves.toBeTrue();
 
             const stored = workspaceState.storedValues.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY) as any;
             expect(stored.version).toBe(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION);
-            expect(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION).toBe(7);
+            expect(RECIPE_COCKPIT_OBJECT_SELECTION_VERSION).toBe(8);
             expect(Object.keys(stored.objectCountsByFolderName)).toEqual([ACCOUNT_TREE_KEY, '__proto__']);
             expect(Object.keys(stored.objectCountsByFolderName[ACCOUNT_TREE_KEY])).toEqual(['Contact', '__proto__']);
 

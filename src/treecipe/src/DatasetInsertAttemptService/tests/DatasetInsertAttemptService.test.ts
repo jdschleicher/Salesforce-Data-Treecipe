@@ -333,4 +333,51 @@ describe('DatasetInsertAttemptService', () => {
 
     });
 
+    describe('writeAttemptSummary (#810)', () => {
+
+        test('makes the attempt folder from the summary\'s start, and readLatestAttempt reads it with no results file', () => {
+            expect(DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, buildSummary({ savedRecordCount: 0, failedRecordCount: 2 }))).toBe(true);
+
+            expect(DatasetInsertAttemptService.listAttemptTimestamps(datasetFolderPath)).toEqual(['2026-10-26T10-00-00']);
+            expect(DatasetInsertAttemptService.readLatestAttempt(datasetFolderPath)).toEqual({
+                lastInsert: { status: 'failed', attemptTimestamp: '2026-10-26T10-00-00', orgLabel: 'mySandbox', savedRecordCount: 0, failedRecordCount: 2 }
+            });
+        });
+
+        test('an Adapter step is read back, and any other value is left out', () => {
+            expect(DatasetInsertAttemptService.parseSummary(JSON.stringify(buildSummary({ adapterStep: 'adapterUpdate' }))).adapterStep).toBe('adapterUpdate');
+            expect(DatasetInsertAttemptService.parseSummary(JSON.stringify({ ...buildSummary(), adapterStep: 'delete' }))).toEqual(buildSummary());
+
+            DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, buildSummary({ adapterStep: 'adapterInsert' }));
+            expect(DatasetInsertAttemptService.readLatestAttempt(datasetFolderPath).lastInsert.adapterStep).toBe('adapterInsert');
+        });
+
+        test('never writes into an attempt folder already there', () => {
+            writeAttempt('2026-10-26T10-00-00', undefined);
+
+            expect(DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, buildSummary())).toBe(false);
+            expect(DatasetInsertAttemptService.readLatestAttempt(datasetFolderPath).lastInsert.isOutcomeUnrecorded).toBe(true);
+        });
+
+        test('writes nothing through a linked InsertAttempts folder', () => {
+            const elsewhereFolderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'insertAttemptElsewhere-'));
+            try {
+                fs.symlinkSync(elsewhereFolderPath, path.join(datasetFolderPath, INSERT_ATTEMPTS_FOLDER_NAME), 'dir');
+
+                expect(DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, buildSummary())).toBe(false);
+                expect(fs.readdirSync(elsewhereFolderPath)).toEqual([]);
+            } finally {
+                fs.rmSync(elsewhereFolderPath, { recursive: true, force: true });
+            }
+        });
+
+        test.each([
+            ['a data set folder that is not there', () => path.join(datasetFolderPath, 'missing'), buildSummary()],
+            ['a start that is no time', () => datasetFolderPath, buildSummary({ startedAt: 'yesterday' })]
+        ])('answers false for %s', (_caseName, readFolderPath, summary) => {
+            expect(DatasetInsertAttemptService.writeAttemptSummary(readFolderPath(), summary)).toBe(false);
+        });
+
+    });
+
 });

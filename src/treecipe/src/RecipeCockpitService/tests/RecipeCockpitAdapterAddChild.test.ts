@@ -581,6 +581,18 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
 
         });
 
+        it('tags the child\'s records with the Name of the loaded Account each sits under, from the child\'s own Name column, when the box is ticked (#820)', async () => {
+
+            await openRetrieveAndLoad();
+            RecipeCockpitAdapterState.heldUpdaterRecords!.recordsByObjectApiName.get('Account')!.forEach((accountRecord, recordIndex) => { accountRecord.Name = ['Acme Corp', 'Globex', 'Initech'][recordIndex]; });
+            await send(prepareMessage());
+            await send({ ...generateMessage(1, [{ fieldApiName: 'Carrier__c' }]), tagWithParentName: true });
+
+            expect(heldChildRecords()!.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Globex – Name-new-1', 'Initech – Name-new-2']);
+            expect(confirmations().at(-1)[1].detail).toContain(`  Tagged: ${CHILD_OBJECT} -- each Name starts with the Name of the loaded Account record it sits under, cut to the Name's length`);
+
+        });
+
         it('inserts the child\'s records and adds its block to the adapted recipe and its records to the adapted data set, the recipe byte for byte as it was (#725)', async () => {
 
             await openRetrieveAndLoad();
@@ -1227,6 +1239,7 @@ describe('RecipeCockpitService, the Treecipe Adapter adds a new child object und
                 objectApiName: CHILD_OBJECT,
                 lookupFieldApiName: 'Account__c',
                 countPerParent: 2,
+                tagWithParentName: false,
                 fields: [{ fieldApiName: 'Carrier__c' }, { fieldApiName: 'Mood__c', value: 'Calm' }]
             }]);
 

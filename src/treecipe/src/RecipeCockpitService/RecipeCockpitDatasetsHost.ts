@@ -1,7 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH } from './RecipeCockpitDatasetsTabConstants';
+import {
+    RECIPE_COCKPIT_DATASET_JOURNEY_ADAPTER_STEP_LABELS,
+    RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH
+} from './RecipeCockpitDatasetsTabConstants';
 import { ConfigurationService } from '../ConfigurationService/ConfigurationService';
 import { IRecipeCockpitConfirmContent } from './RecipeCockpitConfirmContent';
 import {
@@ -773,7 +776,13 @@ export class RecipeCockpitDatasetsHost {
             datasetFolderPath,
             treeLocations,
             hub.isUsableWorkspacePath(legacyOrgOperationsFolderPath, panelState.workspaceRoot) ? legacyOrgOperationsFolderPath : undefined,
-            DATASET_JOURNEY_ENTRY_LIMIT
+            DATASET_JOURNEY_ENTRY_LIMIT,
+            // AN ADAPTER RUN'S OWN FILES (#810), BY THE NAMES ITS datasetSource.json RECORDS; EACH IS HELD TO THE WORKSPACE BELOW, AS EVERY JOURNEY FILE IS
+            RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(
+                // ONLY THE ADAPTATION IS READ, WHICH IS THE SAME WHATEVER RUNS ARE KNOWN: NO RUN FOLDER IS LISTED FOR IT
+                DatasetSourceService.readDatasetSource(datasetFolderPath, []).datasetSource?.adaptation,
+                treeLocations
+            )
         );
         const filePaths: string[] = [];
         const journeyMessage: IRecipeCockpitDatasetJourneyMessage = {
@@ -788,7 +797,9 @@ export class RecipeCockpitDatasetsHost {
                     : entry.orgAlias ?? entry.orgUsername;
                 return {
                     kind: entry.kind,
-                    kindLabel: entry.kind === 'insert' ? RECIPE_COCKPIT_DATASET_JOURNEY_INSERT_LABEL : RUN_HISTORY_STEP_LABELS[entry.kind],
+                    kindLabel: entry.kind === 'insert'
+                        ? RECIPE_COCKPIT_DATASET_JOURNEY_INSERT_LABEL
+                        : entry.kind === 'adapterUpdate' || entry.kind === 'adapterInsert' ? RECIPE_COCKPIT_DATASET_JOURNEY_ADAPTER_STEP_LABELS[entry.kind] : RUN_HISTORY_STEP_LABELS[entry.kind],
                     status: entry.status,
                     timeLabel: RecipeCockpitRunHistory.formatTimeLabel(entry.timeMs),
                     ...( orgLabel !== undefined ? { orgLabel: orgLabel } : {} ),

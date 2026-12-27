@@ -27,7 +27,10 @@ import {
     RECIPE_COCKPIT_BRANCHES_READING_NOTE,
     RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS,
     RECIPE_COCKPIT_BRANCHES_TAB_LABEL,
-    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE
+    RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_FLOOR_NOTE,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX,
+    RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX,
+    RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL
 } from '../RecipeCockpitBranchesConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX, RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE } from '../RecipeCockpitCustomTreecipeConstants';
@@ -420,7 +423,7 @@ describe('The Branches tab, panel half (#765)', () => {
             postChoices();
             postHeat([
                 COUNTED('Account', 2),
-                { objectApiName: 'Opportunity', status: 'failed', failureReason: "sObject type 'Opportunity' is not supported." },
+                { objectApiName: 'Opportunity', status: 'failed', failureReason: "MALFORMED_QUERY: unexpected token: 'WHERE'" },
                 { objectApiName: 'OpportunityLineItem', status: 'failed', failureReason: 'Opportunity, above it, was not counted.' },
                 { objectApiName: 'Claim__c', status: 'notUnderRoot' },
                 COUNTED('Case', 5)
@@ -428,11 +431,69 @@ describe('The Branches tab, panel half (#765)', () => {
 
             expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toEqual([
                 '2',
-                "Not counted: sObject type 'Opportunity' is not supported.",
+                "Not counted: MALFORMED_QUERY: unexpected token: 'WHERE'",
                 'Not counted: Opportunity, above it, was not counted.',
                 'Not under Account',
                 '5'
             ]);
+
+        });
+
+        describe('a failed count by its kind (#798)', () => {
+
+            const FAILED = (objectApiName: string, failureReason: string, followedLookupFieldApiNames: unknown = ['AccountId']) =>
+                ({ objectApiName, status: 'failed', failureReason, followedLookupFieldApiNames });
+            const findButtons = (tab: ReturnType<typeof openCountedTab>) => tab.panel.findAll(tab.tabPanel(), 'treeBranchFindPermissionSet');
+
+            test('a timeout says to narrow the root with a WHERE, with the org\'s reason in its title and no button', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([COUNTED('Account', 2), FAILED('Opportunity', 'QUERY_TIMEOUT: Your query request was running for too long.')]);
+
+                const failedCell = tab.panel.findAll(tab.tabPanel(), 'treeBranchHeatFailed')[0];
+                expect(failedCell.textContent).toBe(RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX + 'Account' + RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX);
+                expect(failedCell.attributes.title).toBe('QUERY_TIMEOUT: Your query request was running for too long.');
+                expect(findButtons(tab)).toEqual([]);
+
+            });
+
+            test('a refused read names the object and draws "Find permission set…", which posts only the tree key and the object', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([
+                    COUNTED('Account', 2),
+                    FAILED('Opportunity', "INVALID_TYPE: sObject type 'Opportunity' is not supported."),
+                    FAILED('Case', "INVALID_FIELD: No such column 'AccountId' on entity 'Case'."),
+                    FAILED('Claim__c', "INVALID_FIELD: No such column 'Region__c' on entity 'Claim__c'.", ['Account__c'])
+                ]);
+
+                const buttons = findButtons(tab);
+                expect(buttons.map((buttonElement: any) => buttonElement.attributes['aria-label']))
+                    .toEqual([RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Opportunity', RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ': Case.AccountId']);
+                expect(tab.panel.findAll(tab.tabPanel(), 'treeBranchHeatFailed').map((cellElement: any) => cellElement.children[0]?.textContent))
+                    .toEqual(['Not readable: Opportunity ', undefined, 'Not readable: Case.AccountId ']);
+                expect(buttons.every((buttonElement: any) => buttonElement.textContent === RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL && buttonElement.classList.contains('sdtButton-secondary'))).toBe(true);
+                expect(tab.textsOf('treeBranchHeatFailed')).toContain("Not counted: INVALID_FIELD: No such column 'Region__c' on entity 'Claim__c'.");
+
+                buttons[1].dispatch('click');
+                expect(tab.posted('findBranchPermissionSet')).toEqual([{ command: 'findBranchPermissionSet', treeKey: SHARED_TREE_KEY, objectApiName: 'Case' }]);
+
+            });
+
+            test('reads the followed lookups as untrusted: anything but a list of names leaves an INVALID_FIELD as other', () => {
+
+                const tab = openCountedTab();
+
+                tab.postChoices();
+                tab.postHeat([COUNTED('Account', 2), FAILED('Case', "INVALID_FIELD: No such column 'AccountId' on entity 'Case'.", 'AccountId')]);
+
+                expect(findButtons(tab)).toEqual([]);
+
+            });
 
         });
 
@@ -489,6 +550,134 @@ describe('The Branches tab, panel half (#765)', () => {
             postHeat();
 
             expect(heatCells().every((heatCell: { text: string }) => heatCell.text === '')).toBeTrue();
+
+        });
+
+        describe('"Count from here" (#797)', () => {
+
+            const countFromButtons = (tabPanelElement: any, panel: any) => panel.findAll(tabPanelElement, 'treeBranchCountFrom');
+            const countFromButton = (tabPanelElement: any, panel: any, objectApiName: string) => countFromButtons(tabPanelElement, panel)
+                .find((buttonElement: any) => buttonElement.attributes['aria-label'] === 'Count from here: ' + objectApiName);
+
+            test('every object row has it, after its mark button, named for its object', () => {
+
+                const { panel, tabPanel, postChoices } = openCountedTab();
+
+                postChoices();
+
+                expect(countFromButtons(tabPanel(), panel).map((buttonElement: any) => buttonElement.attributes['aria-label'])).toEqual([
+                    'Count from here: Account', 'Count from here: Opportunity', 'Count from here: OpportunityLineItem', 'Count from here: Claim__c', 'Count from here: Case'
+                ]);
+
+            });
+
+            test('a click posts the tree key and the object name, and nothing else', () => {
+
+                const { panel, tabPanel, postChoices, posted, whereInput } = openCountedTab();
+
+                postChoices();
+                whereInput().value = "Industry = 'Energy'";
+                countFromButton(tabPanel(), panel, 'Opportunity').dispatch('click');
+
+                expect(posted('countBranchRecordsFrom')).toEqual([{ command: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' }]);
+                expect(posted('countBranchRecords')).toEqual([]);
+
+            });
+
+            test('the host\'s chosen root names the WHERE box, and counts under it draw; the marks do not move it', () => {
+
+                const { postChoices, postHeat, heatCells, whereInput } = openCountedTab();
+                const OPPORTUNITY_COUNTS = [{ objectApiName: 'Account', status: 'notUnderRoot' }, COUNTED('Opportunity', 3), COUNTED('OpportunityLineItem', 7), { objectApiName: 'Claim__c', status: 'notUnderRoot' }, { objectApiName: 'Case', status: 'notUnderRoot' }];
+
+                postChoices([], [], { chosenCountRootObjectApiName: 'Opportunity' });
+                postHeat(OPPORTUNITY_COUNTS, { rootObjectApiName: 'Opportunity' });
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Opportunity');
+                expect(heatCells().map((heatCell: { text: string }) => heatCell.text)).toContain('Not under Opportunity');
+
+                postChoices(['Case'], [], { chosenCountRootObjectApiName: 'Opportunity' });
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Opportunity');
+                expect(heatCells().some((heatCell: { text: string }) => heatCell.text !== '')).toBeTrue();
+
+                // WITH NO CHOSEN ROOT THE MARKS PICK IT AGAIN, AND COUNTS UNDER Opportunity ARE NOT ITS COUNTS
+                postChoices(['Case'], []);
+
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+                expect(heatCells().every((heatCell: { text: string }) => heatCell.text === '')).toBeTrue();
+
+            });
+
+            test('a chosen root that is no object of the tree, or no name, is not the root', () => {
+
+                const { postChoices, whereInput } = openCountedTab();
+
+                postChoices([], [], { chosenCountRootObjectApiName: 'Lead' });
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+
+                postChoices([], [], { chosenCountRootObjectApiName: { toString: () => 'Opportunity' } });
+                expect(whereInput().attributes['aria-label']).toBe('WHERE, optional, for Account');
+
+            });
+
+            test('a WHERE typed for the root before is cleared when the root moves, and kept when it does not', () => {
+
+                const { postChoices, whereInput } = openCountedTab();
+
+                postChoices();
+                whereInput().value = "Industry = 'Energy'";
+                postChoices(['Case']);
+                expect(whereInput().value).toBe("Industry = 'Energy'");
+
+                postChoices(['Case'], [], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe('');
+
+                whereInput().value = "StageName = 'Closed Won'";
+                postChoices([], ['Account'], { chosenCountRootObjectApiName: 'Opportunity' });
+                expect(whereInput().value).toBe("StageName = 'Closed Won'");
+
+            });
+
+            test('a keyboard reader stays on the Count from here they pressed when the rows are drawn again', () => {
+
+                const { panel, tabPanel, postChoices, postHeat } = openCountedTab();
+
+                postChoices();
+                countFromButton(tabPanel(), panel, 'Opportunity').focus();
+                countFromButton(tabPanel(), panel, 'Opportunity').dispatch('click');
+                postChoices([], [], { chosenCountRootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+                postHeat([COUNTED('Opportunity', 3)], { rootObjectApiName: 'Opportunity' });
+
+                expect(panel.activeElement()).toBe(countFromButton(tabPanel(), panel, 'Opportunity'));
+
+            });
+
+            test('disabled while a record count or a field count runs, as the main button is', () => {
+
+                const { panel, tabPanel, postChoices } = openCountedTab();
+                const everyDisabled = () => countFromButtons(tabPanel(), panel).every((buttonElement: any) => buttonElement.disabled);
+                const noneDisabled = () => countFromButtons(tabPanel(), panel).every((buttonElement: any) => !buttonElement.disabled);
+
+                postChoices();
+                expect(noneDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchHeatState', isRunning: true, treeKey: SHARED_TREE_KEY });
+                expect(everyDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchHeatState', isRunning: false, treeKey: SHARED_TREE_KEY });
+                expect(noneDisabled()).toBeTrue();
+
+                panel.postToPanel({ command: 'treeBranchFieldHeatState', isRunning: true, treeKey: SHARED_TREE_KEY });
+                expect(everyDisabled()).toBeTrue();
+
+                // A REDRAW WHILE IT RUNS DRAWS THEM DISABLED TOO
+                postChoices(['Case']);
+                expect(everyDisabled()).toBeTrue();
+
+            });
 
         });
 
@@ -772,8 +961,14 @@ describe('The Branches tab, panel half (#765)', () => {
             objectSelection: excluded(removedObjectApiNames), ...overrides
         });
         const CLAIM_BRANCH_REMOVAL = ['Opportunity', 'OpportunityLineItem', 'Case'];
-        const answerClaimBranch = (panel: any, branchStart: Record<string, unknown> = {}) =>
+        // A START FROM A BRANCH OPENS WITH "Hide removed" TICKED (#840); THESE TESTS READ THE REMOVED ROWS, SO THEY UNTICK IT
+        const showRemoved = (panel: any) => toolbarControl(panel, 'customTreecipeHideRemovedCheck').dispatch('click');
+        const answerClaimBranchAsOpened = (panel: any, branchStart: Record<string, unknown> = {}) =>
             answer(panel, CLAIM_BRANCH_REMOVAL, { branchStart: { removedObjectApiNames: CLAIM_BRANCH_REMOVAL, noRecordObjectApiNames: [], ...branchStart } });
+        const answerClaimBranch = (panel: any, branchStart: Record<string, unknown> = {}) => {
+            answerClaimBranchAsOpened(panel, branchStart);
+            showRemoved(panel);
+        };
         const objectRows = (panel: any) => panel.findAll(dialog(panel), 'customTreecipeObject').map((rowElement: any) => ({
             name: panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent,
             isRemoved: rowElement.classList.contains('isRemoved'),
@@ -851,6 +1046,23 @@ describe('The Branches tab, panel half (#765)', () => {
 
         });
 
+        test('the modal opens with "Hide removed" ticked: only the kept objects are listed, and the box says how many are out of sight (#840)', () => {
+
+            const { panel } = openFromClaimBranch();
+
+            answerClaimBranchAsOpened(panel);
+
+            expect(objectRows(panel).map(row => row.name)).toEqual(['Account', 'Claim__c']);
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCheck').attributes['aria-checked']).toBe('true');
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCount').textContent).toBe('(3 objects hidden)');
+
+            showRemoved(panel);
+
+            expect(objectRows(panel).map(row => row.name)).toEqual(['Account', 'Opportunity', 'OpportunityLineItem', 'Claim__c', 'Case']);
+            expect(toolbarControl(panel, 'customTreecipeHideRemovedCount').textContent).toBe('');
+
+        });
+
         test('↺ on a removed object restores it: the removal posted is the branch\'s without it, by name as before', () => {
 
             const { panel } = openFromClaimBranch();
@@ -880,6 +1092,9 @@ describe('The Branches tab, panel half (#765)', () => {
             searchElement.dispatch('input');
 
             rowButton(panel, 'Remove Claim__c from the new recipe').dispatch('click');
+            // THE HOST ANSWERS THAT Claim__c LEAVES NO CHILD WITHOUT A KEPT PARENT, SO IT IS REMOVED WITH NO QUESTION (#840)
+            const childrenAsk = panel.postedHostMessages.filter((hostMessage: any) => hostMessage.command === 'planCustomTreecipeObjectRemoval').at(-1);
+            panel.postToPanel({ command: 'customTreecipeChildren', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY, objectApiName: 'Claim__c', offerSequence: childrenAsk.offerSequence, candidates: [] });
             expect(nameRequests(panel).at(-1).removedObjectApiNames).toEqual([...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
             answer(panel, [...CLAIM_BRANCH_REMOVAL, 'Claim__c']);
 
@@ -964,6 +1179,7 @@ describe('The Branches tab, panel half (#765)', () => {
             const { panel } = openFromClaimBranch();
 
             answer(panel, ['Case'], { branchStart: { removedObjectApiNames: ['Case', 'Contact', 7, '<img src=x>'], noRecordObjectApiNames: ['Claim__c'], noRecordOrgLabel: 7 } });
+            showRemoved(panel);
 
             expect(objectRows(panel).map(row => [row.name, row.isRemoved, row.noRecords.length])).toEqual([
                 ['Account', false, 0], ['Opportunity', false, 0], ['OpportunityLineItem', false, 0], ['Claim__c', false, 0], ['Case', true, 0]

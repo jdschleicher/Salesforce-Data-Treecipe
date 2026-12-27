@@ -1575,3 +1575,30 @@ describe('FakerJSRecipeProcessor evaluates a dependent picklist after its contro
     });
 
 });
+
+/*
+    GHSA-qxc2-j82w-r537 (#784): faker before 10.5.0 resolved a property on a FUNCTION in a
+    helpers.fake pattern, so "{{name.constructor(…)}}" reached Function and ran its argument. Run
+    against 9.7.0 this payload sets the flag; the faker the extension bundles must refuse it.
+*/
+describe('the bundled faker refuses the helpers.fake code execution payload (#784)', () => {
+
+    const globalWithPocFlag = globalThis as typeof globalThis & { fakerPocRan?: boolean };
+    const rawDefinitionsWithPoc = faker.rawDefinitions as Record<string, unknown>;
+
+    afterEach(() => {
+        delete rawDefinitionsWithPoc.treecipePoc;
+        delete globalWithPocFlag.fakerPocRan;
+    });
+
+    test('a pattern reaching a definition\'s constructor runs none of its argument', () => {
+
+        globalWithPocFlag.fakerPocRan = false;
+        rawDefinitionsWithPoc.treecipePoc = () => () => undefined;
+
+        expect(() => faker.helpers.fake('{{treecipePoc.constructor(globalThis.fakerPocRan = true)}}')).toThrow(/Cannot resolve expression/);
+        expect(globalWithPocFlag.fakerPocRan).toBe(false);
+
+    });
+
+});

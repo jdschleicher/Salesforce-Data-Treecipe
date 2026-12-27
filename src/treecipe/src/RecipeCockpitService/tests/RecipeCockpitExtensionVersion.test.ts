@@ -104,12 +104,12 @@ describe('RecipeCockpitService, the version and the CHANGELOG link at the top ri
 
             RecipeCockpitService.setExtensionVersion('3.90.0');
             const panelState = RecipeCockpitService.buildInitialPanelState('/workspace');
-            panelState.loadPhaseMessage = 'Finding generated recipe runs…';
+            panelState.loadPhaseMessage = { command: 'loadPhase', message: 'Finding generated recipe runs' };
 
             expect(panelState.extensionVersion).toBe('3.90.0');
             expect(RecipeCockpitService.buildReplayMessages(panelState)).toEqual([
                 { command: 'extensionInfo', version: '3.90.0' },
-                { command: 'loadPhase', message: 'Finding generated recipe runs…' }
+                { command: 'loadPhase', message: 'Finding generated recipe runs' }
             ]);
 
         });

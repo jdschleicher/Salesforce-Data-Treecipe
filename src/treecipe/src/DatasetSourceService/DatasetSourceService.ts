@@ -55,6 +55,23 @@ export type DatasetSourceOrigin = 'runFaker' | 'createInOrg' | 'adapt';
 
 export type LookupParentRecord = 'random' | 'blank' | string[];
 
+/*
+    A file an Adapter run left in the tree folder's RunArtifacts (#810), by the folder kind it is in
+    and its NAME, never a path: an update's snapshot and results, an insert's results per object.
+    The reader resolves each against the tree folder and holds it to the workspace.
+*/
+export type DatasetSourceAdapterRunFileKind = 'UpdateAttempts' | 'InsertAttempts';
+
+export interface IDatasetSourceAdapterRunFile {
+    kind: DatasetSourceAdapterRunFileKind;
+    fileName: string;
+}
+
+const ADAPTER_RUN_FILE_KINDS: readonly DatasetSourceAdapterRunFileKind[] = ['UpdateAttempts', 'InsertAttempts'];
+const ADAPTER_RUN_FILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$/;
+// A PREREQUISITE RUN WRITES ONE RESULTS FILE PER OBJECT OF ITS CHAIN; A LIST PAST THIS WAS NOT WRITTEN BY THE ADAPTER
+export const DATASET_SOURCE_MAX_ADAPTER_RUN_FILES = 100;
+
 // ONE FIELD AN ADAPT RUN WROTE (#448); isOrgOnly WHEN ONLY THE ORG HELD IT (#446)
 export interface IDatasetSourceAdaptedField {
     fieldApiName: string;
@@ -75,6 +92,10 @@ export interface IDatasetSourceAdaptation {
     addedObjectApiNames: string[];
     insertedRecordIdsByObject: Record<string, string[]>;
     adaptedRecipeFileName: string | null;
+    // THE ROOT OBJECT OF THE BRANCH WHOSE PARENT QUERY THE LOAD USED (#810); ABSENT WHEN THE LOAD CAME FROM NO BRANCH
+    branchRootObjectApiName?: string;
+    // THE RUN'S OWN FILES (#810); ABSENT ON A FILE WRITTEN BEFORE THEM
+    runFiles?: IDatasetSourceAdapterRunFile[];
 }
 
 /*
@@ -334,7 +355,32 @@ export class DatasetSourceService {
             ])),
             addedObjectApiNames: [...adaptation.addedObjectApiNames],
             insertedRecordIdsByObject: Object.fromEntries(Object.entries(adaptation.insertedRecordIdsByObject).map(([objectApiName, recordIds]) => [objectApiName, [...recordIds]])),
-            adaptedRecipeFileName: adaptation.adaptedRecipeFileName
+            adaptedRecipeFileName: adaptation.adaptedRecipeFileName,
+            ...this.copyOptionalAdaptationFields(adaptation)
+        };
+
+    }
+
+    /*
+        The two fields #810 added, each carried only when it is what the Adapter writes: a branch
+        root that is an api name, run files of a known kind with a plain file name. Anything else is
+        left out, on a write and on a read, so a file with a malformed one still reads as adapted.
+    */
+    static copyOptionalAdaptationFields(adaptation: { branchRootObjectApiName?: unknown; runFiles?: unknown }): Pick<IDatasetSourceAdaptation, 'branchRootObjectApiName' | 'runFiles'> {
+
+        const { branchRootObjectApiName, runFiles } = adaptation;
+        const isRunFile = (candidate: unknown): candidate is IDatasetSourceAdapterRunFile => typeof candidate === 'object' && candidate !== null
+            && ADAPTER_RUN_FILE_KINDS.includes(( candidate as IDatasetSourceAdapterRunFile ).kind)
+            && typeof ( candidate as IDatasetSourceAdapterRunFile ).fileName === 'string'
+            && ADAPTER_RUN_FILE_NAME_PATTERN.test(( candidate as IDatasetSourceAdapterRunFile ).fileName)
+            && !( candidate as IDatasetSourceAdapterRunFile ).fileName.includes('..');
+        const copiedRunFiles = Array.isArray(runFiles) && runFiles.length <= DATASET_SOURCE_MAX_ADAPTER_RUN_FILES
+            ? runFiles.filter(isRunFile).map(runFile => ({ kind: runFile.kind, fileName: runFile.fileName }))
+            : [];
+
+        return {
+            ...( typeof branchRootObjectApiName === 'string' && DATASET_SOURCE_API_NAME_PATTERN.test(branchRootObjectApiName) ? { branchRootObjectApiName: branchRootObjectApiName } : {} ),
+            ...( copiedRunFiles.length > 0 ? { runFiles: copiedRunFiles } : {} )
         };
 
     }

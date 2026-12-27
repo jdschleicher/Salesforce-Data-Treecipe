@@ -35,7 +35,8 @@ const FIELD_TYPE_VALUE_RULES: Readonly<Record<string, { isValueOfType: (value: s
     Currency: { isValueOfType: value => /^-?\d+(\.\d{1,2})?$/.test(value), reason: 'is not an amount with at most two decimal places' },
     Percent: { isValueOfType: value => /^-?\d+(\.\d+)?$/.test(value), reason: 'is not a number' },
     Date: { isValueOfType: value => /^\d{4}-\d{2}-\d{2}$/.test(value), reason: 'is not YYYY-MM-DD' },
-    DateTime: { isValueOfType: value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?(Z|[+-]\d{2}:?\d{2})$/.test(value), reason: 'is not an ISO 8601 date and time with a zone' }
+    DateTime: { isValueOfType: value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?(Z|[+-]\d{2}:?\d{2})$/.test(value), reason: 'is not an ISO 8601 date and time with a zone' },
+    Checkbox: { isValueOfType: value => value === 'true' || value === 'false', reason: 'is not true or false' }
 };
 
 const fieldApiNameOf = (entryIndex: number) => `Entry_${entryIndex}__c`;
@@ -66,11 +67,11 @@ function findValuesNotOfType(generatedRecords: Array<Record<string, unknown>>): 
 
 describe('RecipeFakerCatalog, the catalog contract (#734)', () => {
 
-    test('holds about sixty entries with unique ids, both backends\' expressions, at least one <type> it has a rule for, and keywords', () => {
+    test('holds about eighty entries with unique ids, both backends\' expressions, at least one <type> it has a rule for, and keywords', () => {
 
         const entryIds = RecipeFakerCatalog.entries.map(entry => entry.entryId);
 
-        expect(RecipeFakerCatalog.entries.length).toBeGreaterThanOrEqual(55);
+        expect(RecipeFakerCatalog.entries.length).toBeGreaterThanOrEqual(80);
         expect(new Set(entryIds).size).toBe(entryIds.length);
         RecipeFakerCatalog.entries.forEach(entry => {
             expect([entry.entryId, entry.label.trim() !== '', entry.category.trim() !== '']).toEqual([entry.entryId, true, true]);
@@ -86,7 +87,7 @@ describe('RecipeFakerCatalog, the catalog contract (#734)', () => {
 
     test('covers every type the issue names', () => {
 
-        ['Text', 'TextArea', 'Email', 'Phone', 'Url', 'Number', 'Currency', 'Percent', 'Date', 'DateTime'].forEach(fieldType => {
+        ['Text', 'TextArea', 'Email', 'Phone', 'Url', 'Number', 'Currency', 'Percent', 'Date', 'DateTime', 'Checkbox'].forEach(fieldType => {
             expect([fieldType, RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'X__c' }).length > 0]).toEqual([fieldType, true]);
         });
 
@@ -146,7 +147,7 @@ describe('RecipeFakerCatalog, the catalog contract (#734)', () => {
     PythonTestHarness.testRequiringModules('yaml', 'jinja2', 'faker')('snowfakery: every expression, read with PyYAML and rendered with Jinja and Faker, gives a value of each type it lists', () => {
 
         const generatedRecords = PythonTestHarness.runPython([
-            'import json, sys, yaml, jinja2',
+            'import json, random, sys, yaml, jinja2',
             'from faker import Faker',
             'faker = Faker()',
             'class FakeCall:',
@@ -160,7 +161,8 @@ describe('RecipeFakerCatalog, the catalog contract (#734)', () => {
             '    def __getattr__(self, name):',
             '        return FakeCall(getattr(faker, name))',
             'environment = jinja2.Environment(block_start_string="${%", block_end_string="%}", variable_start_string="${{", variable_end_string="}}", undefined=jinja2.StrictUndefined)',
-            'environment.globals.update(fake=SnowfakeryFake())',
+            // SNOWFAKERY'S random_choice PICKS ONE OF ITS ARGUMENTS
+            'environment.globals.update(fake=SnowfakeryFake(), random_choice=lambda *options: random.choice(options))',
             'recipe = yaml.safe_load(json.load(sys.stdin)["recipeText"])[0]',
             'templates = {name: environment.from_string(value) for name, value in recipe["fields"].items()}',
             'print(json.dumps([{name: template.render() for name, template in templates.items()} for _ in range(recipe["count"])]))'

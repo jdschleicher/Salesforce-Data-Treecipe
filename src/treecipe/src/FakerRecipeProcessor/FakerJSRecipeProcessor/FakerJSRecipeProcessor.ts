@@ -4,6 +4,7 @@ import * as yaml from 'js-yaml';
 import { faker } from '@faker-js/faker';
 
 import { IFakerRecipeProcessor } from '../IFakerRecipeProcessor';
+import { RecipeAliasExpansion } from '../RecipeAliasExpansion';
 import { ErrorHandlingService } from '../../ErrorHandlingService/ErrorHandlingService';
 import { GeneratedRecord, GeneratedRecordContext, ProcessedYamlWrapper } from '../../RecipeFakerService.ts/FakerJSRecipeFakerService/ProcessedYamlWrapper';
 import { StandardDerivedFields } from '../../ObjectInfoWrapper/StandardDerivedFields';
@@ -56,6 +57,11 @@ export class FakerJSRecipeProcessor implements IFakerRecipeProcessor {
 
         const yamlContent = fs.readFileSync(fullRecipeFileNamePath, 'utf8'); // Read the YAML file
         const parsedData = FakerJSRecipeProcessor.loadRecipeYaml(yamlContent) as any[];
+
+        const aliasRefusalReason = RecipeAliasExpansion.findRefusalReason(parsedData, yamlContent);
+        if ( aliasRefusalReason ) {
+            throw new Error(`The recipe was not run: ${aliasRefusalReason}`);
+        }
     
         let processedYamlWrapper:ProcessedYamlWrapper = {
             ObjectPropertyToExistingProcessedYaml: {},
@@ -375,10 +381,14 @@ export class FakerJSRecipeProcessor implements IFakerRecipeProcessor {
 
     }
 
+    // A RECIPE OF 100,000 ENTRIES WOULD OTHERWISE FILL THE CONFIRMATION WITH MEGABYTES NOBODY CAN READ (#856)
+    static readonly MAXIMUM_LISTED_SUMMARY_ENTRIES = 1000;
+
     static buildRecipeDataStructureSummary(parsedYaml: any[]): string {
 
         const lines: string[] = ['The following records will be created in the org:\n'];
         let totalRecords = 0;
+        let entryCount = 0;
 
         const traverseEntry = (entry: any, indent: string, parentMultiplier: number) => {
             if (!entry.object) { return; }
@@ -386,11 +396,14 @@ export class FakerJSRecipeProcessor implements IFakerRecipeProcessor {
             const count = (entry.count || 1) as number;
             const totalForThisLevel = count * parentMultiplier;
             totalRecords += totalForThisLevel;
+            entryCount++;
 
-            const countDetail = parentMultiplier > 1
-                ? `${count} per parent  →  ${totalForThisLevel} total`
-                : `${totalForThisLevel} total`;
-            lines.push(`${indent}${entry.object}: ${countDetail}`);
+            if ( entryCount <= FakerJSRecipeProcessor.MAXIMUM_LISTED_SUMMARY_ENTRIES ) {
+                const countDetail = parentMultiplier > 1
+                    ? `${count} per parent  →  ${totalForThisLevel} total`
+                    : `${totalForThisLevel} total`;
+                lines.push(`${indent}${entry.object}: ${countDetail}`);
+            }
 
             if (entry.friends && Array.isArray(entry.friends)) {
                 for (const friend of entry.friends) {
@@ -405,6 +418,10 @@ export class FakerJSRecipeProcessor implements IFakerRecipeProcessor {
             }
         }
 
+        const unlistedEntryCount = entryCount - FakerJSRecipeProcessor.MAXIMUM_LISTED_SUMMARY_ENTRIES;
+        if ( unlistedEntryCount > 0 ) {
+            lines.push(`  … and ${unlistedEntryCount} more, counted in the total`);
+        }
         lines.push(`\nTotal records: ${totalRecords}`);
         return lines.join('\n');
 

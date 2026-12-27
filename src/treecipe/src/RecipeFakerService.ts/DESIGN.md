@@ -1,5 +1,12 @@
 # Faker services — design notes
 
+## Standard date fields end in a format step (#859)
+
+A faker-js expression's result is pasted into the recipe value as text, so a bare `faker.date.between(...)` generated `Wed Dec 16 2026 00:58:12 GMT+0000 (Coordinated Universal Time)`, which Salesforce refuses. Every standard Date field in `getOOTBObjectApiNameToFieldApiNameMap` now ends in `.toISOString().split('T')[0]` and every DateTime field in `.toISOString()`, as the custom `date` and `datetime` types always did. `tests/StandardDateFieldGeneration.test.ts` runs every standard field of both backends and fails on a date field out of its format, and on a JavaScript date text in any field.
+
+- **`Birthdate` states faker's default age range** (`{ mode: 'age', min: 18, max: 80 }`). `FakerJSRecipeProcessor.prepareFakerDateSyntax` reads `date(<text>)` as its own shorthand wherever it appears, and `birthdate().toISOString()` matches it: `date(` then `).toISOString(` then `)`. With arguments in braces it does not match.
+- **A recipe already on disk keeps its old line.** The processor cannot tell a Date field from a DateTime field, so it does not format a date result itself; regenerate the Treecipe, or pick an entry with **Faker?**.
+
 Design notes moved out of CLAUDE.md (#563). Read this before changing the service; CLAUDE.md keeps only the rules every change must follow. History is in CHANGELOG.md.
 
 ## faker-js `|` blocks and the trailing line break (#593)

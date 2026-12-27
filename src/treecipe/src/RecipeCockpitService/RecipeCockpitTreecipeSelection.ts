@@ -33,6 +33,8 @@ import { ConfigurationService } from '../ConfigurationService/ConfigurationServi
 import { FakerJSRecipeFakerService } from '../RecipeFakerService.ts/FakerJSRecipeFakerService/FakerJSRecipeFakerService';
 import { SnowfakeryRecipeFakerService } from '../RecipeFakerService.ts/SnowfakeryRecipeFakerService/SnowfakeryRecipeFakerService';
 import { RecipeCockpitDrawnModel } from './RecipeCockpitDrawnModel';
+import { RecipeCockpitTreeSelectionStore } from './RecipeCockpitTreeSelectionStore';
+import { RecipeCockpitUnlinkChildren } from './RecipeCockpitUnlinkChildren';
 
 /*
     What a tree card's Treecipe tab changes about a run (moved out of the hub by #688): which objects
@@ -95,7 +97,7 @@ export class RecipeCockpitTreecipeSelection {
 
     static async setObjectIncluded(hub: IRecipeCockpitHubForTreecipeTab, cockpitPanel: vscode.WebviewPanel,
                                             panelState: IRecipeCockpitPanelState,
-                                            panelAction: { treeKey: string; folderName: string; objectApiName: string; isIncluded: boolean }) {
+                                            panelAction: Extract<RecipeCockpitPanelAction, { kind: 'setObjectIncluded' }>) {
 
         // AN OBJECT WITH NO FIELD TICKED (#611) IS LEFT OUT UNTIL ONE IS: ITS CHAIN LINK IS A STATUS, NOT A BUTTON
         const postedTree = panelState.recipeDataMessage?.recipe.trees.find(candidateTree => candidateTree.treeKey === panelAction.treeKey);
@@ -103,15 +105,49 @@ export class RecipeCockpitTreecipeSelection {
             return;
         }
 
+        const recipeDataMessage = panelState.recipeDataMessage;
+        if ( !postedTree || !recipeDataMessage ) {
+            return;
+        }
+
         const treeSelections = hub.readTreeSelections(hub.recipeCockpitWorkspaceState);
-        const excludedObjectApiNames = treeSelections.excludedObjectApiNamesByFolderName.get(panelAction.folderName) ?? new Set<string>();
+        const unlinkInput = hub.buildUnlinkInput(hub.buildObjectsByApiName(recipeDataMessage.recipe), postedTree, treeSelections.excludedFieldApiNamesByFolderName.get(panelAction.folderName));
+        const storedExcludedObjectApiNames = treeSelections.excludedObjectApiNamesByFolderName.get(panelAction.folderName) ?? new Set<string>();
+        const unlinkTree = { ...unlinkInput, directlyExcludedObjectApiNames: storedExcludedObjectApiNames };
+
+        // A FOLDER STORED BEFORE #824 KEEPS WHAT ITS CASCADE LEFT OUT; RE-LINKING BRINGS BACK WHAT THE OBJECT ALONE CUT OFF, AS IT DID
+        const excludedObjectApiNames = treeSelections.chainLinkCascadeFolderNames.has(panelAction.folderName)
+            ? RecipeCockpitUnlinkChildren.materializeChainLinkCascade(unlinkTree, [...storedExcludedObjectApiNames].filter(objectApiName => !panelAction.isIncluded || objectApiName !== panelAction.objectApiName))
+            : new Set(storedExcludedObjectApiNames);
 
         if ( panelAction.isIncluded ) {
             excludedObjectApiNames.delete(panelAction.objectApiName);
         } else {
-            excludedObjectApiNames.add(panelAction.objectApiName);
+            const candidates = RecipeCockpitUnlinkChildren.planUnlink({ ...unlinkTree, directlyExcludedObjectApiNames: excludedObjectApiNames }, panelAction.objectApiName)
+                .filter(candidate => unlinkInput.selectableObjectApiNames.has(candidate.objectApiName));
+            const answeredObjectApiNames = panelAction.alsoUnlinkedObjectApiNames;
+
+            if ( answeredObjectApiNames === undefined && candidates.length > 0 ) {
+                hub.postToPanel(cockpitPanel, {
+                    command: 'unlinkChildren',
+                    renderSequence: recipeDataMessage.renderSequence,
+                    treeKey: panelAction.treeKey,
+                    objectApiName: panelAction.objectApiName,
+                    candidates: candidates
+                });
+                return;
+            }
+
+            // EVERY NAME ANSWERED MUST BE ONE THE POP-UP OFFERED, ONCE: A TICK UNDER AN UNTICKED CHILD, OR A NAME REPEATED, REFUSES THE ANSWER
+            const answeredNames = answeredObjectApiNames ?? [];
+            const unlinkedChildObjectApiNames = RecipeCockpitUnlinkChildren.resolveOffer(candidates, panelAction.objectApiName, new Set(answeredNames)).unlinkedChildObjectApiNames;
+            if ( answeredNames.length !== unlinkedChildObjectApiNames.length ) {
+                return;
+            }
+            [panelAction.objectApiName, ...unlinkedChildObjectApiNames].forEach(objectApiName => excludedObjectApiNames.add(objectApiName));
         }
         treeSelections.excludedObjectApiNamesByFolderName.set(panelAction.folderName, excludedObjectApiNames);
+        treeSelections.chainLinkCascadeFolderNames.delete(panelAction.folderName);
 
         await this.saveAndPostTreeSelections(hub, cockpitPanel, panelState, panelAction.folderName, treeSelections);
 
@@ -715,10 +751,7 @@ export class RecipeCockpitTreecipeSelection {
 
         // READ AGAIN AFTER THE DIALOG: A CHOICE MADE ELSEWHERE WHILE IT WAS OPEN IS NOT WRITTEN BACK
         const currentSelections = hub.readTreeSelections(hub.recipeCockpitWorkspaceState);
-        currentSelections.excludedObjectApiNamesByFolderName.delete(folderName);
-        currentSelections.excludedFieldApiNamesByFolderName.delete(folderName);
-        currentSelections.objectCountsByFolderName.delete(folderName);
-        currentSelections.validationRulesOffByFolderName.delete(folderName);
+        RecipeCockpitTreeSelectionStore.clearFolderSelections(currentSelections, folderName);
 
         await this.saveAndPostTreeSelections(hub, cockpitPanel, panelState, folderName, currentSelections);
 
@@ -743,7 +776,7 @@ export class RecipeCockpitTreecipeSelection {
         }
 
         // ONLY THIS FOLDER'S CARDS CHANGED, SO ONLY THEY ARE RECOMPUTED; THEIR PINS ARE THE ONES THEIR FIXED-VALUES FILES HELD AT LOAD (#342)
-        hub.applyObjectSelections(recipeDataMessage.recipe, treeSelections.excludedObjectApiNamesByFolderName, treeSelections.excludedFieldApiNamesByFolderName, folderName, treeSelections.objectCountsByFolderName, panelState.pinnedFixedValuesByFolderName ?? new Map(), treeSelections.validationRulesOffByFolderName);
+        hub.applyObjectSelections(recipeDataMessage.recipe, treeSelections.excludedObjectApiNamesByFolderName, treeSelections.excludedFieldApiNamesByFolderName, folderName, treeSelections.objectCountsByFolderName, panelState.pinnedFixedValuesByFolderName ?? new Map(), treeSelections.validationRulesOffByFolderName, treeSelections.chainLinkCascadeFolderNames);
 
         recipeDataMessage.recipe.trees
             .filter(tree => tree.folderName === folderName)

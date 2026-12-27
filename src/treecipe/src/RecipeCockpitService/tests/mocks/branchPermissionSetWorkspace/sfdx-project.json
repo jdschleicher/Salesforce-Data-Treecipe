@@ -1,0 +1,7 @@
+{
+  "packageDirectories": [
+    { "path": "force-app", "default": true }
+  ],
+  "name": "branch-permission-set-fixture",
+  "sourceApiVersion": "64.0"
+}

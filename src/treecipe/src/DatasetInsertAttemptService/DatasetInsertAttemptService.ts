@@ -20,6 +20,9 @@ const DISALLOWED_ORG_NAME_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f\u061c
 
 export type InsertAttemptOutcome = 'completed' | 'cancelled' | 'stopped';
 
+// WHAT A TREECIPE ADAPTER RUN DID TO THE ORG (#810); AN ORDINARY INSERT OF A DATA SET CARRIES NONE
+export type InsertAttemptAdapterStep = 'adapterUpdate' | 'adapterInsert';
+
 export type InsertAttemptStatus = 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'unknown';
 
 /*
@@ -40,6 +43,8 @@ export interface IInsertAttemptSummary {
     finishedAt: string;
     // THE INSERT THREW BEFORE IT ENDED -- A ROLLBACK THAT FAILED INCLUDED -- SO RECORDS IT SAVED MAY STILL BE IN THE ORG
     isInterrupted?: true;
+    // WRITTEN BY THE TREECIPE ADAPTER FOR ITS OWN RUN (#810); ABSENT ON AN INSERT OF THE DATA SET
+    adapterStep?: InsertAttemptAdapterStep;
 }
 
 /*
@@ -55,6 +60,7 @@ export interface IDatasetLastInsert {
     savedRecordCount?: number;
     failedRecordCount?: number;
     isInterrupted?: true;
+    adapterStep?: InsertAttemptAdapterStep;
     // NO SUMMARY WAS WRITTEN: AN INSERT FROM BEFORE SUMMARIES, OR ONE THE HOST STOPPED BEFORE IT COULD WRITE ONE
     isOutcomeUnrecorded?: true;
 }
@@ -142,6 +148,39 @@ export class DatasetInsertAttemptService {
     }
 
     /*
+        An attempt that has no results file of its own (#810): a Treecipe Adapter run, whose results
+        are in the tree folder's RunArtifacts. Makes InsertAttempts/insertAttempt-<ts>/ in the data
+        set folder and writes the summary there, "wx". The folder is named from the summary's
+        startedAt, in UTC as every attempt folder is. Never throws, follows no link, and never
+        writes into an attempt folder that is already there.
+    */
+    static writeAttemptSummary(datasetFolderPath: string, summary: IInsertAttemptSummary): boolean {
+
+        const attemptTimestamp = summary.startedAt.slice(0, 19).replace(/:/g, '-');
+        const insertAttemptsFolderPath = path.join(datasetFolderPath, INSERT_ATTEMPTS_FOLDER_NAME);
+
+        if ( this.readAttemptTimestamp(attemptTimestamp) === undefined || !this.isRealDirectory(datasetFolderPath) ) {
+            return false;
+        }
+
+        try {
+            if ( !this.pathExists(insertAttemptsFolderPath) ) {
+                fs.mkdirSync(insertAttemptsFolderPath);
+            }
+            if ( !this.isRealDirectory(insertAttemptsFolderPath) ) {
+                return false;
+            }
+            const attemptFolderPath = path.join(insertAttemptsFolderPath, `insertAttempt-${attemptTimestamp}`);
+            fs.mkdirSync(attemptFolderPath);
+            fs.writeFileSync(path.join(attemptFolderPath, this.buildSummaryFileName(attemptTimestamp)), JSON.stringify(summary, null, 2), { flag: 'wx' });
+            return true;
+        } catch {
+            return false;
+        }
+
+    }
+
+    /*
         How an attempt ended, from its summary. A rollback is a failure whatever was saved before it,
         and a stop that kept earlier files' records is partial.
     */
@@ -214,7 +253,9 @@ export class DatasetInsertAttemptService {
             ...( typeof candidate.orgAlias === 'string' ? { orgAlias: candidate.orgAlias } : {} ),
             startedAt: candidate.startedAt as string,
             finishedAt: candidate.finishedAt as string,
-            ...( candidate.isInterrupted === true ? { isInterrupted: true as const } : {} )
+            ...( candidate.isInterrupted === true ? { isInterrupted: true as const } : {} ),
+            // ANY OTHER VALUE IS LEFT OUT, AND THE ATTEMPT READS AS AN INSERT
+            ...( candidate.adapterStep === 'adapterUpdate' || candidate.adapterStep === 'adapterInsert' ? { adapterStep: candidate.adapterStep } : {} )
         };
 
     }
@@ -246,7 +287,8 @@ export class DatasetInsertAttemptService {
                     ...( orgLabel !== undefined ? { orgLabel } : {} ),
                     savedRecordCount: summary.savedRecordCount,
                     failedRecordCount: summary.failedRecordCount,
-                    ...( summary.isInterrupted === true ? { isInterrupted: true as const } : {} )
+                    ...( summary.isInterrupted === true ? { isInterrupted: true as const } : {} ),
+                    ...( summary.adapterStep !== undefined ? { adapterStep: summary.adapterStep } : {} )
                 },
                 ...resultsTarget
             };

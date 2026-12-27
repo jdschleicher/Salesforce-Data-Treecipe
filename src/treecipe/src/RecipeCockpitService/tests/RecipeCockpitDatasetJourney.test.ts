@@ -113,6 +113,76 @@ describe('RecipeCockpitDatasetJourney (#471)', () => {
 
     });
 
+    describe('the Treecipe Adapter run that wrote a data set (#810)', () => {
+
+        const adaptationOf = (overrides: Record<string, unknown> = {}) => ({
+            parentObjectApiName: 'Account', whereText: '', orgUsername: QA_USERNAME, updatedFieldsByObject: {}, addedObjectApiNames: [], insertedRecordIdsByObject: {}, adaptedRecipeFileName: null,
+            ...overrides
+        });
+        const writeRunFile = (kind: 'UpdateAttempts' | 'InsertAttempts', fileName: string) => {
+            const folderPath = path.join(location.folderPath, kind);
+            fs.mkdirSync(folderPath, { recursive: true });
+            fs.writeFileSync(path.join(folderPath, fileName), '{}');
+            return path.join(folderPath, fileName);
+        };
+
+        it('is an entry of its own kind, an update counted as records updated, with the run\'s files before the summary', () => {
+
+            const snapshotFilePath = writeRunFile('UpdateAttempts', '20261026-100000-before.json');
+            fs.writeFileSync(path.join(location.treeFolderPath, 'recipe--Tree-adapted-20261026-100000.yml'), '');
+            const adapterRunFilePaths = RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf({
+                adaptedRecipeFileName: 'recipe--Tree-adapted-20261026-100000.yml',
+                runFiles: [{ kind: 'UpdateAttempts', fileName: '20261026-100000-before.json' }, { kind: 'UpdateAttempts', fileName: 'gone-results.json' }]
+            }), [location]);
+            expect(adapterRunFilePaths).toEqual([snapshotFilePath, path.join(location.treeFolderPath, 'recipe--Tree-adapted-20261026-100000.yml')]);
+
+            DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, summaryOf('2026-10-26T10:00:00.000Z', { adapterStep: 'adapterUpdate', isAllOrNone: false }));
+            // A LATER INSERT OF THE SAME DATA SET IS AN INSERT, AND CARRIES NONE OF THE RUN'S FILES
+            writeAttempt('2026-10-26T11:00:00Z', summaryOf('2026-10-26T11:00:00.000Z'));
+
+            const journey = RecipeCockpitDatasetJourney.buildJourney(datasetFolderPath, [location], legacyFolderPath(), undefined, adapterRunFilePaths);
+
+            expect(journey.entries.map(entry => [entry.kind, entry.summaryText, entry.filePaths.filter(filePath => adapterRunFilePaths.includes(filePath))])).toEqual([
+                ['adapterUpdate', '4 records updated · 0 records failed', adapterRunFilePaths],
+                ['insert', '4 records saved · 0 records failed · all-or-none', []]
+            ]);
+            expect(journey.entries[0].filePaths.slice(-1)[0]).toMatch(/insertAttemptSummary-2026-10-26T10-00-00\.json$/);
+
+        });
+
+        it('counts an insert as records saved, and resolves nothing for a data set no Adapter run wrote', () => {
+
+            DatasetInsertAttemptService.writeAttemptSummary(datasetFolderPath, summaryOf('2026-10-26T10:00:00.000Z', { adapterStep: 'adapterInsert', outcome: 'stopped', isRolledBack: true, savedRecordCount: 0, failedRecordCount: 200 }));
+
+            const [entry] = buildJourney().entries;
+
+            expect([entry.kind, entry.status]).toEqual(['adapterInsert', 'failed']);
+            expect(entry.summaryText).toContain('0 records saved · 200 records failed');
+            expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(undefined, [location])).toEqual([]);
+            expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf(), [location])).toEqual([]);
+
+        });
+
+        it('looks for a run file in the tree folder of every run, the first that holds it, and never follows a name that is a path', () => {
+
+            const otherLocation = makeTreeRunArtifactsLocation(fs.mkdtempSync(path.join(workspaceRoot, 'other-run-')));
+            const folderPath = path.join(otherLocation.folderPath, 'InsertAttempts');
+            fs.mkdirSync(folderPath, { recursive: true });
+            fs.writeFileSync(path.join(folderPath, '20261026-100000-Contact-insert-results.json'), '{}');
+            fs.writeFileSync(path.join(workspaceRoot, 'outside.yml'), '');
+            // A FILE BESIDE THE RECIPE THAT IS NO ADAPTED RECIPE IS NEVER OFFERED AS ONE
+            fs.writeFileSync(path.join(location.treeFolderPath, 'secret-notes.txt'), '');
+            expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf({ adaptedRecipeFileName: 'secret-notes.txt' }), [location])).toEqual([]);
+
+            expect(RecipeCockpitDatasetJourney.resolveAdapterRunFilePaths(adaptationOf({
+                adaptedRecipeFileName: path.join('..', '..', '..', '..', 'outside.yml'),
+                runFiles: [{ kind: 'InsertAttempts', fileName: '20261026-100000-Contact-insert-results.json' }]
+            }), [location, otherLocation])).toEqual([path.join(folderPath, '20261026-100000-Contact-insert-results.json')]);
+
+        });
+
+    });
+
     it('fail → deploy → assign → success: oldest first, each failure with its error excerpt', () => {
 
         writeAttempt('2026-10-26T10:00:00Z', summaryOf('2026-10-26T10:00:00.000Z', { savedRecordCount: 0, failedRecordCount: 4, outcome: 'stopped', isRolledBack: true }),

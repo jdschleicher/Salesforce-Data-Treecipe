@@ -26,7 +26,10 @@ import {
     RecipeCockpitAdapterRecords
 } from './RecipeCockpitAdapterRecords';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
+import { RecipeCockpitAdapterRunRecord } from './RecipeCockpitAdapterRunRecord';
+import { RecipeCockpitAdapterEdits } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
+import { IDatasetSourceAdapterRunFile } from '../DatasetSourceService/DatasetSourceService';
 import { RecipeCockpitAdapterPrerequisiteInsert } from './RecipeCockpitAdapterPrerequisiteInsert';
 import {
     RECIPE_COCKPIT_INSERT_VIEW_ERRORS_LABEL,
@@ -214,14 +217,20 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName);
         const describeResult = await SalesforceOrgService.describeObjects(orgUsername, [objectApiName], async () => connection);
         const describeOutcome = describeResult.outcomes.find(candidateOutcome => candidateOutcome.objectApiName === objectApiName);
+        const objectDescribe = describeOutcome?.describe;
         const insertReason = RecipeCockpitNewRecordInsert.findInsertReason({
             objectApiName: objectApiName,
             sentFieldApiNames: columnFieldApiNames,
-            describe: describeOutcome?.describe,
+            describe: objectDescribe,
             describeFailureMessage: describeOutcome?.failureMessage
         });
         if ( insertReason ) {
             refuse(`${orgLabel} will not take them. ${insertReason}`);
+            return;
+        }
+        const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, objectApiName, columnFieldApiNames, objectDescribe, 'insert');
+        if ( recipeOnlyFieldLock ) {
+            refuse(`${objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not set: ${recipeOnlyFieldLock.lockReason}. Load the records again, then generate them again.`);
             return;
         }
 
@@ -354,7 +363,12 @@ export class RecipeCockpitAdapterNewRecordsInsert {
 
         }
 
-        const adaptedRun = await this.writeAdaptedRunAfterInsert(panelState, treeKey, tree.folderName, heldRecords, objectNewRecords, results, orgDetail, startedAt);
+        const adaptedRun = await this.writeAdaptedRunAfterInsert(panelState, treeKey, tree.folderName, heldRecords, objectNewRecords, results, orgDetail, startedAt,
+                                                                 RecipeCockpitAdapterRunRecord.toRunFiles('InsertAttempts', [isResultsFileCurrent ? resultsFilePath : undefined]));
+        const runOutcome = RecipeCockpitAdapterRunRecord.readInsertOutcome([results]);
+        if ( runOutcome ) {
+            RecipeCockpitAdapterRunRecord.writeSummary(adaptedRun, runOutcome, 'adapterInsert', orgDetail, startedAt, new Date());
+        }
 
         this.showInsertNotification(results, orgLabel, isResultsFileCurrent ? resultsFilePath : undefined, panelState.workspaceRoot, runArtifactsLocation, adaptedRun);
 
@@ -367,8 +381,9 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         record the load read, and the object's new records with the Ids the org gave them -- and
         the adapted recipe. A tree object's fields are marked "# ADAPTED" where the recipe has
         them; an object only the org holds gets a block of its own, its lookup the parent's
-        nickname, or the recipe's TODO for snowfakery, whose lookups the insert fills. Nothing is
-        written for a run that rolled back: the org holds none of its records.
+        nickname, or the recipe's TODO for snowfakery, whose lookups the insert fills. A run that
+        reached the org and left none of its records there is still listed (#810): its data set is
+        an entry with no records and no recipe. A run that sent no request writes nothing.
     */
     static async writeAdaptedRunAfterInsert(panelState: IRecipeCockpitPanelState,
                                             treeKey: string,
@@ -377,15 +392,20 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                                             objectNewRecords: HeldObjectNewRecords,
                                             results: INewRecordInsertResults,
                                             orgDetail: IAuthenticatedOrgDetail,
-                                            adaptedAt: Date): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
+                                            adaptedAt: Date,
+                                            runFiles: IDatasetSourceAdapterRunFile[] = []): Promise<RecipeCockpitAdaptedRunWrite | undefined> {
 
-        if ( results.outcome !== 'completed' || results.insertedRecordIds.length === 0 ) {
+        // A RUN THAT SENT NO REQUEST NEVER REACHED THE ORG, AND LEAVES NOTHING
+        const runOutcome = RecipeCockpitAdapterRunRecord.readInsertOutcome([results]);
+        if ( !runOutcome ) {
             return undefined;
         }
 
+        // AN INSERT THAT LEFT NOTHING IN THE ORG IS STILL LISTED (#810), AS AN ENTRY WITH NO RECORDS AND NO RECIPE
+        const isNothingLanded = RecipeCockpitAdapterRunRecord.isNothingLanded(runOutcome);
         const adaptedRunRecipe = RecipeCockpitAdapterRecords.resolveAdaptedRunRecipe(panelState, treeKey);
         if ( 'refusal' in adaptedRunRecipe ) {
-            return { isWritten: false, refusal: adaptedRunRecipe.refusal };
+            return isNothingLanded ? undefined : { isWritten: false, refusal: adaptedRunRecipe.refusal };
         }
 
         const { objectApiName } = results;
@@ -436,9 +456,11 @@ export class RecipeCockpitAdapterNewRecordsInsert {
                 orgUsername: orgDetail.username,
                 updatedFieldsByObject: {},
                 addedObjectApiNames: objectNewRecords.isOrgOnlyObject ? [objectApiName] : [],
-                insertedRecordIdsByObject: { [objectApiName]: [...results.insertedRecordIds] }
+                insertedRecordIdsByObject: { [objectApiName]: [...results.insertedRecordIds] },
+                ...RecipeCockpitAdapterRecords.buildRunRecordFields(heldRecords, runFiles)
             },
-            orgLabel: orgDetail.alias || orgDetail.username
+            orgLabel: orgDetail.alias || orgDetail.username,
+            ...( isNothingLanded ? { isNothingLanded: true as const } : {} )
         });
 
     }

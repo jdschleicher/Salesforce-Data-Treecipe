@@ -1,21 +1,9 @@
 import type { Connection } from '@salesforce/core';
-import { ReadOnlyFields } from '../ObjectInfoWrapper/ReadOnlyFields';
-import { StandardDerivedFields } from '../ObjectInfoWrapper/StandardDerivedFields';
+import { RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES } from './RecipeCockpitFieldRowsConstants';
 import {
-    RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX,
-    RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX
-} from './RecipeCockpitFieldRowsConstants';
-import {
-    RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX,
-    RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES
-} from './RecipeCockpitFieldRowsConstants';
-import {
-    RECIPE_COCKPIT_UPDATER_LOOKUP_REASON,
-    RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON,
-    RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES,
-    RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON
-} from './RecipeCockpitAdapterConstants';
+    IAdapterFieldLockInput,
+    RecipeCockpitAdapterFieldLocks
+} from './RecipeCockpitAdapterFieldLocks';
 import {
     INormalizedOrgObjectDescribe,
     SalesforceOrgService
@@ -29,13 +17,13 @@ import {
     RecipeCockpitTreeUpdaterQuery
 } from './RecipeCockpitTreeUpdaterQuery';
 import type { INewRecordPrerequisiteGraph } from './RecipeCockpitNewRecordPrerequisites';
+import type { IRecipeCockpitFoundRecord } from './RecipeCockpitAdapterRecordSearchQuery';
 // TYPES ONLY: THE EDITS FILE LOADS THIS ONE
 import type {
     IRecipeCockpitUpdaterColumnPlan,
     IRecipeCockpitUpdaterObjectEdits
 } from './RecipeCockpitAdapterEdits';
 import {
-    IOrgChangeHints,
     IOrgObjectChanges,
     RecipeCockpitOrgChangeDetection
 } from './RecipeCockpitOrgChangeDetection';
@@ -57,6 +45,8 @@ export interface IRecipeCockpitHeldPrerequisiteLookup {
     parentObjectApiName: string;
     // TRUE WHEN THE PARENT'S RECORDS ARE NEW ONES OF THE SAME RUN, NOT LOADED ONES
     isNewParent: boolean;
+    // SET ONLY WHEN THE READER CHOSE THE PARENTS FROM THE ORG (#822): THEIR Ids AND NAMES, WHICH THE INSERT READS AGAIN IN THE ORG AFTER ITS CONFIRMATION
+    chosenParents?: IRecipeCockpitFoundRecord[];
 }
 
 // ONE PREREQUISITE OBJECT'S NEW RECORDS (#751), HELD WITH THE OBJECT THEY WERE GENERATED FOR
@@ -98,6 +88,10 @@ export class RecipeCockpitAdapterState {
         // THE OBJECT THE LOAD STARTED FROM AND EACH OBJECT'S WHERE AS TYPED, WHICH AN ADAPTED DATA SET RECORDS (#448)
         parentObjectApiName: string;
         whereClausesByObjectApiName: Map<string, string>;
+        // THE BRANCH WHOSE PARENT QUERY THE LOAD ASKED WITH (#810), BY ITS ROOT OBJECT; ABSENT WHEN THE PARENT OR ITS WHERE WAS TYPED OR CHANGED
+        branchRootObjectApiName?: string;
+        // THE LOAD STOPPED AT ITS RECORD CAP OR VALUE BUDGET: A RECIPE STARTED FROM IT SAYS IT WAS A SAMPLE (#803)
+        isTruncated: boolean;
         // EACH OBJECT'S TABLE (#720): ITS COLUMNS IN ORDER, WHICH OF THEM ARE LOOKUPS, AND THE PAGES POSTED SO FAR
         columnFieldApiNamesByObjectApiName: Map<string, string[]>;
         lookupFieldApiNamesByObjectApiName: Map<string, string[]>;
@@ -110,6 +104,10 @@ export class RecipeCockpitAdapterState {
         prerequisiteGraph: INewRecordPrerequisiteGraph;
         // THE COLUMN PLANS OF EACH TREE OBJECT THE LOAD DID NOT REACH, MADE FROM THE RECIPE AS THE LOAD'S OWN ARE: WHAT ITS NEW RECORDS ARE GENERATED FROM AS A PREREQUISITE (#751)
         prerequisiteColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
+        // EVERY TREE OBJECT'S REQUIRED FIELDS, WHICH ITS NEW RECORDS ALWAYS CARRY AS A PREREQUISITE (#809)
+        requiredColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
+        // EVERY TREE OBJECT'S Name, PLANNED AS A REQUIRED FIELD IS (#809): WHETHER "Tag with parent name" CAN SET IT, AND THE RECIPE'S EXPRESSION THE TAG GOES BEFORE (#820)
+        nameTagColumnPlansByObjectApiName: Map<string, IRecipeCockpitUpdaterColumnPlan[]>;
     } | undefined;
 
     /*
@@ -155,6 +153,36 @@ export class RecipeCockpitAdapterState {
         belongs to the records it was prepared for. Its generated records are held with every other
         object's new records (heldUpdaterNewRecords, #722).
     */
+    /*
+        "Choose existing records" (#822): the last search's records, which the panel picks from by
+        index, and the records chosen for each lookup of an object's new records, by
+        "<Object>.<Field>". Both belong to the load they were made under, so they go when it goes.
+    */
+    static heldLookupSearch: {
+        resultKey: string;
+        lookupKey: string;
+        parentObjectApiName: string;
+        records: IRecipeCockpitFoundRecord[];
+    } | undefined;
+
+    /*
+        Step 1's "Or start from one record" (#822): the last search of a parent object, made with no
+        load held. The panel picks the record from it by index, under the render and org it was made
+        in; a quick start reads that record's Id from here, never from the panel.
+    */
+    static heldQuickStartSearch: {
+        treeKey: string;
+        renderSequence: number;
+        parentObjectApiName: string;
+        orgUsername: string;
+        records: IRecipeCockpitFoundRecord[];
+    } | undefined;
+
+    static heldChosenLookupRecords: {
+        resultKey: string;
+        byLookupKey: Map<string, { objectApiName: string; parentObjectApiName: string; records: IRecipeCockpitFoundRecord[] }>;
+    } | undefined;
+
     static heldAdapterChild: {
         // THE HELD RECORDS' resultKey IT WAS PREPARED FOR
         resultKey: string;
@@ -166,11 +194,28 @@ export class RecipeCockpitAdapterState {
         fields: Map<string, IRecipeCockpitAdapterOrgOnlyField>;
     } | undefined;
 
+    /*
+        The parent query "Use as the Adapter's parent query" last handed to step 1 (#767), per tree
+        folder, kept so a data set the Adapter writes can say it started from a branch (#810). The
+        panel is never asked: a load is from the branch only when it asks for exactly this parent
+        and WHERE, so editing either one drops it.
+    */
+    static handedBranchQueriesByTreeFolderName = new Map<string, { parentObjectApiName: string; whereClause: string }>();
+
+    static findLoadBranchRootObjectApiName(treeFolderName: string, parentObjectApiName: string, whereClause: string): string | undefined {
+        const handedBranchQuery = this.handedBranchQueriesByTreeFolderName.get(treeFolderName);
+        return handedBranchQuery && handedBranchQuery.parentObjectApiName === parentObjectApiName && handedBranchQuery.whereClause.trim() === whereClause.trim()
+            ? handedBranchQuery.parentObjectApiName
+            : undefined;
+    }
+
     static clearHeldUpdaterRecords() {
         this.heldUpdaterRecords = undefined;
         this.heldUpdaterEdits = undefined;
         this.heldUpdaterNewRecords = undefined;
         this.heldAdapterChild = undefined;
+        this.heldLookupSearch = undefined;
+        this.heldChosenLookupRecords = undefined;
     }
 
     static readHeldUpdaterRecordCount(): number {
@@ -276,12 +321,11 @@ export class RecipeCockpitAdapterState {
     }
 
     /*
-        What the org says beside the files, on ONE connection: each object's describe (its label for
-        the audit trail, its custom child objects the tree lacks -- read fresh, since the org just
-        changed) and the two hints. Nothing here decides a mark: every failure is a note.
+        What the org says beside the files: each object's describe, read fresh since the org just
+        changed, for the custom child objects the tree lacks. Nothing here decides a mark: every
+        failure is a note.
     */
     static async readAdapterOrgContext(orgUsername: string, objectApiNames: readonly string[]): Promise<{
-        hints: IOrgChangeHints;
         newChildObjectsByObject: Map<string, { childObjects: IOrgObjectChanges['newChildObjects']; moreCount: number }>;
         childObjectsNote?: string;
     }> {
@@ -290,9 +334,7 @@ export class RecipeCockpitAdapterState {
         try {
             connection = await SalesforceOrgService.getConnection(orgUsername);
         } catch {
-            const unconnectedNote = 'The org could not be connected to after the retrieve, so this was not read. The marks come from the files alone.';
-            const unreadHint = { rows: [], moreCount: 0, skippedCount: 0, note: unconnectedNote };
-            return { hints: { sourceTracking: unreadHint, auditTrail: unreadHint }, newChildObjectsByObject: new Map(), childObjectsNote: 'The org could not be connected to after the retrieve, so new child objects are not listed.' };
+            return { newChildObjectsByObject: new Map(), childObjectsNote: 'The org could not be connected to after the retrieve, so new child objects are not listed.' };
         }
 
         objectApiNames.forEach(objectApiName => SalesforceOrgService.clearDescribeCache(orgUsername, objectApiName));
@@ -307,17 +349,12 @@ export class RecipeCockpitAdapterState {
         }
 
         const describedByLowerName = new Map(describedObjects.map(describedObject => [describedObject.objectApiName.toLowerCase(), describedObject] as const));
-        const hints = await RecipeCockpitOrgChangeDetection.readChangeHints(
-            { query: async (soql: string) => await connection.query(soql), toolingQuery: async (soql: string) => await connection.tooling.query(soql) },
-            objectApiNames.map(objectApiName => ({ objectApiName: objectApiName, objectLabel: describedByLowerName.get(objectApiName.toLowerCase())?.objectLabel }))
-        );
         const newChildObjectsByObject = RecipeCockpitOrgChangeDetection.listNewChildObjects(
             objectApiNames.map(objectApiName => ({ objectApiName: objectApiName, childRelationships: describedByLowerName.get(objectApiName.toLowerCase())?.childRelationships })),
             objectApiNames
         );
 
         return {
-            hints: hints,
             newChildObjectsByObject: newChildObjectsByObject,
             ...( undescribedCount > 0
                 ? { childObjectsNote: `${undescribedCount === 1 ? '1 object' : `${undescribedCount} objects`} could not be described in the org, so ${undescribedCount === 1 ? 'its' : 'their'} new child objects are not listed.` }
@@ -327,42 +364,21 @@ export class RecipeCockpitAdapterState {
     }
 
     /*
-        Why a field cannot be filled by the Treecipe Adapter (#415, #417), or undefined: the panel's
-        findUpdaterFieldLockReason, held by the host so a forged request is checked against the same
-        rule the box was drawn with. Recipe selections (#219/#220) are no lock here: the Updater is
-        about the org's records, not the recipe's generation.
+        Why a field cannot be filled by the Treecipe Adapter (#415, #417, #837), or undefined:
+        RecipeCockpitAdapterFieldLocks' rule list, which the panel draws its rows with. Recipe
+        selections (#219/#220) are no lock here: the Adapter is about the org's records, not the
+        recipe's generation. orgAnswer is the load's describe of a field read only from the recipe file.
     */
-    static findUpdaterFieldLockReason(tree: IRecipeCockpitTreeViewModel, objectApiName: string, fieldViewModel: IRecipeCockpitFieldViewModel): string | undefined {
+    static findUpdaterFieldLockReason(tree: IRecipeCockpitTreeViewModel, objectApiName: string, fieldViewModel: IRecipeCockpitFieldViewModel,
+                                      orgAnswer?: IAdapterFieldLockInput['orgAnswer']): string | undefined {
 
-        if ( fieldViewModel.isOnlyInRecipeFile ) {
-            return RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON;
-        }
-        if ( fieldViewModel.fieldApiName === 'RecordTypeId' ) {
-            return RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON;
-        }
-
-        const isTreeLookup = tree.objects.some(treeObject => treeObject.objectApiName === objectApiName
-                                                            && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === fieldViewModel.fieldApiName));
-        if ( isTreeLookup || RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(fieldViewModel.fieldType) ) {
-            return RECIPE_COCKPIT_UPDATER_LOOKUP_REASON;
-        }
-        // WHAT SALESFORCE SETS OR CALCULATES ITSELF (#680, #685), AS THE TREECIPE TAB LOCKS IT: AN UPDATE THAT NAMED ONE WOULD BE REFUSED WHOLE
-        const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, fieldViewModel.fieldApiName);
-        if ( derivedField ) {
-            return `${RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX}${derivedField.throughFieldApiName}`;
-        }
-        const readOnlyReason = ReadOnlyFields.readReason(fieldViewModel.recipeValue);
-        if ( readOnlyReason ) {
-            return `${RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX}${readOnlyReason}`;
-        }
-        if ( fieldViewModel.controllingField ) {
-            return `${RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX}${fieldViewModel.controllingField}`;
-        }
-        if ( RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES.includes(fieldViewModel.fieldType) ) {
-            return RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON;
-        }
-
-        return undefined;
+        return RecipeCockpitAdapterFieldLocks.findLockReason({
+            objectApiName: objectApiName,
+            field: fieldViewModel,
+            isTreeLookup: tree.objects.some(treeObject => treeObject.objectApiName === objectApiName
+                                                            && treeObject.parentLookups.some(parentLookup => parentLookup.fieldApiName === fieldViewModel.fieldApiName)),
+            ...( orgAnswer ? { orgAnswer: orgAnswer } : {} )
+        });
 
     }
 

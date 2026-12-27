@@ -80,6 +80,17 @@ export interface IBranchHeatCounts {
     isCancelled: boolean;
     // SET BY RecipeCockpitBranchLinkedCountQuery (#789): EACH COUNT IS EVERY RECORD LINKED UP TO THE ROOT, AND THE SAMPLE ONLY SAYS WHICH ROOT RECORDS HOLD DATA
     isEveryLinkedRecordCounted?: boolean;
+    /*
+        The Ids each object was read as: the root's sample, and every object with objects below it
+        (#769: a field count reads the same records through them). HOST ONLY, never posted.
+    */
+    readRecordsByObjectApiName: Map<string, IBranchHeatReadRecords>;
+}
+
+// THE RECORDS OF ONE OBJECT A COUNT READ; isPartialSet: NOT EVERY RECORD UNDER THE SAMPLE IS AMONG THEM (THE Id CAP, ON IT OR ABOVE)
+export interface IBranchHeatReadRecords {
+    recordIds: string[];
+    isPartialSet: boolean;
 }
 
 export interface IBranchHeatOrgSource extends IRecipeCockpitQueryPageSource {
@@ -109,6 +120,24 @@ export class RecipeCockpitBranchHeatQuery {
 
         return RecipeCockpitTreeUpdaterQuery.listTreeObjects(treeObjects, noFieldsByObjectApiName)
             .map(treeObject => ({ ...treeObject, lookupFieldApiNames: [] }));
+
+    }
+
+    /*
+        The lookups a count follows to reach an object (#798): its own lookups to a parent counted
+        under the same root, never a self-lookup. The walk narrows by one of them, and a linked
+        count's paths up to the root each start with one, so a read refused on any of them is a
+        read refused on the object.
+    */
+    static listFollowedLookups(treeObjects: readonly IBranchHeatTreeObject[], rootObjectApiName: string, objectApiName: string): { fieldApiName: string; parentObjectApiName: string }[] {
+
+        const heatTreeObjects = this.listTreeObjects(treeObjects);
+        const countedObjectApiNames = new Set(( RecipeCockpitTreeUpdaterQuery.planLoad(heatTreeObjects, rootObjectApiName) ?? [] ).map(countStep => countStep.objectApiName));
+        const heatTreeObject = heatTreeObjects.find(treeObject => treeObject.objectApiName === objectApiName);
+
+        return ( heatTreeObject?.treeLookups ?? [] )
+            .filter(treeLookup => treeLookup.parentObjectApiName !== objectApiName && countedObjectApiNames.has(treeLookup.parentObjectApiName))
+            .map(treeLookup => ({ fieldApiName: treeLookup.fieldApiName, parentObjectApiName: treeLookup.parentObjectApiName }));
 
     }
 
@@ -292,7 +321,12 @@ export class RecipeCockpitBranchHeatQuery {
                     ? countByObjectApiName.get(treeObject.objectApiName)
                     : { objectApiName: treeObject.objectApiName, status: 'notUnderRoot' })
                 .filter((objectCount): objectCount is BranchHeatObjectCount => objectCount !== undefined),
-            isCancelled: isCancelled
+            isCancelled: isCancelled,
+            readRecordsByObjectApiName: new Map([...countedByObjectApiName]
+                // AN OBJECT WITH NOTHING BELOW IT IS COUNTED, NOT READ: IT HAS NO Ids
+                .filter(([objectApiName]) => objectApiName === rootObjectApiName || countPlan.some(countStep => countStep.narrowingLookup?.parentObjectApiName === objectApiName))
+                .map(([objectApiName, countedObject]) => [objectApiName,
+                { recordIds: [...countedObject.rootPositionByRecordId.keys()], isPartialSet: countedObject.isPartialSet }]))
         };
 
     }

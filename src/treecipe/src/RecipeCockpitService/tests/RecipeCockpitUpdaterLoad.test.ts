@@ -1170,8 +1170,6 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s load (#416)', () => {
 
         const expand = (panel: any, objectElement: any) => panel.findAll(objectElement.children[0], 'updaterObjectToggle')[0].dispatch('click');
 
-        const rowNamed = (panel: any, objectElement: any, fieldApiName: string) => panel.findAll(objectElement, 'updaterField')
-            .find((rowElement: any) => panel.findAll(rowElement, 'updaterFieldName')[0].textContent === fieldApiName);
 
         // A ROW OF THE ADAPTER'S TABLE (#721) WITHOUT ITS ✎ CELL: EACH CELL'S TEXT, A LINK'S IN [ ]
         const rowTexts = (panel: any, containerElement: any) => panel.findAll(containerElement, 'treeQueryRow').map((rowElement: any) => rowElement.children.slice(1).map((cellElement: any) => {
@@ -1199,9 +1197,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s load (#416)', () => {
             const contactObject = objectNamed(panel, updaterPanel, 'Contact');
             expand(panel, accountObject);
             expand(panel, contactObject);
-            // THE CARD'S FIELD ROWS DESCRIBE ITS FIELDS: THEY HAVE NO BOX TO TICK AND NO EDITOR (#721)
-            expect(panel.findAll(rowNamed(panel, accountObject, 'Legacy_Code__c'), 'updaterFieldChoose')).toEqual([]);
-            expect(panel.findAll(rowNamed(panel, accountObject, 'Legacy_Code__c'), 'updaterFieldEdit')).toEqual([]);
+            // THE CARD'S FIELDS ARE CHANGED IN ITS RECORD TABLE (#721) AND LISTED NOWHERE ELSE (#829): NO ROW, NO BOX TO TICK, NO EDITOR
+            expect(panel.findAll(accountObject, 'updaterField')).toEqual([]);
+            expect(panel.findAll(accountObject, 'updaterFieldChoose')).toEqual([]);
             const whereInput = panel.findAll(contactObject, 'updaterWhereInput')[0];
             expect(whereInput.attributes['aria-label']).toBe('WHERE for Contact records');
             expect(whereInput.attributes['maxlength']).toBe(String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));

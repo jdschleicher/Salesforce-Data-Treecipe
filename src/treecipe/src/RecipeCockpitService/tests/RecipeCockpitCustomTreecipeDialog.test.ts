@@ -49,6 +49,19 @@ const answerLatestPreview = (panel: Panel, answer: Record<string, unknown> = {})
     objectSelection: { exclusions: [], disabledLookups: [] }, ...answer
 });
 
+const lastChildrenAsk = (panel: Panel) => [...panel.postedHostMessages].reverse().find((hostMessage: any) => hostMessage.command === 'planCustomTreecipeObjectRemoval');
+
+// THE HOST'S ANSWER TO A ✕ ON AN OBJECT (#840): THE CHILDREN IT WOULD LEAVE WITH NO KEPT PARENT; WITH NONE THE OBJECT IS REMOVED AT ONCE
+const answerChildrenAsk = (panel: Panel, candidates: unknown[] = []) => {
+    const childrenAsk = lastChildrenAsk(panel);
+    panel.postToPanel({ command: 'customTreecipeChildren', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, objectApiName: childrenAsk.objectApiName, offerSequence: childrenAsk.offerSequence, candidates: candidates });
+};
+
+const removeObject = (panel: Panel, objectApiName: string) => {
+    buttonLabelled(panel, `Remove ${objectApiName} from the new recipe`).dispatch('click');
+    answerChildrenAsk(panel);
+};
+
 const objectRowOf = (panel: Panel, objectApiName: string) => panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeObject')
     .find((rowElement: any) => panel.findAll(rowElement, 'customTreecipeObjectName')[0].textContent === objectApiName);
 
@@ -104,7 +117,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
     it('keeps the name typed on the save step when a preview lands', () => {
 
         const panel = openModal();
-        buttonLabelled(panel, 'Remove OtherChildObject__c from the new recipe').dispatch('click');
+        removeObject(panel, 'OtherChildObject__c');
         panel.postToPanel({ command: 'customTreecipePreview', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, previewSequence: lastPreviewRequest(panel).previewSequence, outOfRunExclusions: [], keptObjectCount: 2, objectCount: 3, folderName: `custom-${ACCOUNT_TREE_KEY}`,
             objectSelection: { exclusions: [{ objectApiName: 'OtherChildObject__c', kind: 'excluded' }], disabledLookups: [] } });
         panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeSave')[0].dispatch('click');
@@ -138,7 +151,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
     it('drops a preview for an older change', () => {
 
         const panel = openModal();
-        buttonLabelled(panel, 'Remove OtherChildObject__c from the new recipe').dispatch('click');
+        removeObject(panel, 'OtherChildObject__c');
 
         panel.postToPanel({ command: 'customTreecipePreview', renderSequence: 3, treeKey: ACCOUNT_TREE_KEY, previewSequence: 1, outOfRunExclusions: [], keptObjectCount: 3, objectCount: 3, refusal: 'stale' });
 
@@ -181,7 +194,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
             const panel = openModalWithEveryObjectOpen();
             const fieldListsBefore = everyFieldList(panel);
 
-            buttonLabelled(panel, 'Remove Contact from the new recipe').dispatch('click');
+            removeObject(panel, 'Contact');
             answerLatestPreview(panel, { keptObjectCount: 1, objectSelection: { exclusions: [{ objectApiName: 'Contact', kind: 'excluded' }, { objectApiName: 'OtherChildObject__c', kind: 'autoExcluded' }], disabledLookups: [] } });
             expect(fieldListOf(panel, 'Contact')).toBeUndefined();
             expect(fieldListOf(panel, 'OtherChildObject__c')).toBeUndefined();
@@ -269,7 +282,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
 
         });
 
-        it('the save step and Back add and take away the form below the rows without rebuilding any of them', () => {
+        it('the review takes the body, and Back puts the same rows back without rebuilding any of them (#840)', () => {
 
             const panel = openModalWithEveryObjectOpen();
             buttonLabelled(panel, 'Remove Contact.LastName from the new recipe').dispatch('click');
@@ -279,8 +292,8 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
 
             panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeSave')[0].dispatch('click');
 
-            expect(bodyElement.children).toHaveLength(rowsBefore.length + 1);
-            rowsBefore.forEach((element: any, elementIndex: number) => expect(bodyElement.children[elementIndex]).toBe(element));
+            expect(bodyElement.children).toHaveLength(1);
+            expect(bodyElement.children[0].className).toBe('customTreecipeReview');
 
             panel.findAll(bodyElement, 'customTreecipeBack')[0].dispatch('click');
 
@@ -467,7 +480,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
             it('leaves an object the cascade took to the cascade, so ↺ on its parent still brings it back', () => {
 
                 const panel = openModal();
-                buttonLabelled(panel, 'Remove Contact from the new recipe').dispatch('click');
+                removeObject(panel, 'Contact');
                 answerLatestPreview(panel, { keptObjectCount: 1, objectSelection: { exclusions: [
                     { objectApiName: 'Contact', kind: 'excluded' },
                     { objectApiName: 'OtherChildObject__c', kind: 'autoExcluded', excludedParentObjectApiName: 'Contact' }
@@ -641,7 +654,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
 
                 const panel = openModal();
                 answerLatestPreview(panel);
-                buttonLabelled(panel, 'Remove OtherChildObject__c from the new recipe').dispatch('click');
+                removeObject(panel, 'OtherChildObject__c');
                 answerLatestPreview(panel, { keptObjectCount: 2, objectSelection: { exclusions: [{ objectApiName: 'OtherChildObject__c', kind: 'excluded' }], disabledLookups: [] } });
 
                 panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeSave')[0].dispatch('click');
@@ -795,10 +808,11 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
             const dialogElement = panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeDialog')[0];
             panel.findAll(panel.cockpitDialogHostElement, 'customTreecipeClose')[0].focus();
 
-            const focusedAfterTabs = [1, 2, 3, 4, 5].map(() => { dialogElement.dispatch('keydown', { key: 'Tab' }); return panel.activeElement(); });
+            const focusedAfterTabs = [1, 2, 3, 4, 5, 6].map(() => { dialogElement.dispatch('keydown', { key: 'Tab' }); return panel.activeElement(); });
 
             expect(focusedAfterTabs.slice(0, 4)).toEqual(['customTreecipeSearch', 'customTreecipeDeselectObjects', 'customTreecipeDeselectFields', 'customTreecipeRestoreAll'].map(className => toolbarControl(panel, className)));
-            expect(focusedAfterTabs[4].attributes['aria-label']).toBe('Remove Account from the new recipe');
+            expect(focusedAfterTabs[4].attributes['aria-label']).toBe('Hide removed');
+            expect(focusedAfterTabs[5].attributes['aria-label']).toBe('Remove Account from the new recipe');
 
         });
 
@@ -859,7 +873,7 @@ describe('the "Customize and create new recipe" modal (#677)', () => {
 
             const panel = openModal();
             answerLatestPreview(panel);
-            buttonLabelled(panel, 'Remove Contact from the new recipe').dispatch('click');
+            removeObject(panel, 'Contact');
             answerLatestPreview(panel, { keptObjectCount: 1, objectSelection: { exclusions: [{ objectApiName: 'Contact', kind: 'excluded' }, { objectApiName: 'OtherChildObject__c', kind: 'autoExcluded', excludedParentObjectApiName: 'Contact' }], disabledLookups: [] } });
 
             controlOf(panel, 'Contact', 'customTreecipeChevron').dispatch('click');

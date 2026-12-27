@@ -246,6 +246,37 @@ export class RecipeCockpitTreeUpdaterQuery {
     }
 
     /*
+        A quick start's load (#822): the parent and only the objects on the way down to one object
+        under it -- that object and each level it is narrowed to, followed up to the parent -- with
+        planLoad's order and narrowing, so each is read under the same records a whole load reads
+        it under. Undefined when the object is not under the parent.
+    */
+    static planPathLoad(treeObjects: readonly IRecipeCockpitUpdaterTreeObject[], parentObjectApiName: string, targetObjectApiName: string): IRecipeCockpitUpdaterLoadStep[] | undefined {
+
+        const loadPlan = this.planLoad(treeObjects, parentObjectApiName);
+        const stepsByObjectApiName = new Map(( loadPlan ?? [] ).map(loadStep => [loadStep.objectApiName, loadStep] as const));
+        const pathObjectApiNames = new Set<string>();
+
+        for ( let loadStep = stepsByObjectApiName.get(targetObjectApiName); loadStep !== undefined; loadStep = loadStep.narrowingLookup && stepsByObjectApiName.get(loadStep.narrowingLookup.parentObjectApiName) ) {
+            pathObjectApiNames.add(loadStep.objectApiName);
+        }
+
+        return loadPlan && pathObjectApiNames.has(parentObjectApiName) ? loadPlan.filter(loadStep => pathObjectApiNames.has(loadStep.objectApiName)) : undefined;
+
+    }
+
+    // THE REQUESTS A QUICK START'S PATH READS (#822): EVERY FIELD THE TREE LISTS, THE PARENT UNDER THE HOST'S OWN WHERE, EACH LEVEL BELOW UNDER NONE BUT ITS NARROWING
+    static buildPathRequests(treeObjects: readonly IRecipeCockpitUpdaterTreeObject[], pathPlan: readonly IRecipeCockpitUpdaterLoadStep[], parentWhereClause: string): IRecipeCockpitUpdaterObjectRequest[] {
+        const treeObjectsByApiName = new Map(treeObjects.map(treeObject => [treeObject.objectApiName, treeObject] as const));
+        return pathPlan.map(loadStep => ({
+            objectApiName: loadStep.objectApiName,
+            fieldApiNames: [...( treeObjectsByApiName.get(loadStep.objectApiName)?.fieldApiNames ?? [] )],
+            whereClause: loadStep.narrowingLookup ? '' : parentWhereClause,
+            ...( loadStep.narrowingLookup ? { narrowingLookup: { ...loadStep.narrowingLookup } } : {} )
+        }));
+    }
+
+    /*
         The queries that read one object below the parent (#444): its SELECT with WHERE
         (<reader's WHERE>) AND <lookup> IN (<Ids loaded a level above>), the Ids in chunks of
         RECIPE_COCKPIT_UPDATER_PARENT_ID_CHUNK_SIZE, each Id held to the Salesforce Id pattern before

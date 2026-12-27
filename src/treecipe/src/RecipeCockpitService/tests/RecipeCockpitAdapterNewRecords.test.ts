@@ -50,9 +50,12 @@ import {
     RECIPE_COCKPIT_UPDATER_UPDATE_CONFIRM_LABEL,
     RecipeCockpitAdapterRecords
 } from '../RecipeCockpitAdapterRecords';
+import { RecipeCockpitAdapterRecordSearch, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT, RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_NO_NAME_TEXT } from '../RecipeCockpitAdapterRecordSearch';
 import { RecipeCockpitAdapterState } from '../RecipeCockpitAdapterState';
 import { RECIPE_COCKPIT_UPDATER_NEW_RECORDS_CONFIRM_LABEL, RecipeCockpitAdapterNewRecords } from '../RecipeCockpitAdapterNewRecords';
-import { NewRecordsReason } from '../RecipeCockpitAdapterConstants';
+import { NewRecordsReason, RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT, RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON } from '../RecipeCockpitAdapterConstants';
+import { RecipeCockpitNewRecordPrerequisites } from '../RecipeCockpitNewRecordPrerequisites';
+import { RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL } from '../RecipeCockpitAdapterHost';
 import { RECIPE_COCKPIT_UPDATER_RECORDS_PAGE_SIZE } from '../RecipeCockpitAdapterEdits';
 import { ReadOnlyFields } from '../../ObjectInfoWrapper/ReadOnlyFields';
 import { RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX, RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX } from '../RecipeCockpitFieldRowsConstants';
@@ -63,7 +66,7 @@ import {
     RECIPE_COCKPIT_UPDATER_VALUE_POOL_SIZE,
     RecipeCockpitAdapterEdits
 } from '../RecipeCockpitAdapterEdits';
-import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON } from '../RecipeCockpitAdapterConstants';
+import { RECIPE_COCKPIT_UPDATER_LOOKUP_REASON, RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON } from '../RecipeCockpitAdapterConstants';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
 import { CollectionsApiService } from '../../CollectionsApiService/CollectionsApiService';
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
@@ -104,6 +107,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
         let allOrNoneAnswer: boolean | undefined;
         let confirmationAnswers: Record<string, string | undefined>;
         let cancelAfterRequests: number | undefined;
+        // "Tag with parent name" (#820): THE Name EACH LOADED Account ANSWERS WITH, AND WHETHER EACH LOADED Contact NAMES ITS Account; OFF, THE FAKED ORG ANSWERS AS IT ALWAYS DID
+        let accountNames: unknown[] | undefined;
+        let isContactLinkedToAccount: boolean;
 
         const lastRenderSequence = () => [...postedPanelMessages].reverse().find(hostMessage => hostMessage.command === 'recipeData')?.renderSequence;
         const postedNamed = (command: string) => postedPanelMessages.filter(hostMessage => hostMessage.command === command);
@@ -151,6 +157,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
             organizationAnswers = [];
             allOrNoneAnswer = false;
             cancelAfterRequests = undefined;
+            accountNames = undefined;
+            isContactLinkedToAccount = false;
             confirmationAnswers = {
                 'Update ': RECIPE_COCKPIT_UPDATER_UPDATE_CONFIRM_LABEL
             };
@@ -213,7 +221,9 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                         Id: fakeRecordId(objectApiName, recordIndex),
                         Legacy_Code__c: `OLD-${recordIndex}`,
                         Rating__c: 'Warm',
-                        LastName: `Old ${recordIndex}`
+                        LastName: `Old ${recordIndex}`,
+                        ...( objectApiName === 'Account' && accountNames ? { Name: accountNames[recordIndex] } : {} ),
+                        ...( objectApiName === 'Contact' && isContactLinkedToAccount ? { AccountId: fakeRecordId('Account', recordIndex % (recordCountByObject.Account ?? 1)) } : {} )
                     }));
                     return { totalSize: records.length, done: true, records: records };
                 },
@@ -459,7 +469,7 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
                 expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 0, isParentRead: true }]);
                 await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
                 // THE LOAD'S OWN PARENT IS NEVER A PREREQUISITE (#751): ITS WHERE DECIDES WHAT A LOAD READS
-                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')} Change the parent's WHERE in step 1 and load again.`);
+                expect(warnings().at(-1)).toBe(`No new Contact records were generated: ${NewRecordsReason.describeNoParents('Contact', 'Account')} Change the parent's WHERE in step 1 and load again, or choose existing Account records under Parents.`);
                 expect(confirmations()).toEqual([]);
                 expect(generateSpy).not.toHaveBeenCalled();
 
@@ -496,8 +506,8 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 expect(confirmations()).toHaveLength(1);
                 expect(confirmations()[0][0]).toBe('Generate 12 new records of 2 objects: OtherChildObject__c and the records it needs first?');
-                expect(confirmations()[0][1].detail).toContain('6 Contact records, 2 per Account record');
-                expect(confirmations()[0][1].detail).toContain('6 OtherChildObject__c records, 1 per Contact record');
+                expect(confirmations()[0][1].detail).toContain('6 Contact records, 2 per loaded Account record under AccountId');
+                expect(confirmations()[0][1].detail).toContain('6 OtherChildObject__c records, 1 per new Contact record under Contact__c');
 
                 // Contact IS FILLED WITH THE FIELDS ITS OWN VIEW STARTS TICKED, BY THE RECIPE'S BACKEND; THE OBJECT ASKED ABOUT HAD NONE TICKED, SO NO BACKEND RAN FOR IT
                 expect(backendRuns().map(backendRun => [backendRun.objectApiName, backendRun.valueCount])).toEqual([['Contact', 6]]);
@@ -521,6 +531,677 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Generate new records (#7
 
                 // NO Contact SET OF ITS OWN IS HELD: ITS RECORDS ARE THE CHAIN'S, INSERTED WITH IT
                 expect(heldNewRecords('Contact')).toBeUndefined();
+
+            });
+
+            describe('existing org records chosen as the parents of new records (#822)', () => {
+
+                const lookupMessage = (command: string, overrides: Record<string, unknown> = {}) => ({
+                    command: command, treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: 'OtherChildObject__c', fieldApiName: 'Contact__c', ...overrides
+                });
+                const searchContacts = (searchText: unknown = 'Old', overrides: Record<string, unknown> = {}) => send(lookupMessage('searchAdapterLookupRecords', { searchText: searchText, ...overrides }));
+                const chooseContacts = (recordIndexes: unknown, overrides: Record<string, unknown> = {}) => send(lookupMessage('chooseAdapterLookupRecords', { recordIndexes: recordIndexes, ...overrides }));
+                const contactSearches = () => postedNamed('adapterLookupSearch');
+                let searchQueries: string[];
+
+                beforeEach(() => {
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true, nameField: true }] };
+                    searchQueries = [];
+                    const getConnection = SalesforceOrgService.getConnection as jest.Mock;
+                    const fakedConnection = getConnection.getMockImplementation()!;
+                    getConnection.mockImplementation(async (...connectionArguments: unknown[]) => {
+                        const connection = await fakedConnection(...connectionArguments);
+                        const answerQuery = connection.query;
+                        return { ...connection, query: async (soql: string) => { if ( / LIMIT 50$/.test(soql) ) { searchQueries.push(soql); } return await answerQuery(soql); } };
+                    });
+                });
+
+                it('searches the org for records of the object a lookup points at, by the name field its describe names, and holds the answer on the host', async () => {
+
+                    await openCockpitAndLoad();
+                    await searchContacts('Old');
+
+                    expect(searchQueries).toEqual(["SELECT Id, LastName FROM Contact WHERE LastName LIKE '%Old%' ORDER BY LastName LIMIT 50"]);
+                    expect(contactSearches().at(-1)).toMatchObject({ objectApiName: 'OtherChildObject__c', fieldApiName: 'Contact__c', parentObjectApiName: 'Contact',
+                        records: [{ recordId: fakeRecordId('Contact', 0), name: 'Old 0' }, { recordId: fakeRecordId('Contact', 1), name: 'Old 1' }] });
+                    expect(contactSearches().at(-1).failureText).toBeUndefined();
+
+                });
+
+                it('searches nothing for an object outside the load, a field that is no lookup, a stale render, or text too long', async () => {
+
+                    await openCockpitAndLoad();
+                    await searchContacts('Old', { objectApiName: 'Opportunity' });
+                    await searchContacts('Old', { fieldApiName: 'Score__c' });
+                    await searchContacts('Old', { renderSequence: -1 });
+                    await searchContacts('x'.repeat(256));
+                    await searchContacts(42);
+
+                    expect(searchQueries).toEqual([]);
+                    expect(postedNamed('adapterLookupSearch')).toEqual([]);
+
+                });
+
+                it('answers a search while the load\'s sandbox is not the org selected, so the panel stops waiting, and searches nothing', async () => {
+
+                    await openCockpitAndLoad();
+                    selectOrg(SANDBOX_ORG, false);
+                    await searchContacts('Old');
+
+                    expect(searchQueries).toEqual([]);
+                    expect(contactSearches().at(-1)).toMatchObject({ fieldApiName: 'Contact__c', records: [],
+                        failureText: `The records were loaded from ${SANDBOX_ORG.username}. Select that sandbox in Target Org Manager, then search again.` });
+
+                });
+
+                describe('step 1\'s quick start: one record searched for, then only the path to one object loaded', () => {
+
+                    let allQueries: string[];
+                    const quickSearch = (searchText: unknown = 'Ac', overrides: Record<string, unknown> = {}) => send({
+                        command: 'searchAdapterQuickStart', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), parentObjectApiName: 'Account', searchText: searchText, ...overrides
+                    });
+                    const quickLoad = (recordIndex: unknown, objectApiName: unknown, overrides: Record<string, unknown> = {}) => send({
+                        command: 'quickStartAdapterLoad', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), parentObjectApiName: 'Account', recordIndex: recordIndex, objectApiName: objectApiName, ...overrides
+                    });
+                    const openCockpit = async () => {
+                        await RecipeCockpitService.openRecipeCockpitPanel(workspaceRoot, workspaceState);
+                        await receivedMessageHandler({ command: 'ready' });
+                        await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
+                        selectOrg(SANDBOX_ORG);
+                    };
+
+                    beforeEach(() => {
+                        accountNames = ['Acme', 'Acorn', 'Ace'];
+                        describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, nameField: true }, { name: 'Legacy_Code__c', type: 'string', updateable: true }] };
+                        allQueries = [];
+                        const getConnection = SalesforceOrgService.getConnection as jest.Mock;
+                        const fakedConnection = getConnection.getMockImplementation()!;
+                        getConnection.mockImplementation(async (...connectionArguments: unknown[]) => {
+                            const connection = await fakedConnection(...connectionArguments);
+                            return { ...connection, query: async (soql: string) => { if ( !/FROM Organization/.test(soql) ) { allQueries.push(soql); } return await connection.query(soql); } };
+                        });
+                    });
+
+                    it('searches the parent object in the sandbox selected with nothing loaded, and holds the answer for the pick', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+
+                        expect(allQueries).toEqual(["SELECT Id, Name FROM Account WHERE Name LIKE '%Ac%' ORDER BY Name LIMIT 50"]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ treeKey: ACCOUNT_TREE_KEY, parentObjectApiName: 'Account',
+                            records: [{ recordId: fakeRecordId('Account', 0), name: 'Acme' }, { recordId: fakeRecordId('Account', 1), name: 'Acorn' }, { recordId: fakeRecordId('Account', 2), name: 'Ace' }] });
+                        expect(RecipeCockpitAdapterState.heldQuickStartSearch?.orgUsername).toBe(SANDBOX_ORG.username);
+
+                    });
+
+                    it('answers a search with why when no sandbox is selected, and searches nothing for a parent the card does not list, a stale render or text too long', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac', { parentObjectApiName: 'Opportunity' });
+                        await quickSearch('Ac', { renderSequence: -1 });
+                        await quickSearch('x'.repeat(256));
+                        expect(postedNamed('adapterQuickStartSearch')).toEqual([]);
+
+                        selectOrg(SANDBOX_ORG, false);
+                        await quickSearch('Ac');
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ records: [],
+                            failureText: 'Select a sandbox or scratch org in Target Org Manager, then search again: the Treecipe Adapter reads only from one.' });
+
+                    });
+
+                    it('loads the record picked by index under the host\'s WHERE and only the objects down to the one asked about, then opens its Generate new records', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+                        allQueries = [];
+                        await quickLoad(1, 'Contact');
+
+                        expect(allQueries.filter(soql => !/LIMIT 50$/.test(soql)).map(soql => /FROM (\w+)/.exec(soql)![1])).toEqual(['Account', 'Contact']);
+                        expect(allQueries.find(soql => /FROM Account /.test(soql))).toContain(`WHERE Id = '${fakeRecordId('Account', 1)}'`);
+                        expect(loadedObject('OtherChildObject__c')).toMatchObject({ recordCount: 0, skippedReason: RECIPE_COCKPIT_UPDATER_QUICK_START_OFF_PATH_REASON });
+                        expect(loadedObject('Contact').newRecordsParents).toEqual([{ parentObjectApiName: 'Account', lookupFieldApiName: 'AccountId', parentRecordCount: 3, isParentRead: true }]);
+                        expect(postedNamed('updaterRecords').at(-1).prerequisiteGraph.objects.find((graphObject: any) => graphObject.objectApiName === 'OtherChildObject__c').loadState).toBe('notInLoad');
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([{ command: 'adapterQuickStartReady', renderSequence: lastRenderSequence(), treeKey: ACCOUNT_TREE_KEY,
+                            parentObjectApiName: 'Account', objectApiName: 'Contact', parentWhereClause: `Id = '${fakeRecordId('Account', 1)}'` }]);
+
+                    });
+
+                    it('refuses a pick that is not an index of the last search in the org selected, or an object not under the parent, and loads nothing', async () => {
+
+                        await openCockpit();
+                        await quickLoad(0, 'Contact');
+                        await quickSearch('Ac');
+                        allQueries = [];
+                        await quickLoad(fakeRecordId('Account', 0), 'Contact');
+                        await quickLoad(3, 'Contact');
+                        await quickLoad(0, 'Account');
+                        await quickLoad(0, 'Lead');
+                        selectOrg({ ...SANDBOX_ORG, username: 'other@example.com.qa' });
+                        await quickLoad(0, 'Contact');
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([]);
+                        expect(warnings().filter(warningText => warningText === RECIPE_COCKPIT_UPDATER_QUICK_START_STALE_REFUSAL)).toHaveLength(6);
+                        expect(postedNamed('updaterLoadState').at(-1)).toMatchObject({ isRunning: false, treeKey: ACCOUNT_TREE_KEY });
+
+                    });
+
+                    it('answers a search while another runs with why, and searches nothing', async () => {
+
+                        await openCockpit();
+                        RecipeCockpitAdapterRecordSearch.isSearchInFlight = true;
+                        try {
+                            await quickSearch('Ac');
+                        } finally {
+                            RecipeCockpitAdapterRecordSearch.isSearchInFlight = false;
+                        }
+
+                        expect(allQueries).toEqual([]);
+                        expect(postedNamed('adapterQuickStartSearch').at(-1)).toMatchObject({ records: [], failureText: RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT });
+
+                    });
+
+                    it('opens no Generate new records when the load of the record picked cannot reach the org', async () => {
+
+                        await openCockpit();
+                        await quickSearch('Ac');
+                        (SalesforceOrgService.getConnection as jest.Mock).mockRejectedValue(new Error('INVALID_SESSION_ID'));
+                        await quickLoad(0, 'Contact');
+
+                        expect(postedNamed('adapterQuickStartReady')).toEqual([]);
+                        expect(postedNamed('updaterLoadState').at(-1)).toMatchObject({ isRunning: false, treeKey: ACCOUNT_TREE_KEY });
+
+                    });
+
+                });
+
+                it('takes the records ticked as indexes of the last search, never an Id the panel names, and clears them with none ticked', async () => {
+
+                    await openCockpitAndLoad();
+                    await chooseContacts([0]);
+                    expect(postedNamed('adapterLookupChoices')).toEqual([]);
+
+                    await searchContacts('Old');
+                    await chooseContacts([fakeRecordId('Contact', 0)]);
+                    await chooseContacts([2]);
+                    expect(postedNamed('adapterLookupChoices')).toEqual([]);
+
+                    await chooseContacts([1, 0]);
+                    expect(postedNamed('adapterLookupChoices').at(-1).choices).toEqual([{ objectApiName: 'OtherChildObject__c', fieldApiName: 'Contact__c', parentObjectApiName: 'Contact',
+                        records: [{ recordId: fakeRecordId('Contact', 1), name: 'Old 1' }, { recordId: fakeRecordId('Contact', 0), name: 'Old 0' }] }]);
+                    expect(panelState().adapterLookupChoicesMessage).toEqual(postedNamed('adapterLookupChoices').at(-1));
+
+                    await chooseContacts([]);
+                    expect(postedNamed('adapterLookupChoices').at(-1).choices).toEqual([]);
+
+                });
+
+                it('generates the records under the chosen records, N per chosen record, with no prerequisite and no backend run for the parent, naming the source in the confirmation', async () => {
+
+                    await openCockpitAndLoad();
+                    await searchContacts('Old');
+                    await chooseContacts([0, 1]);
+                    await generate('OtherChildObject__c', 3, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
+
+                    expect(confirmations()).toHaveLength(1);
+                    expect(confirmations()[0][0]).toBe('Generate 6 new OtherChildObject__c records?');
+                    expect(confirmations()[0][1].detail).toContain('Contact__c -- the Id of a chosen Contact record: Old 0, Old 1');
+                    expect(confirmations()[0][1].detail).toContain('Parents of OtherChildObject__c · 1\n  Contact__c → Contact -- Choose existing records: Old 0, Old 1');
+                    // NOTHING IS CREATED BEFORE IT, SO THE CONFIRMATION SPEAKS OF NO ORDER
+                    expect(confirmations()[0][1].detail).not.toContain('parents first');
+                    expect(backendRuns()).toEqual([]);
+
+                    const held = heldNewRecords('OtherChildObject__c')!;
+                    expect(held.prerequisiteRun!.steps).toEqual([]);
+                    expect(held.prerequisiteRun!.objectLookups).toEqual([{ fieldApiName: 'Contact__c', parentObjectApiName: 'Contact', isNewParent: false,
+                        chosenParents: [{ recordId: fakeRecordId('Contact', 0), name: 'Old 0' }, { recordId: fakeRecordId('Contact', 1), name: 'Old 1' }] }]);
+                    expect(held.records.map(record => record.Contact__c)).toEqual([0, 0, 0, 1, 1, 1].map(recordIndex => fakeRecordId('Contact', recordIndex)));
+
+                });
+
+                it('generates nothing for a lookup set to chosen records when none is chosen, or for a source its offer does not have', async () => {
+
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: { Contact__c: 'everything' } });
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: 'chosen' });
+
+                    expect(confirmations()).toEqual([]);
+                    expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
+
+                });
+
+                it('answers a search it cannot make with why, never quoting the org: one already running, an org it cannot reach, an object it cannot describe, no name field, a refused query', async () => {
+
+                    await openCockpitAndLoad();
+                    const failureTextOf = () => postedNamed('adapterLookupSearch').at(-1).failureText;
+
+                    RecipeCockpitAdapterRecordSearch.isSearchInFlight = true;
+                    await searchContacts('Old');
+                    expect(failureTextOf()).toBe(RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_BUSY_TEXT);
+                    RecipeCockpitAdapterRecordSearch.isSearchInFlight = false;
+
+                    const getConnection = SalesforceOrgService.getConnection as jest.Mock;
+                    const workingConnection = getConnection.getMockImplementation()!;
+                    getConnection.mockImplementationOnce(async () => { throw new Error('INVALID_SESSION_ID token=secret'); });
+                    await searchContacts('Old');
+                    expect(failureTextOf()).toBe('qa@example.com.qa could not be connected to. Check its authorization in Target Org Manager, then search again.');
+
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true }] };
+                    SalesforceOrgService.clearDescribeCache();
+                    await searchContacts('Old');
+                    expect(failureTextOf()).toBe(`Contact ${RECIPE_COCKPIT_ADAPTER_RECORD_SEARCH_NO_NAME_TEXT}`);
+
+                    delete describeAnswers.Contact;
+                    SalesforceOrgService.clearDescribeCache();
+                    await searchContacts('Old');
+                    expect(failureTextOf()).toBe('Contact could not be described in qa@example.com.qa, so its records cannot be searched.');
+
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true, nameField: true }] };
+                    SalesforceOrgService.clearDescribeCache();
+                    getConnection.mockImplementation(async (...connectionArguments: unknown[]) => {
+                        const connection = await workingConnection(...connectionArguments);
+                        return { ...connection, query: async (soql: string) => { if ( / LIMIT 50$/.test(soql) ) { throw new Error('INVALID_FIELD secret'); } return await connection.query(soql); } };
+                    });
+                    await searchContacts('Old');
+                    expect(failureTextOf()).toBe('qa@example.com.qa refused the search of Contact records. Check that you can read Contact, then search again.');
+                    expect(postedNamed('adapterLookupSearch').every(searchMessage => searchMessage.records.length === 0)).toBe(true);
+
+                });
+
+                it('refuses a source the lookup does not offer, and says why when chosen records are missing', async () => {
+
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    await openCockpitAndLoad();
+                    // NO Contact WAS LOADED, SO "Loaded records" IS NO SOURCE OF Contact__c
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: { Contact__c: 'loaded' } });
+                    expect(warnings()).toEqual([]);
+
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: OtherChildObject__c.Contact__c is set to Choose existing records, and no Contact record is chosen. Search for one and tick it, or pick another source.');
+                    expect(confirmations()).toEqual([]);
+
+                });
+
+                describe('the Under and Parents of each object created first (#838)', () => {
+
+                    const searchAccounts = () => send(lookupMessage('searchAdapterLookupRecords', { objectApiName: 'Contact', fieldApiName: 'AccountId', searchText: 'Ac' }));
+                    const chooseAccounts = (recordIndexes: number[]) => send(lookupMessage('chooseAdapterLookupRecords', { objectApiName: 'Contact', fieldApiName: 'AccountId', recordIndexes: recordIndexes }));
+
+                    beforeEach(() => {
+                        recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                        accountNames = ['Acme', 'Acorn', 'Ace'];
+                        describeAnswers.Account = { name: 'Account', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, nameField: true }] };
+                    });
+
+                    it('refuses step choices for an object the chain does not create first, a source or Under its step does not offer, or of another shape, without a word', async () => {
+
+                        await openCockpitAndLoad();
+                        const generateWithChoices = (stepChoices: unknown) => generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], lookupSources: {}, stepChoices: stepChoices });
+
+                        // Account IS THE OBJECT STEP 1 LOADS: NO NEW ONE IS OFFERED
+                        await generateWithChoices({ Contact: { lookupSources: { AccountId: 'createNew' } } });
+                        await generateWithChoices({ Contact: { underLookupFieldApiName: 'OwnerId', lookupSources: {} } });
+                        await generateWithChoices({ Account: { lookupSources: {} } });
+                        await generateWithChoices({ Contact: { lookupSources: { AccountId: 'everything' } } });
+                        await generateWithChoices('Contact');
+                        // STEP CHOICES COME ONLY BESIDE THE OBJECT'S OWN SOURCES
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], stepChoices: { Contact: { lookupSources: {} } } });
+
+                        expect(confirmations()).toEqual([]);
+                        expect(warnings()).toEqual([]);
+                        expect(generateSpy).not.toHaveBeenCalled();
+
+                    });
+
+                    it('creates a prerequisite under the records chosen for its lookup, N per chosen record, naming its parent and count in the confirmation', async () => {
+
+                        await openCockpitAndLoad();
+                        await searchAccounts();
+                        expect(postedNamed('adapterLookupSearch').at(-1)).toMatchObject({ objectApiName: 'Contact', fieldApiName: 'AccountId', parentObjectApiName: 'Account' });
+                        await chooseAccounts([2]);
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }], lookupSources: {},
+                            stepChoices: { Contact: { underLookupFieldApiName: 'AccountId', lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(confirmations()).toHaveLength(1);
+                        expect(confirmations()[0][0]).toBe('Generate 4 new records of 2 objects: OtherChildObject__c and the records it needs first?');
+                        expect(confirmations()[0][1].detail).toContain('2 Contact records, 2 per chosen Account record under AccountId');
+                        expect(confirmations()[0][1].detail).toContain('2 OtherChildObject__c records, 1 per new Contact record under Contact__c');
+                        expect(confirmations()[0][1].detail).toContain('Parents of Contact · 1\n  AccountId → Account -- Choose existing records: Ace');
+
+                        const held = heldNewRecords('OtherChildObject__c')!;
+                        expect(held.prerequisiteRun!.steps.map(step => [step.objectApiName, step.lookups])).toEqual([
+                            ['Contact', [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account', isNewParent: false, chosenParents: [{ recordId: fakeRecordId('Account', 2), name: 'Ace' }] }]]
+                        ]);
+                        expect(held.prerequisiteRun!.steps[0].records.map(record => record.AccountId)).toEqual([fakeRecordId('Account', 2), fakeRecordId('Account', 2)]);
+
+                    });
+
+                    it('holds the run\'s total to the limit again when the records counted at the run come to more than the router counted', async () => {
+
+                        await openCockpitAndLoad();
+                        await searchAccounts();
+                        await chooseAccounts([2]);
+                        // THE ROUTER COUNTS FIRST; MORE RECORDS CHOSEN BEFORE THE RUN PLANS AGAIN WOULD MULTIPLY A STEP'S RECORDS
+                        const planRecordCounts = RecipeCockpitNewRecordPrerequisites.planRecordCounts.bind(RecipeCockpitNewRecordPrerequisites);
+                        let planCallCount = 0;
+                        jest.spyOn(RecipeCockpitNewRecordPrerequisites, 'planRecordCounts').mockImplementation((...planArguments) => {
+                            planCallCount += 1;
+                            const stepCounts = planRecordCounts(...planArguments);
+                            return planCallCount === 1 || !stepCounts ? stepCounts : stepCounts.map(stepCount => ({ ...stepCount, recordCount: RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT }));
+                        });
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 2 }], lookupSources: {},
+                            stepChoices: { Contact: { underLookupFieldApiName: 'AccountId', lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(planCallCount).toBeGreaterThan(1);
+                        expect(warnings().at(-1)).toContain('no longer the ones counted');
+                        expect(confirmations()).toEqual([]);
+                        expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
+
+                    });
+
+                    it('refuses with the rule\'s reason a step set to chosen records with none chosen', async () => {
+
+                        await openCockpitAndLoad();
+                        await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], lookupSources: {}, stepChoices: { Contact: { lookupSources: { AccountId: 'chosen' } } } });
+
+                        expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact.AccountId is set to Choose existing records, and no Account record is chosen. Search for one and tick it, or pick another source.');
+                        expect(confirmations()).toEqual([]);
+
+                    });
+
+                });
+
+                it('forgets the search and the chosen records when the records are loaded again', async () => {
+
+                    await openCockpitAndLoad();
+                    await searchContacts('Old');
+                    await chooseContacts([0]);
+                    await send({ command: 'loadUpdaterRecords', parentObjectApiName: 'Account', treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(),
+                        objects: [{ objectApiName: 'Account', whereClause: '' }, { objectApiName: 'Contact', whereClause: '' }, { objectApiName: 'OtherChildObject__c', whereClause: '' }] });
+
+                    expect(RecipeCockpitAdapterState.heldLookupSearch).toBeUndefined();
+                    expect(RecipeCockpitAdapterState.heldChosenLookupRecords).toBeUndefined();
+                    expect(panelState().adapterLookupChoicesMessage).toBeUndefined();
+
+                });
+
+            });
+
+            /*
+                "Tag with parent name" (#820): OtherChildObject__c is given a Name line in this copy
+                of the workspace, read from the recipe file as Account.Name is in most projects, so
+                it can be tagged. Contact's Name is the read-only compound of FirstName and LastName,
+                so it is not, though its new records pass the tag down to theirs.
+            */
+            const giveOtherChildObjectAName = (nameValue = '${{fake.Word}}') => {
+                const recipePath = path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+                fs.writeFileSync(recipePath, fs.readFileSync(recipePath, 'utf8').replace('    Score__c:', `    Name: ${nameValue}\n    Score__c:`));
+                describeAnswers.OtherChildObject__c = { name: 'OtherChildObject__c', updateable: true, fields: [{ name: 'Name', type: 'string', updateable: true, createable: true }] };
+            };
+            const confirmationDetail = (): string => confirmations()[0][1].detail;
+            const TAGGED_LINE = (objectApiNames: string) => `  Tagged: ${objectApiNames} -- each Name starts with the Name of the loaded Account record it sits under, cut to the Name's length`;
+            const loadAccountsAndContacts = async () => {
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName();
+                await openCockpitAndLoad();
+            };
+
+            it('tags nothing and says nothing of a tag when the box is not ticked: the records are as before (#820)', async () => {
+
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, []);
+
+                expect(confirmationDetail()).not.toContain('Tag with parent name');
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual([undefined, undefined]);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c']);
+
+            });
+
+            it('starts each new record\'s Name with its loaded top parent\'s Name, walking up through the loaded parent, after the recipe\'s own Name (#820)', async () => {
+
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Globex – Name-new-1']);
+                expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'OtherChildObject__c', fields: [expect.objectContaining({ fieldApiName: 'Name' })] })]);
+                expect(confirmationDetail()).toContain('  Name -- recipe expression: ${{fake.Word}}, after the Name of the loaded Account record it sits under');
+                expect(confirmationDetail()).toContain(`Tag with parent name · 1\n${TAGGED_LINE('OtherChildObject__c')}`);
+                expect(lastNewRecords().columns).toEqual(['Contact__c', 'Name']);
+                // THE TAG IS NO RECIPE VALUE: THE ADAPTED RECIPE KEEPS THE FIELD'S OWN EXPRESSION
+                expect(heldNewRecords('OtherChildObject__c')!.adaptedRecipeFields.find(adaptedField => adaptedField.fieldApiName === 'Name')!.valueText).not.toContain('Acme');
+
+            });
+
+            it('fills a Name the recipe has nothing to generate from with the tag alone (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('### TODO -- NO VALUE');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp', 'Globex']);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c', 'Name']);
+                expect(confirmationDetail()).toContain('  Name -- the Name of the loaded Account record it sits under');
+
+            });
+
+            it('leaves a Name only the tag fills out of the sent fields when a loaded parent has no Name, so the insert\'s required-field check still stops it (#820)', async () => {
+
+                accountNames = ['Acme Corp', 42, 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('### TODO -- NO VALUE');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp', undefined]);
+                expect(heldNewRecords('OtherChildObject__c')!.columnFieldApiNames).toEqual(['Contact__c']);
+
+            });
+
+            it('does not tag an object whose Name is read only, and the confirmation says why (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toContain(`Tag with parent name · 0\n${TAGGED_LINE('none')}\n  Not tagged: Contact -- its Name is read only, made from FirstName and LastName`);
+                expect(heldNewRecords('Contact')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it('does not tag an object the recipe writes no Name for (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toContain('  Not tagged: OtherChildObject__c -- the recipe has no Name field for it');
+                expect(heldNewRecords('OtherChildObject__c')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it('passes the tag down a chain through a new parent that is not tagged itself, keeps org text one line of plain text, and says which loaded parents have no Name (#820)', async () => {
+
+                recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                accountNames = ['Acme Corp', 42, '  Line\u2028Break\n${{ evil }}  '];
+                giveOtherChildObjectAName();
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }], tagWithParentName: true });
+
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Name-new-1', 'Line Break ${{ evil }} – Name-new-2']);
+                expect(heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0].records.every(record => record.Name === undefined)).toBe(true);
+                expect(confirmationDetail()).toContain([
+                    TAGGED_LINE('OtherChildObject__c'),
+                    '  Not tagged: Contact -- its Name is read only, made from FirstName and LastName',
+                    '  1 of the 3 loaded Account records have no Name the load read: the records under them are not tagged'
+                ].join('\n'));
+
+            });
+
+            it('does not tag an object whose Name the recipe marks read only, such as an auto number (#820)', async () => {
+
+                accountNames = ['Acme Corp', 'Globex', 'Initech'];
+                isContactLinkedToAccount = true;
+                giveOtherChildObjectAName('READ ONLY -- auto number');
+                await openCockpitAndLoad();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(confirmationDetail()).toMatch(/ {2}Not tagged: OtherChildObject__c -- its Name cannot be set: .*auto number/);
+                expect(heldNewRecords('OtherChildObject__c')!.records.every(record => record.Name === undefined)).toBe(true);
+
+            });
+
+            it.each(['faker-js', 'snowfakery'] as const)('tags the records %s generates the same way, after the backend has run (#820)', async fakerService => {
+
+                jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue(fakerService);
+                await loadAccountsAndContacts();
+                await generate('OtherChildObject__c', 1, [], { tagWithParentName: true });
+
+                expect(backendRuns()[0].fakerService).toBe(fakerService);
+                expect(heldNewRecords('OtherChildObject__c')!.records.map(record => record.Name)).toEqual(['Acme Corp – Name-new-0', 'Globex – Name-new-1']);
+
+            });
+
+            it('refuses a tag that is not true or false, and generates nothing (#820)', async () => {
+
+                await openCockpitAndLoad();
+                await generate('Contact', 1, [{ fieldApiName: 'LastName' }], { tagWithParentName: 'yes' });
+
+                expect(generateSpy).not.toHaveBeenCalled();
+                expect(heldNewRecords('Contact')).toBeUndefined();
+
+            });
+
+            /*
+                A prerequisite always carries the fields its metadata requires (#809). Contact.LastName is
+                on Salesforce's own required list. With no field file in the project it is a row read from
+                the recipe file, which the record table locks: as Account.Name is in most projects.
+            */
+            describe('a prerequisite\'s required fields (#809)', () => {
+
+                const wrapperPath = () => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', 'treecipeObjectsWrapper-2026-09-20T10-00-00.json');
+                const recipePath = () => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', 'recipe-2026-09-20T10-00-00', ACCOUNT_TREE_KEY, `recipe--${ACCOUNT_TREE_KEY}-2026-09-20T10-00-00.yml`);
+                const rewriteFile = (filePath: string, rewrite: (fileText: string) => string) => fs.writeFileSync(filePath, rewrite(fs.readFileSync(filePath, 'utf8')));
+                const leaveLastNameOutOfTheProject = () => rewriteFile(wrapperPath(), wrapperText => {
+                    const wrapper = JSON.parse(wrapperText);
+                    const contact = ( wrapper.ObjectToObjectInfoMap ?? wrapper ).Contact;
+                    contact.Fields = contact.Fields.filter((field: any) => field.fieldName !== 'LastName');
+                    return JSON.stringify(wrapper);
+                });
+                const generateChildWithContacts = async () => {
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', updateable: true, createable: true }, { name: 'AccountId', type: 'reference', updateable: true, createable: true }] };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+                };
+
+                // #837: THE SAME FIELD ON THE OBJECT THE READER GENERATES, WHERE ITS BOX IS TICKED AND ITS VALUE TYPED
+                const describeContactLastName = (lastNameField: Record<string, unknown>) => {
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'LastName', type: 'string', length: 80, updateable: true, ...lastNameField }, { name: 'AccountId', type: 'reference', updateable: true, createable: true }] };
+                };
+
+                it.each(['faker-js', 'snowfakery'] as const)('generates a ticked field read only from the recipe file, and takes a value typed for it, in a %s recipe (#837)', async fakerService => {
+
+                    jest.spyOn(RecipeCockpitService, 'readTreeFakerService').mockReturnValue(fakerService);
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: true });
+                    await openCockpitAndLoad();
+
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+                    expect(backendRuns().at(-1)).toMatchObject({ fakerService: fakerService, objectApiName: 'Contact', fields: [expect.objectContaining({ fieldApiName: 'LastName' })] });
+                    expect(heldNewRecords('Contact')!.columnFieldApiNames).toContain('LastName');
+
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName', value: 'Okafor' }]);
+                    expect(heldNewRecords('Contact')!.records.every(record => record.LastName === 'Okafor')).toBe(true);
+                    expect(warnings()).toEqual([]);
+
+                });
+
+                it('holds a value typed for it to the size the org describes (#837)', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: true });
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName', value: 'x'.repeat(81) }]);
+
+                    expect(warnings()).toHaveLength(1);
+                    expect(warnings()[0]).toContain('Contact.LastName');
+                    expect(heldNewRecords('Contact')).toBeUndefined();
+
+                });
+
+                it('refuses it as any locked field is refused when the org does not let this user set it on a new record (#837)', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    describeContactLastName({ createable: false });
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, [{ fieldApiName: 'LastName' }]);
+
+                    expect(loadedObject('Contact').describedRecipeFields).toEqual([expect.objectContaining({ fieldApiName: 'LastName', newRecordLockReason: RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON })]);
+                    expect(warnings()).toEqual(['No new Contact records were generated: Contact.LastName cannot be filled: it was not read from the org, or it is a field the Adapter does not set. Untick it.']);
+                    expect(generateSpy).not.toHaveBeenCalled();
+
+                });
+
+                it('fills a required field read only from the recipe file with the recipe\'s own expression, and shows it in the confirmation and the preview', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    await generateChildWithContacts();
+
+                    // THE RECORD TABLE TYPES IT FROM THE LOAD'S DESCRIBE (#837)
+                    expect(loadedObject('Contact').columnEdits[loadedObject('Contact').columns.indexOf('LastName')]).toEqual({ canGenerate: true, fieldType: 'Text' });
+
+                    expect(confirmations()[0][1].detail).toContain('LastName -- ');
+                    expect(backendRuns()).toEqual([expect.objectContaining({ objectApiName: 'Contact', valueCount: 3, fields: [expect.objectContaining({ fieldApiName: 'LastName', valueText: expect.stringContaining('fake.LastName') })] })]);
+
+                    const contactStep = heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0];
+                    expect(contactStep.columnFieldApiNames).toEqual(['AccountId', 'LastName']);
+                    expect(contactStep.records.map(record => record.LastName)).toEqual(['LastName-new-0', 'LastName-new-1', 'LastName-new-2']);
+                    expect(lastNewRecords().prerequisites[0].columns).toEqual(['AccountId', 'LastName']);
+
+                });
+
+                it('refuses before the confirmation when a required field has no faker value, naming the object, the field and what to do, and holds nothing', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    rewriteFile(recipePath(), recipeText => recipeText.replace('LastName: ${{fake.LastName}}', 'LastName: ### TODO -- NO VALUE YET'));
+                    await generateChildWithContacts();
+
+                    expect(warnings().at(-1)).toBe('No new OtherChildObject__c records were generated: Contact.LastName is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again.');
+                    expect(confirmations()).toEqual([]);
+                    expect(generateSpy).not.toHaveBeenCalled();
+                    expect(heldNewRecords('OtherChildObject__c')).toBeUndefined();
+
+                });
+
+                it('does not put back a required field the load left out because the org does not describe it', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    describeAnswers.Contact = { name: 'Contact', updateable: true, fields: [{ name: 'AccountId', type: 'reference', updateable: true }] };
+                    await openCockpitAndLoad();
+                    await generate('OtherChildObject__c', 1, [], { prerequisites: [{ objectApiName: 'Contact', countPerParent: 1 }] });
+
+                    expect(heldNewRecords('OtherChildObject__c')!.prerequisiteRun!.steps[0].columnFieldApiNames).toEqual(['AccountId']);
+
+                });
+
+                it('leaves the object asked about with the fields the reader ticked, and no others', async () => {
+
+                    leaveLastNameOutOfTheProject();
+                    recordCountByObject = { Account: 3, Contact: 0, OtherChildObject__c: 0 };
+                    await openCockpitAndLoad();
+                    await generate('Contact', 1, []);
+
+                    expect(heldNewRecords('Contact')!.columnFieldApiNames).toEqual(['AccountId']);
+
+                });
 
             });
 
@@ -747,9 +1428,30 @@ describe('RecipeCockpitService, the Treecipe Adapter offers every lookup to an o
                 { fieldApiName: 'AccountId', parentObjectApiName: 'Account', isRequired: true },
                 { fieldApiName: 'ContactId', parentObjectApiName: 'Contact', isRequired: false },
                 { fieldApiName: 'CampaignId', parentObjectApiName: 'Campaign', isRequired: false },
-                { fieldApiName: 'Region__c', isRequired: true }
+                { fieldApiName: 'Region__c', isRequired: true },
+                // A LOOKUP OUTSIDE THE TREE THAT NOTHING REQUIRES IS LISTED TOO (#822): THE READER CAN CHOOSE RECORDS FOR IT
+                { fieldApiName: 'Territory__c', isRequired: false }
             ]
         });
+
+    });
+
+    it('names the object each lookup points at when the load\'s describe says it points at one, in the tree or not (#822)', () => {
+
+        const field = (fieldApiName: string, fieldType: string, requiredBy?: string) => ({ fieldApiName: fieldApiName, fieldType: fieldType, ...( requiredBy ? { requiredBy: requiredBy } : {} ) });
+        const recipe = { objects: [{ objectApiName: 'Opportunity', fields: [field('AccountId', 'Lookup', 'standard'), field('Pricebook2Id', 'Lookup', 'field'), field('OwnerId', 'Lookup')] }] };
+        const treeObject = { ...opportunityObject, treeLookups: [{ fieldApiName: 'AccountId', parentObjectApiName: 'Account' }] };
+
+        const [opportunity] = RecipeCockpitAdapterRecords.listPrerequisiteObjects(recipe as any, {} as any, [treeObject],
+            [{ objectApiName: 'Opportunity', fieldApiNames: [], whereClause: '', narrowingLookup: { fieldApiName: 'AccountId', parentObjectApiName: 'Account' } }], new Map([['Opportunity', []]]),
+            new Map([['Opportunity.AccountId', 'Account'], ['Opportunity.Pricebook2Id', 'Pricebook2']]));
+
+        expect(opportunity.lookups).toEqual([
+            { fieldApiName: 'AccountId', parentObjectApiName: 'Account', referenceToObjectApiName: 'Account', isRequired: true },
+            { fieldApiName: 'Pricebook2Id', referenceToObjectApiName: 'Pricebook2', isRequired: true },
+            // POLYMORPHIC, OR NOT DESCRIBED: NO ONE OBJECT TO SEARCH
+            { fieldApiName: 'OwnerId', isRequired: false }
+        ]);
 
     });
 

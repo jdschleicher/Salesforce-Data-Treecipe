@@ -295,7 +295,8 @@ const storedSelections = (choices: ISelectionChoices = {}) => ({
     objectCountsByFolderName: {},
     // A FIXED VALUE IS IN THE RECIPE FILE SINCE #342: A STORED ONE IS WHAT AN OLDER VERSION LEFT, AND IS NOT READ
     ...( choices.fixedValues ? { fixedValuesByFolderName: choices.fixedValues } : {} ),
-    validationRulesOffByFolderName: choices.validationRulesOff ?? {}
+    validationRulesOffByFolderName: choices.validationRulesOff ?? {},
+    chainLinkCascadeFolderNames: []
 });
 
 const buildWorkspaceState = (initialValues: Record<string, unknown> = {}) => {
@@ -368,7 +369,7 @@ describe('RecipeCockpitService -- validation-rule checkbox (#325)', () => {
 
     describe('readTreeSelections and writeTreeSelections', () => {
 
-        it('writes version 7 with only the unticks, names named __proto__ as keys, and reads back every api name', async () => {
+        it('writes version 8 with only the unticks, names named __proto__ as keys, and reads back every api name', async () => {
 
             const workspaceState = buildWorkspaceState();
             await expect(RecipeCockpitTreeSelectionStore.writeTreeSelections(workspaceState, {
@@ -376,11 +377,12 @@ describe('RecipeCockpitService -- validation-rule checkbox (#325)', () => {
                 excludedFieldApiNamesByFolderName: new Map(),
                 objectCountsByFolderName: new Map(),
                 fixedValuesByFolderName: new Map(),
-                validationRulesOffByFolderName: toFieldSets({ [GADGET_TREE_KEY]: { Gadget__c: ['Amount__c', '__proto__'] }, ['__proto__']: { Lead: ['Company'] }, ['Empty-Tree']: { Lead: [] } })
+                validationRulesOffByFolderName: toFieldSets({ [GADGET_TREE_KEY]: { Gadget__c: ['Amount__c', '__proto__'] }, ['__proto__']: { Lead: ['Company'] }, ['Empty-Tree']: { Lead: [] } }),
+                chainLinkCascadeFolderNames: new Set<string>()
             })).resolves.toBeTrue();
 
             const stored = workspaceState.storedValues.get(RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY) as any;
-            expect(stored.version).toBe(7);
+            expect(stored.version).toBe(8);
             expect(stored.validationRulesOffByFolderName).toEqual({ [GADGET_TREE_KEY]: { Gadget__c: ['Amount__c', '__proto__'] }, ['__proto__']: { Lead: ['Company'] } });
             expect(Object.keys(stored.validationRulesOffByFolderName)).toEqual([GADGET_TREE_KEY, '__proto__']);
             expect(RecipeCockpitTreeSelectionStore.readTreeSelections(workspaceState).validationRulesOffByFolderName)
@@ -751,7 +753,7 @@ describe('RecipeCockpitService -- validation-rule checkbox (#325)', () => {
 
             const workspaceState = buildWorkspaceState();
             await openAndDraw(workspaceState);
-            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: GADGET_TREE_KEY, objectApiName: 'Gadget__c', included: false });
+            await receivedMessageHandler({ command: 'setObjectIncluded', treeKey: GADGET_TREE_KEY, objectApiName: 'Gadget__c', included: false, alsoUnlinked: [] });
             const lockedStored = storedOf(workspaceState);
 
             await setAmountApplied(false);

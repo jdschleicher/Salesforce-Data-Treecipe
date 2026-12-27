@@ -1,10 +1,14 @@
+import { hasOwnKey } from '../RecipeCockpitOwnKey';
+import { buildColumnOrgMarkElement, drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { createFakerSampleButton, createPencilButton } from '../../../CockpitKit/panel/CockpitGlyphPanel';
-import { createButton, createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
+import { createButton, createElement, focusElement, setShown } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
+    RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE,
     RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER,
     RECIPE_COCKPIT_UPDATER_EDIT_HEADING,
     RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH,
     RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL,
+    RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL,
     RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL,
     RECIPE_COCKPIT_UPDATER_RESET_GLYPH
 } from '../../RecipeCockpitAdapterConstants';
@@ -15,6 +19,7 @@ import { buildRecordLinkElement } from '../RecipeCockpitRecordTable';
 import type { IRecordLinks } from '../RecipeCockpitRecordTable';
 import type {
     AdapterPanelMessage,
+    IAdapterTreeKey,
     IAdapterTreeState,
     IUpdaterEditSummary,
     IUpdaterObjectState,
@@ -26,6 +31,16 @@ import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
 import { closeFakerPicker, isFakerPickerOpenFor } from '../treecipe/fakerPicker/FakerPicker';
 import { buildCellFakerPickerElement, canOfferAdapterFakerPicker } from './AdapterFakerPicker';
+import type { IAdapterFakerPickerField } from './AdapterFakerPicker';
+import { buildFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
+import { isExpressionValue } from '../treecipe/fieldRows/FieldRowFixedValue';
+
+// A CELL WHOSE COLUMN HAS FAKER FUNCTIONS (#808): WHERE ITS LIST COMES FROM, AND THE ENTRY A "Faker?" PICK OPENED THE BOX WITH
+interface ICellFakerList {
+    tree: IAdapterTreeKey & { fakerService: 'faker-js' | 'snowfakery' };
+    pickerField: IAdapterFakerPickerField;
+    pickedEntry: { expression: string; entryId: string } | null;
+}
 
 // THIS MODULE POSTS ONLY ITS OWN COMMAND: THE TYPE HOLDS EVERY MESSAGE TO IT
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -51,15 +66,17 @@ interface IColumnEdit {
     lockReason: string;
     canGenerate: boolean;
     fieldType: string;
+    // WHY AN EDITABLE COLUMN TAKES ANY TEXT (#837); '' FOR EVERY OTHER
+    note: string;
 }
 
 function readColumnEdits(candidateColumnEdits: unknown, columnCount: number): IColumnEdit[] {
     const columnEdits: unknown[] = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
     return Array.from({ length: columnCount }, function (_unused, columnIndex) {
-        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown; fieldType?: unknown } | null | undefined;
+        const columnEdit = columnEdits[columnIndex] as { lockReason?: unknown; canGenerate?: unknown; fieldType?: unknown; note?: unknown } | null | undefined;
         // A COLUMN THE HOST SAID NOTHING OF IS DRAWN AS TEXT ONLY, WITH NO BUTTON
-        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false, fieldType: '' }; }
-        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === 'string' ? columnEdit.fieldType : '' };
+        if (!columnEdit || typeof columnEdit !== 'object') { return { lockReason: ' ', canGenerate: false, fieldType: '', note: '' }; }
+        return { lockReason: typeof columnEdit.lockReason === 'string' ? columnEdit.lockReason : '', canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === 'string' ? columnEdit.fieldType : '', note: typeof columnEdit.note === 'string' ? columnEdit.note : '' };
     });
 }
 
@@ -143,9 +160,11 @@ export function describeEditSummary(editSummary: IUpdaterEditSummary): string {
     either way the cell is as it was until the host's answer redraws the table. A cell the host
     says shows only part of its value starts empty: saving its text would cut the record's value.
     Opened by a "Faker?" pick (#734) it starts from the expression, which Save hands over as it is.
+    A column with faker functions asks "Hard-coded value / Faker function" first (#808); Save hands
+    over the entry picked when the box still holds its expression, as picked.
 */
-function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string, saveTypedValue: (typedValue: string) => void,
-                        isStartTextSavable = false): void {
+function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonElement, startText: string, placeholder: string, cellLabel: string,
+                        saveTypedValue: (typedValue: string, pickedEntryId: string | null) => void, cellFakerList: ICellFakerList | null, isStartTextSavable = false): void {
 
     const cellChildren = Array.from(cellElement.children);
     const editorElement = createElement('div', 'updaterCellEditor');
@@ -154,8 +173,29 @@ function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonEleme
     const startValue = String(inputElement.value);
     const saveElement = createButton('primary', 'updaterCellSave', 'Save', 'compact');
     const cancelElement = createButton('secondary', 'updaterCellCancel', 'Cancel', 'compact');
+    const editedPickNoteElement = createElement('div', 'updaterCellNote muted hidden', RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE);
+    let pickedEntry = cellFakerList ? cellFakerList.pickedEntry : null;
+
+    const readPickedEntryId = function (typedValue: string): string | null {
+        return pickedEntry && valueSourceChoice && valueSourceChoice.readSource() === 'faker' && typedValue === pickedEntry.expression ? pickedEntry.entryId : null;
+    };
+    const drawEditedPickNote = function (): void {
+        const typedValue = String(inputElement.value);
+        setShown(editedPickNoteElement, !!valueSourceChoice && valueSourceChoice.readSource() === 'faker' && isExpressionValue(typedValue.trim()) && readPickedEntryId(typedValue) === null);
+    };
+    const valueSourceChoice = cellFakerList ? buildFieldValueSourceChoice({
+        fieldDisplayName: cellLabel,
+        fieldType: cellFakerList.pickerField.fieldType,
+        fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: 'adapter' },
+        valueElement: inputElement,
+        // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
+        isStartTextHeld: true,
+        onSourceChange: drawEditedPickNote,
+        onPick: function (expression, entryId) { pickedEntry = { expression: expression, entryId: entryId }; drawEditedPickNote(); }
+    }) : null;
 
     const close = function (): void {
+        if (valueSourceChoice) { valueSourceChoice.close(); }
         cellElement.removeChild(editorElement);
         cellChildren.forEach(function (cellChild) { cellChild.classList.remove('hidden'); });
         focusElement(openerElement);
@@ -164,26 +204,40 @@ function openCellEditor(cellElement: HTMLElement, openerElement: HTMLButtonEleme
         // WHILE A RUN HOLDS THE RECORDS NOTHING CAN BE SAVED: THE TEXT TYPED STAYS IN ITS INPUT
         if (runLocks.updaterLoadRunningTreeKey !== null) { return; }
         const typedValue = String(inputElement.value);
+        const pickedEntryId = readPickedEntryId(typedValue);
         close();
-        if (typedValue !== '' && (isStartTextSavable || typedValue !== startValue)) { saveTypedValue(typedValue); }
+        if (typedValue !== '' && (isStartTextSavable || pickedEntryId !== null || typedValue !== startValue)) { saveTypedValue(typedValue, pickedEntryId); }
     };
 
     editorElement.setAttribute('role', 'group');
     editorElement.setAttribute('aria-label', 'New value for ' + cellLabel);
     saveElement.addEventListener('click', save);
     cancelElement.addEventListener('click', close);
+    inputElement.addEventListener('input', drawEditedPickNote);
     inputElement.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); save(); }
         if (event.key === 'Escape') { event.preventDefault(); close(); }
     });
 
     cellChildren.forEach(function (cellChild) { cellChild.classList.add('hidden'); });
+    if (valueSourceChoice) { editorElement.appendChild(valueSourceChoice.element); }
     editorElement.appendChild(inputElement);
     editorElement.appendChild(saveElement);
     editorElement.appendChild(cancelElement);
+    editorElement.appendChild(editedPickNoteElement);
     cellElement.appendChild(editorElement);
-    focusElement(inputElement);
+    if (valueSourceChoice) { valueSourceChoice.start(); } else { focusElement(inputElement); }
 
+}
+
+// WHILE THE FILTER NARROWS THE OBJECT (#830), ONLY THE COLUMNS OF THE FIELDS IT FOUND SHOW; Id STAYS, SINCE IT SAYS WHICH RECORD A ROW IS
+export function drawNarrowedColumns(updaterObjectState: IUpdaterObjectState): void {
+    const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
+    // THE FIRST COLUMN SAYS WHICH RECORD A ROW IS: Id, OR A LOOKUP WHEN THE LOAD COULD NOT READ Id
+    updaterObjectState.recordColumns.forEach(function (recordColumn, recordColumnIndex) {
+        const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+        recordColumn.elements.forEach(function (element) { setShown(element, isShown); });
+    });
 }
 
 export function buildEditableRecordSection(treeState: IAdapterTreeState, updaterObjectState: IUpdaterObjectState): HTMLElement {
@@ -259,10 +313,14 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     rowTable.headerElements[0].className = (rowTable.headerElements[0].className + ' ' + pinnedMarkClassName).trim();
     if (isIdPinned) { rowTable.headerElements[1].className = (rowTable.headerElements[1].className + ' ' + pinnedIdClassName).trim(); }
 
-    // A COLUMN THAT CAN BE CHANGED HEADS WITH ITS 🎲 AND ↺; A LOCKED ONE SAYS WHY
+    // A COLUMN HEADS WITH WHAT THE LAST RETRIEVE FOUND OF ITS FIELD (#829); ONE THAT CAN BE CHANGED WITH ITS 🎲 AND ↺ TOO; A LOCKED ONE SAYS WHY
+    updaterObjectState.columnOrgMarks = [];
+    const recordColumns = columns.map(function (column, columnIndex) { return { fieldApiName: column, elements: [rowTable.headerElements[columnIndex + 1]] }; });
+    updaterObjectState.recordColumns = recordColumns;
     columns.forEach(function (column, columnIndex) {
         const headerElement = rowTable.headerElements[columnIndex + 1];
         const columnEdit = columnEdits[columnIndex];
+        headerElement.appendChild(buildColumnOrgMarkElement(updaterObjectState, column));
         if (columnEdit.lockReason.trim()) {
             const lockElement = createElement('span', 'updaterColumnLock muted', RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
             lockElement.setAttribute('title', 'Cannot be changed: ' + columnEdit.lockReason);
@@ -272,6 +330,11 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             return;
         }
         if (columnEdit.lockReason) { return; }
+        if (columnEdit.note) {
+            const noteElement = createElement('span', 'updaterColumnNote muted', RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL);
+            noteElement.setAttribute('title', column + ': ' + columnEdit.note);
+            headerElement.appendChild(noteElement);
+        }
         if (columnEdit.canGenerate) {
             headerElement.appendChild(editButton('generateColumn:' + columnIndex, createFakerSampleButton('updaterColumnGenerate'), 'Generate ' + column + ' for every marked ' + objectApiName + ' row',
                 editSummary.markedRecordCount === 0, function () { requestUpdaterEdit(treeState, updaterObjectState, 'generateColumn', { columnIndex: columnIndex }); }));
@@ -309,25 +372,29 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
 
             if (!columnEdit.lockReason) {
                 if (isMarked) {
-                    const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, createPencilButton('updaterCellType'), 'Type a value for ' + column + ' of ' + objectApiName + ' ' + rowName, false,
+                    const pickerField = fakerPickerFields[columnIndex];
+                    const fakerService = treeState.tree.fakerService;
+                    const cellLabel = column + ' of ' + objectApiName + ' ' + rowName;
+                    // THE PICK AS PICKED IS THE ENTRY'S ID; AN EXPRESSION CHANGED BY HAND IS TYPED TEXT, WHICH A CELL REFUSES
+                    const saveCell = function (typedValue: string, pickedEntryId: string | null): void {
+                        if (pickedEntryId !== null) {
+                            requestUpdaterEdit(treeState, updaterObjectState, 'catalogCell', { rowIndex: rowIndex, columnIndex: columnIndex, catalogEntryId: pickedEntryId });
+                        } else {
+                            requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
+                        }
+                    };
+                    const buildCellFakerList = function (pickedEntry: ICellFakerList['pickedEntry']): ICellFakerList | null {
+                        return pickerField && fakerService ? { tree: { ...treeState.tree, fakerService: fakerService }, pickerField: pickerField, pickedEntry: pickedEntry } : null;
+                    };
+                    const typeElement = editButton('typeCell:' + rowIndex + ':' + columnIndex, createPencilButton('updaterCellType'), 'Type a value for ' + cellLabel, false,
                         function () {
-                            openCellEditor(cellElement, typeElement, isCut ? '' : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
-                                requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
-                            });
+                            openCellEditor(cellElement, typeElement, isCut ? '' : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : '', cellLabel, saveCell, buildCellFakerList(null));
                         });
                     cellElement.appendChild(typeElement);
-                    const pickerField = fakerPickerFields[columnIndex];
                     if (pickerField) {
                         // A PICK'S EDITOR GIVES THE KEYBOARD BACK TO "Faker?", WHERE THE READER STARTED
                         const fakerElement: HTMLButtonElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function (expression, entryId) {
-                            openCellEditor(cellElement, fakerElement, expression, '', column + ' of ' + objectApiName + ' ' + rowName, function (typedValue) {
-                                // THE PICK AS PICKED IS THE ENTRY'S ID; AN EXPRESSION CHANGED BY HAND IS TYPED TEXT, WHICH A CELL REFUSES
-                                if (typedValue === expression) {
-                                    requestUpdaterEdit(treeState, updaterObjectState, 'catalogCell', { rowIndex: rowIndex, columnIndex: columnIndex, catalogEntryId: entryId });
-                                } else {
-                                    requestUpdaterEdit(treeState, updaterObjectState, 'typeCell', { rowIndex: rowIndex, columnIndex: columnIndex, value: typedValue });
-                                }
-                            }, true);
+                            openCellEditor(cellElement, fakerElement, expression, '', cellLabel, saveCell, buildCellFakerList({ expression: expression, entryId: entryId }), true);
                         });
                         editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: 'fakerCell:' + rowIndex + ':' + columnIndex });
                         cellElement.appendChild(fakerElement);
@@ -344,6 +411,7 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
             }
 
             rowElement.appendChild(cellElement);
+            recordColumns[columnIndex].elements.push(cellElement);
 
         });
 
@@ -352,6 +420,8 @@ export function buildEditableRecordSection(treeState: IAdapterTreeState, updater
     });
 
     sectionElement.appendChild(rowTable.wrapElement);
+    drawColumnOrgMarks(updaterObjectState);
+    drawNarrowedColumns(updaterObjectState);
     drawUpdaterEditControls(updaterObjectState);
 
     return sectionElement;

@@ -238,8 +238,8 @@ export class SalesforceOrgLogin {
     /*
         @salesforce/core's WebOAuthServer, in VS Code. The login page is opened by the caller, and the login is over when core's local server has
         the browser's answer, the caller cancels, or the time runs out. Core's server has no public
-        stop and no timeout of its own, so a cancel or a timeout closes it here: left listening, it
-        would hold the port and refuse the next login. Core saves the authorization BEFORE the
+        stop, so a cancel or a timeout closes it here: left listening, it would hold the port and
+        refuse the next login. Core's own 2-minute limit is cleared, so only the caller's applies. Core saves the authorization BEFORE the
         browser has loaded its success page, so a cancel or a timeout that lands in between leaves
         an org authorized: neither outcome may be worded as "nothing was authorized". No alias is
         set here: the caller sets one only once it knows which kind of org answered.
@@ -263,9 +263,12 @@ export class SalesforceOrgLogin {
                 : { kind: 'failed', failureMessage: this.toFailureMessage(startError) };
         }
 
+        const coreLoginServer = ( oauthServer as unknown as { webServer?: { authTimeout?: NodeJS.Timeout; close?: () => void } } ).webServer;
+        clearTimeout(coreLoginServer?.authTimeout);
+
         const stopListening = () => {
             try {
-                ( oauthServer as unknown as { webServer?: { close?: () => void } } ).webServer?.close?.();
+                coreLoginServer?.close?.();
             } catch {
                 // ALREADY CLOSED
             }

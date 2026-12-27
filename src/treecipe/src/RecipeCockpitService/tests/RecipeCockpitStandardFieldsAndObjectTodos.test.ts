@@ -90,7 +90,8 @@ const storedSelections = (excludedObjectApiNamesByFolderName: Record<string, unk
     excludedObjectApiNamesByFolderName: excludedObjectApiNamesByFolderName,
     excludedFieldApiNamesByFolderName: excludedFieldApiNamesByFolderName,
     objectCountsByFolderName: {},
-    validationRulesOffByFolderName: {}
+    validationRulesOffByFolderName: {},
+    chainLinkCascadeFolderNames: []
 });
 
 answerInPanelConfirmationsThroughWarningMock();
@@ -293,7 +294,7 @@ describe('RecipeCockpitService, the "Standard fields" box and an object\'s own "
 
         it('writes nothing for an excluded object', async () => {
 
-            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact'] }) });
+            const workspaceState = buildWorkspaceState({ [RECIPE_COCKPIT_OBJECT_SELECTION_STATE_KEY]: storedSelections({ [ACCOUNT_TREE_KEY]: ['Contact', 'OtherChildObject__c'] }) });
             await openAndDraw(workspaceState);
             workspaceState.update.mockClear();
 

@@ -43,6 +43,15 @@ export function createFakerSampleButton(className: string): HTMLButtonElement {
 
 }
 
+// A ROW'S MENU OF ACTIONS (#806) OPENS FROM THE SAME OUTLINED COMPACT BUTTON AS AN EDIT, THE COG INSIDE
+export function createActionsMenuButton(className: string): HTMLButtonElement {
+
+    const buttonElement = createButton('secondary', 'cockpitActionsMenuButton ' + className, undefined, 'compact');
+    buttonElement.appendChild(buildCockpitGlyph('actionsMenu'));
+    return buttonElement;
+
+}
+
 /*
     A field row's MARKER (#747): an image, not a button. The span carries the accessible name and
     the pointer's title (the cockpit's words, naming the field and why, set as attributes); the

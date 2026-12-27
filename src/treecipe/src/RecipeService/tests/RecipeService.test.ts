@@ -1230,3 +1230,46 @@ describe.each([
     });
 
 });
+
+describe.each([
+    ['faker-js', () => new FakerJSRecipeFakerService()],
+    ['snowfakery', () => new SnowfakeryRecipeFakerService()]
+] as const)('getRecipeFakeValueByXMLFieldDetail writes a Hierarchy field as a lookup once its parent is known, with the %s backend (#763)', (unusedBackend, createFakerService) => {
+
+    const recipeService = new RecipeService(createFakerService());
+    const buildHierarchyFieldDetail = (referenceTo?: string): XMLFieldDetail => ({
+        fieldType: 'Hierarchy',
+        apiName: 'Approver__c',
+        fieldLabel: 'Approver',
+        xmlMarkup: '<type>Hierarchy</type>',
+        ...( referenceTo === undefined ? {} : { referenceTo } )
+    });
+
+    test('a Hierarchy field with a parent is written exactly as a Lookup with the same parent', () => {
+
+        const lookupFieldDetail: XMLFieldDetail = { ...buildHierarchyFieldDetail('User'), fieldType: 'Lookup' };
+
+        expect(recipeService.getRecipeFakeValueByXMLFieldDetail(buildHierarchyFieldDetail('User'), {}))
+            .toBe(recipeService.getRecipeFakeValueByXMLFieldDetail(lookupFieldDetail, {}));
+        expect(recipeService.getRecipeFakeValueByXMLFieldDetail(buildHierarchyFieldDetail('User'), {})).toBe('### TODO -- REFERENCE ID REQUIRED');
+
+    });
+
+    test('a Hierarchy field with no parent is "not handled", exactly as before', () => {
+
+        expect(recipeService.getRecipeFakeValueByXMLFieldDetail(buildHierarchyFieldDetail(), {}))
+            .toBe('"### TODO -- FieldType Not Handled -- hierarchy does not exist in this programs Salesforce field map."');
+
+    });
+
+    test.each(['Us er', 'User\nInjected: ${{ 1 }}', 'User.Id', '1User'])('a <referenceTo> of %j is one escaped SKIPPED TODO that loads as YAML', (invalidReferenceTo) => {
+
+        const recipeValue = recipeService.getRecipeFakeValueByXMLFieldDetail(buildHierarchyFieldDetail(invalidReferenceTo), {});
+
+        expect(recipeValue).toMatch(/^### TODO -- HIERARCHY PARENT SKIPPED -- referenceTo ".*" is not a valid Salesforce api name \(\[A-Za-z\]\[A-Za-z0-9_\]\*\); fix the <referenceTo> of "Approver__c" and regenerate$/);
+        expect(recipeValue).not.toMatch(/[\r\n\u0085\u2028\u2029]/);
+        expect(yaml.load(`Approver__c: ${recipeValue}`)).toEqual({ Approver__c: null });
+
+    });
+
+});

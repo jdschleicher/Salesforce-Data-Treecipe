@@ -1,0 +1,311 @@
+{
+  "ObjectToObjectInfoMap": {
+    "Account": {
+      "ApiName": "Account",
+      "FullRecipe": "\n- object: Account\n  nickname: Account_NickName\n  count: 1\n  fields:\n    Name: ${{faker.company.name()}}\n    AccountNumber: ${{faker.string.numeric(8)}}\n    AnnualRevenue: ${{faker.string.numeric(7)}}\n    BillingStreet: ${{faker.location.streetAddress()}}\n    BillingCity: ${{faker.location.city()}}\n    BillingState: ${{faker.location.state()}}\n    BillingPostalCode: ${{faker.location.zipCode()}}\n    BillingCountry: ${{faker.location.country()}}\n    Description: ${{faker.company.catchPhrase()}}\n    Industry: ${{faker.helpers.arrayElement(['Technology', 'Finance', 'Healthcare', 'Retail', 'Manufacturing', 'Education'])}}\n    NumberOfEmployees: ${{faker.string.numeric(4)}}\n    Phone: |\n                    ${{faker.phone.number({style:'national'})}}\n    Rating: ${{faker.helpers.arrayElement(['Hot', 'Warm', 'Cold'])}}\n    ShippingStreet: ${{faker.location.streetAddress()}}\n    ShippingCity: ${{faker.location.city()}}\n    ShippingState: ${{faker.location.state()}}\n    ShippingPostalCode: ${{faker.location.zipCode()}}\n    ShippingCountry: ${{faker.location.country()}}\n    Sic: ${{faker.string.numeric(4)}}\n    Type: ${{faker.helpers.arrayElement(['Customer', 'Partner', 'Prospect'])}}\n    Website: ${{faker.internet.domainName()}}",
+      "RelationshipDetail": {
+        "objectApiName": "Account",
+        "level": 0,
+        "parentObjectToFieldReferences": {},
+        "childObjectToFieldReferences": {
+          "Opportunity": [
+            "AccountId"
+          ]
+        },
+        "isProcessed": true,
+        "relationshipTreeId": "tree_Account_1796115600000"
+      },
+      "Fields": []
+    },
+    "Opportunity": {
+      "ApiName": "Opportunity",
+      "FullRecipe": "\n- object: Opportunity\n  nickname: Opportunity_NickName\n  count: 1\n  fields:\n    Name: ${{faker.company.catchPhrase()}}\n    Amount: |\n                    ${{ faker.finance.amount({min: 0, max: 999999, dec: 2}) }}\n    CloseDate: |\n                    ${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }) }}\n    Description: ${{faker.lorem.paragraph()}}\n    LeadSource: ${{faker.helpers.arrayElement(['Web', 'Phone Inquiry', 'Partner', 'Purchased List', 'Other'])}}\n    NextStep: ${{faker.lorem.sentence()}}\n    Probability: |\n                    ${{ faker.finance.amount({min: 0, max: 99, dec: 1}) }}\n    StageName: ${{faker.helpers.arrayElement(['Prospecting', 'Qualification', 'Needs Analysis', 'Value Proposition', 'Id. Decision Makers', 'Perception Analysis', 'Proposal/Price Quote', 'Negotiation/Review', 'Closed Won', 'Closed Lost'])}}\n    Type: ${{faker.helpers.arrayElement(['New Customer', 'Existing Customer - Upgrade', 'Existing Customer - Replacement', 'Existing Customer - Downgrade'])}}\n    AccountId: ### TODO -- REFERENCE ID REQUIRED",
+      "RelationshipDetail": {
+        "objectApiName": "Opportunity",
+        "level": 1,
+        "parentObjectToFieldReferences": {
+          "Account": [
+            "AccountId"
+          ]
+        },
+        "childObjectToFieldReferences": {
+          "Quote": [
+            "OpportunityId"
+          ]
+        },
+        "isProcessed": true,
+        "relationshipTreeId": "tree_Account_1796115600000"
+      },
+      "Fields": [
+        {
+          "objectName": "Opportunity",
+          "fieldName": "AccountId",
+          "fieldLabel": "AUTO_GENERATED",
+          "type": "Lookup",
+          "referenceTo": "Account",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        }
+      ]
+    },
+    "Quote": {
+      "ApiName": "Quote",
+      "FullRecipe": "\n- object: Quote\n  nickname: Quote_NickName\n  count: 1\n  fields:\n    Name: ${{ faker.lorem.text(5).substring(0, 255) }}\n    OpportunityId: ### TODO -- REFERENCE ID REQUIRED\n    BillingStreet: ${{faker.location.streetAddress()}}\n    BillingCity: ${{faker.location.city()}}\n    BillingState: ${{faker.location.state()}}\n    BillingPostalCode: ${{faker.location.zipCode()}}\n    BillingCountry: ${{faker.location.country()}}\n    ShippingStreet: ${{faker.location.streetAddress()}}\n    ShippingCity: ${{faker.location.city()}}\n    ShippingState: ${{faker.location.state()}}\n    ShippingPostalCode: ${{faker.location.zipCode()}}\n    ShippingCountry: ${{faker.location.country()}}\n    QuoteToStreet: ${{faker.location.streetAddress()}}\n    QuoteToCity: ${{faker.location.city()}}\n    QuoteToState: ${{faker.location.state()}}\n    QuoteToPostalCode: ${{faker.location.zipCode()}}\n    QuoteToCountry: ${{faker.location.country()}}\n    AdditionalStreet: ${{faker.location.streetAddress()}}\n    AdditionalCity: ${{faker.location.city()}}\n    AdditionalState: ${{faker.location.state()}}\n    AdditionalPostalCode: ${{faker.location.zipCode()}}\n    AdditionalCountry: ${{faker.location.country()}}",
+      "RelationshipDetail": {
+        "objectApiName": "Quote",
+        "level": 2,
+        "parentObjectToFieldReferences": {
+          "Opportunity": [
+            "OpportunityId"
+          ]
+        },
+        "childObjectToFieldReferences": {},
+        "isProcessed": true,
+        "relationshipTreeId": "tree_Account_1796115600000"
+      },
+      "Fields": [
+        {
+          "objectName": "Quote",
+          "fieldName": "Name",
+          "fieldLabel": "AUTO_GENERATED",
+          "type": "Text",
+          "recipeValue": "${{ faker.lorem.text(5).substring(0, 255) }}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "OpportunityId",
+          "fieldLabel": "AUTO_GENERATED",
+          "type": "Lookup",
+          "referenceTo": "Opportunity",
+          "recipeValue": "### TODO -- REFERENCE ID REQUIRED"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "BillingStreet",
+          "fieldLabel": "Bill To Street",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.streetAddress()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "BillingCity",
+          "fieldLabel": "Bill To City",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.city()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "BillingState",
+          "fieldLabel": "Bill To State",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.state()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "BillingPostalCode",
+          "fieldLabel": "Bill To PostalCode",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.zipCode()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "BillingCountry",
+          "fieldLabel": "Bill To Country",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.country()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "ShippingStreet",
+          "fieldLabel": "Ship To Street",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.streetAddress()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "ShippingCity",
+          "fieldLabel": "Ship To City",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.city()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "ShippingState",
+          "fieldLabel": "Ship To State",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.state()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "ShippingPostalCode",
+          "fieldLabel": "Ship To PostalCode",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.zipCode()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "ShippingCountry",
+          "fieldLabel": "Ship To Country",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.country()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "QuoteToStreet",
+          "fieldLabel": "Quote To Street",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.streetAddress()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "QuoteToCity",
+          "fieldLabel": "Quote To City",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.city()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "QuoteToState",
+          "fieldLabel": "Quote To State",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.state()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "QuoteToPostalCode",
+          "fieldLabel": "Quote To PostalCode",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.zipCode()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "QuoteToCountry",
+          "fieldLabel": "Quote To Country",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.country()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "AdditionalStreet",
+          "fieldLabel": "Additional To Street",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.streetAddress()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "AdditionalCity",
+          "fieldLabel": "Additional To City",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.city()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "AdditionalState",
+          "fieldLabel": "Additional To State",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.state()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "AdditionalPostalCode",
+          "fieldLabel": "Additional To PostalCode",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.zipCode()}}"
+        },
+        {
+          "objectName": "Quote",
+          "fieldName": "AdditionalCountry",
+          "fieldLabel": "Additional To Country",
+          "type": "Text",
+          "picklistValues": null,
+          "controllingField": null,
+          "referenceTo": null,
+          "recipeValue": "${{faker.location.country()}}"
+        }
+      ]
+    }
+  },
+  "RelationshipTrees": [
+    {
+      "treeId": "tree_Account_1796115600000",
+      "topLevelObjects": [
+        "Account"
+      ],
+      "allObjects": [
+        "Account",
+        "Opportunity",
+        "Quote"
+      ],
+      "maxLevel": 2
+    }
+  ],
+  "RecipeFiles": [
+    {
+      "fileName": "recipe_relationshiptree_1.yml",
+      "content": "# Relationship Tree: RelationshipTree_1\n# Child objects are nested under their parent's friends: block -- a friend's count is records PER parent record\n\n# Account (Children: Opportunity)\n- object: Account\n  nickname: Account_NickName\n  count: 1\n  fields:\n    Name: ${{faker.company.name()}}\n    AccountNumber: ${{faker.string.numeric(8)}}\n    AnnualRevenue: ${{faker.string.numeric(7)}}\n    BillingStreet: ${{faker.location.streetAddress()}}\n    BillingCity: ${{faker.location.city()}}\n    BillingState: ${{faker.location.state()}}\n    BillingPostalCode: ${{faker.location.zipCode()}}\n    BillingCountry: ${{faker.location.country()}}\n    Description: ${{faker.company.catchPhrase()}}\n    Industry: ${{faker.helpers.arrayElement(['Technology', 'Finance', 'Healthcare', 'Retail', 'Manufacturing', 'Education'])}}\n    NumberOfEmployees: ${{faker.string.numeric(4)}}\n    Phone: |\n                    ${{faker.phone.number({style:'national'})}}\n    Rating: ${{faker.helpers.arrayElement(['Hot', 'Warm', 'Cold'])}}\n    ShippingStreet: ${{faker.location.streetAddress()}}\n    ShippingCity: ${{faker.location.city()}}\n    ShippingState: ${{faker.location.state()}}\n    ShippingPostalCode: ${{faker.location.zipCode()}}\n    ShippingCountry: ${{faker.location.country()}}\n    Sic: ${{faker.string.numeric(4)}}\n    Type: ${{faker.helpers.arrayElement(['Customer', 'Partner', 'Prospect'])}}\n    Website: ${{faker.internet.domainName()}}\n  friends:\n    # Opportunity (Parents: Account | Children: Quote)\n    - object: Opportunity\n      nickname: Opportunity_NickName\n      count: 1\n      fields:\n        Name: ${{faker.company.catchPhrase()}}\n        Amount: |\n                        ${{ faker.finance.amount({min: 0, max: 999999, dec: 2}) }}\n        CloseDate: |\n                        ${{ faker.date.between({from: (new Date().setDate(new Date().getDate() - 30)), to: (new Date().setDate(new Date().getDate() + 90)) }) }}\n        Description: ${{faker.lorem.paragraph()}}\n        LeadSource: ${{faker.helpers.arrayElement(['Web', 'Phone Inquiry', 'Partner', 'Purchased List', 'Other'])}}\n        NextStep: ${{faker.lorem.sentence()}}\n        Probability: |\n                        ${{ faker.finance.amount({min: 0, max: 99, dec: 1}) }}\n        StageName: ${{faker.helpers.arrayElement(['Prospecting', 'Qualification', 'Needs Analysis', 'Value Proposition', 'Id. Decision Makers', 'Perception Analysis', 'Proposal/Price Quote', 'Negotiation/Review', 'Closed Won', 'Closed Lost'])}}\n        Type: ${{faker.helpers.arrayElement(['New Customer', 'Existing Customer - Upgrade', 'Existing Customer - Replacement', 'Existing Customer - Downgrade'])}}\n        AccountId: Account_NickName\n      friends:\n        # Quote (Parents: Opportunity)\n        - object: Quote\n          nickname: Quote_NickName\n          count: 1\n          fields:\n            Name: ${{ faker.lorem.text(5).substring(0, 255) }}\n            OpportunityId: Opportunity_NickName\n            BillingStreet: ${{faker.location.streetAddress()}}\n            BillingCity: ${{faker.location.city()}}\n            BillingState: ${{faker.location.state()}}\n            BillingPostalCode: ${{faker.location.zipCode()}}\n            BillingCountry: ${{faker.location.country()}}\n            ShippingStreet: ${{faker.location.streetAddress()}}\n            ShippingCity: ${{faker.location.city()}}\n            ShippingState: ${{faker.location.state()}}\n            ShippingPostalCode: ${{faker.location.zipCode()}}\n            ShippingCountry: ${{faker.location.country()}}\n            QuoteToStreet: ${{faker.location.streetAddress()}}\n            QuoteToCity: ${{faker.location.city()}}\n            QuoteToState: ${{faker.location.state()}}\n            QuoteToPostalCode: ${{faker.location.zipCode()}}\n            QuoteToCountry: ${{faker.location.country()}}\n            AdditionalStreet: ${{faker.location.streetAddress()}}\n            AdditionalCity: ${{faker.location.city()}}\n            AdditionalState: ${{faker.location.state()}}\n            AdditionalPostalCode: ${{faker.location.zipCode()}}\n            AdditionalCountry: ${{faker.location.country()}}\n\n",
+      "objectCount": 3,
+      "maxLevel": 2,
+      "objects": [
+        "Account",
+        "Opportunity",
+        "Quote"
+      ]
+    }
+  ]
+}

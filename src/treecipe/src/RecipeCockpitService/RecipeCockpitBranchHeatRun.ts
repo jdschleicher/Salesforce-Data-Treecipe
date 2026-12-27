@@ -16,6 +16,7 @@ import { RecipeCockpitBranchLinkedCountQuery } from './RecipeCockpitBranchLinked
 // TYPES ONLY: THE BRANCHES HOST CALLS THIS RUN, AND A RUN NEVER LOADS THE HUB'S CODE
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type { IBranchRootValueField } from './RecipeCockpitBranchAffinity';
+import { ITreeBranches, RecipeCockpitTreeBranches } from './RecipeCockpitTreeBranches';
 import { RecipeCockpitUntrustedValue } from './RecipeCockpitUntrustedValue';
 import type { IRecipeCockpitPanelState, RecipeCockpitHostMessage } from './RecipeCockpitViewModel';
 
@@ -47,11 +48,14 @@ export interface IRecipeCockpitTreeBranchHeatMessage {
     isRootSampled: boolean;
     // PRESENT ONLY WHEN TRUE (#789): THE COUNTS ARE EVERY RECORD LINKED UP TO THE ROOT, NOT THOSE UNDER THE SAMPLED ROOT RECORDS
     isEveryLinkedRecordCounted?: boolean;
-    objectCounts: BranchHeatObjectCount[];
+    objectCounts: BranchHeatPostedObjectCount[];
     // WHAT THE PANEL SAYS ABOUT BRANCHES FROM (#767): HOW MANY ROOT RECORDS WERE SAMPLED, AND THE VALUES READ WITH THEM
     sampledRootCount: number;
     rootValueFields: IBranchRootValueField[];
 }
+
+// A FAILED COUNT ALSO NAMES THE LOOKUPS IT WAS REACHED THROUGH (#798), SO THE PANEL CAN TELL A HIDDEN LOOKUP FROM ANY OTHER INVALID_FIELD
+export type BranchHeatPostedObjectCount = BranchHeatObjectCount | ( Extract<BranchHeatObjectCount, { status: 'failed' }> & { followedLookupFieldApiNames: string[] } );
 
 export const RECIPE_COCKPIT_BRANCH_HEAT_ORG_PLACEHOLDER = 'Select the org to count records in; it becomes the Target Org Manager selection';
 
@@ -88,8 +92,54 @@ export class RecipeCockpitBranchHeatRun {
     // BY WORKSPACE ROOT AND TREE FOLDER: THE ONE IDENTITY A TREE KEEPS ACROSS RUNS. A Map, SO A FOLDER NAMED __proto__ IS A KEY LIKE ANY OTHER
     private static heldCountsByTreeFolder = new Map<string, IHeldBranchHeatCounts>();
 
+    // THE ROOT THE READER CHOSE WITH "Count from here" (#797), BY THE SAME KEY. KEPT WHEN ITS COUNTS ARE LET GO: IT IS THE READER'S CHOICE, NOT THE ORG'S ANSWER
+    private static chosenCountRootByTreeFolder = new Map<string, string>();
+
+    // ONE ORG RUN OF THE TAB PER WINDOW: A RECORD COUNT OR A FIELD COUNT (#769), WHICH CLAIMS IT HERE
+    static tryClaimCountRun(): boolean {
+
+        if ( this.isCountInFlight ) {
+            return false;
+        }
+
+        this.isCountInFlight = true;
+        return true;
+
+    }
+
+    static isCountRunning(): boolean {
+        return this.isCountInFlight;
+    }
+
+    static releaseCountRun() {
+        this.isCountInFlight = false;
+    }
+
     static clearHeldCounts() {
         this.heldCountsByTreeFolder.clear();
+        this.chosenCountRootByTreeFolder.clear();
+    }
+
+    static findChosenCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string | undefined {
+        return this.chosenCountRootByTreeFolder.get(this.buildTreeFolderKey(panelState, drawnTree));
+    }
+
+    // CHOOSING THE ROOT THE MARKS WOULD PICK ANYWAY STORES NOTHING, SO THE ROOT FOLLOWS THE MARKS AGAIN
+    static chooseCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree, treeBranches: ITreeBranches, rootObjectApiName: string) {
+
+        const treeFolderKey = this.buildTreeFolderKey(panelState, drawnTree);
+
+        if ( RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches) === rootObjectApiName ) {
+            this.chosenCountRootByTreeFolder.delete(treeFolderKey);
+        } else {
+            this.chosenCountRootByTreeFolder.set(treeFolderKey, rootObjectApiName);
+        }
+
+    }
+
+    // THE ROOT A COUNT OF THIS TREE STARTS FROM NOW: THE READER'S CHOICE WHILE THE TREE LISTS IT, OTHERWISE THE MARKS'
+    static findCountRoot(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree, treeBranches: ITreeBranches): string | undefined {
+        return RecipeCockpitTreeBranches.findCountRootOfBranches(treeBranches, this.findChosenCountRoot(panelState, drawnTree));
     }
 
     static adoptRunState(panelState: IRecipeCockpitPanelState) {
@@ -114,7 +164,7 @@ export class RecipeCockpitBranchHeatRun {
         const heldCounts = this.findHeldCounts(hub.recipeCockpitPanelState, drawnTree, rootObjectApiName);
 
         if ( heldCounts ) {
-            hub.postToPanel(cockpitPanel, this.buildHeatMessage(drawnTree.treeKey, renderSequence, heldCounts));
+            hub.postToPanel(cockpitPanel, this.buildHeatMessage(drawnTree, renderSequence, heldCounts));
         }
 
     }
@@ -263,7 +313,7 @@ export class RecipeCockpitBranchHeatRun {
         // DRAWN ONLY ON THE MODEL IT WAS COUNTED FOR: A RELOAD SINCE IS ANOTHER MODEL, WHOSE TAB ASKS FOR THE HELD COUNTS WHEN IT OPENS
         const currentPanel = hub.recipeCockpitPanel;
         if ( currentPanel && renderSequence !== undefined && hub.recipeCockpitPanelState.recipeDataMessage?.renderSequence === renderSequence ) {
-            hub.postToPanel(currentPanel, this.buildHeatMessage(drawnTree.treeKey, renderSequence, heldCounts));
+            hub.postToPanel(currentPanel, this.buildHeatMessage(drawnTree, renderSequence, heldCounts));
         }
 
         this.showCountOutcome(heatCounts, orgLabel);
@@ -311,25 +361,29 @@ export class RecipeCockpitBranchHeatRun {
 
     }
 
-    private static buildHeatMessage(treeKey: string, renderSequence: number, heldCounts: IHeldBranchHeatCounts): IRecipeCockpitTreeBranchHeatMessage {
+    private static buildHeatMessage(drawnTree: IBranchHeatDrawnTree, renderSequence: number, heldCounts: IHeldBranchHeatCounts): IRecipeCockpitTreeBranchHeatMessage {
+
+        const rootObjectApiName = heldCounts.heatCounts.rootObjectApiName;
 
         return {
             command: 'treeBranchHeat',
             renderSequence: renderSequence,
-            treeKey: treeKey,
+            treeKey: drawnTree.treeKey,
             orgLabel: heldCounts.orgLabel,
             rootObjectApiName: heldCounts.heatCounts.rootObjectApiName,
             whereClause: heldCounts.heatCounts.whereClause,
             isRootSampled: heldCounts.heatCounts.isRootSampled,
             ...( heldCounts.heatCounts.isEveryLinkedRecordCounted ? { isEveryLinkedRecordCounted: true } : {} ),
-            objectCounts: heldCounts.heatCounts.objectCounts,
+            objectCounts: heldCounts.heatCounts.objectCounts.map((objectCount): BranchHeatPostedObjectCount => objectCount.status === 'failed'
+                ? { ...objectCount, followedLookupFieldApiNames: RecipeCockpitBranchHeatQuery.listFollowedLookups(drawnTree.objects, rootObjectApiName, objectCount.objectApiName).map(followedLookup => followedLookup.fieldApiName) }
+                : objectCount),
             sampledRootCount: heldCounts.heatCounts.sampledRootCount,
             rootValueFields: heldCounts.heatCounts.rootValueFields
         };
 
     }
 
-    private static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
+    static buildTreeFolderKey(panelState: IRecipeCockpitPanelState, drawnTree: IBranchHeatDrawnTree): string {
         return JSON.stringify([panelState.workspaceRoot, drawnTree.folderName]);
     }
 

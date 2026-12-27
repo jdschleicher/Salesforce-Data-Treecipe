@@ -195,6 +195,67 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
 
         });
 
+        it('the review Save opens draws a changed object as a two-line row header and its removed fields in a bordered row box (#840)', () => {
+
+            const panel = openCustomizeModal();
+            const dialog = panel.cockpitDialogHostElement;
+            panel.findAll(dialog, 'customTreecipeRemove').find((buttonElement: any) => buttonElement.attributes['aria-label'] === 'Remove Contact.LastName from the new recipe').dispatch('click');
+            const previewRequest: any = [...panel.postedHostMessages].reverse().find((hostMessage: any) => hostMessage.command === 'previewCustomTreecipe');
+            panel.postToPanel({
+                command: 'customTreecipePreview', renderSequence: 3, treeKey: 'Account-thru-OtherChildObject__c', previewSequence: previewRequest.previewSequence,
+                outOfRunExclusions: [], keptObjectCount: 3, objectCount: 3, folderName: 'custom-Account-thru-OtherChildObject__c', objectSelection: { exclusions: [], disabledLookups: [] }
+            });
+            panel.findAll(dialog, 'customTreecipeSave')[0].dispatch('click');
+            panel.findAll(dialog, 'customTreecipeReviewFieldsToggle')[0].dispatch('click');
+
+            const [reviewRow] = panel.findAll(dialog, 'customTreecipeReviewObject');
+            expect(reviewRow.className.split(' ')).toContain('sdtRowHeader');
+            expect(reviewRow.children.map((lineElement: any) => lineElement.className.split(' ')[0])).toEqual(['sdtRowHeaderPrimary', 'sdtRowHeaderDetail']);
+            const [removedFieldsBox] = panel.findAll(dialog, 'customTreecipeReviewFields');
+            expect(removedFieldsBox.tagName).toBe('ul');
+            expect(removedFieldsBox.className.split(' ')).toContain('treeFieldsBox');
+            expect(removedFieldsBox.children.map((fieldElement: any) => [fieldElement.className.split(' ')[0], fieldElement.textContent])).toEqual([['treeField', 'LastName']]);
+
+        });
+
+    });
+
+    describe('a branch\'s field counts (#769)', () => {
+
+        it('draws an opened object\'s fields in a bordered row box: one treeField per field, its header the shared field row header, the count after the markers', () => {
+
+            const branchesRoot = path.join(__dirname, 'mocks', 'branchesWorkspace');
+            const branchesRecipe = RecipeCockpitModelBuild.loadRecipeRunByRuns(RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(branchesRoot, 'treecipe', 'GeneratedRecipes')),
+                branchesRoot, 'recipe-2026-11-20T10-00-00').recipeViewModel;
+            const panel = runPanelScript({});
+            panel.postToPanel({ command: 'recipeData', recipe: branchesRecipe, renderSequence: 3 });
+            panel.postToPanel({ command: 'rendered' });
+            panel.expandAllTrees();
+            const sharedCard = panel.treeCards().find((treeCard: any) => panel.findAll(treeCard, 'treeTitle')[0].textContent === 'Account-thru-Case');
+            panel.openTab(sharedCard, 'Branches');
+            panel.postToPanel({ command: 'treeBranchChoices', renderSequence: 3, treeKey: 'Account-thru-Case', markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: [] });
+            panel.postToPanel({ command: 'treeBranchHeat', renderSequence: 3, treeKey: 'Account-thru-Case', orgLabel: 'qa', rootObjectApiName: 'Account', whereClause: '', isRootSampled: false,
+                objectCounts: [{ objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false }, { objectApiName: 'Case', status: 'counted', recordCount: 2, isUnderPartialSet: false }] });
+            panel.postToPanel({ command: 'treeBranchFieldHeat', renderSequence: 3, treeKey: 'Account-thru-Case', orgLabel: 'qa',
+                objectCounts: [{ objectApiName: 'Case', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [{ fieldApiName: 'Subject', status: 'counted', filledCount: 1 }] }] });
+            const tabPanel = panel.tabPanelOf(sharedCard, 'treeBranches');
+            panel.findAll(tabPanel, 'treeBranchFieldsToggle')[0].dispatch('click');
+
+            const [fieldsBox] = panel.findAll(panel.tabPanelOf(sharedCard, 'treeBranches'), 'treeFieldsBox');
+            expect(fieldsBox.children.length).toBeGreaterThan(0);
+            fieldsBox.children.forEach((fieldElement: any) => {
+                expect(fieldElement.className.split(' ')).toContain('treeField');
+                const [headerElement] = fieldElement.children;
+                // ✎ AND "Faker?" (#808) COME FIRST, AS ON THE TREECIPE TAB'S ROW
+                const headerClassNames = headerElement.children.map((childElement: any) => childElement.className.split(' '));
+                const editButtonCount = headerClassNames.findIndex((classNames: string[]) => !classNames.includes('sdtButton'));
+                expect(headerClassNames.slice(editButtonCount).map((classNames: string[]) => classNames[0])).toEqual(['treeFieldName', 'fieldType', 'treeFieldTrailing']);
+                expect(headerClassNames.slice(0, editButtonCount).every((classNames: string[]) => classNames.includes('treeFieldFixedValue') || classNames.includes('treeFieldFakerPicker'))).toBe(true);
+                expect(headerElement.children.at(-1).children.at(-1).className.split(' ')).toContain('treeBranchFieldCount');
+            });
+
+        });
+
     });
 
     describe('a "Faker?" list (#734)', () => {

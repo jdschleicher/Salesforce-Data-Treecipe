@@ -25,6 +25,8 @@ export const runLocks = {
     isTreeQueryRunning: false,
     // THE BRANCHES TAB'S RECORD COUNT (#766)
     isBranchHeatRunning: false,
+    // A BRANCH'S FIELD COUNT (#769): THE TREE IT RUNS FOR; IT SHARES THE RECORD COUNT'S ONE RUN PER WINDOW
+    branchFieldHeatRunningTreeKey: null as string | null,
     // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
     updaterLoadRunningTreeKey: null as string | null,
     updaterRunKind: '',

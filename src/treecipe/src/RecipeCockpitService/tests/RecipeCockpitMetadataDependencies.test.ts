@@ -277,10 +277,11 @@ describe('RecipeCockpitMetadataDeploy: what a deployed object names (#547)', () 
 
     describe('readFieldReferences', () => {
 
-        it('reads a lookup or master-detail\'s parent, and no parent for any other type', async () => {
+        it('reads a lookup, master-detail or hierarchy\'s parent, and no parent for any other type', async () => {
 
             expect(await RecipeCockpitMetadataDeploy.readFieldReferences('<CustomField><type>Lookup</type><referenceTo>Supplier__c</referenceTo></CustomField>')).toEqual({ valueSetName: '', referenceTo: 'Supplier__c' });
             expect(await RecipeCockpitMetadataDeploy.readFieldReferences('<CustomField><type>MasterDetail</type><referenceTo> Order__c </referenceTo></CustomField>')).toEqual({ valueSetName: '', referenceTo: 'Order__c' });
+            expect(await RecipeCockpitMetadataDeploy.readFieldReferences('<CustomField><type>Hierarchy</type><referenceTo>User</referenceTo></CustomField>')).toEqual({ valueSetName: '', referenceTo: 'User' });
             expect(await RecipeCockpitMetadataDeploy.readFieldReferences('<CustomField><type>Text</type><referenceTo>Supplier__c</referenceTo></CustomField>')).toEqual({ valueSetName: '', referenceTo: '' });
             expect(await RecipeCockpitMetadataDeploy.readFieldReferences('<CustomObject/>')).toBeUndefined();
 

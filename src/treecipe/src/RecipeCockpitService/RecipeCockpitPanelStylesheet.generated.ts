@@ -53,6 +53,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
         border-radius: 4px;
     }
     .loadStatus.failed { border-left-color: var(--sdt-removed); color: var(--sdt-removed); }
+    .loadStatus:not(.hidden) { display: flex; align-items: flex-start; gap: 0.6rem; }
+    /* ITS OWN LAYER FROM THE START, SO IT KEEPS TURNING WHILE THE CARDS ARE DRAWN */
+    .loadProgressRing { flex: none; margin-top: 0.1rem; will-change: transform; }
+    .loadProgressText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .loadProgressStatus, .loadProgressCount { color: var(--sdt-text); }
+    .loadStatus.failed .loadProgressStatus { color: var(--sdt-removed); }
+    .loadProgressNote { margin-top: 0.15rem; font-size: 0.9em; }
+    /* THE RUN ON SCREEN WHILE ANOTHER ONE OPENS */
+    .runBeingReplaced { opacity: 0.45; }
     .runSelect, .tabSearchInput, .treecipesSearchInput {
         color: var(--sdt-text);
         background-color: var(--sdt-surface);
@@ -502,6 +511,10 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     [aria-pressed="true"] > .cockpitGlyph-pencil path { fill: var(--sdt-accent); }
     .sdtButton:disabled > .cockpitGlyph-pencil path { fill: none; stroke: var(--sdt-disabled-text); stroke-dasharray: 2 2.5; }
     .cockpitPencilButton.changed:not(:disabled) { border-color: var(--sdt-changed); }
+    .cockpitActionsMenuButton { display: inline-flex; align-items: center; justify-content: center; }
+    .cockpitGlyph-actionsMenu path { fill: none; stroke: var(--sdt-accent); stroke-width: 1.75; stroke-linejoin: round; }
+    [aria-expanded="true"] > .cockpitGlyph-actionsMenu path { stroke-width: 2.5; }
+    .sdtButton:disabled > .cockpitGlyph-actionsMenu path { stroke: var(--sdt-disabled-text); }
     .cockpitGlyph-fakerSample .cockpitGlyphDie { fill: var(--sdt-chip-bg); stroke: var(--sdt-accent); stroke-width: 1.5; }
     .cockpitGlyph-fakerSample .cockpitGlyphPip { fill: var(--sdt-accent); }
     .cockpitGlyph-fakerSample .cockpitGlyphPlay { fill: var(--sdt-surface); stroke: var(--sdt-text); stroke-width: 1.5; stroke-linejoin: round; }
@@ -618,6 +631,12 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .fieldEditorBound .fieldEditorInput { flex: 0 1 12rem; }
     .fieldEditorInput:focus { outline: 1px solid var(--sdt-accent); border-color: var(--sdt-accent); }
     .fieldEditorHint { font-size: 0.85em; }
+    /* ✎'S FIRST QUESTION (#808): "Hard-coded value" OR "Faker function", ITS LIST OPENING UNDER THE TWO */
+    .fieldValueSourceChoice { display: flex; flex-direction: column; gap: 0.25rem; flex-basis: 100%; }
+    .fieldValueSourceButtons { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .fieldValueSource { white-space: nowrap; }
+    .fieldValueSourceNote { font-size: 0.85em; }
+    .updaterCellNote { flex-basis: 100%; font-size: 0.85em; }
     .fieldEditorRefusal { color: var(--sdt-removed); font-size: 0.9em; }
     .treeFieldNote { position: relative; z-index: 2; font-size: 0.85em; }
     /* A LONG FORMULA (#706): ITS OWN LINE, TWO LINES AT MOST UNTIL "Show formula" */
@@ -651,6 +670,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     }
     .treeNicknameMenuHint { color: var(--sdt-muted); }
     .treeNicknameMenuItems { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+    .treeNicknameMenuItems.treeNicknameMenuActions { align-items: stretch; gap: 0.4rem; }
     .treeNicknameBackLink { font-size: 0.85em; }
     .treeFriendSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
     .treeFriendChip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85em; }
@@ -855,7 +875,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .actionCardWhy, .actionCardDetail { -webkit-line-clamp: 2; }
     .actionCardReason { -webkit-line-clamp: 1; }
     .actionCardReason { font-style: italic; }
-    .treeQueryIntro, .updaterIntro { margin: 0.25rem 0.6rem 0.5rem; }
+    .treeQueryIntro { margin: 0.25rem 0.6rem 0.5rem; }
     /* THE BRANCHES TAB (#765): TWO HEADED SECTIONS OF COLUMN TABLES; A BRANCH IS ITS NAME, ITS COUNT, THEN ITS TABLE */
     .treeBranchesIntro, .treeBranchesShared, .treeBranchesList { margin: 0.25rem 0.6rem 0.5rem; }
     .treeBranchesHeading { font-weight: 600; margin-top: 0.5rem; }
@@ -865,6 +885,17 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
     /* "Customize from this branch" (#768): LAST IN THE HEADER, AT ITS END */
     .treeBranchCustomize { margin-left: auto; }
+    /* "Count field values" (#769) SITS BEFORE IT; WITHOUT IT, THE COUNT BUTTON TAKES THE END */
+    .treeBranchFieldHeatCount { margin-left: auto; }
+    .treeBranchFieldHeatCount + .treeBranchCustomize { margin-left: 0; }
+    /* "Count from here" (#797): AFTER THE ROW'S MARK BUTTON, IN THE SAME CELL */
+    .treeBranchesMark + .treeBranchCountFrom { margin-left: 0.35rem; }
+    /* AN OBJECT'S FIELD COUNTS (#769): A DISCLOSURE UNDER ITS ROW, OPENING THE SHARED FIELD ROWS; THE COUNT SITS AFTER THE MARKERS */
+    .treeBranchFields { padding: 0.15rem 0.6rem 0.35rem 1.2rem; }
+    .treeBranchFieldList { margin-top: 0.25rem; }
+    .treeBranchFieldCount { font-variant-numeric: tabular-nums; color: var(--sdt-text); white-space: nowrap; }
+    .treeBranchFieldCount.muted, .treeBranchFieldCount.treeBranchHeatFailed { white-space: normal; }
+    .treeBranchFieldEmpty { color: var(--sdt-removed); font-weight: 600; }
     .treeBranchesObject { white-space: nowrap; }
     .treeBranchAffinity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0.15rem 0 0.3rem; }
     .treeBranchAffinity:empty { display: none; }
@@ -902,16 +933,41 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterPrerequisitesHeading { font-weight: 600; }
     .updaterPrerequisitesNote { overflow-wrap: anywhere; }
     .updaterPrerequisitesBox { margin: 0.35rem 0; }
-    .updaterPrerequisite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteLine, .updaterPrerequisiteUnder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteUnder { margin-top: 0.3rem; }
     .updaterPrerequisiteName { font-weight: 600; overflow-wrap: anywhere; }
-    .updaterPrerequisitesOptional { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
-    .updaterPrerequisitesOptionalLookup { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+    .updaterPrerequisiteParents { margin: 0.35rem 0 0; }
+    .updaterPrerequisitesTotal { margin-top: 0.3rem; font-weight: 600; overflow-wrap: anywhere; }
+    .updaterPrerequisiteReason, .updaterLookupSourceReason { margin-top: 0.25rem; overflow-wrap: anywhere; }
     .updaterPrerequisiteSummary { margin-top: 0.4rem; }
+    /* Parents (#822): A SOURCE PER LOOKUP, AND THE SEARCH UNDER ONE SET TO Choose existing records */
+    .updaterLookupSources { margin: 0.35rem 0; }
+    .updaterLookupSourcesHeading { font-weight: 600; }
+    .updaterLookupSourcesNote { overflow-wrap: anywhere; }
+    .updaterLookupSourcesBox { margin: 0.35rem 0; }
+    .updaterLookupSourceLine { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterLookupSourceName { font-weight: 600; overflow-wrap: anywhere; }
+    .updaterLookupSourceSelect { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterLookupSourceChosen { margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .updaterRecordSearch { margin: 0.3rem 0 0.2rem; }
+    .updaterRecordSearchRow, .updaterRecordChooseRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.25rem 0; }
+    .updaterRecordSearchInput { min-width: 12rem; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterRecordSearchResults { margin: 0.3rem 0; }
+    .updaterRecordSearchResult { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterRecordSearchName { overflow-wrap: anywhere; }
+    .updaterRecordSearchId { font-size: 0.85em; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+    /*
+        Generate records and Insert records, first in the generate view (#839): held under the pinned
+        bars while the fields scroll, over the rows (z-index 1 and 2) and under the bars (7 and up).
+        Its top is the stack's bottom, which PinnedBars writes on it; 0 until the bars are measured.
+    */
+    .updaterNewRecordsActions { position: sticky; top: 0; z-index: 5; background-color: var(--sdt-surface); box-shadow: 0 1px 0 var(--sdt-border); }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }
     .updaterFieldHeader .fieldType { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border-radius: 0.6rem; }
     .updaterFieldNote { font-size: 0.85em; }
     .updaterLoadRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0.6rem 0.5rem; }
+    .adapterCreateTreecipeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0.6rem 0.5rem; }
     .updaterSnapshots { margin: 0.75rem 0.6rem 0.5rem; }
     .updaterSnapshotsHeading { font-weight: 600; margin-bottom: 0.25rem; }
     .updaterSnapshot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
@@ -933,6 +989,12 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterStepHeading { font-weight: 600; overflow-wrap: anywhere; }
     .updaterParentStep .updaterStepHeading { margin-bottom: 0.4rem; }
     .updaterParentFields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    /* STEP 1'S "Or start from one record" (#822): BELOW THE WHERE ROW, SET APART BY A RULE */
+    .updaterQuickStart { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--sdt-border); }
+    .updaterQuickStartHeading { font-weight: 600; }
+    .updaterQuickStartNote, .updaterQuickStartReason { overflow-wrap: anywhere; }
+    .updaterQuickStartObjectRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+    .updaterQuickStartObject { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .updaterParentSelectLabel { font-weight: 600; }
     .updaterParentSelect {
         color: var(--sdt-text);
@@ -958,7 +1020,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterRecords .treeQueryTable td.updaterChangedCell { font-weight: 600; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); }
     .updaterRecords .treeQueryTable td.updaterMarkCell { min-width: 0; text-align: center; }
     .updaterRecords .treeQueryTable td .sdtButton-icon, .updaterRecords .treeQueryTable th .sdtButton-icon { margin-left: 0.3rem; }
-    .updaterColumnLock { margin-left: 0.3rem; }
+    .updaterColumnLock, .updaterColumnOrgMark, .updaterColumnNote { margin-left: 0.3rem; }
     .updaterCellEditor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
     .updaterCellEditor .fieldEditorInput { flex: 1 1 8rem; min-width: 6rem; }
     /* A ROW HOLDS SEVERAL OF THESE SIDE BY SIDE: EACH KEEPS A TARGET OF 24px, AND A HEADER KEEPS ITS BUTTONS BESIDE ITS NAME */
@@ -989,12 +1051,6 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .updaterFilterRow .updaterRetrieveMetadata { margin-right: 0.6rem; }
     .updaterOrgChangesNote { margin: 0 0.6rem 0.25rem; overflow-wrap: anywhere; }
     .updaterApplyRetrieved { margin: 0 0.6rem 0.4rem; }
-    .updaterOrgHints { margin: 0 0.6rem 0.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--sdt-border); border-radius: 4px; }
-    .updaterOrgHintsHeading { font-weight: 600; margin-bottom: 0.2rem; }
-    .updaterOrgHintList { margin-top: 0.25rem; }
-    .updaterOrgHintListHeading { font-weight: 600; font-size: 0.92em; }
-    .updaterOrgHint { display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
-    .updaterOrgHintObject { font-weight: 600; }
     .updaterOrgChangeChip { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border: 1px dashed var(--sdt-accent); border-radius: 0.6rem; }
     .adapterChildAdd { margin-left: auto; }
     .adapterChildEditor { margin: 0.35rem 0 0.25rem 2.1rem; padding: 0.4rem 0.6rem; border: 1px solid var(--sdt-border); border-left: 3px solid var(--sdt-accent); border-radius: 4px; }
@@ -1003,6 +1059,11 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .adapterChildCountInput { box-sizing: border-box; width: 5em; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .adapterChildCountInput:focus { outline: 1px solid var(--sdt-accent); border-color: var(--sdt-accent); }
     .updaterNewRecordsFields { margin: 0.25rem 0 0.4rem; }
+    .updaterFieldsToFill { box-sizing: border-box; margin: 0.35rem 0; padding: var(--sdt-tree-field-box-padding); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterFieldsToFillHeading { font-weight: 600; }
+    .updaterFieldsToFillRequired, .updaterFieldsToFillNone { margin: 0.2rem 0; font-size: 0.9em; overflow-wrap: anywhere; }
+    .updaterOtherFields { margin: 0.35rem 0; }
+    .updaterOtherFieldsRows { margin-top: 0.2rem; }
     .adapterChildRefusal { color: var(--sdt-removed); font-size: 0.9em; margin-bottom: 0.3rem; }
     .adapterChildPreviewNote, .adapterChildUnreadable { font-size: 0.9em; margin: 0.25rem 0; }
     .updaterNewRecordsPreview { margin-top: 0.3rem; overflow-x: auto; }
@@ -1260,9 +1321,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .confirmModeRadio:disabled, .confirmModeRadio:disabled + .confirmModeLabel { cursor: not-allowed; }
     .confirmModeReason { flex-basis: 100%; padding-left: 1.6rem; color: var(--sdt-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
     .confirmActions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1rem; }
-    .treeObjectRefresh { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-    .objectRefreshGlyph { width: 1rem; height: 1rem; flex: none; }
-    .objectRefreshGlyph path { fill: none; stroke: var(--sdt-removed); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .treeObjectActions { margin-left: auto; }
     .objectRefreshOrg { margin: 0.5rem 0; }
     .objectRefreshKinds { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.5rem 0; }
     .objectRefreshKind { display: flex; align-items: center; gap: 0.45rem; }
@@ -1319,7 +1378,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .treeField.customTreecipeField { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
     .customTreecipeFieldName { display: flex; flex-wrap: wrap; gap: 0 0.4rem; min-width: 0; overflow-wrap: anywhere; }
     .customTreecipeFieldApiName { font-family: var(--vscode-editor-font-family); color: var(--sdt-text); }
-    .customTreecipeAsk, .customTreecipeSaveForm { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--sdt-border); border-radius: 6px; background-color: var(--sdt-page); color: var(--sdt-text); }
+    .customTreecipeAsk, .customTreecipeReview { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--sdt-border); border-radius: 6px; background-color: var(--sdt-page); color: var(--sdt-text); }
     .customTreecipeAskTitle { font-weight: 600; }
     .customTreecipeAsk .customTreecipeAskTitle { color: var(--sdt-removed); }
     .customTreecipeAskWarning { font-weight: 600; color: var(--sdt-removed); }
@@ -1327,6 +1386,17 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .customTreecipeSaveDetails { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 0.8rem; margin: 0; }
     .customTreecipeSaveDetails dd { margin: 0; overflow-wrap: anywhere; }
     .customTreecipeNameInput { width: 100%; box-sizing: border-box; font: inherit; padding: 0.3rem 0.45rem; border: 1px solid var(--sdt-border); border-radius: 4px; color: var(--sdt-text); background-color: var(--sdt-surface); }
+    /* "Hide removed" (#840): A BOX AND ITS COUNT AT THE END OF THE TOOLBAR */
+    .customTreecipeHideRemoved { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .customTreecipeHideRemovedCheck + .customTreecipeHideRemovedLabel { cursor: pointer; }
+    .customTreecipeHideRemovedCount { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+    /* THE REVIEW Save OPENS (#840): IT TAKES THE BODY, ITS CHANGED OBJECTS THE MODAL'S OWN ROWS */
+    .customTreecipeReviewTotals { margin: 0; font-variant-numeric: tabular-nums; }
+    .customTreecipeReviewChanged, .customTreecipeReviewUnchanged { display: flex; flex-direction: column; gap: 0.4rem; }
+    .customTreecipeReviewHeading { font-weight: 600; }
+    .customTreecipeReviewUnchanged > .sdtButton, .customTreecipeReviewObject .sdtButton { align-self: flex-start; }
+    .treeFieldsBox.customTreecipeReviewFields, .treeFieldsBox.customTreecipeReviewUnchangedList { list-style: none; margin: 0 0 0.2rem 1.2rem; display: flex; flex-direction: column; gap: 0.15rem; }
+    .customTreecipeReviewName { font-family: var(--vscode-editor-font-family); color: var(--sdt-text); overflow-wrap: anywhere; }
     .customTreecipeFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .customTreecipeStatus { flex: 1 1 16rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .treeCustomCopyOf { font-size: 0.85em; }
@@ -1342,6 +1412,15 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .selfReferenceFriendDepth3 { padding-left: 4.5rem; }
     .selfReferenceFriendDepth4 { padding-left: 6rem; }
     .selfReferenceFriendCheck + .selfReferenceFriendLabel { cursor: pointer; }
+    .unlinkChildrenNote { margin: 0.35rem 0; }
+    .unlinkChildrenList { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.35rem 0; }
+    .unlinkChild { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; overflow-wrap: anywhere; }
+    .unlinkChildDepth1 { padding-left: 1.5rem; }
+    .unlinkChildDepth2 { padding-left: 3rem; }
+    .unlinkChildDepth3 { padding-left: 4.5rem; }
+    .unlinkChildDepth4 { padding-left: 6rem; }
+    .unlinkChildCheck + .unlinkChildLabel { cursor: pointer; }
+    .unlinkChildWarning { color: var(--sdt-removed); font-weight: 600; }
     /* "Faker?" (#734): THE LIST OPENS UNDER ITS ROW, BOXED AS THE FIELD EDITOR IS, ITS ENTRIES TWO-LINE ROW HEADERS (#558) */
     .fakerPicker {
         position: relative;
@@ -1367,6 +1446,7 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .fakerPickerList { display: flex; flex-direction: column; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
     .fakerPickerHeading { font-weight: bold; margin-top: 0.2rem; }
     .fakerPickerEntry { padding: 0.2rem 0 0.25rem 0; border-bottom: 1px solid var(--sdt-border); }
+    .fakerPickerRecommended { padding: 0 0.45rem; border-radius: 999px; font-size: 0.85em; font-weight: 600; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); }
     .fakerPickerExpression { font-family: var(--vscode-editor-font-family); overflow-wrap: anywhere; }
     .fakerPickerExample { white-space: pre-wrap; overflow-wrap: anywhere; }
     .treeFieldFakerPicker, .updaterFieldFakerPicker, .updaterCellFakerPicker { white-space: nowrap; }

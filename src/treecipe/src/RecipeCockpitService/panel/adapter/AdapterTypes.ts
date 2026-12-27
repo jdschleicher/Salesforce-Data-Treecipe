@@ -1,7 +1,9 @@
-import type { FieldScopeCheckedState, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
+import type { IFieldValueSourceChoice } from '../treecipe/fieldEditor/FieldValueSourceChoice';
+import type { FieldScopeCheckedState, IFieldSelection, IFieldValidationRules, IFixedValue } from '../treecipe/fieldRows/FieldRowTypes';
 import type { RequiredBy } from '../../../ObjectInfoWrapper/StandardRequiredFields';
 import type { FieldMarkerFilterKind } from '../../RecipeCockpitFieldRowsConstants';
 import type { IActionCardView, ITabSearchView } from '../RecipeCockpitPanelBuilders';
+import type { NewRecordLookupSource } from '../../RecipeCockpitNewRecordPrerequisites';
 
 /*
     The shapes the Treecipe Adapter tab's panel modules work on (#641). A tree card's state is built
@@ -32,6 +34,8 @@ export interface IAdapterTreeKey {
 
 export interface IAdapterTree extends IAdapterTreeKey {
     objects: IAdapterTreeObject[];
+    // THE TREECIPE TAB'S FIELD SELECTION, WHICH GENERATE NEW RECORDS' TICKS START FROM (#820)
+    fieldSelection?: IFieldSelection;
 }
 
 export interface IAdapterField {
@@ -86,6 +90,8 @@ export interface IUpdaterPreviewObject {
     pageCount?: unknown;
     lookupLinks?: unknown;
     unreadFieldApiNames?: unknown;
+    // SET ONLY FOR AN OBJECT THE LOAD DESCRIBED (#837): ITS FIELDS READ ONLY FROM THE RECIPE FILE, AS THE ORG TYPES THEM
+    describedRecipeFields?: unknown;
     // "Edit existing records" (#721): EACH COLUMN'S LOCK OR 🎲, THE PAGE'S MARKED ROWS AND CHANGED CELLS, AND THE OBJECT'S TOTALS
     columnEdits?: unknown;
     markedRowIndexes?: unknown;
@@ -135,6 +141,80 @@ export interface IUpdaterNewRecordsMessage {
     prerequisites?: unknown;
 }
 
+// A RECORD OF THE ORG A SEARCH FOUND, OR ONE THE READER CHOSE AS A PARENT (#822), AS THE HOST POSTS IT
+export interface IAdapterFoundRecord {
+    recordId: string;
+    name: string;
+}
+
+// WHAT A SEARCH FOR A LOOKUP'S PARENTS FOUND (#822), READ AS UNTRUSTED
+export interface IAdapterLookupSearchMessage {
+    command: 'adapterLookupSearch';
+    renderSequence: unknown;
+    treeKey: unknown;
+    objectApiName: unknown;
+    fieldApiName: unknown;
+    records?: unknown;
+    failureText?: unknown;
+}
+
+// EVERY LOOKUP'S CHOSEN RECORDS (#822), WHOLE, EACH TIME ONE CHANGES
+export interface IAdapterLookupChoicesMessage {
+    command: 'adapterLookupChoices';
+    renderSequence: unknown;
+    treeKey: unknown;
+    choices?: unknown;
+}
+
+// WHAT STEP 1'S QUICK START SEARCH FOUND (#822), AND THAT ITS LOAD LANDED, READ AS UNTRUSTED
+export interface IAdapterQuickStartSearchMessage {
+    command: 'adapterQuickStartSearch';
+    renderSequence: unknown;
+    treeKey: unknown;
+    parentObjectApiName: unknown;
+    records?: unknown;
+    failureText?: unknown;
+}
+
+export interface IAdapterQuickStartReadyMessage {
+    command: 'adapterQuickStartReady';
+    renderSequence: unknown;
+    treeKey: unknown;
+    parentObjectApiName: unknown;
+    objectApiName: unknown;
+    parentWhereClause: unknown;
+}
+
+// STEP 1'S "Or start from one record" ON SCREEN (#822): THE SEARCH OF ONE PARENT OBJECT, THE RECORD PICKED BY INDEX, THE OBJECT TO GENERATE, AND THE ELEMENTS A REDRAW FILLS
+export interface IAdapterQuickStartState {
+    parentObjectApiName: string;
+    search: IAdapterLookupSearchState;
+    pickedIndex: number | null;
+    objectApiName: string;
+    resultsElement: HTMLElement;
+    failureElement: HTMLElement;
+    inputElement: HTMLInputElement;
+    searchButtonElement: HTMLButtonElement;
+    objectSelectElement: HTMLSelectElement;
+    loadButtonElement: HTMLButtonElement;
+    reasonElement: HTMLElement;
+    pickElements: HTMLInputElement[];
+    // WHAT THE OBJECT SELECT AND THE RESULTS LAST DREW, SO A REDRAW REBUILDS NEITHER WHEN NOTHING CHANGED
+    drawnOptionsKey: string | null;
+    drawnResultsKey: string;
+    pickGroupPrefix: string;
+}
+
+// ONE LOOKUP'S SEARCH ON SCREEN (#822): THE TEXT TYPED, THE LAST ANSWER AND THE RECORDS TICKED IN IT, BY INDEX
+export interface IAdapterLookupSearchState {
+    searchText: string;
+    isSearching: boolean;
+    hasAnswer: boolean;
+    records: IAdapterFoundRecord[];
+    failureText: string;
+    tickedIndexes: Record<string, true>;
+}
+
 export interface IUpdaterNewRecordsPageMessage {
     command: 'updaterNewRecordsPage';
     renderSequence: unknown;
@@ -142,6 +222,27 @@ export interface IUpdaterNewRecordsPageMessage {
     objectApiName: unknown;
     pageIndex?: unknown;
     rows?: unknown;
+}
+
+// A CONTROL OF A Parents ROW OR ITS SEARCH: DISABLED WITH THE REST WHILE A RUN IS IN FLIGHT
+export type AdapterLookupControlElement = HTMLInputElement | HTMLSelectElement | HTMLButtonElement;
+
+/*
+    The objects Generate records creates first (#751, #838), as the reader set them up: each one's
+    Under and Parents sources and the count typed, kept by object name so they survive a redraw,
+    and a chain that drops an object and brings it back, while the list changes.
+*/
+export interface IAdapterPrerequisiteStepsState {
+    element: HTMLElement;
+    totalElement: HTMLElement;
+    controlElements: AdapterLookupControlElement[];
+    stepChoices: Record<string, { underLookupFieldApiName?: string; lookupSources: Record<string, NewRecordLookupSource> }>;
+    countTexts: Record<string, string>;
+    // EACH STEP'S "= 6 records", BY OBJECT: REWRITTEN AS COUNTS ARE TYPED, WITHOUT DRAWING THE ROWS AGAIN
+    totalTextElements: Record<string, HTMLElement>;
+    drawnKey: string;
+    // THE TOTALS AS THE LAST DRAW SAW THE CHAIN: CALLED AS A COUNT IS TYPED, HERE OR IN THE OBJECT'S OWN COUNT BOX
+    redrawTotals: () => void;
 }
 
 // THE "Generate new records" TAB OF ONE OBJECT: ITS OWN TICKS, TYPED VALUES AND COUNT, AND THE PAGE OF ITS PREVIEW ON SCREEN
@@ -154,14 +255,23 @@ export interface IUpdaterNewRecordsState {
     chosenLookupFieldApiName: string | null;
     underRowElement: HTMLElement;
     underSelectElement: HTMLSelectElement;
+    // WHAT THE FILTER NARROWS THE ROWS TO (#830), AND THE TWO GROUPS OF CONTROLS AROUND THE ROWS IT HIDES MEANWHILE; null FOR NO NARROWING
+    narrowedToLowerFieldNames: Record<string, true> | null;
+    // Generate records, Insert records, THEIR REASON AND THE HOST'S REFUSAL: FIRST IN THE VIEW, HELD UNDER THE PINNED BARS (#839)
+    actionsElement: HTMLElement;
+    setupElement: HTMLElement;
+    runElement: HTMLElement;
+    // "Tag with parent name" (#820), OFF UNTIL THE READER TICKS IT
+    tagBoxElement: HTMLInputElement;
     // THE LOOKUPS Under WAS LAST DRAWN WITH, SO A LOAD THAT OFFERS THE SAME ONES LEAVES THE READER'S CHOICE ALONE
     drawnParentsKey: string;
-    // THE PARENTS ITS RECORDS NEED FIRST (#751): THE BLOCK THAT LISTS THEM, THE COUNT TYPED FOR EACH AND THE OPTIONAL LOOKUPS TICKED, BOTH KEPT BY NAME WHILE THE LIST CHANGES
-    prerequisitesElement: HTMLElement;
-    prerequisiteControlElements: HTMLInputElement[];
-    prerequisiteCountTexts: Record<string, string>;
-    tickedOptionalLookupKeys: Record<string, true>;
-    drawnPrerequisitesKey: string;
+    // THE PARENTS ITS RECORDS NEED FIRST (#751, #838): EACH ONE'S Under, Parents AND COUNT, panel/adapter/AdapterPrerequisiteSteps.ts
+    prerequisiteSteps: IAdapterPrerequisiteStepsState;
+    // Parents (#822): THE SOURCE PICKED FOR EACH LOOKUP BY FIELD NAME (NO KEY FOLLOWS THE RULE'S DEFAULT) AND ITS BLOCK; EACH LOOKUP'S SEARCH IS THE TREE'S
+    lookupSources: Record<string, NewRecordLookupSource>;
+    lookupSourcesElement: HTMLElement;
+    lookupSourceControlElements: AdapterLookupControlElement[];
+    drawnLookupSourcesKey: string;
     selectedView: UpdaterObjectView;
     // SET FOR A TREE OBJECT, WHOSE HEADER BUTTON SWITCHES ITS SECTION BETWEEN THE TWO VIEWS; AN ORG-ONLY CHILD'S BLOCK HAS NEITHER
     headerButtonElement?: HTMLButtonElement;
@@ -169,8 +279,9 @@ export interface IUpdaterNewRecordsState {
     fieldTreeState: IUpdaterFieldTreeState;
     fieldStates: IUpdaterFieldRowState[];
     fieldObjectState: IUpdaterFieldObjectState;
-    // EACH FIELD'S LOCK AS ITS ROW WAS BUILT WITH, WHICH A LOAD THAT READS THE FIELD AGAIN PUTS BACK
+    // EACH FIELD'S LOCK WITH NOTHING UNREAD: THE MODEL'S, OR THE ORG'S FOR A FIELD THE LAST LOAD DESCRIBED (#837); A LOAD THAT READS THE FIELD AGAIN PUTS IT BACK
     baseLockReasons: string[];
+    describedFields: INewRecordsDescribedFieldsState;
     headingElement: HTMLElement;
     countInputElement: HTMLInputElement;
     countLabelElement: HTMLElement;
@@ -192,13 +303,22 @@ export interface IUpdaterNewRecordsState {
     selectStandardCheckElement: HTMLElement;
     selectStandardElement: HTMLButtonElement;
     selectStandardCheckedState: FieldScopeCheckedState;
-    hideUnselectedCheckElement: HTMLElement;
-    hideUnselectedElement: HTMLButtonElement;
-    hideUnselectedLabelElement: HTMLElement;
-    isHidingUnselected: boolean;
+    fieldsToFill: IAdapterFieldsToFillState;
     markerFilterKinds: FieldMarkerFilterKind[];
     markerFilterToggleElements?: Partial<Record<FieldMarkerFilterKind, HTMLButtonElement>>;
-    emptyNoteElement: HTMLElement;
+}
+
+// GENERATE NEW RECORDS' TWO FIELD SECTIONS (#831): THE "Fields to fill" BOX AND "Other fields" BELOW IT, WHICH SHARE THE PANEL'S ROW ELEMENTS
+export interface IAdapterFieldsToFillState {
+    requiredElement: HTMLElement;
+    // THE FIELD KEYS THE "Required and not filled" LINE WAS LAST DRAWN WITH, SO A REDRAW THAT CHANGES NONE LEAVES ITS BUTTONS ALONE
+    drawnRequiredKey: string;
+    noneNoteElement: HTMLElement;
+    filledRowsElement: HTMLElement;
+    otherToggleElement: HTMLButtonElement;
+    otherRowsElement: HTMLElement;
+    // WHAT THE READER LEFT "Other fields" AT, KEPT WHILE THE VIEWS ARE SWITCHED AND WHILE SOMETHING ELSE HOLDS IT OPEN
+    isOtherFieldsOpen: boolean;
 }
 
 export type UpdaterEditKind = 'markRow' | 'unmarkRow' | 'generateCell' | 'generateColumn' | 'resetCell' | 'resetColumn' | 'resetObject' | 'typeCell' | 'catalogCell';
@@ -272,31 +392,12 @@ export interface IAdapterObjectChanges {
     isRetrieved?: unknown;
 }
 
-export interface IAdapterHintRow {
-    changedAt?: unknown;
-    objectApiName?: unknown;
-    text?: unknown;
-}
-
-export interface IAdapterHintList {
-    rows?: unknown;
-    note?: unknown;
-    moreCount?: unknown;
-    skippedCount?: unknown;
-}
-
-export interface IAdapterOrgHints {
-    sourceTracking?: IAdapterHintList | null;
-    auditTrail?: IAdapterHintList | null;
-}
-
 export interface IAdapterChangesMessage {
     renderSequence?: unknown;
     treeKey?: unknown;
     objects?: Array<IAdapterObjectChanges | null>;
     orgLabel?: unknown;
     childObjectsNote?: unknown;
-    hints?: IAdapterOrgHints | null;
 }
 
 // "Add to data set" (#447): THE BLOCK THE HOST PREPARED, AND THE PREVIEW IT GENERATED
@@ -340,10 +441,11 @@ export interface IUpdaterFieldRowState {
     fieldKey: string;
     lockReason: string;
     orgOnlyNote?: string;
+    // SET ONLY ON A FIELD READ ONLY FROM THE RECIPE FILE WHOSE OBJECT THE LAST LOAD DID NOT DESCRIBE (#837)
+    orgNote?: string;
     fieldChange?: IAdapterFieldChange | null;
     childObject?: null;
     orgChange: IAdapterFieldChange | null;
-    orgChipElement: HTMLElement | null;
     isMatch: boolean;
     rowElement: HTMLElement | null;
     chooseElement: HTMLButtonElement | null;
@@ -356,6 +458,21 @@ export interface IUpdaterFieldRowState {
     fakerValueTestElement?: HTMLButtonElement | null;
     fakerValueExampleElement?: HTMLElement | null;
     isEditorOpen: boolean;
+    // THE OPEN EDITOR'S "Hard-coded value / Faker function" (#808), WHOSE LIST CLOSES WITH IT
+    editorValueSourceChoice?: IFieldValueSourceChoice | null;
+}
+
+/*
+    What Generate new records keeps of the fields the load's describe types (#837): each row's
+    field and lock as the model gave them, the load they were last drawn for, and how a row is
+    built again once its type or lock changes.
+*/
+export interface INewRecordsDescribedFieldsState {
+    recipeFields: IAdapterField[];
+    recipeLockReasons: string[];
+    drawnForLoadedRecords: IUpdaterPreviewObject | null;
+    readLoadedRecords: () => IUpdaterPreviewObject | null;
+    rebuildFieldRow: (fieldState: IUpdaterFieldRowState) => void;
 }
 
 // A RECIPE FIELD'S ROW, WHICH THE FILTER READS
@@ -364,7 +481,7 @@ export interface IUpdaterRecipeFieldState extends IUpdaterFieldRowState {
     orgSearchText: string;
 }
 
-// A FIELD ONLY THE ORG HOLDS (#446): A ROW WITH A BOX WHEN THE HOST OFFERED ONE, A PLAIN ROW WHEN IT DID NOT
+// A FIELD ONLY THE ORG HOLDS (#446): NO ROW SINCE #829, A MARK ON ITS COLUMN OR A NAME ON ITS OBJECT'S CHIP; THE FILTER FINDS IT
 export interface IAdapterOrgOnlyFieldState extends Omit<IUpdaterFieldRowState, 'field'> {
     field: IAdapterField | null;
     fieldChange: IAdapterFieldChange;
@@ -402,14 +519,22 @@ export interface IUpdaterObjectState extends IUpdaterFieldObjectState {
     bodyElement: HTMLElement;
     orgChanges: IAdapterObjectChanges | null;
     orgChangesChipElement: HTMLElement;
-    orgOnlyFieldsElement: HTMLElement | null;
+    newChildObjectsElement: HTMLElement | null;
     orgOnlyFieldStates: AdapterOrgOnlyRowState[];
+    // THE LOADED TABLE'S HEADER MARKS, ONE PER COLUMN, REPLACED WITH THE TABLE (#829)
+    columnOrgMarks: Array<{ fieldApiName: string; element: HTMLElement }>;
     moreNewChildObjectCount?: number;
     objectSearchText: string;
     isBodyBuilt: boolean;
     isExpanded: boolean;
     isExpandedByReader: boolean;
     matchingFieldCount: number;
+    // THE FIELDS THE FILTER FOUND, BY LOWER-CASED NAME (#830); null WHILE NOTHING OF THE OBJECT IS NARROWED: THE FILTER IS EMPTY OR FOUND THE OBJECT'S OWN NAME
+    narrowedToLowerFieldNames: Record<string, true> | null;
+    // THOSE NAMES JOINED, null FOR null: HOW THE FILTER TELLS A KEYSTROKE THAT CHANGED NOTHING FOR THIS OBJECT
+    drawnNarrowingKey: string | null;
+    // THE LOADED TABLE'S COLUMNS, EACH WITH ITS HEADER AND CELLS, REPLACED WITH THE TABLE: WHAT THE FILTER SHOWS AND HIDES
+    recordColumns: Array<{ fieldApiName: string; elements: HTMLElement[] }>;
     recordsElement: HTMLElement | null;
     loadedRecordsLinkSequence?: unknown;
     // THE PAGE OF ITS RECORD TABLE ON SCREEN, AND THE ONE ASKED FOR AND NOT YET ANSWERED (#720)
@@ -473,6 +598,11 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterRecordsMessage: IUpdaterRecordsMessage | null;
     // EACH OBJECT'S NEW RECORDS (#722) AS LAST POSTED, BY OBJECT NAME, WITH NO PROTOTYPE
     updaterNewRecordsMessages: Record<string, IUpdaterNewRecordsMessage>;
+    // THE RECORDS THE HOST HOLDS AS CHOSEN FOR EACH LOOKUP (#822), BY "Object.Field", WITH NO PROTOTYPE
+    adapterLookupChoices: Record<string, IAdapterFoundRecord[]>;
+    // EACH LOOKUP'S "Choose existing records" SEARCH (#822, #838), BY "Object.Field", WITH NO PROTOTYPE: THE OBJECT GENERATED AND EACH ONE CREATED FIRST
+    adapterLookupSearches: Record<string, IAdapterLookupSearchState>;
+    adapterQuickStart: IAdapterQuickStartState | null;
     adapterChangesMessage: IAdapterChangesMessage | null;
     adapterChild: IAdapterChild | null;
     adapterChildBlockMessage: IAdapterChildBlockMessage | null;
@@ -488,12 +618,14 @@ export interface IAdapterTreeState extends IUpdaterFieldTreeState {
     updaterRetrieveMetadataElement?: HTMLButtonElement;
     updaterOrgChangesNoteElement?: HTMLElement;
     updaterApplyRetrievedElement?: HTMLButtonElement;
-    updaterOrgHintsElement?: HTMLElement;
     updaterLoadCard: IActionCardView;
     updaterLoadButtonElement?: HTMLButtonElement;
     updaterLoadNoteElement: HTMLElement;
     updaterUpdateCard?: IActionCardView;
     updaterUpdateButtonElement: HTMLButtonElement;
+    // "Create Treecipe from loaded records" (#803) AND THE LINE THAT SAYS WHY IT IS OFF
+    adapterCreateTreecipeElement?: HTMLButtonElement;
+    adapterCreateTreecipeReasonElement?: HTMLElement;
     updaterObjectsElement: HTMLElement;
     updaterNoObjectsMatchElement: HTMLElement;
     updaterSnapshotListElement?: HTMLElement;
@@ -523,6 +655,10 @@ export type AdapterPanelMessage =
     | { command: 'retrieveAdapterMetadata'; treeKey: string; renderSequence: number; parentObjectApiName: string }
     | { command: 'applyAdapterRetrievedFiles'; treeKey: string; renderSequence: unknown }
     | { command: 'prepareAdapterChild'; treeKey: string; renderSequence: number; parentObjectApiName: string; childObjectApiName: string; lookupFieldApiName: string }
-    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; fields: IAdapterChildFieldRequest[] }
+    | { command: 'generateUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; lookupSources?: Record<string, NewRecordLookupSource>; stepChoices?: Record<string, { underLookupFieldApiName?: string; lookupSources: Record<string, NewRecordLookupSource> }>; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
+    | { command: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; searchText: string }
+    | { command: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; recordIndexes: number[] }
+    | { command: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string }
+    | { command: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; recordIndex: number; objectApiName: string }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };

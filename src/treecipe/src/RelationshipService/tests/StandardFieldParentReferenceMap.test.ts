@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { StandardFieldParentReferenceMap } from '../StandardFieldParentReferenceMap';
+import { CUSTOM_HIERARCHY_FIELD_PARENT_OBJECT_API_NAME, StandardFieldParentReferenceMap } from '../StandardFieldParentReferenceMap';
 import { SalesforceApiName } from '../../SalesforceApiName/SalesforceApiName';
 
 describe('StandardFieldParentReferenceMap (#400, #680)', () => {
@@ -154,6 +154,19 @@ describe('StandardFieldParentReferenceMap (#400, #680)', () => {
     ])('answers nothing for a prototype-named key %s.%s', (objectApiName, fieldApiName) => {
 
         expect(StandardFieldParentReferenceMap.resolveParentObjectApiName(objectApiName, fieldApiName)).toBeUndefined();
+
+    });
+
+    test.each([
+        ['Hierarchy', 'Approver__c', 'User'],
+        ['Hierarchy', 'ns__Approver__c', 'User'],
+        ['Hierarchy', 'ManagerId', undefined],
+        ['Lookup', 'Approver__c', undefined],
+        ['Hierarchy', undefined, undefined]
+    ])('a custom Hierarchy field\'s parent: %s %s answers %s (#763)', (fieldType, fieldApiName, expectedParentObjectApiName) => {
+
+        expect(StandardFieldParentReferenceMap.resolveCustomHierarchyParentObjectApiName(fieldType, fieldApiName)).toBe(expectedParentObjectApiName);
+        expect(CUSTOM_HIERARCHY_FIELD_PARENT_OBJECT_API_NAME).toBe('User');
 
     });
 

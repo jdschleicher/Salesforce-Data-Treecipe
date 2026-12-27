@@ -1,23 +1,26 @@
 import { connectConfirmDialog, renderConfirmRequest } from '../../CockpitKit/panel/CockpitConfirmDialogPanel';
+import { RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE } from '../RecipeCockpitLoadProgressConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../RecipeCockpitPanelConstants';
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
+import { renderAdapterLookupChoices, renderAdapterLookupSearch } from './adapter/AdapterRecordSearch';
+import { renderAdapterQuickStartReady, renderAdapterQuickStartSearch } from './adapter/AdapterQuickStart';
 import { clearUpdaterRecords, drawUpdaterLoadButtons, renderUpdaterParentChange, renderUpdaterRecords, renderUpdaterRecordsPage, renderUpdaterSnapshots } from './adapter/AdapterLoadAndUpdate';
 import { renderBranchParentQuery } from './adapter/AdapterParentQueryHandOff';
 import { renderAdapterMetadataChanges } from './adapter/AdapterRetrieve';
 import { renderDatasetJourney } from './datasets/DatasetJourney';
 import { renderDatasetRecordCounts } from './datasets/DatasetRow';
 import { renderDatasetAdded, renderDatasetLastInsert, renderDatasetPreferences } from './datasets/DatasetsTab';
-import { drawBranchHeat, renderTreeBranchChoices, renderTreeBranchHeat } from './branches/BranchesTab';
+import { drawBranchFieldHeatState, drawBranchHeat, renderTreeBranchChoices, renderTreeBranchFieldHeat, renderTreeBranchHeat } from './branches/BranchesTab';
 import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from './query/QueryTab';
 import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
 import { runLocks } from './RecipeCockpitRunLocks';
-import { setLoadStatus } from './RecipeCockpitPanelShared';
 import { renderCockpitMeta, renderExtensionInfo } from './shell/CockpitMeta';
+import { endLoadProgress, failLoadProgress, renderLoadPhase, startLoadProgress } from './shell/LoadProgress';
 import { readRestorablePlace, saveScrolledPlace } from './shell/PanelPlace';
 import { startPinnedBars } from './shell/PinnedBars';
-import { postRenderFailure, readPinnedBarElement, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
+import { postRenderFailure, readPinnedBarElement, readRunPickerElement, renderedSequence, renderPanelGuarded, restoreRunSelection } from './shell/PanelRender';
 import { renderPermissionSetAssignState } from './troubleshooting/TroubleshootingActions';
 import { renderTroubleshootingHistory } from './troubleshooting/TroubleshootingHistory';
 import { renderTroubleshootingSummary } from './troubleshooting/TroubleshootingTab';
@@ -33,12 +36,13 @@ import { renderPicklistValues } from './treecipe/fieldEditor/PicklistTiles';
 import { renderObjectSelection } from './treecipe/fieldRows/FieldRow';
 import { renderFakerValueExample } from './treecipe/fieldRows/FieldRowFakerValueTest';
 import { renderFakerCatalogExample } from './treecipe/fakerPicker/FakerPicker';
-import { renderCustomTreecipePreview } from './treecipe/customTreecipe/CustomTreecipeDialog';
+import { renderCustomTreecipeChildren, renderCustomTreecipePreview } from './treecipe/customTreecipe/CustomTreecipeDialog';
 import { navigationState } from './treecipe/navigation/NavigationState';
 import { closeNicknameMenu, isElementWithin } from './treecipe/navigation/Nicknames';
 import { focusTreeInPlace } from './treecipe/navigation/StructureFilter';
 import { drawTreePickerObjectsToggle } from './treecipe/navigation/TreePicker';
 import { renderObjectRefreshState } from './treecipe/objectRefresh/ObjectRefreshDialog';
+import { renderUnlinkChildren } from './treecipe/unlinkChildren/UnlinkChildrenDialog';
 
 /*
     The Recipe Cockpit's webview starts here (#657): the shell's script is the bundle and one call
@@ -59,6 +63,7 @@ export function startRecipeCockpitPanel(): void {
         toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
     readRestorablePlace();
+    startLoadProgress();
 
     renderCockpitMeta();
 
@@ -131,16 +136,23 @@ function routeHostMessage(hostMessage: any): void {
         return;
     }
 
+    if (hostMessage.command === 'customTreecipeChildren') {
+        renderCustomTreecipeChildren(hostMessage);
+        return;
+    }
+
     if (hostMessage.command === 'loadPhase') {
-        setLoadStatus(hostMessage.message, false);
+        renderLoadPhase(hostMessage, readRunPickerElement());
         return;
     }
 
     if (hostMessage.command === 'recipeData') {
 
-        // THE STATUS LINE IS LEFT ALONE WHEN THE RENDER FAILED -- CLEARING IT WOULD READ AS FINISHED
+        // A RENDER THAT FAILED STOPS THE RING AND SAYS SO -- CLEARING THE LINE WOULD READ AS FINISHED
         if (renderPanelGuarded(hostMessage.recipe, hostMessage.renderSequence, hostMessage.focusTree, hostMessage.restorePlace)) {
-            setLoadStatus('', false);
+            endLoadProgress();
+        } else {
+            failLoadProgress(RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE);
         }
 
         return;
@@ -227,6 +239,11 @@ function routeHostMessage(hostMessage: any): void {
         return;
     }
 
+    if (hostMessage.command === 'unlinkChildren') {
+        renderUnlinkChildren(hostMessage);
+        return;
+    }
+
     if (hostMessage.command === 'fieldEditResult') {
         renderFieldEditResult(hostMessage);
         return;
@@ -273,6 +290,17 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'treeBranchHeat') {
         renderTreeBranchHeat(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'treeBranchFieldHeatState') {
+        runLocks.branchFieldHeatRunningTreeKey = hostMessage.isRunning && typeof hostMessage.treeKey === 'string' ? hostMessage.treeKey : null;
+        drawBranchFieldHeatState();
+        return;
+    }
+
+    if (hostMessage.command === 'treeBranchFieldHeat') {
+        renderTreeBranchFieldHeat(hostMessage);
         return;
     }
 
@@ -346,6 +374,26 @@ function routeHostMessage(hostMessage: any): void {
         return;
     }
 
+    if (hostMessage.command === 'adapterLookupSearch') {
+        renderAdapterLookupSearch(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterQuickStartSearch') {
+        renderAdapterQuickStartSearch(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterQuickStartReady') {
+        renderAdapterQuickStartReady(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterLookupChoices') {
+        renderAdapterLookupChoices(hostMessage);
+        return;
+    }
+
     if (hostMessage.command === 'updaterNewRecordsPage') {
         renderUpdaterNewRecordsPage(hostMessage);
         return;
@@ -397,13 +445,14 @@ function routeHostMessage(hostMessage: any): void {
     }
 
     if (hostMessage.command === 'runSwitchCancelled') {
+        endLoadProgress();
         restoreRunSelection();
         return;
     }
 
     if (hostMessage.command === 'loadFailed') {
 
-        setLoadStatus(hostMessage.message, true);
+        failLoadProgress(hostMessage.message);
 
         // A RUN THAT FAILED TO LOAD LEAVES THE PREVIOUS ONE'S ROWS ON SCREEN, SO THE SELECTOR NAMES THAT ONE AGAIN
         restoreRunSelection();

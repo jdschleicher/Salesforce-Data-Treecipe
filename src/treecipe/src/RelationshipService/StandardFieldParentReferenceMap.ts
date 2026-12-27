@@ -13,8 +13,13 @@
       - Pricebook2Id fields: an org uses its existing standard price book, not a fake one
       - Order.OriginalOrderId and OrderItem.OriginalOrderItemId: set only on a reduction order, and a
         mapped self-lookup gets a faker-js child iteration that would be an invalid second order
+    A CUSTOM Hierarchy field (User.Approver__c, #763) is not in the map: its name cannot be known
+    ahead, and Salesforce allows a Hierarchy field only on User, pointing at User, so its parent is
+    always User. Read after the map, under the same conditions.
     Imports nothing, so any service can read it.
 */
+export const CUSTOM_HIERARCHY_FIELD_PARENT_OBJECT_API_NAME = 'User';
+
 export class StandardFieldParentReferenceMap {
 
     // NULL PROTOTYPED AND OWN-KEY CHECKED: A FIELD NAMED LIKE AN Object.prototype MEMBER MUST NOT RESOLVE TO IT
@@ -74,6 +79,14 @@ export class StandardFieldParentReferenceMap {
 
         return Object.prototype.hasOwnProperty.call(this.parentObjectApiNameByObjectField, objectFieldKey)
             ? this.parentObjectApiNameByObjectField[objectFieldKey]
+            : undefined;
+
+    }
+
+    static resolveCustomHierarchyParentObjectApiName(fieldType: string, fieldApiName: string): string | undefined {
+
+        return fieldType === 'Hierarchy' && typeof fieldApiName === 'string' && fieldApiName.endsWith('__c')
+            ? CUSTOM_HIERARCHY_FIELD_PARENT_OBJECT_API_NAME
             : undefined;
 
     }

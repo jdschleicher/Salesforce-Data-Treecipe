@@ -60,7 +60,7 @@ tabpanel "Treecipe"
   button "Create 1 Account record(s), edit count"
   text "Account record(s)"
   text "24 fields"
-  button "Get latest detail for Account"
+  button "Metadata actions for Account" [collapsed]
   checkbox "All fields of Account: Every field ticked — click to leave every field out that can be unticked" [checked]
   text "All fields"
   checkbox "Standard fields of Account: Every standard field ticked — click to leave every standard field out that can be unticked" [checked]
@@ -254,6 +254,9 @@ tabpanel "Treecipe"
   button "↗ yml"
   text "${{ faker.lorem.text(40).substring(0, 40) }}"
   group "Edit Account.Region__c"
+    group "Value source for Account.Region__c"
+      button "Hard-coded value"
+      button "Faker function" [pressed, collapsed]
     textbox "Value or faker expression for Account.Region__c" = "EMEA"
     text "Saved as a fixed value. Type the text every record gets. Start with ${{ to save a faker expression instead. Save writes it into the recipe file; Clear puts back the lines the field had."
     button "Save"
@@ -270,7 +273,7 @@ tabpanel "Treecipe"
   text "Contact record(s) per Account"
   text "(AccountId → Account)"
   text "25 fields"
-  button "Get latest detail for Contact"
+  button "Metadata actions for Contact" [collapsed]
   button "Visit__c: Included — click to exclude" [pressed]
   button "Show or hide the fields of Visit__c" [collapsed]
   button "Visit__c"
@@ -281,7 +284,7 @@ tabpanel "Treecipe"
   text "Visit__c record(s) per Contact"
   text "(Contact__c → Contact)"
   text "2 fields"
-  button "Get latest detail for Visit__c"
+  button "Metadata actions for Visit__c" [collapsed]
 dialog "Write a fixed value into Account.Region__c?"
   heading "Write a fixed value into Account.Region__c?"
   text "This writes to "recipe-fakerjs--Account-thru-Visit__c-2026-10-15T09-00-00.yml": Account.Region__c becomes "EMEA" on every Account in it, so Run Faker by Recipe generates it from the palette too. Every other line of the file is left as it is."

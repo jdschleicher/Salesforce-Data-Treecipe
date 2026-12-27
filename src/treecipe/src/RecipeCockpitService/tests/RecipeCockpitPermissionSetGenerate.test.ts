@@ -604,7 +604,7 @@ describe('RecipeCockpitService, "Generate permission set…" in the Treecipe tab
             await generate();
 
             expect(routeSpy).toHaveBeenCalledWith({ command: 'assignTreePermissionSets', treeKey: ACCOUNT_TREE_KEY }, expect.anything());
-            expect(assignSpy).toHaveBeenCalledWith(RecipeCockpitService, expect.anything(), ACCOUNT_TREE_KEY, false);
+            expect(assignSpy).toHaveBeenCalledWith(RecipeCockpitService, expect.anything(), ACCOUNT_TREE_KEY, false, []);
 
         });
 

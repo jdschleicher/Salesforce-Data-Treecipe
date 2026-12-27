@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.239.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
+## [3.263.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
 
 ### F5 (Run Extension)
 
@@ -10,6 +10,612 @@
 ### Tests
 
 - **Every Jest run is in UTC** (`jestSetup/globalSetupUtc.ts`, Jest's `globalSetup`). CI runs in UTC; on a machine set to another time zone the golden data sets and date tests failed locally while CI passed. `jestSetup/tests/globalSetupUtc.test.ts` fails if a worker sees another zone.
+
+## [3.262.1] - Recipe Cockpit: the cog menu's actions look like buttons (#861)
+
+The cog at the end of an object row opens **Get latest metadata deltas** and **Get existing metadata detail from org**. Both were drawn as plain coloured text, like the links in the nickname and friends menus. They are now outlined buttons of the same width. What they do has not changed, and the nickname, parent and friends menus still list links.
+
+### Internal
+
+- `openReferenceMenu` takes an entry kind, `'action'` or `'goTo'`, which picks the button kind. The rule is in `CockpitKit/DESIGN.md`, Menu entries.
+
+## [3.262.0] - Standard date fields generate a date Salesforce accepts, and "Faker?" offers more dates with recommended ones marked (#859)
+
+With faker-js, an insert failed on standard date fields such as `Opportunity.CloseDate`: the generated value was `Wed Dec 16 2026 00:58:12 GMT+0000 (Coordinated Universal Time)` and not `2026-12-16`.
+
+- **Fixed for every standard date field a faker-js recipe writes**: `Opportunity.CloseDate`, `Contact.Birthdate`, Campaign `StartDate` and `EndDate`, Contract `StartDate`, Task `ActivityDate`, Asset `InstallDate` and `PurchaseDate` now generate `YYYY-MM-DD`, and Event `StartDateTime` and `EndDateTime` a full ISO date and time. Snowfakery recipes and custom date fields were already right and are unchanged.
+- **A recipe generated before this version keeps its old line.** Run **Generate Treecipe** again, or in the Recipe Cockpit pick a date with **Faker?** on the field.
+- **Faker? lists more dates.** A Date field adds Today, the next 90 days, the past 90 days, the past 5 years, this month and this year. A Date/Time field adds Now, the next 30 days and the past 90 days. Each works in both faker-js and snowfakery.
+- **Recommended entries are marked** and come first where the field's name suggests nothing else: today or now, the next 90 days and the past year.
+- **A date written another way is offered for Text fields only**: MM/DD/YYYY, DD/MM/YYYY and Month DD, YYYY. Salesforce accepts only one format in a Date or Date/Time field, so these are never listed there.
+
+### Internal
+
+- `RecipeFakerService.ts/tests/StandardDateFieldGeneration.test.ts` runs every standard field of both backends and fails on a date out of its format.
+- `Contact.Birthdate` states faker's default age range, 18 to 80: `FakerJSRecipeProcessor` reads `birthdate().toISOString()` as its own `date(...)` shorthand. A hand-written expression of that shape still fails; not changed here.
+
+## [3.261.2] - Security: a small recipe with nested aliases can no longer crash VS Code before you confirm the run (#856)
+
+A recipe can write a block once and reuse it with a YAML alias (`*name`). Aliases nested inside aliases let a file under 1 KB stand for gigabytes, and **Run Faker by Recipe** ran out of memory before it could ask you to confirm. Such a recipe is now refused with a warning, and no data set is written.
+
+- **Aliases may add up to 1,000,000 characters, and nest blocks up to 100 levels deep**, once written out in full. Reusing a few blocks still works, and a large recipe with no aliases still runs.
+- **The Recipe Cockpit's runs are covered too**: Run Faker for both backends, and with faker-js **Test faker value** and the Treecipe Adapter's values.
+- **The "Generate Data" confirmation lists the first 1,000 entries of a recipe**, then says how many more there are. The total still counts every record.
+
+### Internal
+
+- `RecipeAliasExpansion` holds the limits and the measuring, and measures each shared block once. Reasons are in `ExtensionCommandService/DESIGN.md`.
+
+## [3.261.1] - Security: a crafted recipe can no longer freeze VS Code while it is read (#786)
+
+A recipe file written to abuse YAML merge keys (long chains of them, or one alias merged over and over) or `!!omap` could keep VS Code busy for seconds or longer, since the time grew with the square of the file's size. Such a recipe is now refused, or loaded, in well under a second. A refused one shows the usual message and opens at the line.
+
+### Dependencies
+
+- **`js-yaml` 4.1.0 to 4.3.3**, and the copy used only by the tests 3.14.1 to 3.15.3.
+
+### What you may notice
+
+These affect only recipes edited by hand, except for very deep nesting. The extension writes no underscores in numbers and no merge keys.
+
+- **A number typed with underscores, such as `1_000`, is now read as text.** With faker-js, a field gets the text `1_000`, and **an object with `count: 1_000` generates no records**, with no error. Write `1000`.
+- **A recipe with objects nested under `friends:` 49 or more levels deep is refused**, with "nesting exceeded maxDepth".
+- **A recipe that merges more than about 10,000 keys in all with `<<`, or more than 100 sources in one `<<` list, is refused.** For example, 500 objects that each merge the same 20 fields.
+
+### Internal
+
+- `FakerJSRecipeProcessor.untrustedRecipe.test.ts` holds each crafted recipe to one second of CPU time, and the underscore and nesting changes above.
+
+## [3.261.0] - Security: the Salesforce library and the packages under it are updated (#785)
+
+`npm audit --omit=dev` listed 9 vulnerable packages in what the extension installs, one of them critical (`websocket-driver`). It now lists none.
+
+### Dependencies
+
+- **`@salesforce/core` 8.10.0 to 8.31.3**, and `jsforce` (development only) 3.8.1 to 3.10.16.
+- **Three packages under it are pinned with `overrides`**: `websocket-driver` 0.8.3, `csv-parse` 7.0.3 and `@jsforce/jsforce-node` 3.10.16.
+- `fast-uri`, `form-data`, `jws`, `ajv`, `fast-copy` and `semver` move to fixed versions with them.
+
+### What you may notice
+
+- **The first time an org is opened or checked, the library also reads its Organization record** and saves the edition and whether it is a sandbox or scratch org with the CLI's login for that org. Before, a check saved only a refreshed login.
+- The extension loads about 85 ms slower, once per VS Code window, and is about 1 MB larger to download.
+
+### Unchanged
+
+- **Authorize org** still waits five minutes for a login through the library, whose own limit is now two.
+- The oldest VS Code the extension supports (1.94). `@salesforce/core` 9 needs Node 22, which VS Code 1.94 does not have, so it is not used.
+
+### Internal
+
+- `SalesforceCoreNodeSupport.test.ts` fails when a shipped package needs a newer Node than VS Code 1.94 runs.
+- `dependencyPins.test.js` holds each override to one exact version that every locked copy matches, and every locked package to the npm registry.
+- `tsconfig.json` sets `skipLibCheck`, because `zod`'s type files need a setting this project does not use. `.vscodeignore` leaves out `.d.cts` and `.d.mts` files.
+
+## [3.260.0] - Recipe Cockpit: choosing another run resets the selections on screen, with no question (#835)
+
+Before, choosing another run while a tree on screen had excluded objects, unticked fields, record counts or validation rules switched off stopped on a question: Reset selections, Apply same selections or Cancel.
+
+### Recipe Cockpit
+
+- **Another run opens straight away.** The selections of the trees on screen are cleared once the new run has been read, so they do not carry over to it.
+- **A line at the top of the new run names the trees that were reset.** With nothing to reset, there is no line.
+- **Apply same selections is gone**.
+
+### Unchanged
+
+- Choosing the run already on screen, or a custom Treecipe of the same run, clears nothing.
+- A run that cannot be read, or a reset that cannot be saved, leaves the run on screen and its selections as they were.
+- Fixed values and edited expressions are in the recipe file, so a switch does not touch them.
+- Selections of a tree that is not on screen stay, such as those of a run's own trees while one of its custom Treecipes is shown. A tree with the same folder name in the other run opens with them.
+
+### Internal
+
+- `RecipeCockpitTreeSelectionStore.resetForRunSwitch` replaces the hub's `confirmRunSwitchSelections`. A card's **Reset Selections** clears through the same `clearFolderSelections`.
+
+## [3.259.0] - Recipe Cockpit: opening and switching runs show each step, and what you can do meanwhile (#836)
+
+Before, opening the cockpit showed one line, "Reading the generated recipe run…", for the whole wait, and choosing another run left the old run on screen as if nothing was happening.
+
+### Recipe Cockpit
+
+- **A line at the top names the run being opened and the step it is on**, beside a ring that keeps turning: finding runs, reading the objects wrapper, reading recipes, reading page layouts and validation rules, drawing the cards.
+- **A step with a known count shows it**, such as **Reading recipes, 12 of 40**. The others show no measure.
+- **It says what you can do meanwhile**: close the panel, and during a switch, choose a different run.
+- **While another run opens, the cards on screen are dimmed and cannot be clicked.** The run list and the ? help still work.
+- **Choosing another run during a load stops the first one** at its next step and opens the one you chose last.
+- **A load that fails stops the ring, says why and what to do**, and gives the run on screen back. A panel you reopen says the same.
+- With reduced motion on, the ring is drawn but does not turn. A screen reader hears each step, not every recipe.
+
+- **A switch to a custom Treecipe that is cancelled, replaced or fails is forgotten.** Before, the next edit of the run on screen could reopen the custom Treecipe instead.
+
+### Unchanged
+
+- The question a run switch asks about selections (#399), and what Cancel does. A change that reads the run on screen again leaves its cards live, as before.
+
+### Internal
+
+- `RecipeCockpitModelBuild.loadRecipeRunInSteps` is the load as a generator, which `loadRecipeRunByRuns` runs to its end; `RecipeCockpitLoadProgress` reports its steps. `panel/shell/LoadProgress.ts` is the loading line. The hub's import limit is 47.
+- Drawing the 1,000-object project takes 63–130 ms in Chromium, so cards are not drawn in batches.
+
+## [3.258.1] - Treecipe Adapter: Generate records and Insert records sit directly under each object row (#839)
+
+Before, an object's **Generate records** and **Insert records** were below its field list, so on an object with 100+ fields they were a long scroll away.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Generate records and Insert records come first in an object's generate view**, right under its row, with the reason either is off and the line saying why the last request was refused. Under them, in the same order as before: what the records go under, **Under**, **Parents**, **Created first**, the count, **Tag with parent name**, **Fields to fill** and **Other fields**. The preview of what Generate records made stays at the end.
+- **They stay in view while the object's fields scroll**, held just under the bars pinned at the top (#753), until the object's view itself scrolls away.
+- With no field ticked, they are still first, with the reason either is off.
+- **The same holds for a new child object in org** (#447): its Generate new records panel, under its parent's row, puts the two buttons first and holds them the same way.
+- **A field row you tab to, or that an editor focuses, stops below the held buttons**, never behind them.
+
+### Unchanged
+
+- What Generate records and Insert records do, their labels, when they are off and why, their run locks and their confirmations. While the filter holds text they are hidden with the rest of the setup, as before (#830). The loaded table's Update records and Restore are where they were.
+
+### Internal
+
+- `PinnedBars.holdUnderPinnedBars(rowElement)`: a sticky row inside a tab gets the bottom of the held bars as its `top`, written on the row itself, kept current on every draw and forgotten with the model. A row taken off the page is dropped with its written style, so its detached view is not kept; `scroll-padding-top` adds the tallest held row on screen.
+- `IUpdaterNewRecordsState.actionsElement`, the view's first child; `.updaterNewRecordsActions` in the stylesheet.
+- The help-section baseline is rewritten for the new sentence; the generate journey checks the order by role and name.
+
+## [3.258.0] - Treecipe Adapter: choose which parent each prerequisite goes under, and how many of each are created (#838)
+
+Before, when new records needed parents the load did not have, each object created first was counted per record of a lookup the Adapter picked for it (the one the load narrowed it by, else its first), with nothing on screen to change it. A Project with a Contact lookup first and an Opportunity lookup was created once per loaded Contact: 120 Projects, and their children, for one Opportunity.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Every object under Created first is a row with the choices the object generated has.** **Under** picks the lookup its count is per record of. **Parents** sets each of its lookups to **Loaded records**, **Create new**, **Choose existing records** or, for one the metadata does not require, **Leave empty**.
+- **Choose existing records on a prerequisite stops the chain there**: nothing above the records you chose is created, and a count under that lookup is per chosen record. Its search is the same as the object's.
+- **Each row shows what its count makes** (**= 6 records**), and under the rows **Generate records makes 8 records in all: …** follows every count and choice as you change them.
+- **A choice that breaks a rule disables Generate records and says why on that row**, and the row stays so the choice can be changed back.
+- **The confirmation lists each object with the parent it goes under and its record count**, such as **6 Project__c records, 3 per chosen Opportunity record under Opportunity__c**, with a **Parents of** section per object. The host plans the chain again from the same choices, by the same rule, before anything is generated.
+- **Also fill is gone**: an optional lookup of a prerequisite is a **Leave empty** source on its own Parents row.
+
+### Unchanged
+
+- With no choice changed, the chain, its counts and its lookups are the ones before.
+- The insert of a chain: all-or-none, parents first, the whole run rolled back children first (#751), each chosen record read again in the org first (#822).
+
+### Internal
+
+- `RecipeCockpitNewRecordPrerequisites.findChain` takes `stepChoices` by object and answers each step's `lookupOffers`; its blocker names the object and field, and a blocked chain lists `blockedSteps`. New `readStepChoices`, `isEveryStepChoiceOffered` and `describeStepTotal`. A chosen wired lookup carries `chosenRecordCount`.
+- `generateUpdaterNewRecords` carries `stepChoices`; the router and the generate run check them again. The generate run also holds the run's total to `RECIPE_COCKPIT_ADAPTER_CHILD_RECORD_LIMIT` again (records chosen after the router counted multiply a step's records); the limit moved to `RecipeCockpitAdapterConstants.ts`, and the host re-exports it.
+- New panel module `panel/adapter/AdapterPrerequisiteSteps.ts`; the block left `AdapterNewRecords.ts`. Lookup searches are held on the tree by `Object.Field`. `RecipeCockpitAdapterRecordSearch.findSearchableParent` accepts any object of the load's graph.
+
+## [3.257.0] - Treecipe Adapter: a standard field is editable unless it is confirmed read only (#837)
+
+Before, every field a recipe gets from the built-in standard field map (an opportunity's `Name`, `Amount`, `CloseDate`, `StageName`, `Type`) was locked in the Treecipe Adapter, with no tick box and no pencil, under "read from the recipe file, so its type is not known". That included fields Salesforce requires.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **A field with a recipe line and no field file can be ticked, edited with the pencil and given a faker value**, in the loaded table and in **Generate new records**, for a faker-js or a snowfakery recipe.
+- **Its type comes from the org.** **Load records** already asks the org to describe each object; the row now shows what it answered, such as `Name Text(120)`, with the org's label, and a typed value is held to that type and to the picklist values the org lists as active.
+- **When the org did not answer for the object, the field takes any text** and says **the org did not confirm this field** on its row, or **not confirmed** on its column.
+- **A field is locked only for a named reason**, shown on the row or the column's 🔒: a lookup, `RecordTypeId`, a dependent picklist, a field Salesforce sets from another lookup, a formula, a roll-up summary, an auto number, and now **the org does not let this user change it** (a loaded record) or **set it on a new record**.
+- **Update records, Insert records and Restore previous values… ask the org again** what such a field is, on the describe taken just before anything is sent, and refuse one the same rule list locks: a snapshot file that names a lookup or a dependent picklist with no field file is refused, and so is an edit made while the load could not describe the object.
+- **Standard required fields** (`Opportunity.Name`, `StageName`, `CloseDate`) carry the **R** marker, sit in **Fields to fill** and start ticked, as any other required field with a faker expression does.
+
+### Unchanged
+
+- A field with a field file in the project: its type, its locks and its row.
+- A lookup, `RecordTypeId` and a dependent picklist stay locked.
+- A field the last load did not read (the org does not have it, or does not let you read it) stays locked with that reason.
+- The records a prerequisite is created with: a field with no field file is filled only when Salesforce requires it, since a prerequisite's fields cannot be unticked.
+- The update's and the insert's checks that a field is in the org and that this user can write it.
+
+### Internal
+
+- New host-free `RecipeCockpitAdapterFieldLocks.ts`: the lock rule as one named list, which the panel and the host both call; the panel's copy in `AdapterTab.ts` is gone. New `RecipeCockpitAdapterDescribedFieldType.ts` and panel module `AdapterDescribedFields.ts`. `RecipeCockpitPrerequisiteRequiredFields.findLockReason` is removed. A loaded object's message carries `describedRecipeFields`, and a column edit view an optional `note`.
+
+## [3.256.0] - Customize and create new recipe: keep an object's children, hide removed rows, review before saving (#840)
+
+Before, **✕** on an object in **Customize and create new recipe** removed every object under it, removed rows stayed in the list, and the save step was a small form at the bottom of the list.
+
+### Recipe Cockpit: Customize and create new recipe
+
+- **✕ on an object lists the children it would leave with no kept parent**, each unticked. A ticked child is removed with it and its own children are listed under it. An unticked child stays in the new recipe without its lookup to the removed object, and its row says **Kept without** and the lookup. A required lookup carries a warning in the question, on the row and in the review; the recipe can still be saved.
+- **An object with no such children is removed with no question.** **↺** on an object brings back the children removed with it.
+- **Hide removed**, in the toolbar, takes removed objects and fields off the list and says how many are hidden. A search still shows a hidden row it matches. It starts ticked when the modal opens from **Customize from this branch** or **Create Treecipe from loaded records**.
+- **Save as new Treecipe opens a review in place of the list**: the folder, the optional name, totals, each changed object (**Removed**, **Kept without its parent**, **Fields removed**) opening to its removed fields, and the unchanged objects as one closed list. **Back to editing** returns to the list with nothing lost.
+- A kept child that was nested under a removed parent is written as a top-level object, without the lookup line to that parent.
+
+### Unchanged
+
+- **✕** on the first object still asks and takes the whole tree. **✕** on a lookup field still takes what was linked only through it. **Deselect all objects** asks nothing.
+- **Customize from this branch** and **Create Treecipe from loaded records** open with the same objects removed as before.
+- What **Save** writes for a removal that keeps no orphaned child, the notification and its **Open recipe** button.
+
+### Internal
+
+- New panel modules `CustomTreecipeChildren.ts`, `CustomTreecipeHideRemoved.ts`, `CustomTreecipeReview.ts`; `unlinkChildren/UnlinkChildrenChoice.ts` is the list of children the chain link's pop-up and the modal share. New panel message `planCustomTreecipeObjectRemoval`, answered by `customTreecipeChildren`.
+
+## [3.255.0] - Treecipe Adapter: ticked fields move to a "Fields to fill" box in Generate new records (#831)
+
+Before, **Generate new records** listed the fields being filled in one list with those that are not, and **Hide unselected** was the only way to tell them apart. Slice C of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **Fields to fill** is a bordered box of every ticked field, in the Treecipe tab's order, with the locked lookup the new records go under.
+- **Other fields (N)** sits below the box with the rest, closed until pressed. Each object keeps it open or closed while its views are switched.
+- **Ticking a field moves its row into the box, and unticking moves it back**, with its pencil value and **Faker?** pick. The keyboard stays on the field's box, or goes to the **Other fields** heading when the row moved under it while closed.
+- **A required field left unticked is named in the box**: `Required and not filled: Name, CloseDate`. Pressing a name ticks that field.
+- **With nothing ticked** the box says no field is chosen and **Other fields** opens.
+- **Hide unselected is removed from this view.** **All fields**, **Standard fields**, **Required**, **VR**, **Formula** and **Reset to Treecipe selection** stay and act on both sections. The count in **Other fields (N)** follows the **Required**, **VR** and **Formula** boxes.
+- A field locked for another reason (read only, or one the last load could not read) stays under **Other fields**.
+- While the Adapter's filter holds text, a matching field shows in its own section and **Other fields** is held open.
+
+### Unchanged
+
+- The Treecipe tab, its **Hide unselected**, the confirmations, and what **Generate records** and **Insert records** send.
+
+### Internal
+
+- New panel module `panel/adapter/AdapterFieldsToFill.ts`; the generate view's test opener is shared as `tests/RecipeCockpitAdapterGenerateViewOpener.ts`.
+
+## [3.254.0] - Treecipe Adapter: a search clears everything that does not match (#830)
+
+Before, the Adapter's filter hid an object with no match, but a matching object kept every column of its table, every row of **Generate new records** and everything around them, so a search still left a long page. Slice B of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, the filter
+
+- **A loaded table shows only its matching columns**, plus its first column (**Id**) and the mark column. A page or an edit's answer that arrives while the filter holds text is narrowed too.
+- **Generate new records shows only its matching field rows.** **Under**, **Parents**, **Created first**, **Also fill**, the count, **Tag with parent name**, the tick-all and marker boxes, **Generate records**, **Insert records** and the preview are hidden while the filter holds text, so nothing acts on a row that is not on screen.
+- **Clearing the filter brings each back as it was**: ticks, typed values, counts, the preview and its page. **Generate records** then posts what it would have posted with no filter typed.
+- **An object found by its own name is shown whole**, with every column, row and control. So is one found only by a field the org holds or a new child object, and so is the block of a new child object being added.
+- While **Generate new records** is narrowed, **Hide unselected** and the **Required**, **VR** and **Formula** boxes do not apply: every row the filter found is shown.
+- A keystroke redraws an object's table only when the fields it matches changed, and never while the object is hidden.
+- **A filter that matches nothing** says "No object or field matches. Clear the filter to see every object."
+- The parent chip, **Load records**, **Update records** and **Retrieve latest metadata** are not narrowed.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and `docs/RECIPE-COCKPIT-GUIDE.md` say what the filter hides and that clearing it loses nothing.
+
+### Changed for contributors
+
+- `panel/adapter/AdapterFilter.ts` is the filter, moved out of `AdapterTab.ts` (825 to 733 lines).
+- Removed code #829 left with no caller: the org-only branch and chip of `buildUpdaterFieldRow`, `drawAdapterFieldOrgChip` and `listAdapterChoosableOrgOnlyFieldKeys`.
+
+## [3.253.0] - Treecipe Adapter: an object's fields are listed only where you act on them (#829)
+
+Before, step 2 of the Treecipe Adapter listed every field of every object as a row as soon as you pressed Next, and listed them again under each loaded table. None of those rows could be acted on: a field is changed in the table. After a retrieve the tab also listed **Recent changes in the org**, two read-only lists. Slice A of #828.
+
+### Recipe Cockpit: Treecipe Adapter tab, step 2
+
+- **An object's section holds its loaded table and nothing per field.** Its fields are the table's columns, and the rows of **Generate new records**. Opened before a load, an object says **No records loaded. Press Load records.**
+- **A field's new in org or changed in org mark is on its column header**, with what changed in its tooltip. For a field only the org holds, the tooltip also shows the faker expression its sample die runs, or says the table has no sample die for it. A retrieve marks a table already on screen. A new field with no column (a locked one is never loaded; another was retrieved after the load) is named in the tooltip of the object's **new in org** count, with why it is locked or that the next **Load records** reads it.
+- **Before a load, the object's header still counts** the fields new in org and changed in org, and the filter still finds an object by a field's name, label, type, faker expression or mark.
+- **Recent changes in the org is removed**, and a retrieve no longer asks the org for source tracking or the setup audit trail.
+- **The paragraph under the filter is removed.** The **?** help and the guide say what it said.
+- The object header's toggle reads "Show or hide the records of" the object.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and the guide describe where an object's fields are listed and where the marks are.
+
+### What does not change
+
+- **Generate new records**, a new child object's row with **Add to data set**, the parent chip, the filter row, Retrieve, Apply, Load, Update and the snapshots.
+- What a load reads, what an update or insert sends, and every confirmation.
+- The marks still come from the retrieved files compared with your project's.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
+## [3.252.0] - Treecipe Adapter: start from one record, with no WHERE to type (#822)
+
+Before, step 1 of the Treecipe Adapter needed a WHERE for the parent records, and Load records then read every object of the tree under them. To add 1,000 Quotes under one Opportunity you had to write a WHERE that found its Account, load the whole tree, and find the Quote section.
+
+### Recipe Cockpit: Treecipe Adapter tab, step 1
+
+- **Or start from one record**, under step 1's WHERE, searches the parent object by name or by Id. Pick one record, choose the object to make records of under **Generate records of**, and press **Load and generate**.
+- **It reads only that record and the objects on the way down** to the object chosen: Account, then its Opportunities, then their Quotes, however wide the tree. Each object off that path says it was not loaded by the quick start; **Load records** reads them all.
+- **It opens that object's Generate new records** with the loaded records as parents, and step 1's WHERE box and chip show `Id = '…'` for the record picked.
+- **The record is picked by its place in the search**: the cockpit builds the WHERE itself, and refuses, naming why, a pick from a search made for another parent, render or org.
+
+### Recipe Cockpit: Choose existing records
+
+- **The search results' boxes now tick with a click**, as every other cockpit control does.
+
+### Recipe Cockpit: help and guide
+
+- The **?** help and the guide describe **Parents** and **Choose existing records** (3.251.0) and **Or start from one record**.
+
+### What does not change
+
+- A load from a typed WHERE, and the Branches tab's **Use as the Adapter's parent query**, read what they read before.
+- Searches and loads reach only a sandbox or scratch org.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
+## [3.251.0] - Treecipe Adapter: choose existing org records as the parents of new records (#822)
+
+Before, every lookup of a record made by **Generate new records** went to the records the last load read, or to new records created first. A parent the load did not read, such as a Pricebook2 or an Account outside step 1's WHERE, could not be used. A required lookup to an object outside the tree stopped the run.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **Parents lists every lookup of the object, each with where its parent comes from:** Loaded records, Create new, or Choose existing records. An optional lookup can also be left empty. A lookup offers only the sources that can work: Create new is not offered for step 1's object, since a later load would not read new records of it.
+- **Choose existing records** opens a search of the org the records were loaded from, by name or by Id, at most 50 records, each with its Name and Id. Tick the records and press **Use ticked records**; **Clear** lets them go. Several chosen records are used in turn. For the lookup the records go under, the count is per chosen record: 500 per chosen Account under two Accounts makes 1,000.
+- **A chosen record counts as the parent** for a lookup to an object outside the tree, one the load did not read, or one with no loaded records.
+- **One run uses either the loaded records of an object or new ones.** Create new for a lookup stops Generate, with the reason, while another lookup to the same object takes Loaded records. Set both to the same source, or choose existing records for one.
+- **The confirmation names each lookup's source** and the chosen records' names.
+- **Insert records checks the chosen records again** after its confirmation, in the org it writes to. A record deleted since it was chosen stops the run before anything is sent, naming it. A run that does not finish deletes only the records it inserted, never a chosen one.
+
+### What does not change
+
+- A reader who picks no source gets the same records as before.
+- Searches and inserts reach only a sandbox or scratch org. The panel never names an Id: it picks from the host's search by position.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
+## [3.250.0] - Recipe Cockpit: unlinking an object no longer leaves out its children; a pop-up asks which go with it (#824)
+
+Before, clicking an object's chain link on the Treecipe tab left out the object and every object under it, even a child with children of its own that you meant to keep.
+
+### Recipe Cockpit: Treecipe tab
+
+- **The chain link leaves out only that object.** Its children stay in, without their lookup to it, and show the half-broken link that names it.
+- **A pop-up asks about the children that would be left with no included parent.** They are listed unticked. Tick the ones to unlink as well; a ticked child lists its own children under it, and so on down. Unticking a child hides its children again.
+- **A child whose lookup to the parent is required says so**, beside it: an insert of that child fails without the parent's record.
+- **Unlink saves, Cancel changes nothing.** No pop-up opens when no child would be left without a parent.
+- **Linking an object again brings back only that object**, not the children unlinked with it.
+
+### What does not change
+
+- A tree unlinked before this version keeps what it left out. Its next chain-link click saves that as the objects left out, so from then on each is linked again on its own.
+- An object with no fields selected (#611), a lookup field unticked (#677) and the Customize modal still leave out the objects under them.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte; neither faker backend changes.
+
+## [3.249.0] - Treecipe Adapter: Generate new records starts from the Treecipe tab's field selection and can tag new records with their parent's name (#820)
+
+Before, the field boxes on **Generate new records** started from their own rule, not from what the Treecipe tab ticks, so the same fields were ticked twice. And nothing on a generated record said which loaded parent it was made for: after an insert under several Accounts, the new Quotes could not be told apart by Account.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **The boxes start as the Treecipe tab ticks them** for that object. They are copied: ticking here never changes the Treecipe tab or the recipe file. A field ticked there with nothing to generate from (a TODO, or a literal typed into the recipe) still starts unticked until you give it a value.
+- **Reset to Treecipe selection**, after the boxes above the fields, ticks them as the Treecipe tab does again.
+- **Tag with parent name**, under the count and off until you tick it, starts each new record's Name with the Name of the loaded record of the parent object chosen in step 1 that it sits under, for example `Acme Corp – Quote 000123`. It applies to the object and to every object created first, and passes through a parent that is not tagged itself. When Name is not ticked it is still filled, with the recipe's own Name after the tag, or the tag alone.
+- **Not every object is tagged.** An object whose Name is read only (a contact's or lead's, an auto number, a formula) or that the recipe writes no Name for is not, nor are the records under a loaded parent whose Name the load did not read. The confirmation lists Name as a field line and has a **Tag with parent name** section that names the objects tagged, those not tagged and why.
+- **The tag is cut to the Name field's length**, 80 when the project does not say. The parent's Name is org text: it is made one line and only ever placed in a record value.
+
+### What does not change
+
+- With the box off, generated records are as before.
+- The tag is added after the recipe's backend has run, so faker-js and snowfakery give the same result. It is never written to the recipe file or to the adapted recipe.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte.
+## [3.248.0] - Recipe Cockpit: every Treecipe Adapter run is listed under Previously Used Data Sets with how it ended and its files, and each data set says whether it came from the Treecipe, the Adapter or a branch (#810)
+
+Before, an Adapter update or insert that landed left an adapted data set whose row showed no status, a run the org refused left no row at all, and nothing on a row said where the data set came from.
+
+### Recipe Cockpit: Previously Used Data Sets
+
+- **Each row names its source** on its second line: **Treecipe** (made from the tree's recipe), **Adapter** (written by a Treecipe Adapter update or insert), **Branch** (made from a Treecipe saved by Customize from this branch) or **Branch · Adapter** (an Adapter run whose parent query came from a branch's "Use as the Adapter's parent query"). The label is text with a tooltip that says what it means. It replaces the "adapted" label.
+- **An Adapter row shows how its run ended**, in the same place as any insert's status: Updated, Partly updated or Update failed for an update; Inserted, Partly inserted or Insert failed for an insert of new records, with when, which org and how many records in its tooltip.
+- **Its insert journey starts with the Adapter run**, as "Adapter update" or "Adapter insert", with View file for the run's own files: an update's snapshot and results, an insert's results file for each object, and the adapted recipe.
+- **A run that did not complete is listed too.** When all-or-none set an update back, the org refused every record, or an insert was rolled back, the run gets a row that says **No records** and whose **Insert…** is off with the reason. Its journey still opens the run's files. The run's notification ends with the row's name.
+- **A branch is recorded only when the cockpit can tell.** An Adapter load counts as from a branch when its parent object and WHERE are exactly what the branch handed over; change either and it is an Adapter run. A custom Treecipe counts when it was saved from the modal that "Customize from this branch" opened.
+
+### What does not change
+
+- Data sets made before this version read as Treecipe or Adapter, as their files already say. Nothing is rewritten.
+- Generate Treecipe and Run Faker by Recipe write the same files, byte for byte.
+- Restore previous values adds no row and no journey line.
+- The Adapter's own files stay in the tree's RunArtifacts folder; the data set records their names.
+## [3.247.1] - Treecipe Adapter: the parent records "Generate prerequisites and records" creates always carry the fields Salesforce requires, such as Account.Name (#809)
+
+Before, generating a Quote under a new Opportunity and Account made Account records with no Name, and the insert failed. `Account.Name` has no field file in most projects, so the Adapter read it only from the recipe file and locked it, and a prerequisite's fields cannot be ticked.
+
+### Recipe Cockpit: Treecipe Adapter tab, Generate new records
+
+- **A prerequisite always gets every field its metadata requires**: `<required>true</required>` fields and the standard fields Salesforce requires (`Account.Name`, `Contact.LastName`, `Opportunity.Name`, `StageName` and `CloseDate`, and the rest of that list). A field the project has no file for is filled from the recipe's own faker value. The confirmation and the preview show it.
+- **Generate says so first when a required field cannot be filled.** With no faker value in the recipe, nothing is generated and one notification names the field and what to do: "Account.Name is required and its recipe has no faker value to generate from. Give it one on the Treecipe tab or in the recipe file, then load the records again."
+- **Insert records' refusal for a prerequisite no longer says to tick a box.** When the org requires a field the metadata does not, it now says to give the field a faker value, load again and generate again.
+
+### What does not change
+
+- The object you asked about gets only the fields you ticked.
+- A field required only by a page layout is not added.
+- The record table under Edit existing records still locks a field read only from the recipe file.
+- Generated recipes and data sets from Generate Treecipe and Run Faker are the same.
+## [3.247.0] - Recipe Cockpit: ✎ first asks "Hard-coded value" or "Faker function", on the Treecipe tab, in the Treecipe Adapter and on the Branches tab (#808)
+
+The faker functions that fit a field were one button away, behind **Faker?**, and a field Generate Treecipe left as a TODO opened ✎ on the TODO's text. The Branches tab showed a branch's fields with their counts but could not change them.
+
+### Treecipe tab
+
+- **✎ opens on two choices**, **Hard-coded value** and **Faker function**, above its box. The one in use is filled and `aria-pressed`.
+- **Faker function** opens the **Faker?** list inside the editor, with the same ranking, search, keys and examples. A pick puts its expression in the box with the keyboard there, so you can fine-tune it before **Save**, which checks and writes it as any typed expression.
+- **Where it opens:** a field holding a TODO or nothing opens on Faker function with an empty box and the list open. A field holding an expression opens on Faker function with it in the box, and the list opens on a click of Faker function. A field holding a fixed value opens on Hard-coded value with it in the box.
+- **Each choice keeps its own text** while the editor is open; Hard-coded value closes the list. Cancel closes both. Escape in the list closes only the list.
+- **No choice where there is none to make:** a field no function fits (a picklist, a type the list has nothing for, a card whose backend is unknown) shows a note saying so and keeps the box as before. A lookup keeps its record Id box with no note.
+- **Unchanged:** the **Faker?** button beside ✎, picklist tiles, Wire to…, the badges, the die, Clear, and the locks and reasons on read-only, derived and dependent fields. A refusal keeps the choice and the text.
+
+### Treecipe Adapter
+
+- **Generate new records:** the pencil's editor asks the same two choices. Save keeps the value for this run, as before.
+- **Edit existing records:** a cell's pencil asks them when its column has faker functions; a fixed value opens on Hard-coded value. Save makes the cell's value from the function as picked (the entry's id, as Faker? does). Change a picked expression by hand and a note says, before Save, that a cell takes one value; the host still refuses it. A column no function fits shows only the box.
+
+### Branches tab
+
+- **A counted field's row has ✎ and Faker? before its name**, as the Treecipe tab's row does, locked with the same reasons. Save posts the Treecipe tab's own edit with the card's names, so the host checks and writes it in the same way, for the first copy of the object on the card. A refusal is written under the Branches row.
+- **The field rows you opened stay open** when a save redraws the cockpit, and their counts come back with the held counts.
+
+The **?** help and the full guide say so.
+
+### For contributors
+
+- `panel/treecipe/fieldEditor/FieldValueSourceChoice.ts` (new): `buildFieldValueSourceChoice` and `chooseStartingSource`. Every editor builds it around its own box and closes it with the editor (`editorValueSourceChoice` on the Treecipe and Adapter field states).
+- `panel/branches/BranchFieldEdit.ts` (new): a Branches field row's ✎ and Faker? are the Treecipe tab's, on a field state of the row's own; `FieldEditor.setFieldEditorsOutsideCard` lets `renderFieldEditResult` answer them. `IBranchFieldHeatView.buildFieldEditButtons`; the opened field lists are kept per tree in `BranchesTab`.
+- `AdapterRecordEdit.openCellEditor` takes the column's list and hands Save the picked entry's id.
+- No host change: the router already checks `setFieldFixedValue` against the rendered model, whichever tab posts it. Three rendered baselines (field-editor, in-panel-confirmation, picklist-tiles) now show the choice or the note.
+- Generate Treecipe output is unchanged; the golden files do not change.
+
+## [3.246.0] - Recipe Cockpit: an object row's cog offers "Get latest metadata deltas" and "Get existing metadata detail from org", and every field either one brings in gets a recipe line (#806)
+
+Before, each object row had one button, **Get latest detail**. It retrieved the object as a whole, which returns only the standard fields someone has changed, so on an Account that held only Name it brought back no standard fields. A field it did bring in with no faker value got a file and no recipe line.
+
+### Recipe Cockpit: Treecipe tab, object rows
+
+- **A cog replaces the button.** It is the last control of each object row, named "Metadata actions for <Object>", and opens a menu with the two actions below. Both use the same dialog as before: choose the org, review what was found, tick what to apply, confirm.
+- **Get latest metadata deltas** retrieves what the org's source tracking lists as changed for the object: the object itself, its fields, validation rules and record types, and the global value sets its picklists use. This is what a pull from a scratch org or a source-tracked sandbox would fetch. An org without source tracking ends in one notification that names the other action, and an org with nothing tracked for the object says so.
+- **Get existing metadata detail from org** retrieves every field the org has on the object that the project has no file for, standard fields included. Nothing is ticked when the list opens. A field the org has but could not hand over as a file (a compound field's parts, for example) is named in a note above the list. When those are the only fields left, one notification says the project already has every field that can be retrieved.
+- **A field new to the recipe always gets a line.** Each retrieved field file is read the way Generate Treecipe reads it. A field with a type gets its faker value. A field Salesforce sets itself gets `READ ONLY -- <reason>`. A standard field whose file has no type, and a type with no faker value, get the same `### TODO` line Generate Treecipe writes. A line the recipe already has is never replaced by a TODO.
+- **Standard fields the org has and the project lacks are now listed** by both actions.
+
+### What does not change
+
+- Formula, lookup, dependent picklist and compound Address fields still get their file and no recipe line, with the reason shown beside them: run Generate Treecipe for those.
+- Nothing is written to the org, nothing the project holds is deleted, and only ticked items are applied.
+- The Treecipe Adapter's Retrieve latest metadata, generated recipes and data sets are the same.
+
+## [3.245.0] - Treecipe Adapter: "Create Treecipe from loaded records" opens Customize with the objects and fields the load found empty already removed (#803)
+
+Part of epic #442. Before, a load showed which objects and fields real records use, but nothing turned that into a recipe.
+
+### Recipe Cockpit: Treecipe Adapter tab
+
+- **Create Treecipe from loaded records**, under Load records, opens **Customize and create new recipe** (#677) from the last load. It is off, with the reason shown beside it, until a load has read parent records ("Load records first…", or "The last load read no Account records: change the WHERE in step 1 and load again.").
+- **The modal starts with what the load found empty removed:** each object the load read no records of, and each field it read that no loaded record fills. ↺ brings any of them back, and a restored object says it had no records in the org.
+- **Not read is not empty.** A field the load did not select, and an object it never reached (stopped by the load's limit, a failed query, or above the parent), are kept. Required fields, locked fields and the lookups a kept object needs are kept too, by the same rules as Customize from this branch (#769).
+- **A load that stopped at its limit** makes the modal say the start was made from a sample of that many records.
+- **Save as new Treecipe writes the load's counts.** A friend's count (faker-js, records per parent) is its loaded records over its loaded parent records, rounded up: 6 Claims under 2 Accounts give 3 per Account. Any other object's count is the records loaded. An object with nothing loaded keeps the card's count. Save still writes a `custom-<tree>` folder under the same run, listed in the Recipe run list.
+- **No org value is written.** Only whether a field holds a value is read. The original recipe and the loaded records are not changed, and neither the button nor the save sends a request to the org.
+- **A load that was let go** (panel reopened, another load, another org chosen in Target Org Manager) closes the modal before it draws, and one notification names the tree and asks to load again.
+
+### What does not change
+
+- Customize and create new recipe opened from a card or from a branch, generated recipes and data sets are the same.
+
+## [3.244.0] - Recipe Cockpit: a recipe saved from "Customize and create new recipe" appears at once, and reopening the cockpit on a large project is about twice as fast (#802)
+
+On a project with many objects, every load of the cockpit read and parsed the run's whole objects wrapper again (about 110 MB on 1,000 objects of 150 fields), along with every validation rule and page layout. That included the reload "Save as new Treecipe" ends in.
+
+### Recipe Cockpit: loading a run
+
+- **The reload after Save as new Treecipe reads only the custom recipe it wrote.** On a 1,000-object project the custom recipe is selected under its run in about 0.15 s instead of 0.9 s.
+- **Reopening the cockpit in the same window is about twice as fast** (1.0 to 1.2 s instead of 2.1 to 2.2 s on that project). Opening it the first time in a window is a little faster (2.0 to 2.1 s instead of 2.3 s), because each recipe is now scanned once per load instead of five times.
+- **An edited file shows on the next load, as before.** What a load read is kept only while its file is unchanged. A regenerated run, a validation rule or page layout edited by hand, and a recipe edited by hand or by the cockpit all show their new content. A recipe is compared by its text, so an edit that keeps the file's size and timestamp still shows.
+- **A custom recipe folder deleted by hand before the reload leaves no card behind.** The run's own trees are drawn, as before.
+
+### What does not change
+
+- Generated recipes, data sets and what the panel draws are the same. A small project loads as before.
+
+## [3.243.0] - Recipe Cockpit: a failed count on the Branches tab says whether it timed out or was refused, and finds a local permission set that grants the read (#798)
+
+Part of epic #764.
+
+### Recipe Cockpit: Branches tab
+
+- **A count that timed out says so.** Its Records cell reads "Timed out. Add a WHERE above to narrow the Account records it counts under.", with the org's own text in its tooltip.
+- **A count the org refused to read says Not readable, with Find permission set….** That covers `INSUFFICIENT_ACCESS`, an unsupported sObject type, and an `INVALID_FIELD` on a lookup the count follows to reach the object. The button searches this project's own permission set source (the package directories of `sfdx-project.json`, files inside the workspace, api names only) for the sets that grant Read on the object and Read on those lookups. A set that grants only Create, or the object but not its lookup, is not offered.
+- **A hidden lookup is named.** When the org says it has no such column, or did not understand a relationship, on a lookup the count follows, the cell names the object and the field (Not readable: Order.OpportunityId), and Find permission set… looks for a set granting Read on that field. That holds for a count with no WHERE too, whose `Opportunity.AccountId` path fails as "Didn't understand relationship 'Opportunity'": the relationship is mapped back to its field (`Opportunity` → `OpportunityId`, `Opportunity__r` → `Opportunity__c`). The org's words are matched with or without the `INVALID_FIELD` code.
+- **One notification gives the outcome.** It names the sets found, or says that none grants Read on the object. A permission set file that cannot be read is skipped and named, and a project with no package directories says so.
+- **Assign to me…** opens Assign permission sets to me (#274) with the sets found already ticked. Its sandbox and scratch-org rule and its confirmation are unchanged, and it is not offered when the counted org is production. It acts only while Target Org Manager still has the counted org selected; otherwise it assigns nothing and says which org was counted. **Generate permission set…** (#306) is offered when no set is found. Nothing counts again on its own: press Count records once the set is assigned.
+- **Any other failure** shows the org's reason as before, with no button.
+- **Count field values names a hidden field.** A field the org refuses as no such column says "not readable: probably hidden from you by field-level security", with the org's text in its tooltip, instead of the raw text.
+
+### What does not change
+
+- Generated recipes, data sets and every other count are the same. No permission set is deployed, and neither profiles nor the org's own permission sets are searched.
+
+## [3.242.0] - Recipe Cockpit: "Count from here" counts the Branches tab's records from any object row (#797)
+
+Part of epic #764. A Branches count always started from the first shared object. To count a branch from its own top object, you had to mark and unmark objects until it became the root, which also redrew the branches.
+
+### Recipe Cockpit: the Branches tab
+
+- **Every object row has a Count from here button**, after Mark shared or Mark not shared, in Shared objects and in each branch. It counts in the org chosen in Target Org Manager with that object as the root and no WHERE: every record linked up to it. The objects above it and in other branches say **Not under** it.
+- **The chosen root stays the root.** The WHERE box names it, and **Count records in <org>** counts under it, with the WHERE typed. Pressing Count from here on the first shared object goes back to the root the marks pick.
+- **Marks no longer drop counts under a chosen root.** Before, marking an object shared or not shared could move the root and clear the counts.
+- **A tab opened again in the same window shows the root you last chose** and its counts. A count from here that is cancelled or refused still moves the root, with no counts: press Count records to count it, or Count from here on the first shared object to go back. Field counts, "Use as the Adapter's parent query" and "Customize from this branch" read under it.
+- **The WHERE box is cleared when the root moves**, by Count from here or by a mark, so a WHERE typed for one object is not sent under another.
+- Count from here is disabled while a record count or a field count runs, as the main button is. A keyboard reader stays on the button they pressed when the rows are drawn again. The host takes only an object the drawn tree lists.
+
+### What does not change
+
+- **With no root chosen, Count records counts from the first shared object**, as before.
+- The choice is held in memory for the window, like the counts, and written nowhere. No recipe, data set or file changes.
+
+## [3.241.0] - faker-js 10.6.0 clears the helpers.fake code execution alert, and "Faker?" offers 20 more functions, Checkbox included (#784)
+
+Slice A of epic #783. The bundled `@faker-js/faker` 9.7.0 had a high Dependabot alert (GHSA-qxc2-j82w-r537): a `helpers.fake` pattern could reach `Function` and run code. 10.5.0 fixed it.
+
+### Security
+
+- **`@faker-js/faker` is 10.6.0.** A test runs the advisory's payload through `helpers.fake` and checks no code ran. Run against 9.7.0, the same payload runs.
+- A recipe's `${{ … }}` is still run as JavaScript by the faker-js backend, as before; the advisory was about faker's own patterns.
+
+### Recipe Cockpit: "Faker?"
+
+- **A Checkbox field now has a list**: True or false, Mostly true (80%) and Mostly false (20%). `IsActive__c` suggests Mostly true, `Do_Not_Call__c` Mostly false.
+- **Two functions new in faker 10**: UPC barcode (12 digits), and Full mailing address, on several lines (Text Area and Long Text Area).
+- **Fifteen more**: Middle name, Street name, Building number, Country code with 3 letters, Network port (Number and Text), ABA routing number, Card security code (3 or 4 digits), Card brand (Visa, Mastercard, American Express or Discover, the same four in both backends), PIN, Currency name, Vehicle VIN, License plate, Version (1.2.3), File extension, and Date in the next 30 days.
+- Each has a faker-js and a snowfakery expression, run by the catalog's contract test in both. Python Faker has no middle name, so snowfakery's Middle name is a first name.
+- **"routing" now suggests the ABA routing number** instead of the SWIFT / BIC code.
+- **A keyword suggests an entry only for a field it describes**: Phone_Extension__c does not suggest File extension, Vehicle_Type__c not a VIN, Registration_Status__c not a license plate; Currency_Name__c, Street_Name__c and Country_ISO3__c suggest their own entry first.
+
+### What does not change
+
+- **Generated recipes are the same.** faker 10 removed only functions this extension never wrote (`internet.userName`, `finance.maskedNumber`, `image.urlPlaceholder`, `image.avatarLegacy`, `internet.color`), and every golden recipe file is unchanged.
+- **A data set made by Run Faker holds different values for the same seed**, since faker 10's word lists and number draws differ: the eleven faker-js golden data sets were regenerated (in UTC, as CI runs), each value for value, with the same fields and shapes. snowfakery's are unchanged.
+- **The 66 entries already in the list** keep their ids, expressions and keywords, apart from the BIC entry's "routing".
+
+### snowfakery: a long number stays the digits snowfakery wrote
+
+- snowfakery writes a value made only of digits as a JSON number, and reading it rounded a whole number longer than 15 or 16 digits: the existing Credit card number entry's 19-digit `4039704463096417384` was sent as `4039704463096417300`. Run Faker, the cockpit's examples and the Adapter's values now keep such a number as the digits written, as text. A shorter number, a decimal and every text value read as before.
+
+### Development
+
+- faker 10 ships only ES modules. esbuild already bundles it into `out/extension.js`; Jest runs CommonJS, so `jestSetup/EsmPackageTransform.js` turns faker's files into CommonJS with esbuild for tests only, and `jest.config.js` applies it to `@faker-js/faker` and nothing else, with either path separator so it also runs on Windows.
+
+## [3.240.0] - A custom Hierarchy field is written as a lookup to User in both backends, and the Recipe Cockpit treats it as one (#763)
+
+A Hierarchy field became a lookup only when the #400 map named it (`Account.ParentId`). A custom one, such as `User.Approver__c`, was written as "FieldType Not Handled".
+
+### Recipe generation
+
+- **A Hierarchy field's `<referenceTo>` is read**, as a Lookup's is.
+- **A custom Hierarchy field with no `<referenceTo>` takes User as its parent**, the only parent Salesforce allows. It is a User → User self-lookup, written as `### TODO -- REFERENCE ID REQUIRED` in faker-js and snowfakery, like `Account.ParentId`.
+- **A `<referenceTo>` that is not a Salesforce api name** is one `### TODO -- HIERARCHY PARENT SKIPPED -- …` line. No relationship is recorded, and generation goes on.
+- An explicit `<referenceTo>` and a custom relationship mapping still come first.
+
+### Recipe Cockpit
+
+- A custom Hierarchy field is listed as a lookup to User: Set up self-reference offers it, and a fixed value for it must be a record Id (#627).
+- A Troubleshooting deploy reads a Hierarchy field's `<referenceTo>` too.
+
+### Not changed
+
+- `Account.ParentId`, `Campaign.ParentId` and the other #400 fields write the same lines.
+- A standard Hierarchy field the #400 map does not name (`User.ManagerId`) is still "FieldType Not Handled".
+
+## [3.239.0] - Recipe Cockpit: with no WHERE, the Branches tab counts an object through every lookup path to the first shared object (#793)
+
+Slice G of epic #764. An object with two lookups toward the first shared object was counted through one of them only (#789): a Case under Contact under Account was counted when its Contact had an Account, so a Case with an Account and no Contact was missed while the tab said "every record linked up to Account".
+
+### Recipe Cockpit
+
+- **Count records, with no WHERE, counts an object when any of its lookup paths reaches the first shared object.** The Case above is asked once: `SELECT COUNT() FROM Case WHERE AccountId != null OR Contact.AccountId != null`. An object with one path is asked the same query as before.
+- **A path one query cannot follow is left out, and the object is still counted through the others**: a lookup such as WhatId that can name several objects, a path more than six lookups long, a parent whose lookup has no relationship name. A record linked only through a path left out is not counted. Only an object with no path left is counted under the 200 newest records, with a + after its count.
+- **At most 10 paths go into one count**, the shortest first. A lookup from an object to itself adds no path.
+- A count with a WHERE, and what "travels with" and "explained by" read, are unchanged. Whether an `OR` across paths times out on a very large org where one path did not has not been tried on a real org; a count the org refuses still shows its reason on that row, and the other rows fill.
+
+## [3.238.0] - Recipe Cockpit: Count field values shows how many sampled records fill each field of a branch (#769)
+
+Slice E of epic #764. A branch said how many records it held, but not which of its fields those records use, so a recipe made from it still wrote every field.
+
+### Recipe Cockpit
+
+- **Count field values**, at the end of each branch on the Branches tab, counts for each field of the branch's objects how many records hold a value, under the root records the last record count read: the 200 newest, or the first 200 a WHERE matches. With no WHERE that is a sample, even though the record count covers every linked record (#789). It reads the same org and writes nothing.
+- **Each object row opens a Fields line**: "Fields: 14 of 38 empty". The field rows are the Treecipe tab's, with the count and its share after the markers: "96 of 120 · 80%". A field no record fills is marked.
+- **Long text, rich text, encrypted, address and location fields say "not counted"** and why: the org cannot count them. **A field you cannot read says "not readable"**, and the other fields still fill.
+- **An object with no records says so**, and keeps all its fields.
+- **Customize from this branch then starts with each empty field of the branch's objects removed.** Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any field back. The shared objects are not counted and keep all their fields.
+- The button waits for Count records, and the run is cancellable and shares its one-run-per-window lock. A query too long for one request is split by field. A field the org refuses is found in a few queries, not one per field, and an expired session or a limit fails the object instead of marking every field "not readable".
+
+### Not changed
+
+- Customize from this branch without a field count starts with no field removed.
+- Nothing is written to disk, and the counts are cleared when the record counts are.
 
 ## [3.237.0] - Recipe Cockpit: with no WHERE, the Branches tab counts every record linked up to the first shared object, not those under its 200 newest records (#789)
 

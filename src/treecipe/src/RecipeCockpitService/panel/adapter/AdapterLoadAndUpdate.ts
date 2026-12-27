@@ -1,3 +1,4 @@
+import { drawColumnOrgMarks } from './AdapterColumnOrgMark';
 import { createButton, createElement, focusElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import {
     RECIPE_COCKPIT_ADAPTER_APPLYING_LABEL,
@@ -10,6 +11,7 @@ import {
     RECIPE_COCKPIT_UPDATER_LOAD_LABEL,
     RECIPE_COCKPIT_UPDATER_NEXT_PAGE_LABEL,
     RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON,
+    RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE,
     RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_REASON,
     RECIPE_COCKPIT_UPDATER_NO_ROW_MARKED_REASON,
     RECIPE_COCKPIT_UPDATER_PREVIOUS_PAGE_LABEL,
@@ -45,6 +47,8 @@ import { findTreeState, renderedSequence, treeStates } from '../shell/PanelRende
 import { drawActionCardState, pluralize, setTextShown } from '../RecipeCockpitPanelShared';
 import { vscodeApi as cockpitVscodeApi } from '../RecipeCockpitPanelConnection';
 import { runLocks } from '../RecipeCockpitRunLocks';
+import { drawAdapterCreateTreecipeButton } from './AdapterCreateTreecipe';
+import { drawAdapterQuickStart } from './AdapterQuickStart';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
 const vscodeApi: { postMessage(message: AdapterPanelMessage): void } = cockpitVscodeApi;
@@ -244,6 +248,8 @@ export function drawUpdaterLoadButtons(): void {
 
         updaterObjectStates.forEach(drawUpdaterEditControls);
         listNewRecordsStates(treeState).forEach(function (newRecordsState) { drawNewRecordsControls(treeState, newRecordsState); });
+        drawAdapterCreateTreecipeButton(treeState);
+        drawAdapterQuickStart(treeState);
 
         if (!treeState.updaterUpdateCard) { return; }
         const editTotals = sumUpdaterEdits(treeState);
@@ -390,10 +396,16 @@ export function drawUpdaterObjectRecords(treeState: IAdapterTreeState, updaterOb
 
     recordsElement.textContent = '';
     updaterObjectState.recordsPagerElements = null;
+    // THE MARKS BELONG TO THE TABLE JUST EMPTIED; A DRAW THAT BUILDS NO TABLE MUST NOT KEEP IT ALIVE THROUGH THEM
+    updaterObjectState.columnOrgMarks = [];
+    updaterObjectState.recordColumns = [];
+    drawColumnOrgMarks(updaterObjectState);
     const loadedRecords = updaterObjectState.loadedRecords;
 
+    // THE TABLE IS ALL AN OBJECT'S SECTION LISTS (#829), SO WITH NO LOAD IT SAYS HOW TO GET ONE
     if (!loadedRecords) {
-        recordsElement.classList.add('hidden');
+        recordsElement.appendChild(createElement('div', 'updaterRecordsNotLoaded muted', RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE));
+        recordsElement.classList.remove('hidden');
         return;
     }
 

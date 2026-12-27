@@ -180,6 +180,32 @@ describe('Shared SnowfakeryRecipeProcessor tests', () => {
 
     describe('transformFakerJsonDataToCollectionApiFormattedFilesBySObject', () => {
 
+        /*
+            snowfakery writes a value made only of digits as a JSON number (fake.credit_card_number gave
+            4039704463096417384, #784), and JSON.parse rounds one past 2^53 to 4039704463096417300.
+            Written as the snowfakery CLI writes it: the raw text, not a JSON.stringify of a number.
+        */
+        test('keeps a whole number too long for a JavaScript number as the digits snowfakery wrote, and leaves every other value as it was (#784)', () => {
+
+            const snowfakeryCliJson = '[{"_table": "Account", "id": 1, "Card__c": 4039704463096417384, "Negative__c": -90071992547409931, '
+                + '"Upc__c": 575280018811, "Amount__c": 12.5, "Routing__c": "061676923", "Note__c": "id 4039704463096417384, \\"quoted\\"", "Flag__c": true, "Empty__c": null}]';
+
+            const [accountRecord] = snowfakeryRecipeProcessor.transformFakerJsonDataToCollectionApiFormattedFilesBySObject(snowfakeryCliJson).get('Account').records;
+
+            expect(accountRecord).toEqual({
+                attributes: { type: 'Account', referenceId: 'Account_Reference_1' },
+                Card__c: '4039704463096417384',
+                Negative__c: '-90071992547409931',
+                Upc__c: 575280018811,
+                Amount__c: 12.5,
+                Routing__c: '061676923',
+                Note__c: 'id 4039704463096417384, "quoted"',
+                Flag__c: true,
+                Empty__c: null
+            });
+
+        });
+
         test('drops every field whose value is a READ ONLY marker, and keeps every other field, a look-alike value included (#685)', () => {
 
             const recordsByObjectApiName = snowfakeryRecipeProcessor.transformFakerJsonDataToCollectionApiFormattedFilesBySObject(JSON.stringify([

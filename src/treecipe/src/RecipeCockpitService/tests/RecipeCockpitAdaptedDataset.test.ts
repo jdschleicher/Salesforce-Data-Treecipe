@@ -76,10 +76,16 @@ import { IAdaptedRunRequest, RecipeCockpitAdaptedDataset } from '../RecipeCockpi
 import { IAdaptedRecipeAddedObject, IAdaptedRecipeField, RecipeCockpitRecipeWriter } from '../../RecipeWriter/RecipeCockpitRecipeWriter';
 import { REFERENCE_ID_REQUIRED_TODO } from '../../RelationshipService/ReferenceIdRequiredTodo';
 import { RecipeCockpitService } from '../RecipeCockpitService';
-import { RECIPE_COCKPIT_DATASET_ADAPTED_LABEL } from '../RecipeCockpitDatasetsTabConstants';
+import { RecipeCockpitDatasetOrigin } from '../RecipeCockpitDatasetOrigin';
+import {
+    RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON,
+    RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE,
+    RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS
+} from '../RecipeCockpitDatasetsTabConstants';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { IRecipeCockpitRecipeViewModel } from '../RecipeCockpitViewModel';
 import { RecipeCockpitTreeHistory } from '../RecipeCockpitTreeHistory';
+import { RecipeCockpitDrawnModel } from '../RecipeCockpitDrawnModel';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 
 const MOCK_OBJECTS_PATH = path.join(__dirname, '..', '..', 'DirectoryProcessingService', 'tests', 'mocks', 'MockSalesforceMetadataDirectory', 'objects');
@@ -686,6 +692,24 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
 
         });
 
+        it('writes a run that left nothing in the org as an entry: its source, no record file and no adapted recipe (#810)', async () => {
+
+            const adaptedRun = await write({
+                isNothingLanded: true,
+                adaptation: { ...ADAPTATION, updatedFieldsByObject: {}, branchRootObjectApiName: 'Account', runFiles: [{ kind: 'UpdateAttempts', fileName: '20261025-143005-before.json' }] }
+            });
+
+            expect(adaptedRun).toEqual({ isWritten: true, datasetFolderPath: path.join(fakeDataSetsPath(), `${ACCOUNT_TREE_KEY}-adapted-20261025-143005`), isNothingLanded: true });
+            expect(fs.readdirSync(path.join(adaptedRun.datasetFolderPath, 'DatasetFilesForCollectionsApi'))).toEqual([]);
+            expect(fs.readdirSync(path.join(adaptedRun.datasetFolderPath, 'BaseArtifactFiles')).sort()).toEqual(['datasetSource.json', `originalRecipe-${path.basename(recipeFilePath())}`]);
+            expect(fs.readdirSync(recipeFolderPath()).filter(fileName => fileName.includes('-adapted-'))).toEqual([]);
+
+            const datasetSource = DatasetSourceService.readDatasetSource(adaptedRun.datasetFolderPath, DatasetSourceService.findKnownRecipeRuns(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes'))).datasetSource;
+            expect(datasetSource.recordCountsByObject).toEqual({});
+            expect(datasetSource.adaptation).toMatchObject({ adaptedRecipeFileName: null, branchRootObjectApiName: 'Account', runFiles: [{ kind: 'UpdateAttempts', fileName: '20261025-143005-before.json' }] });
+
+        });
+
         it('takes "-2" for a second run in the same second, for the data set and the recipe beside the first', async () => {
 
             const firstRun = await write();
@@ -922,9 +946,51 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
                 fakerService: 'faker-js',
                 runFolderName: TREE_RUN_FOLDER_NAME,
                 recordCounts: [{ objectApiName: 'Account', recordCount: 2 }],
-                isAdapted: true
+                sourceKind: 'adapter'
             });
-            expect(datasets[0]).not.toHaveProperty('isAdapted');
+            expect(datasets[0].sourceKind).toBe('treecipe');
+
+        });
+
+        it('names where each data set came from (#810): the Adapter, a branch, both, or the Treecipe; and an Adapter run that left nothing as holding no records', () => {
+
+            const CUSTOM_TREE_FOLDER_NAME = `custom-${ACCOUNT_TREE_KEY}`;
+            const knownRecipeRuns = [{ runFolderName: TREE_RUN_FOLDER_NAME, treeFolderNames: [ACCOUNT_TREE_KEY, CUSTOM_TREE_FOLDER_NAME] }];
+            const adaptedSource = (recordCountsByObject: Record<string, number>, branchRootObjectApiName?: string) => DatasetSourceService.buildAdaptDatasetSource(
+                { recipeRunFolderName: TREE_RUN_FOLDER_NAME, recipeTreeFolderName: ACCOUNT_TREE_KEY, recipeFileName: 'recipe.yml' }, 'faker-js', ADAPTED_AT.toISOString(), recordCountsByObject, {
+                    parentObjectApiName: 'Account', whereText: '', orgUsername: 'qa', updatedFieldsByObject: {}, addedObjectApiNames: [], insertedRecordIdsByObject: {}, adaptedRecipeFileName: null,
+                    ...( branchRootObjectApiName ? { branchRootObjectApiName: branchRootObjectApiName } : {} )
+                });
+            const linked = (datasetFolderName: string, recipeTreeFolderName: string, datasetSource: any) => ({
+                datasetFolderName: datasetFolderName,
+                datasetFolderPath: datasetFolderName,
+                folderNameDetail: DatasetSourceService.parseDatasetFolderName(datasetFolderName)!,
+                source: { status: 'linked' as const, basis: 'recorded' as const, recipeRunFolderName: TREE_RUN_FOLDER_NAME, recipeTreeFolderName: recipeTreeFolderName, datasetSource: datasetSource, reason: '' }
+            });
+
+            const { historiesByTreeKey } = RecipeCockpitTreeHistory.groupTreeHistories(knownRecipeRuns, [
+                linked(`${ACCOUNT_TREE_KEY}-adapted-20261025-143005`, ACCOUNT_TREE_KEY, adaptedSource({ Account: 2 })),
+                linked(`${ACCOUNT_TREE_KEY}-adapted-20261024-143005`, ACCOUNT_TREE_KEY, adaptedSource({ Account: 2 }, 'Contact')),
+                linked(`${ACCOUNT_TREE_KEY}-adapted-20261023-143005`, ACCOUNT_TREE_KEY, adaptedSource({ Account: 0, Contact: 0 })),
+                linked('dataset-2026-10-02T00-00-00', CUSTOM_TREE_FOLDER_NAME, undefined),
+                linked('dataset-2026-10-01T00-00-00', ACCOUNT_TREE_KEY, undefined)
+            ], [{ treeKey: ACCOUNT_TREE_KEY, folderName: ACCOUNT_TREE_KEY }, { treeKey: CUSTOM_TREE_FOLDER_NAME, folderName: CUSTOM_TREE_FOLDER_NAME }], TREE_RUN_FOLDER_NAME, new Map(),
+            (runFolderName, treeFolderName) => runFolderName === TREE_RUN_FOLDER_NAME && treeFolderName === CUSTOM_TREE_FOLDER_NAME);
+
+            expect(historiesByTreeKey.get(ACCOUNT_TREE_KEY)!.datasets.map(dataset => [dataset.sourceKind, dataset.hasNoRecords])).toEqual([
+                ['adapter', undefined],
+                ['branchAdapter', undefined],
+                ['adapter', true],
+                ['treecipe', undefined]
+            ]);
+            expect(historiesByTreeKey.get(CUSTOM_TREE_FOLDER_NAME)!.datasets.map(dataset => [dataset.sourceKind, dataset.hasNoRecords])).toEqual([['branch', undefined]]);
+
+            // A DATA SET WITH NO RECORDS IS LISTED, NAMED AND OPENED, BUT NEVER INSERTED: THE ROUTER'S ALLOW-LIST LEAVES IT OUT
+            const allowLists = RecipeCockpitDrawnModel.buildEmptyTreeHistoryAllowLists();
+            historiesByTreeKey.get(ACCOUNT_TREE_KEY)!.datasets.forEach(dataset => RecipeCockpitDrawnModel.addDatasetToAllowLists(allowLists, dataset));
+            expect(allowLists.nameableDatasetFolderNames.has(`${ACCOUNT_TREE_KEY}-adapted-20261023-143005`)).toBe(true);
+            expect(allowLists.insertableDatasetFolderNames.has(`${ACCOUNT_TREE_KEY}-adapted-20261023-143005`)).toBe(false);
+            expect(allowLists.insertableDatasetFolderNames.has(`${ACCOUNT_TREE_KEY}-adapted-20261025-143005`)).toBe(true);
 
         });
 
@@ -943,9 +1009,9 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
                 listing(`${ACCOUNT_TREE_KEY}-adapted-20261024-143005`, { status: 'unknown', basis: 'inferred', recipeRunFolderName: null, recipeTreeFolderName: null, treeFolderNameHint: ACCOUNT_TREE_KEY, reason: '' })
             ], [{ treeKey: ACCOUNT_TREE_KEY, folderName: ACCOUNT_TREE_KEY }], TREE_RUN_FOLDER_NAME);
 
-            expect(historiesByTreeKey.get(ACCOUNT_TREE_KEY)!.datasets.map(dataset => [dataset.fakerService, dataset.runFolderName, dataset.isAdapted])).toEqual([
-                ['faker-js', 'recipe-fakerjs-2026-09-20T10-00-00', undefined],
-                ['snowfakery', null, undefined]
+            expect(historiesByTreeKey.get(ACCOUNT_TREE_KEY)!.datasets.map(dataset => [dataset.fakerService, dataset.runFolderName, dataset.sourceKind])).toEqual([
+                ['faker-js', 'recipe-fakerjs-2026-09-20T10-00-00', 'treecipe'],
+                ['snowfakery', null, 'treecipe']
             ]);
 
         });
@@ -986,14 +1052,14 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
 
     describe('the panel script', () => {
 
-        it('labels an adapted data set\'s row "adapted" in text, and no other row', () => {
+        it('labels every row with where its data set came from, in text', () => {
 
             const recipe: IRecipeCockpitRecipeViewModel = RecipeCockpitModelBuild.loadRecipeRunByRuns(
                 RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(HISTORY_WORKSPACE_ROOT, 'treecipe', 'GeneratedRecipes')),
                 HISTORY_WORKSPACE_ROOT,
                 TREE_RUN_FOLDER_NAME
             ).recipeViewModel;
-            recipe.trees[1].history!.datasets[0].isAdapted = true;
+            recipe.trees[1].history!.datasets[0].sourceKind = 'adapter';
 
             const panel = runPanelScript();
             panel.postToPanel({ command: 'recipeData', recipe: recipe, renderSequence: 3 });
@@ -1002,8 +1068,39 @@ describe('the Treecipe Adapter\'s adapted data set and recipe (#448)', () => {
             panel.openTab(leadCard, 'Previously Used Data Sets');
             const rows = panel.findAll(panel.tabPanelOf(leadCard, 'treeDatasets'), 'treeDataset');
 
-            expect(panel.findAll(rows[0], 'treeDatasetAdapted').map((labelElement: any) => labelElement.textContent)).toEqual([RECIPE_COCKPIT_DATASET_ADAPTED_LABEL]);
-            rows.slice(1).forEach((rowElement: any) => expect(panel.findAll(rowElement, 'treeDatasetAdapted')).toEqual([]));
+            const sourceLabelOf = (rowElement: any) => panel.findAll(rowElement, 'treeDatasetSource').map((labelElement: any) => labelElement.textContent);
+            expect(sourceLabelOf(rows[0])).toEqual([RecipeCockpitDatasetOrigin.findRule('adapter')!.label]);
+            rows.slice(1).forEach((rowElement: any) => expect(sourceLabelOf(rowElement)).toEqual([RecipeCockpitDatasetOrigin.findRule('treecipe')!.label]));
+
+        });
+
+        it('says an Adapter update was an update, and draws a run that left no records with a note and an Insert that says why it is off (#810)', () => {
+
+            const recipe: IRecipeCockpitRecipeViewModel = RecipeCockpitModelBuild.loadRecipeRunByRuns(
+                RecipeCockpitModelBuild.findGeneratedRecipeRuns(path.join(HISTORY_WORKSPACE_ROOT, 'treecipe', 'GeneratedRecipes')),
+                HISTORY_WORKSPACE_ROOT,
+                TREE_RUN_FOLDER_NAME
+            ).recipeViewModel;
+            const [updatedDataset, emptyDataset] = recipe.trees[1].history!.datasets;
+            updatedDataset.sourceKind = 'branchAdapter';
+            updatedDataset.lastInsert = { status: 'failed', attemptedAtLabel: '2026-10-26 10:00:00 UTC', orgLabel: 'qa', savedRecordCount: 0, failedRecordCount: 2, hasResultsFile: true, isAdapterUpdate: true };
+            emptyDataset.sourceKind = 'adapter';
+            emptyDataset.hasNoRecords = true;
+
+            const panel = runPanelScript();
+            panel.postToPanel({ command: 'recipeData', recipe: recipe, renderSequence: 3 });
+            const leadCard = panel.treeCards()[1];
+            panel.chooseTreeCard(leadCard);
+            panel.openTab(leadCard, 'Previously Used Data Sets');
+            const [updatedRow, emptyRow] = panel.findAll(panel.tabPanelOf(leadCard, 'treeDatasets'), 'treeDataset');
+
+            expect(panel.findAll(updatedRow, 'treeDatasetSource')[0].textContent).toBe('Branch · Adapter');
+            expect(panel.findAll(updatedRow, 'treeDatasetInsertStatusLabel').map((labelElement: any) => labelElement.textContent)).toEqual([RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS.failed]);
+            expect(panel.findAll(updatedRow, 'treeDatasetInsert')[0].attributes.title).not.toBe(RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON);
+
+            expect(panel.findAll(emptyRow, 'treeDatasetCounts')[0].textContent).toBe(RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE);
+            const emptyInsertElement = panel.findAll(emptyRow, 'treeDatasetInsert')[0];
+            expect([emptyInsertElement.disabled, emptyInsertElement.attributes.title]).toEqual([true, RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON]);
 
         });
 

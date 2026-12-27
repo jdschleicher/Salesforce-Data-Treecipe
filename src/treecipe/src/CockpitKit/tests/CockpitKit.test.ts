@@ -305,7 +305,7 @@ describe('CockpitKit (#524)', () => {
 
             const glyphCss = kitCss('CockpitGlyphs.css');
 
-            expect(Object.keys(COCKPIT_GLYPHS).sort()).toEqual(['fakerSample', 'pencil']);
+            expect(Object.keys(COCKPIT_GLYPHS).sort()).toEqual(['actionsMenu', 'fakerSample', 'pencil']);
             Object.entries(COCKPIT_GLYPHS).forEach(([glyphKind, glyph]) => {
                 expect(glyph.action.length).toBeGreaterThan(0);
                 expect(glyph.paths.length).toBeGreaterThan(0);

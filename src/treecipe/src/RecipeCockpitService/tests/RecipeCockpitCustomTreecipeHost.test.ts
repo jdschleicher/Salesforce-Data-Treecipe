@@ -14,6 +14,7 @@ jest.mock('vscode', () => ({
     Uri: { file: (filePath: string) => ({ scheme: 'file', fsPath: filePath }) }
 }), { virtual: true });
 
+import { ErrorHandlingService } from '../../ErrorHandlingService/ErrorHandlingService';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { RecipeCockpitModelBuild } from '../RecipeCockpitModelBuild';
 import { RecipeCockpitTreeSelectionStore } from '../RecipeCockpitTreeSelectionStore';
@@ -216,6 +217,35 @@ describe('RecipeCockpitService, "Customize and create new recipe" (#677)', () =>
 
         });
 
+        it('removes an object alone: its only child stays, without its lookup to it (#840)', async () => {
+
+            const recipeDataMessage = await openAndDraw();
+
+            await receivedMessageHandler({
+                command: 'previewCustomTreecipe', treeKey: SOURCE_TREE_KEY, renderSequence: recipeDataMessage.renderSequence, previewSequence: 1,
+                ...removal({ removedObjectApiNames: ['Contact'] })
+            });
+
+            const preview = lastPosted('customTreecipePreview');
+            expect(preview.keptObjectCount).toBe(2);
+            expect(preview.objectSelection.exclusions).toEqual([{ objectApiName: 'Contact', kind: 'excluded' }]);
+            expect(preview.objectSelection.disabledLookups).toEqual([{ objectApiName: 'OtherChildObject__c', fieldApiName: 'Contact__c', parentObjectApiName: 'Contact' }]);
+
+        });
+
+        it('still removes every object with the root (#840)', async () => {
+
+            const recipeDataMessage = await openAndDraw();
+
+            await receivedMessageHandler({
+                command: 'previewCustomTreecipe', treeKey: SOURCE_TREE_KEY, renderSequence: recipeDataMessage.renderSequence, previewSequence: 1,
+                ...removal({ removedObjectApiNames: ['Account'] })
+            });
+
+            expect(lastPosted('customTreecipePreview').keptObjectCount).toBe(0);
+
+        });
+
         it('answers nothing for a model the panel has not drawn', async () => {
 
             const recipeDataMessage = await openAndDraw();
@@ -223,6 +253,60 @@ describe('RecipeCockpitService, "Customize and create new recipe" (#677)', () =>
             await receivedMessageHandler({ command: 'previewCustomTreecipe', treeKey: SOURCE_TREE_KEY, renderSequence: recipeDataMessage.renderSequence + 1, previewSequence: 1, ...removal() });
 
             expect(lastPosted('customTreecipePreview')).toBeUndefined();
+
+        });
+
+    });
+
+    describe('planCustomTreecipeObjectRemoval (#840)', () => {
+
+        const askAbout = async (objectApiName: string, overrides: Record<string, unknown> = {}, renderSequenceOffset = 0) => {
+            const recipeDataMessage = await openAndDraw();
+            await receivedMessageHandler({
+                command: 'planCustomTreecipeObjectRemoval', treeKey: SOURCE_TREE_KEY, renderSequence: recipeDataMessage.renderSequence + renderSequenceOffset,
+                offerSequence: 7, objectApiName: objectApiName, ...removal(overrides)
+            });
+            return lastPosted('customTreecipeChildren');
+        };
+
+        it('offers the child an object is the last kept parent of', async () => {
+
+            const offer = await askAbout('Contact');
+
+            expect(offer).toMatchObject({ treeKey: SOURCE_TREE_KEY, offerSequence: 7, objectApiName: 'Contact' });
+            expect(offer.candidates.map((candidate: { objectApiName: string }) => candidate.objectApiName)).toEqual(['OtherChildObject__c']);
+            expect(offer.candidates[0].unlinkingParentObjectApiNames).toEqual(['Contact']);
+
+        });
+
+        it('answers an empty offer for an object with no children, so the modal removes it without asking', async () => {
+
+            expect(( await askAbout('OtherChildObject__c') ).candidates).toEqual([]);
+
+        });
+
+        it('offers no child the modal already removed', async () => {
+
+            expect(( await askAbout('Contact', { removedObjectApiNames: ['OtherChildObject__c'] }) ).candidates).toEqual([]);
+
+        });
+
+        it('changes nothing: no preview is posted and nothing is stored', async () => {
+
+            await askAbout('Contact');
+
+            expect(lastPosted('customTreecipePreview')).toBeUndefined();
+
+        });
+
+        it.each([
+            ['the root, which has its own question', 'Account', {}, 0],
+            ['an object the card does not draw', 'Opportunity', {}, 0],
+            ['an object the modal already removed', 'Contact', { removedObjectApiNames: ['Contact'] }, 0],
+            ['a model the panel has not drawn', 'Contact', {}, 1]
+        ])('answers nothing for %s', async (_caseName, objectApiName, overrides, renderSequenceOffset) => {
+
+            expect(await askAbout(objectApiName, overrides, renderSequenceOffset)).toBeUndefined();
 
         });
 
@@ -576,6 +660,30 @@ describe('RecipeCockpitService, "Customize and create new recipe" (#677)', () =>
 
             await receivedMessageHandler({ command: 'selectRun', runFolderName: RUN_FOLDER_NAME });
             expect((await drawLatestModel()).recipe.trees.map((tree: any) => tree.folderName)).toEqual([SOURCE_TREE_KEY, 'Lead-ONLY']);
+
+        });
+
+        it.each(['fails', 'is replaced'])('a switch to a custom tree that %s leaves the next reload on the trees on screen (#836)', async howItEnds => {
+
+            const customFolderPath = path.join(runFolderPath, CUSTOM_FOLDER_NAME);
+            fs.mkdirSync(customFolderPath);
+            fs.copyFileSync(path.join(runFolderPath, SOURCE_TREE_KEY, SOURCE_RECIPE_FILE_NAME), path.join(customFolderPath, `recipe--${CUSTOM_FOLDER_NAME}-2026-11-20T22-24-09.yml`));
+            await openAndDraw();
+            postedPanelMessages = [];
+            const reloadRunOnScreen = () => RecipeCockpitService.loadRecipeIntoPanel(RecipeCockpitService.recipeCockpitPanel!, workspaceRoot, RUN_FOLDER_NAME);
+
+            let replacingReload: Promise<void> | undefined;
+            jest.spyOn(RecipeCockpitModelBuild, 'loadRecipeRunInSteps').mockImplementationOnce(() => {
+                if ( howItEnds === 'fails' ) { throw new Error('EIO'); }
+                replacingReload = reloadRunOnScreen();
+                return (function* () { yield { stepName: 'readingObjectsWrapper' as const }; throw new Error('read on after it was replaced'); })();
+            });
+            jest.spyOn(ErrorHandlingService, 'handleCapturedError').mockImplementation(() => undefined);
+            await receivedMessageHandler({ command: 'selectRun', runFolderName: RUN_FOLDER_NAME, customTreeFolderName: CUSTOM_FOLDER_NAME });
+            await ( replacingReload ?? reloadRunOnScreen() );
+
+            expect(lastPosted('recipeData').recipe.selectedCustomTreeFolderName).toBeUndefined();
+            expect(lastPosted('recipeData').recipe.trees.map((tree: any) => tree.folderName)).toEqual([SOURCE_TREE_KEY, 'Lead-ONLY']);
 
         });
 

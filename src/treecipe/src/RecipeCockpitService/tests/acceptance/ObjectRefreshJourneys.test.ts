@@ -5,9 +5,9 @@ import { RecipeCockpitJourney } from './RecipeCockpitJourney';
 import { OBJECT_REFRESH_JOURNEYS, openTroubleshootingJourney } from './ObjectRefreshJourneys';
 
 /*
-    #612's journeys, each on a cockpit of its own, on the Troubleshooting workspace.
+    #612's and #806's journeys, each on a cockpit of its own, on the Troubleshooting workspace.
 */
-describe('Recipe Cockpit journeys: Get latest object detail from target org (#612)', () => {
+describe('Recipe Cockpit journeys: an object row\'s metadata actions (#612, #806)', () => {
 
     let journey: RecipeCockpitJourney | undefined;
 

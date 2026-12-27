@@ -28,6 +28,8 @@ import * as RecipeCockpitAdapterEditsModule from '../RecipeCockpitAdapterEdits';
 import * as RecipeCockpitAdapterNewRecordsModule from '../RecipeCockpitAdapterNewRecords';
 import * as RecipeCockpitAdapterNewRecordsInsertModule from '../RecipeCockpitAdapterNewRecordsInsert';
 import * as RecipeCockpitAdapterStateModule from '../RecipeCockpitAdapterState';
+import * as RecipeCockpitAdapterRecordSearchModule from '../RecipeCockpitAdapterRecordSearch';
+import * as RecipeCockpitAdapterQuickStartModule from '../RecipeCockpitAdapterQuickStart';
 import * as RecipeCockpitRecordLinksHostModule from '../RecipeCockpitRecordLinksHost';
 import * as RecipeCockpitRecordLinksModule from '../RecipeCockpitRecordLinks';
 import * as RecipeCockpitBranchesHostModule from '../RecipeCockpitBranchesHost';
@@ -323,8 +325,8 @@ const TAB_HOSTS: ITabHost[] = [
     {
         tabName: 'Treecipe Adapter',
         hostClassName: 'RecipeCockpitAdapterHost',
-        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterState.ts'],
-        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterStateModule],
+        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterQuickStart.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterRecordSearch.ts', 'RecipeCockpitAdapterState.ts'],
+        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterQuickStartModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterRecordSearchModule, RecipeCockpitAdapterStateModule],
         commands: RECIPE_COCKPIT_ADAPTER_COMMANDS,
         actionKinds: RECIPE_COCKPIT_ADAPTER_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitAdapterHost.routePanelMessage(panelMessage, panelState, RecipeCockpitService),
@@ -361,7 +363,7 @@ const TAB_HOSTS: ITabHost[] = [
                 pureModuleFileName: 'RecipeCockpitOrgChangeDetection.ts',
                 hostFileName: 'RecipeCockpitTreecipeObjectRefresh.ts',
                 importedNames: ['RecipeCockpitOrgChangeDetection'],
-                members: ['buildPackageXmlFilePath', 'buildRetrieveArguments', 'buildStagingFolderPath', 'copyMetadataFiles', 'makeStagingFolder', 'readRetrieveSucceeded', 'toOutputDirectoryArgument'],
+                members: ['buildPackageXmlFilePath', 'buildRetrieveArguments', 'buildStagingFolderPath', 'copyMetadataFiles', 'makeStagingFolder', 'readErrorCode', 'readRetrieveSucceeded', 'toOutputDirectoryArgument'],
                 reason: 'Get latest object detail (#612) stages one object through the same retrieve folder and copy as Retrieve latest metadata (#445)'
             }
         ]
@@ -487,9 +489,9 @@ const TAB_HOSTS: ITabHost[] = [
             {
                 pureModuleFileName: 'RecipeCockpitObjectSelection.ts',
                 hostFileName: 'RecipeCockpitCustomTreecipeHost.ts',
-                importedNames: ['IObjectSelectionExclusion'],
+                importedNames: ['IObjectSelectionDisabledLookup', 'IObjectSelectionExclusion'],
                 members: [],
-                reason: 'Customize and create new recipe (#677) carries a card\'s exclusions in the same shape'
+                reason: 'Customize and create new recipe (#677) carries a card\'s exclusions in the same shape, and names the cut lookups a record cannot be saved without (#840)'
             },
             {
                 pureModuleFileName: 'RecipeCockpitFixedValueStore.ts',

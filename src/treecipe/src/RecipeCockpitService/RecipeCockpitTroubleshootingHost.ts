@@ -25,7 +25,8 @@ import type { IRecipeCockpitHubForTreecipeDataOrgs } from './RecipeCockpitTreeci
 import type { RecipeCockpitService } from './RecipeCockpitService';
 import type {
     IRecipeCockpitPanelMessage,
-    IRecipeCockpitPanelState
+    IRecipeCockpitPanelState,
+    RecipeCockpitPanelAction
 } from './RecipeCockpitViewModel';
 import { RecipeCockpitTreecipeDataOrgs } from './RecipeCockpitTreecipeDataOrgs';
 
@@ -237,7 +238,8 @@ export const RECIPE_COCKPIT_TROUBLESHOOTING_ORG_CHANGE_ACTION_KINDS = [
 
 export type RecipeCockpitTroubleshootingPanelAction =
     | { kind: 'openValidationRuleSource'; objectApiName: string; ruleName: string }
-    | { kind: 'assignTreePermissionSets'; treeKey: string; isSelectedOrg: boolean }
+    // preselectedPermissionSetNames IS SET ONLY BY THE HOST (#798: "Find permission set…"'s Assign button), NEVER READ FROM A PANEL MESSAGE
+    | { kind: 'assignTreePermissionSets'; treeKey: string; isSelectedOrg: boolean; preselectedPermissionSetNames?: readonly string[] }
     | { kind: 'generateTreePermissionSet'; treeKey: string }
     | { kind: 'retrieveTreeMetadata'; treeKey: string; retrieveKind: MetadataRetrieveKind }
     | { kind: 'deployTreeMetadataComponents'; treeKey: string; deployKind: MetadataDeployKind; isSelectedOrg: boolean }
@@ -250,6 +252,31 @@ export type RecipeCockpitTroubleshootingPanelAction =
     | { kind: 'refusePermissionSetAssign'; refusalText?: string; hostMessage: IRecipeCockpitPermissionSetAssignStateMessage };
 
 export class RecipeCockpitTroubleshootingHost {
+
+    /*
+        "Find permission set…"'s buttons on the Branches tab (#798): the same message this tab's
+        own button posts, routed by the hub's router so every guard above still stands. The sets a
+        search found go on the routed action as its ticks; they never come from a panel message.
+    */
+    static routePermissionSetHandOff(routePanelMessage: (panelMessage: IRecipeCockpitPanelMessage, panelState: IRecipeCockpitPanelState) => RecipeCockpitPanelAction | undefined,
+                                        panelState: IRecipeCockpitPanelState, treeKey: string,
+                                        handOff: { kind: 'assign'; preselectedPermissionSetNames: readonly string[] } | { kind: 'generate' }): RecipeCockpitPanelAction | undefined {
+
+        if ( handOff.kind === 'generate' ) {
+            return routePanelMessage({ command: 'generateTreePermissionSet', treeKey: treeKey }, panelState);
+        }
+
+        const assignAction = routePanelMessage({
+            command: 'assignTreePermissionSets',
+            treeKey: treeKey,
+            ...( panelState.dataOrgSelection ? { orgIndex: panelState.dataOrgSelection.orgIndex } : {} )
+        }, panelState);
+
+        return assignAction?.kind === 'assignTreePermissionSets'
+            ? { ...assignAction, preselectedPermissionSetNames: [...handOff.preselectedPermissionSetNames] }
+            : assignAction;
+
+    }
 
     static isTroubleshootingCommand(command: unknown): boolean {
         return RECIPE_COCKPIT_TROUBLESHOOTING_COMMANDS.some(troubleshootingCommand => troubleshootingCommand === command);
@@ -578,7 +605,7 @@ export class RecipeCockpitTroubleshootingHost {
 
             case 'assignTreePermissionSets':
 
-                await RecipeCockpitTroubleshootingRuns.assignTreePermissionSetsFromPanel(hub, cockpitPanel, panelAction.treeKey, panelAction.isSelectedOrg);
+                await RecipeCockpitTroubleshootingRuns.assignTreePermissionSetsFromPanel(hub, cockpitPanel, panelAction.treeKey, panelAction.isSelectedOrg, panelAction.preselectedPermissionSetNames ?? []);
                 return;
 
             case 'generateTreePermissionSet':

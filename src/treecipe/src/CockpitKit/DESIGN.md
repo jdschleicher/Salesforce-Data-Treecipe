@@ -15,6 +15,7 @@ One action, one icon, wherever it is drawn. The icons are `COCKPIT_GLYPHS` in `C
 |---|---|---|---|
 | **Pencil** | Editing or typing a value: a record count, a tree's or data set's name, a field's faker expression or fixed value, a loaded record's cell, marking a row to update | Outlined, compact (`secondary` kind): the record count's button | `createPencilButton(className, size?)` |
 | **Faker sample die** — a white play triangle with a dark border on a mint die with navy pips | Showing a value a faker expression makes: Test faker value, the Treecipe Adapter's generate buttons | Borderless (`icon` kind), no text | `createFakerSampleButton(className)` |
+| **Actions cog** — an eight-tooth gear outline with a hub (#806) | Opening a menu of actions on the row it sits in: an object row's metadata actions | Outlined, compact (`secondary` kind); the module that opens the menu sets `aria-haspopup` and `aria-expanded`, and the stroke thickens while it is open | `createActionsMenuButton(className)` |
 
 - **Sizes are tokens.** `COCKPIT_GLYPH_SIZES` writes `--sdt-glyph-size` (1.1em, every row) and `--sdt-glyph-size-large` (1.4em, a tree card's rename beside its title) into `:root` through `COCKPIT_KIT_CUSTOM_PROPERTIES`. A size is never written in a `.css` file.
 - **States belong to the icon, not the button.** A pencil in a button with `aria-pressed="true"` is filled; in a disabled button it is dashed in `--sdt-disabled-text`; a `cockpitPencilButton` with `changed` gets the `--sdt-changed` edge. A die in a disabled button takes the disabled pair. A button's own class only places it.
@@ -23,6 +24,17 @@ One action, one icon, wherever it is drawn. The icons are `COCKPIT_GLYPHS` in `C
 - **A new edit or sample button uses the maker**, never a `✎`, `⌨`, `▶` or `🎲` character, and adds its class to `PENCIL_BUTTON_CLASSES` or `FAKER_SAMPLE_BUTTON_CLASSES` in `RecipeCockpitService/tests/RecipeCockpitGlyphs.test.ts`, which fails on a button drawn any other way. ↺, 🔒, ☆ and the chain link are other actions and keep their own glyphs.
 - **What leaving an editor does depends on its buttons, not its pencil.** A box with no buttons of its own (the record count, a name) keeps the value when it is left, and Escape puts it back. An editor with its own Save and Cancel (a field's, a record table cell's) decides nothing when it is left, so Tab can reach Cancel and a redraw from another save cannot save it (#738 review).
 - **A button beside a pencil is the same compact size** (☆ on a tree card and a data set row), so the pair lines up.
+
+### Menu entries (#861)
+
+What an entry does decides its button kind, so a reader can tell an action from a way to move about.
+
+| Entry | Draw it as | Used by |
+|---|---|---|
+| **Does something**: reads an org, opens a dialog, changes a value | `secondary`, compact, every entry in the menu the same width | The actions cog's menu |
+| **Only moves the reader** to another row | `link` | The nickname, parent reference and friends menus |
+
+- **The menu's caller names the kind** (`openReferenceMenu`'s `entryKind`, `'action'` or `'goTo'`). It has no default, so a new menu has to choose, and one menu never mixes the two.
 
 ### Field markers (#747) — what a field is, never an action
 

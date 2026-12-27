@@ -280,6 +280,14 @@ describe('RecipeCockpitTreeBranches (#765)', () => {
             expect(RecipeCockpitTreeBranches.findCountRootObjectApiName([])).toBeUndefined();
         });
 
+        test('the root the reader chose with "Count from here" while the tree lists it, otherwise the marks\' root (#797)', () => {
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE, NO_BRANCH_SHARED_CHOICES, 'Opportunity')).toBe('Opportunity');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE, NO_BRANCH_SHARED_CHOICES, 'Account')).toBe('Account');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE, NO_BRANCH_SHARED_CHOICES, 'Lead')).toBe('Account');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName(SHARED_ACCOUNT_TREE, NO_BRANCH_SHARED_CHOICES, undefined)).toBe('Account');
+            expect(RecipeCockpitTreeBranches.findCountRootObjectApiName([], NO_BRANCH_SHARED_CHOICES, 'Opportunity')).toBeUndefined();
+        });
+
     });
 
     describe('applySharedChoice', () => {

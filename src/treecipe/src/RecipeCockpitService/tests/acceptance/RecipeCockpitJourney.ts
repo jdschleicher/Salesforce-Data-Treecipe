@@ -180,12 +180,14 @@ export class RecipeCockpitJourney implements IJourneyHost {
         and opens the cockpit on the copy. overlays are copied over it in order, as the cockpit's unit
         suites copy metadataDeployWorkspace over treeWorkspace (#579): a workspace no single fixture holds.
     */
-    async open(fixtureName: string, openOptions: { overlays?: string[] } = {}): Promise<this> {
+    // fixtureRoot: A FOLDER OF FIXTURES OTHER THAN tests/mocks, SUCH AS ONE A TEST GENERATED IN A TEMP FOLDER (#802)
+    async open(fixtureName: string, openOptions: { overlays?: string[]; fixtureRoot?: string } = {}): Promise<this> {
 
+        const fixtureRoot = openOptions.fixtureRoot ?? JOURNEY_FIXTURES_ROOT;
         const fixturePaths = [fixtureName, ...( openOptions.overlays ?? [] )].map(name => {
-            const fixturePath = path.join(JOURNEY_FIXTURES_ROOT, name);
+            const fixturePath = path.join(fixtureRoot, name);
             if ( !fs.existsSync(fixturePath) ) {
-                throw new Error(`No fixture workspace "${name}" in ${JOURNEY_FIXTURES_ROOT}.`);
+                throw new Error(`No fixture workspace "${name}" in ${fixtureRoot}.`);
             }
             return fixturePath;
         });

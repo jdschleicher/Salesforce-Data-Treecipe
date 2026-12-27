@@ -485,6 +485,12 @@ export type RecipeTodoRestoreResult =
     | { isRestored: true; recipeText: string; lineNumber: number }
     | { isRestored: false; refusal: IRecipeWriterRefusal };
 
+// ONE RECIPE'S LINES AND ITS ONE SCAN (#802): A LOAD SCANS EACH RECIPE ONCE AND HANDS THIS TO EVERY LIST BELOW THAT TAKES IT; NOTHING WRITES TO IT
+export interface IScannedRecipe {
+    recipeLines: IRecipeLines;
+    scannedObjects: IScannedObject[];
+}
+
 export interface IRecipeLines {
     lines: string[];
     // THE TERMINATOR AFTER EACH LINE, EXACTLY AS FOUND -- '' AFTER THE LAST ONE
@@ -1453,10 +1459,10 @@ export class RecipeCockpitRecipeWriter {
         occurrences share resolves to whichever is inserted first. Only a field that is ONE line and
         that line exactly the TODO is listed, so a lookup a person already filled in is never offered.
     */
-    static listLookupWirings(recipeText: string, wiringContext: ILookupWiringContext): ILookupWiring[] {
+    static listLookupWirings(recipe: string | IScannedRecipe, wiringContext: ILookupWiringContext): ILookupWiring[] {
 
-        const { lines } = this.splitRecipeLines(recipeText);
-        return this.locateLookupWirings(lines, this.scanRecipeObjects(lines), wiringContext).map(locatedWiring => locatedWiring.wiring);
+        const { recipeLines: { lines }, scannedObjects } = this.toScannedRecipe(recipe);
+        return this.locateLookupWirings(lines, scannedObjects, wiringContext).map(locatedWiring => locatedWiring.wiring);
 
     }
 
@@ -1569,12 +1575,11 @@ export class RecipeCockpitRecipeWriter {
         listLookupWirings accept its nickname afterwards. It is what the Recipe Cockpit offers, so the
         panel never draws an "Add" the writer would refuse for a reason the file already shows.
     */
-    static listAddableParentObjects(recipeText: string,
+    static listAddableParentObjects(recipe: string | IScannedRecipe,
                                     wiringContext: ILookupWiringContext,
                                     templateObjectApiNames: ReadonlySet<string>): IParentObjectAddition[] {
 
-        const { lines } = this.splitRecipeLines(recipeText);
-        const scannedObjects = this.scanRecipeObjects(lines);
+        const { recipeLines: { lines }, scannedObjects } = this.toScannedRecipe(recipe);
         const additionIndex = this.buildParentObjectAdditionIndex(scannedObjects);
         const parentTemplates = Object.fromEntries([...templateObjectApiNames].map(objectApiName => [objectApiName, {}]));
 
@@ -1610,12 +1615,11 @@ export class RecipeCockpitRecipeWriter {
         object written more than once without a distinct nickname on each, is left out: there is no
         one parent, or no one row, to decide for.
     */
-    static listEmptyLookups(recipeText: string,
+    static listEmptyLookups(recipe: string | IScannedRecipe,
                             wiringContext: ILookupWiringContext,
                             templateObjectApiNames: ReadonlySet<string>): IEmptyLookup[] {
 
-        const { lines } = this.splitRecipeLines(recipeText);
-        const scannedObjects = this.scanRecipeObjects(lines);
+        const { recipeLines: { lines }, scannedObjects } = this.toScannedRecipe(recipe);
         const additionIndex = this.buildParentObjectAdditionIndex(scannedObjects);
         const parentTemplates = Object.fromEntries([...templateObjectApiNames].map(objectApiName => [objectApiName, {}]));
         const orgRecordRefusalsByField = new Map<string, string | undefined>();
@@ -4431,6 +4435,16 @@ export class RecipeCockpitRecipeWriter {
                 ])
             ]);
         }).join('\n');
+
+    }
+
+    static toScannedRecipe(recipe: string | IScannedRecipe): IScannedRecipe {
+
+        if ( typeof recipe !== 'string' ) {
+            return recipe;
+        }
+        const recipeLines = this.splitRecipeLines(recipe);
+        return { recipeLines: recipeLines, scannedObjects: this.scanRecipeObjects(recipeLines.lines) };
 
     }
 

@@ -284,7 +284,6 @@ export class RecipeCockpitAdapterMetadata {
             treeKey: treeKey,
             orgLabel: orgLabel,
             objects: objectChanges,
-            hints: orgContext.hints,
             ...( orgContext.childObjectsNote ? { childObjectsNote: orgContext.childObjectsNote } : {} )
         };
         panelState.adapterMetadataChangesMessage = changesMessage;

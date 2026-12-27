@@ -63,6 +63,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState, resolvedOrg: unknown = P
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: resolveSelectedReadOrg,
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: { get: () => undefined, update: async () => undefined }
     };
     return { hub, cockpitPanel, postedMessages, resolveSelectedReadOrg };
@@ -260,8 +262,8 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         // ONCE WITH THE ROOT'S PICKLIST, ONCE WITHOUT
         expect(sentQueries()).toEqual(['SELECT Id, Type FROM Account ORDER BY CreatedDate DESC LIMIT 201', 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201']);
         expect(heatMessage.objectCounts.slice(0, 2)).toEqual([
-            { objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS: Account' },
-            { objectApiName: 'Opportunity', status: 'failed', failureReason: 'Account, above it, was not counted.' }
+            { objectApiName: 'Account', status: 'failed', failureReason: 'INSUFFICIENT_ACCESS: Account', followedLookupFieldApiNames: [] },
+            { objectApiName: 'Opportunity', status: 'failed', failureReason: 'Account, above it, was not counted.', followedLookupFieldApiNames: ['AccountId'] }
         ]);
         expect(warnings()).toEqual(['The records were not counted: Account could not be read in prod · admin@acme.example: INSUFFICIENT_ACCESS: Account']);
 
@@ -294,7 +296,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         await countRecords(hub, cockpitPanel);
 
         const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-        expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: "sObject type 'Case' is not supported." });
+        expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: "sObject type 'Case' is not supported.", followedLookupFieldApiNames: ['AccountId'] });
         expect(heatMessage.objectCounts[3]).toMatchObject({ objectApiName: 'Claim__c', status: 'counted' });
         expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 
@@ -373,6 +375,23 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
 
         });
 
+        test('an object with two lookup paths to the root is asked one count of either path, and its row fills (#793)', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            const { sentQueries } = connectOrg(LARGE_ORG);
+            panelState.recipeDataMessage.recipe.trees.find(tree => tree.treeKey === SHARED_TREE_KEY).objects
+                .find(drawnObject => drawnObject.objectApiName === 'Case').parentLookups.push({ fieldApiName: 'Opportunity__c', parentObjectApiName: 'Opportunity' } as never);
+
+            await countRecords(hub, cockpitPanel);
+
+            expect(sentQueries().filter(sentQuery => sentQuery.startsWith('SELECT COUNT() FROM Case')))
+                .toEqual(['SELECT COUNT() FROM Case WHERE AccountId != null OR Opportunity__r.AccountId != null']);
+            const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+            expect(heatMessage.objectCounts.find((objectCount: { objectApiName: string }) => objectCount.objectApiName === 'Case')).toMatchObject({ status: 'counted', recordCount: 0 });
+
+        });
+
         test('a whole count the org refuses is on its row with the org\'s reason, and the others are still whole', async () => {
 
             const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
@@ -381,7 +400,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
             await countRecords(hub, cockpitPanel);
 
             const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-            expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: 'QUERY_TIMEOUT: Your query request was running for too long.' });
+            expect(heatMessage.objectCounts[4]).toEqual({ objectApiName: 'Case', status: 'failed', failureReason: 'QUERY_TIMEOUT: Your query request was running for too long.', followedLookupFieldApiNames: ['AccountId'] });
             expect(heatMessage.objectCounts[2]).toMatchObject({ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 31000 });
             expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 
@@ -410,7 +429,7 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
             await countRecords(hub, cockpitPanel);
 
             const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
-            expect(heatMessage.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'QUERY_TIMEOUT' });
+            expect(heatMessage.objectCounts[0]).toEqual({ objectApiName: 'Account', status: 'failed', failureReason: 'QUERY_TIMEOUT', followedLookupFieldApiNames: [] });
             expect(heatMessage.objectCounts[1]).toMatchObject({ objectApiName: 'Opportunity', status: 'counted', recordCount: 9100 });
             expect(warnings()).toEqual(['Counted 4 objects in prod · admin@acme.example: every record linked up to Account. 1 could not be counted: the Branches tab shows the reason on each row.']);
 
@@ -618,6 +637,129 @@ describe('RecipeCockpitBranchHeatRun (#766)', () => {
         await countRecords(hub, cockpitPanel);
 
         expect(postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat').rootObjectApiName).toBe('Account');
+
+    });
+
+    describe('"Count from here" counts with the clicked object as the root (#797)', () => {
+
+        const countFrom = (hub: IRecipeCockpitHubForBranchesTab, cockpitPanel: vscode.WebviewPanel, objectApiName: string) =>
+            RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: objectApiName });
+        const loadChoices = (hub: IRecipeCockpitHubForBranchesTab, cockpitPanel: vscode.WebviewPanel) =>
+            RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'loadTreeBranchChoices', treeKey: SHARED_TREE_KEY, renderSequence: RENDER_SEQUENCE });
+
+        test('names the chosen root to the tab before the org is asked, then counts under it: objects above it are not under it', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            const { sentQueries } = connectOrg(FILLED_ORG);
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+
+            expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices', 'treeBranchHeatState', 'treeBranchHeat', 'treeBranchHeatState']);
+            expect(postedMessages[0]).toEqual({
+                command: 'treeBranchChoices', renderSequence: RENDER_SEQUENCE, treeKey: SHARED_TREE_KEY,
+                markedSharedObjectApiNames: [], markedNotSharedObjectApiNames: [], chosenCountRootObjectApiName: 'Opportunity'
+            });
+            expect(sentQueries()[0]).toMatch(/^SELECT Id\b.* FROM Opportunity ORDER BY CreatedDate DESC LIMIT 201$/);
+            expect(sentQueries().some(sentQuery => /FROM (Account|Claim__c|Case)\b/.test(sentQuery))).toBeFalse();
+
+            const heatMessage = postedMessages.find(postedMessage => postedMessage.command === 'treeBranchHeat');
+            expect(heatMessage.rootObjectApiName).toBe('Opportunity');
+            expect(heatMessage.whereClause).toBe('');
+            expect(heatMessage.objectCounts).toContainEqual({ objectApiName: 'Account', status: 'notUnderRoot' });
+            expect(heatMessage.objectCounts).toContainEqual(expect.objectContaining({ objectApiName: 'OpportunityLineItem', status: 'counted', recordCount: 7 }));
+            expect(informations()).toEqual(['Counted 2 objects in prod · admin@acme.example: every record linked up to Opportunity.']);
+
+        });
+
+        test('the main count button then counts under the chosen root, with the reader\'s WHERE', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel } = buildHub(panelState);
+            const { connection, sentQueries } = connectOrg(FILLED_ORG);
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+            connection.query.mockClear();
+            await countRecords(hub, cockpitPanel, "StageName = 'Closed Won'");
+
+            expect(sentQueries()[0]).toBe("SELECT Id FROM Opportunity WHERE StageName = 'Closed Won' ORDER BY CreatedDate DESC LIMIT 201");
+
+        });
+
+        test('choosing the root the marks pick stores nothing, so the root follows the marks again', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            const { sentQueries } = connectOrg(FILLED_ORG);
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+            postedMessages.length = 0;
+            await countFrom(hub, cockpitPanel, 'Account');
+
+            expect(postedMessages[0]).not.toHaveProperty('chosenCountRootObjectApiName');
+            expect(sentQueries().filter(sentQuery => sentQuery.endsWith('ORDER BY CreatedDate DESC LIMIT 201')).pop()).toMatch(/ FROM Account ORDER BY/);
+
+        });
+
+        test('a tab opened again is sent the chosen root and its counts; a mark keeps both', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub: hubWithoutStore, cockpitPanel, postedMessages } = buildHub(panelState);
+            const storedValues = new Map<string, unknown>();
+            const hub: IRecipeCockpitHubForBranchesTab = {
+                ...hubWithoutStore,
+                recipeCockpitWorkspaceState: { get: (stateKey: string) => storedValues.get(stateKey), update: async (stateKey: string, value: unknown) => { storedValues.set(stateKey, value); } } as never
+            };
+            connectOrg(FILLED_ORG);
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+            // A MARK THAT WOULD MOVE THE DEFAULT ROOT DOES NOT MOVE A CHOSEN ONE
+            await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'setBranchObjectShared', treeKey: SHARED_TREE_KEY, objectApiName: 'Account', isShared: false });
+            postedMessages.length = 0;
+            await loadChoices(hub, cockpitPanel);
+
+            expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices', 'treeBranchHeat']);
+            expect(postedMessages[0].chosenCountRootObjectApiName).toBe('Opportunity');
+            expect(postedMessages[1].rootObjectApiName).toBe('Opportunity');
+
+        });
+
+        test('a cancelled count from here keeps no count, and the root stays the one chosen: counting again needs one click (#797)', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            connectOrg(FILLED_ORG);
+            cancellationToken.isCancellationRequested = true;
+
+            await countFrom(hub, cockpitPanel, 'Opportunity');
+            postedMessages.length = 0;
+            await loadChoices(hub, cockpitPanel);
+
+            expect(warnings()).toEqual(['Counting records in prod · admin@acme.example was cancelled, so no count was kept.']);
+            expect(postedMessages.map(postedMessage => postedMessage.command)).toEqual(['treeBranchChoices']);
+            expect(postedMessages[0].chosenCountRootObjectApiName).toBe('Opportunity');
+
+        });
+
+        test('a click while a count runs chooses nothing, and is told the run\'s state', async () => {
+
+            const panelState = buildDrawnPanelState();
+            const { hub, cockpitPanel, postedMessages } = buildHub(panelState);
+            const { connection } = connectOrg(FILLED_ORG);
+            let secondClick: Promise<void> | undefined;
+            connection.query.mockImplementationOnce(async () => {
+                secondClick = countFrom(hub, cockpitPanel, 'Opportunity');
+                return idPage('001', 2);
+            });
+
+            await countRecords(hub, cockpitPanel);
+            await secondClick;
+
+            expect(postedMessages.some(postedMessage => postedMessage.command === 'treeBranchChoices')).toBeFalse();
+            expect(RecipeCockpitBranchHeatRun.findChosenCountRoot(panelState, { treeKey: SHARED_TREE_KEY, folderName: SHARED_TREE_KEY, objects: [] })).toBeUndefined();
+            expect(postedMessages.filter(postedMessage => postedMessage.command === 'treeBranchHeat').map(postedMessage => postedMessage.rootObjectApiName)).toEqual(['Account']);
+
+        });
 
     });
 

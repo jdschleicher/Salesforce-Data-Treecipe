@@ -44,6 +44,7 @@ jest.mock('@salesforce/core', () => ({
 
 jest.mock('child_process', () => ({ ...jest.requireActual('child_process'), execFile: jest.fn(), exec: jest.fn() }));
 
+import { DatasetInsertAttemptService } from '../../DatasetInsertAttemptService/DatasetInsertAttemptService';
 import { RecipeCockpitService } from '../RecipeCockpitService';
 import { IRecipeCockpitPanelState } from '../RecipeCockpitViewModel';
 import {
@@ -557,15 +558,33 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
 
             });
 
-            it('writes neither for a run that rolled back, since the org holds none of its records', async () => {
+            it('lists a run that rolled back as an entry with no records and no recipe, its outcome cancelled (#810)', async () => {
 
                 await openLoadAndGenerate(67);
                 cancelAfterRequests = 1;
                 await insert('Contact');
 
-                expect(adaptedDatasetFolderPaths()).toEqual([]);
+                expect(adaptedDatasetFolderPaths()).toHaveLength(1);
+                expect(fs.readdirSync(path.join(adaptedDatasetFolderPaths()[0], 'DatasetFilesForCollectionsApi'))).toEqual([]);
                 expect(adaptedRecipeFileNames()).toEqual([]);
+                expect(readDatasetJson('BaseArtifactFiles', 'datasetSource.json').adaptation).toMatchObject({
+                    adaptedRecipeFileName: null,
+                    insertedRecordIdsByObject: { Contact: [] },
+                    runFiles: [{ kind: 'InsertAttempts', fileName: expect.stringMatching(/^\d{8}-\d{6}-Contact-insert-results\.json$/) }]
+                });
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetFolderPaths()[0]).lastInsert).toMatchObject({ status: 'cancelled', savedRecordCount: 0, adapterStep: 'adapterInsert' });
+                expect(warnings().at(-1)).toContain(` The run is listed under Previously Used Data Sets as ${path.basename(adaptedDatasetFolderPaths()[0])}.`);
                 expect(notificationButtons(vscode.window.showWarningMessage)).toEqual(['View errors']);
+
+            });
+
+            it('writes the outcome of a run that landed into its adapted data set (#810)', async () => {
+
+                await openLoadAndGenerate();
+                await insert('Contact');
+
+                expect(DatasetInsertAttemptService.readLatestAttempt(adaptedDatasetFolderPaths()[0]).lastInsert).toMatchObject({ status: 'succeeded', failedRecordCount: 0, orgLabel: 'qa', adapterStep: 'adapterInsert' });
+                expect(readDatasetJson('BaseArtifactFiles', 'datasetSource.json').adaptation.runFiles).toHaveLength(1);
 
             });
 
@@ -676,9 +695,33 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 (describeAnswers.Contact as any).fields.push({ name: 'Email', type: 'email', nillable: false, createable: true });
                 await insert('Contact');
 
-                expect(warnings().at(-1)).toContain('Contact.Email is required in the org and is not in the generated records.');
+                expect(warnings().at(-1)).toContain('Contact.Email is required in the org and is not in the generated records. Tick it in Generate new records and generate them again.');
                 expectNothingSent();
                 expect(insertConfirmations()).toEqual([]);
+
+            });
+
+            // #837: THE MODEL HAS NO TYPE FOR A FIELD READ ONLY FROM THE RECIPE FILE, SO THE ORG IS ASKED WHAT IT IS ON THE INSERT'S OWN DESCRIBE
+            const readLastNameOnlyFromTheRecipeFile = () => {
+                panelState().recipeDataMessage!.recipe.objects.find(object => object.objectApiName === 'Contact')!.fields.find(field => field.fieldApiName === 'LastName')!.isOnlyInRecipeFile = true;
+            };
+
+            it('refuses records carrying a field read only from the recipe file once the org says it is a dependent picklist, and leaves the lookup to the parent alone', async () => {
+
+                await openLoadAndGenerate();
+                readLastNameOnlyFromTheRecipeFile();
+                await insert('Contact');
+                expect(insertConfirmations()).toHaveLength(1);
+
+                await openLoadAndGenerate();
+                readLastNameOnlyFromTheRecipeFile();
+                const describedLastName = (describeAnswers.Contact as any).fields.find((describedField: any) => describedField.name === 'LastName');
+                describedLastName.type = 'picklist';
+                describedLastName.controllerName = 'Salutation';
+                await insert('Contact');
+
+                expect(warnings().at(-1)).toBe('No new Contact records were inserted: Contact.LastName is a field the Treecipe Adapter does not set: depends on Salutation. Load the records again, then generate them again.');
+                expect(insertConfirmations()).toHaveLength(1);
 
             });
 
@@ -1102,6 +1145,66 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
             no Contact, so OtherChildObject__c needs Contacts created first. One Contact per
             Account and one child per new Contact: 3 and 3, each object in one request.
         */
+        describe('an object generated under existing records the reader chose (#822)', () => {
+
+            const CHILD = 'OtherChildObject__c';
+            const chosenContactIds = () => [0, 1].map(recordIndex => fakeRecordId('Contact', recordIndex));
+            const lookupMessage = (command: string, overrides: Record<string, unknown>) => ({
+                command: command, treeKey: ACCOUNT_TREE_KEY, renderSequence: lastRenderSequence(), objectApiName: CHILD, fieldApiName: 'Contact__c', ...overrides
+            });
+
+            const openLoadChooseAndGenerate = async () => {
+                recordCountByObject = { Account: 3, Contact: 2, OtherChildObject__c: 0 };
+                describeAnswers.Contact = { name: 'Contact', createable: true, fields: [{ name: 'LastName', type: 'string', createable: true, nameField: true }] };
+                describeAnswers[CHILD] = { name: CHILD, createable: true, fields: [{ name: 'Contact__c', type: 'reference', referenceTo: ['Contact'], nillable: true, createable: true }] };
+                confirmationAnswers['Generate '] = 'Generate records';
+                confirmationAnswers['Insert '] = RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+                await openCockpitAndLoad();
+                await send(lookupMessage('searchAdapterLookupRecords', { searchText: '' }));
+                await send(lookupMessage('chooseAdapterLookupRecords', { recordIndexes: [0, 1] }));
+                await generate(CHILD, 2, [], { prerequisites: [], lookupSources: { Contact__c: 'chosen' } });
+                expect(heldNewRecords(CHILD)!.records.map(record => record.Contact__c)).toEqual(chosenContactIds().flatMap(contactId => [contactId, contactId]));
+                (vscode.window.showInformationMessage as jest.Mock).mockClear();
+            };
+
+            it('asks the writing org that every chosen record still exists, then inserts the records under them, naming the chosen records in the confirmation', async () => {
+
+                await openLoadChooseAndGenerate();
+                await insert(CHILD);
+
+                expect(insertConfirmations()).toHaveLength(1);
+                expect(insertConfirmations()[0][1].detail).toContain(`Contact__c -- the Id of a chosen Contact record: Old 0, Old 1`);
+                expect(queries.some(soql => /FROM Contact WHERE Id IN/.test(soql))).toBe(true);
+                expect(insertCalls.map(insertCall => [insertCall.objectApiName, insertCall.records.map(record => record.Contact__c)])).toEqual([[CHILD, chosenContactIds().flatMap(contactId => [contactId, contactId])]]);
+
+            });
+
+            it('sends nothing when a chosen record is gone from the org by the time of the insert, naming it', async () => {
+
+                await openLoadChooseAndGenerate();
+                recordCountByObject.Contact = 1;
+                await insert(CHILD);
+
+                expect(insertCalls).toEqual([]);
+                expect(warnings().at(-1)).toContain(`the Contact record Old 1 chosen for ${CHILD}.Contact__c is no longer a Contact record in qa · qa@example.com.qa.`);
+                expect(findResultsFilePaths()).toEqual([]);
+
+            });
+
+            it('never deletes a chosen record when the run is refused and rolled back: it deletes only what it inserted', async () => {
+
+                await openLoadChooseAndGenerate();
+                insertAnswer = records => records.map(() => ({ success: false, errors: [{ statusCode: 'FIELD_CUSTOM_VALIDATION_EXCEPTION', message: 'No', fields: [] }] }));
+                await insert(CHILD);
+
+                expect(insertCalls.map(insertCall => insertCall.objectApiName)).toEqual([CHILD]);
+                expect(deleteCalls).toEqual([]);
+                expect(errors().at(-1)).toContain('Nothing had been inserted.');
+
+            });
+
+        });
+
         describe('an object generated with the parents it needs first (#751)', () => {
 
             const CHILD = 'OtherChildObject__c';
@@ -1185,8 +1288,13 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 expect(notificationButtons(vscode.window.showErrorMessage)).toEqual(['View errors']);
 
                 expect(heldNewRecords(CHILD)!.records.map(record => record.Contact__c)).toEqual([1, 2, 3].map(recordNumber => `Contact_Adapter_Reference_${recordNumber}`));
+                // THE RUN REACHED THE ORG, SO IT IS LISTED (#810): AN ENTRY WITH NO RECORDS, ITS OUTCOME FAILED AND ROLLED BACK
                 const fakeDataSetsFolderPath = path.join(workspaceRoot, 'treecipe', 'FakeDataSets');
-                expect(fs.existsSync(fakeDataSetsFolderPath) ? fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-')) : []).toEqual([]);
+                const listedFolderNames = fs.readdirSync(fakeDataSetsFolderPath).filter(folderName => folderName.includes('-adapted-'));
+                expect(listedFolderNames).toHaveLength(1);
+                expect(fs.readdirSync(path.join(fakeDataSetsFolderPath, listedFolderNames[0], 'DatasetFilesForCollectionsApi'))).toEqual([]);
+                expect(DatasetInsertAttemptService.readLatestAttempt(path.join(fakeDataSetsFolderPath, listedFolderNames[0])).lastInsert).toMatchObject({ status: 'failed', savedRecordCount: 0, adapterStep: 'adapterInsert' });
+                expect(JSON.parse(fs.readFileSync(path.join(fakeDataSetsFolderPath, listedFolderNames[0], 'BaseArtifactFiles', 'datasetSource.json'), 'utf8')).adaptation.runFiles).toHaveLength(2);
 
             });
 
@@ -1302,6 +1410,34 @@ describe('RecipeCockpitService, the Treecipe Adapter\'s Insert records of the ne
                 await insert(CHILD);
                 expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the OtherChildObject__c records. OtherChildObject__c.Contact__c is not in the org.');
 
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('refuses a parent carrying a field read only from the recipe file once the org says it is a dependent picklist (#837)', async () => {
+
+                await openLoadAndGenerateChain();
+                panelState().recipeDataMessage!.recipe.objects.find(object => object.objectApiName === 'Contact')!.fields.find(field => field.fieldApiName === 'LastName')!.isOnlyInRecipeFile = true;
+                const describedLastName = (describeAnswers.Contact as any).fields.find((describedField: any) => describedField.name === 'LastName');
+                describedLastName.type = 'picklist';
+                describedLastName.controllerName = 'Salutation';
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('Contact.LastName is a field the Treecipe Adapter does not set: depends on Salutation. Load the records again, then generate them again.');
+                expect(insertConfirmations()).toEqual([]);
+                expectNothingSent();
+
+            });
+
+            it('refuses a parent the org requires another field of, with advice that names no box to tick, since a prerequisite has none (#809)', async () => {
+
+                await openLoadAndGenerateChain();
+                (describeAnswers.Contact as any).fields.push({ name: 'Email', type: 'email', nillable: false, createable: true });
+                await insert(CHILD);
+
+                expect(warnings().at(-1)).toContain('qa · qa@example.com.qa will not take the Contact records. Contact.Email is required in the org and is not in the generated records. '
+                    + 'Give it a faker value on the Treecipe tab or in the recipe file, load the records again and generate them again.');
                 expect(insertConfirmations()).toEqual([]);
                 expectNothingSent();
 

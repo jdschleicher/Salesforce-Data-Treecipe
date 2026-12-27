@@ -26,6 +26,7 @@ import { closeSelfReferenceDialog } from '../treecipe/selfReference/SelfReferenc
 import { resetRecordTypesState } from '../treecipe/recordTypes/RecordTypesState';
 import { renderHelp, resetHelpState } from './Help';
 import { closeCustomTreecipeDialog } from '../treecipe/customTreecipe/CustomTreecipeDialog';
+import { closeUnlinkChildrenDialog } from '../treecipe/unlinkChildren/UnlinkChildrenDialog';
 import { applyPlaceBeforeRender, restorePlaceAfterRender, restoreScroll, savePanelPlace, takeRestorablePlace, takeSameRunPlace } from './PanelPlace';
 import type { CardTreeState, ICardModel } from '../treecipe/card/CardTypes';
 import type { IPanelPlace } from './PanelPlace';
@@ -95,13 +96,18 @@ function buildRunPicker(recipe: ICardModel): HTMLElement | null {
 
 }
 
-// A RUN SWITCH THE READER CANCELLED, OR A RUN THAT FAILED TO LOAD, LEAVES THE RUN ON SCREEN: THE SELECTOR NAMES IT AGAIN
+// A RUN SWITCH WHOSE SELECTION RESET COULD NOT BE SAVED, OR A RUN THAT FAILED TO LOAD, LEAVES THE RUN ON SCREEN: THE SELECTOR NAMES IT AGAIN
 export function restoreRunSelection(): void {
 
     if (runSelectElement) {
         runSelectElement.value = renderedRunPickerKey;
     }
 
+}
+
+// WHAT STAYS LIVE WHILE ANOTHER RUN OPENS (#836)
+export function readRunPickerElement(): HTMLElement | null {
+    return runSelectElement ? runSelectElement.parentNode as HTMLElement | null : null;
 }
 
 function renderPanel(recipe: ICardModel): void {
@@ -204,6 +210,7 @@ function resetPanelState(): void {
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
     closeSelfReferenceDialog(false);
+    closeUnlinkChildrenDialog(false);
     // A NEW MODEL IS A NEW CARD (#677): THE MODAL WAS FOR THE OLD ONE, SO IT GOES, AS A RUN STARTING ON THE CARD DOES TOO
     closeCustomTreecipeDialog(false);
     resetHelpState();

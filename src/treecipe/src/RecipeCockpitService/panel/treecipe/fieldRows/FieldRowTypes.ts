@@ -163,6 +163,8 @@ export interface ISetObjectIncludedMessage {
     objectApiName: string;
     included: boolean;
     nickname?: string;
+    // THE UNLINK POP-UP'S ANSWER (#824): THE CHILDREN TICKED, EVEN NONE; ABSENT, THE HOST ASKS FIRST WHEN A CHILD WOULD BE LEFT WITHOUT A PARENT
+    alsoUnlinked?: string[];
 }
 
 export interface ISetFieldIncludedMessage {

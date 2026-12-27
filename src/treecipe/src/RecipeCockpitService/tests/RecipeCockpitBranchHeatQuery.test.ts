@@ -73,6 +73,20 @@ const countsOf = (heatCounts: IBranchHeatCounts | { refusal: string }) => {
 
 describe('RecipeCockpitBranchHeatQuery (#766)', () => {
 
+    describe('listFollowedLookups (#798)', () => {
+
+        test('lists an object\'s own lookups to parents counted under the root, never a self-lookup', () => {
+
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'OpportunityLineItem')).toEqual([{ fieldApiName: 'OpportunityId', parentObjectApiName: 'Opportunity' }]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'Account')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Opportunity', 'Case')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Account', 'Gadget__c')).toEqual([]);
+            expect(RecipeCockpitBranchHeatQuery.listFollowedLookups(SHARED_ACCOUNT_TREE, 'Unlisted__c', 'Case')).toEqual([]);
+
+        });
+
+    });
+
     test('imports no vscode and no org service', () => {
         const source = fs.readFileSync(path.join(__dirname, '..', 'RecipeCockpitBranchHeatQuery.ts'), 'utf8');
         expect(source).not.toMatch(/from 'vscode'|SalesforceOrgService|SalesforceCli|child_process/);
@@ -149,7 +163,11 @@ describe('RecipeCockpitBranchHeatQuery (#766)', () => {
                     { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, rootPositions: expect.any(Array), isRootSetPartial: expect.any(Boolean) },
                     { objectApiName: 'Lead', status: 'notUnderRoot' }
                 ],
-                isCancelled: false
+                isCancelled: false,
+                readRecordsByObjectApiName: new Map([
+                    ['Account', { recordIds: [recordId('001', 0), recordId('001', 1)], isPartialSet: false }],
+                    ['Opportunity', { recordIds: [recordId('006', 0), recordId('006', 1), recordId('006', 2)], isPartialSet: false }]
+                ])
             });
             expect(sentQueries).toEqual([
                 'SELECT Id FROM Account ORDER BY CreatedDate DESC LIMIT 201',

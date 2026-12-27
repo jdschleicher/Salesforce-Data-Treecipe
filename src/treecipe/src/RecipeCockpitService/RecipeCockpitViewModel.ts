@@ -34,7 +34,19 @@ import type {
     IRecipeCockpitTreeBranchHeatMessage,
     IRecipeCockpitTreeBranchHeatStateMessage
 } from './RecipeCockpitBranchHeatRun';
+import type {
+    IRecipeCockpitTreeBranchFieldHeatMessage,
+    IRecipeCockpitTreeBranchFieldHeatStateMessage
+} from './RecipeCockpitBranchFieldHeatRun';
 import type { IRecipeCockpitBranchParentQueryMessage } from './RecipeCockpitBranchParentQuery';
+import type {
+    IRecipeCockpitAdapterLookupChoicesMessage,
+    IRecipeCockpitAdapterLookupSearchMessage
+} from './RecipeCockpitAdapterRecordSearch';
+import type {
+    IRecipeCockpitAdapterQuickStartReadyMessage,
+    IRecipeCockpitAdapterQuickStartSearchMessage
+} from './RecipeCockpitAdapterQuickStart';
 import type {
     IRecipeCockpitTreeBranchChoicesMessage,
     RecipeCockpitBranchesPanelAction
@@ -45,6 +57,7 @@ import type {
     IRecipeCockpitConfirmSection
 } from './RecipeCockpitConfirmContent';
 import type {
+    IRecipeCockpitCustomTreecipeChildrenMessage,
     IRecipeCockpitCustomTreecipePreviewMessage,
     RecipeCockpitCustomTreecipePanelAction
 } from './RecipeCockpitCustomTreecipeHost';
@@ -62,10 +75,14 @@ import type {
     IObjectRefreshPlannedItem,
     ObjectRefreshKind
 } from './RecipeCockpitObjectRefresh';
+import type { RecipeCockpitLoadKind } from './RecipeCockpitLoadProgressConstants';
+import type { ObjectRefreshMode } from './RecipeCockpitObjectRefreshConstants';
 import type {
     IObjectSelectionDisabledLookup,
-    IObjectSelectionExclusion
+    IObjectSelectionExclusion,
+    IObjectSelectionRemovedLookup
 } from './RecipeCockpitObjectSelection';
+import type { IUnlinkCandidate } from './RecipeCockpitUnlinkChildren';
 import type { IRecipeCockpitPanelPlace } from './RecipeCockpitPanelPlace';
 import type {
     IRecipeCockpitTreeQueriesMessage,
@@ -606,6 +623,8 @@ export interface IRecipeCockpitTreeSelections {
     fixedValuesByFolderName: Map<string, Map<string, Map<string, string>>>;
     // THE FIELDS WHOSE VALIDATION RULES THE READER UNTICKED (#325), BY TREE FOLDER THEN OBJECT; ONLY THE UNTICKS ARE KEPT
     validationRulesOffByFolderName: Map<string, Map<string, Set<string>>>;
+    // FOLDERS STORED BEFORE #824, WHOSE CHAIN-LINK EXCLUSIONS STILL CASCADE UNTIL THEIR NEXT CHAIN-LINK CLICK
+    chainLinkCascadeFolderNames: Set<string>;
 }
 
 /*
@@ -625,6 +644,27 @@ export interface IRecipeCockpitCustomTreeSource {
     folderName: string;
     objectApiNames: string[];
     customCopyOf: string;
+}
+
+// WHAT A CHAIN-LINK UNLINK PLANS FROM (#824), BUILT BY THE HOST FROM THE CARD ON SCREEN
+export interface IRecipeCockpitUnlinkInput {
+    treeObjects: IRecipeCockpitTreeObjectViewModel[];
+    selectableObjectApiNames: Set<string>;
+    noFieldsSelectedObjectApiNames: Set<string>;
+    removedLookups: IObjectSelectionRemovedLookup[];
+    requiredLookupKeys: Set<string>;
+}
+
+/*
+    An unlink of an object some children would be left with no included parent by (#824): the
+    pop-up the panel opens, with the children the host offers. Nothing is stored until it answers.
+*/
+export interface IRecipeCockpitUnlinkChildrenMessage {
+    command: 'unlinkChildren';
+    renderSequence: number;
+    treeKey: string;
+    objectApiName: string;
+    candidates: IUnlinkCandidate[];
 }
 
 // A CARD'S EXCLUSIONS OR UNTICKED FIELDS CHANGED: REDRAWN IN PLACE, TAGGED WITH THE MODEL IT IS ABOUT
@@ -769,7 +809,8 @@ export interface IRecipeCockpitPanelMessage {
     removedFields?: unknown;
     outOfRunObjectApiNames?: unknown;
     previewSequence?: unknown;
-    // GET LATEST OBJECT DETAIL (#612): THE OPEN DIALOG'S ID, THE KINDS TICKED IN STEP 1 AND THE INDEXES OF THE ITEMS TICKED IN STEP 3
+    // AN OBJECT ROW'S METADATA ACTION (#612, #806): THE MENU ENTRY CHOSEN, THE OPEN DIALOG'S ID, THE KINDS TICKED IN STEP 1 AND THE INDEXES OF THE ITEMS TICKED IN STEP 3
+    mode?: unknown;
     refreshId?: unknown;
     kinds?: unknown;
     itemIndexes?: unknown;
@@ -791,6 +832,16 @@ export interface IRecipeCockpitPanelMessage {
     // "Generate new records" FOR AN OBJECT THAT NEEDS PARENTS THE LOAD DOES NOT HAVE (#751): A COUNT FOR EACH OBJECT TO CREATE FIRST, AND THE OPTIONAL LOOKUPS TICKED AS "<Object>.<Field>"
     prerequisites?: unknown;
     optionalLookupKeys?: unknown;
+    // "Generate new records" (#822): THE SOURCE PICKED FOR EACH LOOKUP, BY FIELD; A SEARCH'S TEXT; AND THE INDEXES OF THE LAST SEARCH'S RECORDS TICKED
+    lookupSources?: unknown;
+    // "Generate new records" (#838): FOR EACH OBJECT TO CREATE FIRST, ITS Under AND A SOURCE PER LOOKUP, BY OBJECT
+    stepChoices?: unknown;
+    searchText?: unknown;
+    recordIndexes?: unknown;
+    // STEP 1'S QUICK START (#822): THE INDEX OF THE LAST SEARCH'S RECORD PICKED
+    recordIndex?: unknown;
+    // "Tag with parent name" (#820), TICKED OR NOT
+    tagWithParentName?: unknown;
     fields?: unknown;
     // A RECORD Id OPENED FROM A PREVIEW (#556): WHICH PREVIEW, AND WHICH OF ITS ROWS
     recordLinkSequence?: unknown;
@@ -836,6 +887,8 @@ export interface IRecipeCockpitPanelMessage {
     place?: unknown;
     nickname?: unknown;
     included?: unknown;
+    // THE UNLINK POP-UP'S ANSWER (#824): THE CHILDREN TICKED TO BE UNLINKED TOO, AS OBJECT NAMES
+    alsoUnlinked?: unknown;
     // THE BRANCHES TAB (#765): WHETHER THE NAMED OBJECT IS NOW SHARED
     shared?: unknown;
     // THE BRANCHES TAB'S COUNT (#766): THE READER'S WHERE FOR THE ROOT OBJECT
@@ -845,6 +898,11 @@ export interface IRecipeCockpitPanelMessage {
     valueIndex?: unknown;
     // "Customize from this branch" (#768): THE BRANCH'S PLACE IN THE BRANCHES TAB'S LIST
     branchIndex?: unknown;
+    // saveCustomTreecipe (#803): THE MODAL WAS STARTED FROM THE ADAPTER'S LOADED RECORDS, SO THE HOST SAVES THE LOAD'S COUNTS
+    fromLoadedRecords?: unknown;
+    fromBranchIndex?: unknown;
+    // planCustomTreecipeObjectRemoval (#840): WHICH ASK THE ANSWER IS FOR
+    offerSequence?: unknown;
     // "Standard fields" (#477): setAllFieldsIncluded OVER THE STANDARD FIELDS ONLY
     fieldScope?: unknown;
     applied?: unknown;
@@ -869,9 +927,17 @@ export interface IRecipeCockpitPanelMessage {
     changeOrg?: unknown;
 }
 
+/*
+    The step a load is on (#836). message is the step's name, and an empty one takes the loading
+    line down; the counts are set only for a step whose total is known.
+*/
 export interface IRecipeCockpitLoadPhaseMessage {
     command: 'loadPhase';
     message: string;
+    loadKind?: RecipeCockpitLoadKind;
+    runLabel?: string;
+    doneCount?: number;
+    totalCount?: number;
 }
 
 /*
@@ -932,7 +998,7 @@ export interface IRecipeCockpitLoadFailedMessage {
     message: string;
 }
 
-// A RUN SWITCH THE READER CANCELLED (#399): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
+// A RUN SWITCH WHOSE SELECTION RESET COULD NOT BE SAVED (#835): THE RUN ON SCREEN STAYS, AND THE DROPDOWN NAMES IT AGAIN
 export interface IRecipeCockpitRunSwitchCancelledMessage {
     command: 'runSwitchCancelled';
 }
@@ -1114,7 +1180,7 @@ export interface IRecipeCockpitScratchOrgStateMessage {
     replayed, like a query run's.
 */
 /*
-    The "Get latest object detail from target org" dialog (#612), as the host drives it: choose the
+    The dialog of an object row's metadata actions (#612, #806), as the host drives it: choose the
     kinds, retrieving, review (one group per kind, items by index), confirming (the dialog steps
     aside for the in-panel confirmation), applying, closed. Names and text only, never a path.
 */
@@ -1127,6 +1193,8 @@ export interface IRecipeCockpitObjectRefreshGroup {
     unreadableCount: number;
     // EACH ITEM'S INDEX IS ITS PLACE IN EVERY GROUP'S ITEMS, IN ORDER
     items: IObjectRefreshItem[];
+    // FIELDS ASKED FOR BY NAME THAT THE ORG RETURNED NO FILE FOR (#806); ABSENT WHEN THERE ARE NONE
+    unretrievedNames?: string[];
 }
 
 export interface IRecipeCockpitObjectRefreshStateMessage {
@@ -1136,6 +1204,8 @@ export interface IRecipeCockpitObjectRefreshStateMessage {
     treeKey: string;
     objectApiName: string;
     nickname?: string;
+    // WHAT THE RETRIEVE NAMES (#806): THE ORG'S SOURCE TRACKING, OR ITS DESCRIBE
+    mode: ObjectRefreshMode;
     step: RecipeCockpitObjectRefreshStep;
     kinds: ObjectRefreshKind[];
     orgLabel?: string;
@@ -1190,11 +1260,17 @@ export interface IRecipeCockpitExtensionInfoMessage {
 export type RecipeCockpitVerbButtonClassName = 'treeInsert' | 'dataOrgNewScratch' | 'dataOrgAuthorize';
 
 export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
+                                        | IRecipeCockpitUnlinkChildrenMessage
                                         | IRecipeCockpitCustomTreecipePreviewMessage
+                                        | IRecipeCockpitCustomTreecipeChildrenMessage
                                         | IRecipeCockpitUpdaterLoadStateMessage
                                         | IRecipeCockpitUpdaterRecordsMessage
                                         | IRecipeCockpitUpdaterRecordsPageMessage
                                         | IRecipeCockpitUpdaterNewRecordsMessage
+                                        | IRecipeCockpitAdapterLookupSearchMessage
+                                        | IRecipeCockpitAdapterLookupChoicesMessage
+                                        | IRecipeCockpitAdapterQuickStartSearchMessage
+                                        | IRecipeCockpitAdapterQuickStartReadyMessage
                                         | IRecipeCockpitUpdaterNewRecordsPageMessage
                                         | IRecipeCockpitUpdaterParentChangeMessage
                                         | IRecipeCockpitAdapterMetadataChangesMessage
@@ -1231,6 +1307,8 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitTreeBranchChoicesMessage
                                         | IRecipeCockpitTreeBranchHeatStateMessage
                                         | IRecipeCockpitTreeBranchHeatMessage
+                                        | IRecipeCockpitTreeBranchFieldHeatStateMessage
+                                        | IRecipeCockpitTreeBranchFieldHeatMessage
                                         | IRecipeCockpitBranchParentQueryMessage
                                         | IRecipeCockpitTreeValidationRulesMessage
                                         | IRecipeCockpitTreeQueryStateMessage
@@ -1422,7 +1500,7 @@ export type RecipeCockpitPanelAction =
 export interface IRecipeCockpitPanelState {
     workspaceRoot: string;
     isPanelReady: boolean;
-    loadPhaseMessage: string;
+    loadPhaseMessage?: IRecipeCockpitLoadPhaseMessage;
     recipeDataMessage?: IRecipeCockpitRecipeDataMessage;
     picklistDisplayValuesByObjectApiName: RecipeCockpitPicklistDisplayValuesByObjectApiName;
     loadFailedMessage?: IRecipeCockpitLoadFailedMessage;
@@ -1486,6 +1564,8 @@ export interface IRecipeCockpitPanelState {
     treeQueryStateMessage?: IRecipeCockpitTreeQueryStateMessage;
     // THE BRANCHES TAB'S COUNT (#766): ONE PER WINDOW, STORED AND REPLAYED LIKE A QUERY RUN'S
     treeBranchHeatStateMessage?: IRecipeCockpitTreeBranchHeatStateMessage;
+    // A BRANCH'S FIELD COUNT (#769): SHARES THE RECORD COUNT'S ONE RUN PER WINDOW, STORED AND REPLAYED LIKE IT
+    treeBranchFieldHeatStateMessage?: IRecipeCockpitTreeBranchFieldHeatStateMessage;
     // THE LAST PREVIEW POSTED (#367), REPLAYED WHILE ITS MODEL IS THE ONE ON SCREEN
     treeQueryResultMessage?: IRecipeCockpitTreeQueryResultMessage;
     // THE TREECIPE UPDATER'S LOAD (#416): ONE PER WINDOW, STORED AND REPLAYED LIKE A QUERY RUN'S
@@ -1506,7 +1586,7 @@ export interface IRecipeCockpitPanelState {
     // THE LAST "Retrieve latest metadata" (#445): WHAT IT POSTED, REPLAYED WHILE ITS MODEL IS ON SCREEN, AND THE STAGING FOLDER IT READ (HOST-ONLY)
     adapterMetadataChangesMessage?: IRecipeCockpitAdapterMetadataChangesMessage;
     adapterRetrieveStagingFolderPath?: string;
-    // THE OPEN "Get latest object detail" DIALOG (#612), REPLAYED WHILE IT RETRIEVES OR APPLIES
+    // THE OPEN METADATA ACTION DIALOG (#612, #806), REPLAYED WHILE IT RETRIEVES OR APPLIES
     objectRefreshSession?: IRecipeCockpitObjectRefreshSession;
     // THE FIELDS ONLY THE ORG HOLDS THAT IT OFFERED (#446), BY "<object>\n<field>": WHAT LOAD, GENERATE AND UPDATE ACCEPT BEYOND THE RECIPE'S FIELDS (HOST-ONLY)
     adapterOrgOnlyFields?: Map<string, IRecipeCockpitAdapterOrgOnlyField>;
@@ -1514,6 +1594,8 @@ export interface IRecipeCockpitPanelState {
     adapterChildBlockMessage?: IRecipeCockpitAdapterChildBlockMessage;
     // EACH OBJECT'S NEW RECORDS (#722) AS LAST POSTED, PAGE 0, FOR A REOPENED PANEL
     updaterNewRecordsMessages?: IRecipeCockpitUpdaterNewRecordsMessage[];
+    // THE RECORDS CHOSEN FOR EACH LOOKUP OF NEW RECORDS (#822) AS LAST POSTED, FOR A REOPENED PANEL; LET GO WITH THE LOAD
+    adapterLookupChoicesMessage?: IRecipeCockpitAdapterLookupChoicesMessage;
     /*
         A record Id opened from a preview (#556): the previews whose rows link a record, by
         recordLinkSequence, a pending/active pair holding at most one preview of each kind. PENDING is

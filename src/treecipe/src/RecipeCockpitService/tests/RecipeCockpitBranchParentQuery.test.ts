@@ -64,6 +64,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState) => {
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: jest.fn().mockImplementation(async () => { selectOrg(panelState); return SANDBOX_ORG; }),
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: { get: () => undefined, update: async () => undefined }
     };
     return { hub, cockpitPanel, postedMessages };
@@ -108,6 +110,7 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         (vscode.window.withProgress as jest.Mock).mockImplementation(async (_options: unknown, progressTask: any) => await progressTask({ report: jest.fn() }, { isCancellationRequested: false }));
         RecipeCockpitBranchHeatRun.clearHeldCounts();
         RecipeCockpitAdapterState.heldUpdaterRecords = undefined;
+        RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.clear();
         RecipeCockpitAdapterState.isUpdaterLoadInFlight = false;
     });
 
@@ -132,6 +135,33 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
         ]);
         expect(connection.query.mock.calls.length).toBe(queriesSentByCount);
         expect(warnings()).toEqual([]);
+
+    });
+
+    test('remembers the query it handed over, so a load that asks for exactly it is from the branch, and one that changed it is not (#810)', async () => {
+
+        const { hub, cockpitPanel } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await countRecords(hub, cockpitPanel);
+        await useParentQuery(hub, cockpitPanel);
+
+        const [treeFolderName] = [...RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.keys()];
+        const findBranch = (parentObjectApiName: string, whereClause: string) => RecipeCockpitAdapterState.findLoadBranchRootObjectApiName(treeFolderName, parentObjectApiName, whereClause);
+
+        expect(findBranch('Account', "Type = 'Customer'")).toBe('Account');
+        expect(findBranch('Account', "  Type = 'Customer' ")).toBe('Account');
+        expect(findBranch('Account', "Type = 'Customer' AND Name != null")).toBeUndefined();
+        expect(findBranch('Contact', "Type = 'Customer'")).toBeUndefined();
+        expect(RecipeCockpitAdapterState.findLoadBranchRootObjectApiName('AnotherTree', 'Account', "Type = 'Customer'")).toBeUndefined();
+
+    });
+
+    test('a refused hand-over is not remembered', async () => {
+
+        const { hub, cockpitPanel } = buildHub(buildDrawnPanelState());
+        await useParentQuery(hub, cockpitPanel);
+
+        expect(RecipeCockpitAdapterState.handedBranchQueriesByTreeFolderName.size).toBe(0);
 
     });
 
@@ -172,6 +202,21 @@ describe('RecipeCockpitBranchParentQuery (#767)', () => {
 
         expect(postedMessages).toEqual([]);
         expect(warnings()).toEqual(['The parent query was not handed to the Treecipe Adapter: the record counts it came from are no longer held. Count records again on the Branches tab.']);
+
+    });
+
+    test('after "Count from here", the counts held under the chosen root are the ones read, not refused as let go (#797)', async () => {
+
+        const { hub, cockpitPanel, postedMessages } = buildHub(buildDrawnPanelState());
+        connectOrg();
+        await RecipeCockpitBranchesHost.executePanelAction(hub, cockpitPanel, { kind: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' });
+        (vscode.window.showWarningMessage as jest.Mock).mockClear();
+
+        await useParentQuery(hub, cockpitPanel);
+
+        // Opportunity IS READ WITH NO VALUE FIELD IN THIS FIXTURE: THE COUNTS ARE FOUND, AND HOLD NO SUCH VALUE
+        expect(parentQueryMessages(postedMessages)).toEqual([]);
+        expect(warnings()).toEqual(['The parent query was not handed to the Treecipe Adapter: the count holds no such value. Count records again on the Branches tab.']);
 
     });
 

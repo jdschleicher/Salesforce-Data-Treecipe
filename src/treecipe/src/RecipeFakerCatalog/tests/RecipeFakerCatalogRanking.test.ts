@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { faker } from '@faker-js/faker';
 import { RecipeFakerCatalog } from '../RecipeFakerCatalog';
 
 /*
@@ -99,10 +100,165 @@ describe('RecipeFakerCatalog ranking (#734)', () => {
 
     });
 
-    test.each([['Picklist'], ['Lookup'], ['Checkbox'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
+    describe('dates and the recommended entries (#859)', () => {
+
+        const isRecommendedOf = (entries: Array<{ isRecommended: boolean }>) => entries.map(entry => entry.isRecommended);
+        const sortedCopy = (values: string[]) => values.slice().sort((first, second) => first < second ? -1 : first > second ? 1 : 0);
+
+        test('the recommended entries are today, a near future and a past year for a Date field, now and a past year for a DateTime field', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.entries.filter(entry => entry.isRecommended))).toEqual(['date.today', 'date.next90Days', 'date.past', 'datetime.now', 'datetime.past']);
+
+        });
+
+        test('a Date field whose name suggests nothing lists the recommended entries first, then the rest in catalog order', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'Zzyzx__c' });
+
+            expect(ranking.suggestedEntries).toEqual([]);
+            expect(entryIdsOf(ranking.otherEntries)).toEqual(['date.today', 'date.next90Days', 'date.past', 'date.recent', 'date.soon', 'date.future', 'date.past90Days', 'date.past5Years', 'date.thisMonth', 'date.thisYear', 'date.birthdate']);
+
+        });
+
+        test('Opportunity.CloseDate suggests the next 90 days first: more keywords matched outrank a recommendation, which only breaks a tie', () => {
+
+            const ranking = RecipeFakerCatalog.rankForField({ fieldType: 'Date', fieldApiName: 'CloseDate', fieldLabel: 'Close Date' });
+
+            expect(entryIdsOf(ranking.suggestedEntries)).toEqual(['date.next90Days', 'date.future']);
+            expect(isRecommendedOf(ranking.otherEntries).slice(0, 3)).toEqual([true, true, false]);
+
+            const tiedRanking = RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Start_Time__c' });
+            expect(entryIdsOf(tiedRanking.suggestedEntries)).toEqual(['datetime.past', 'datetime.next30Days']);
+
+        });
+
+        test('a DateTime field lists six entries, Now and the past year first', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'DateTime', fieldApiName: 'Zzyzx__c' }).otherEntries))
+                .toEqual(['datetime.now', 'datetime.past', 'datetime.recent', 'datetime.future', 'datetime.past90Days', 'datetime.next30Days']);
+
+        });
+
+        describe('what the faker-js date ranges cover', () => {
+
+            const drawDates = (entryId: string, drawCount: number): string[] => {
+                const expression = RecipeFakerCatalog.findEntry(entryId)?.expressions['faker-js'] ?? '';
+                const generateDate = new Function('faker', `return (${expression.slice('${{'.length, -'}}'.length)})`) as (fakerModule: typeof faker) => string;
+                return Array.from({ length: drawCount }, () => generateDate(faker));
+            };
+            const sortedDistinct = (dates: string[]) => [...new Set(dates)].sort((first, second) => first < second ? -1 : 1);
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            test('Today is the date on this computer\'s clock, not the UTC date: 6 pm in Los Angeles on the 26th is the 26th', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-27T02:00:00Z'));
+                jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(480);
+
+                expect(drawDates('date.today', 1)).toEqual(['2026-12-26']);
+
+            });
+
+            test('this month runs from its first day to its last, and this year from 1 January to 31 December', () => {
+
+                jest.useFakeTimers().setSystemTime(new Date('2026-12-15T12:00:00Z'));
+
+                const monthDates = sortedDistinct(drawDates('date.thisMonth', 3000));
+                const yearDates = sortedDistinct(drawDates('date.thisYear', 20000));
+
+                expect(monthDates).toHaveLength(31);
+                expect([monthDates[0], monthDates[30]]).toEqual(['2026-12-01', '2026-12-31']);
+                expect([yearDates[0], yearDates[yearDates.length - 1]]).toEqual(['2026-01-01', '2026-12-31']);
+
+            });
+
+        });
+
+        test('a date written as text is offered on a Text field only, and a Date entry never on a Text field named for a date', () => {
+
+            const dateAsTextEntryIds = ['dateText.dayFirst', 'dateText.monthFirst', 'dateText.monthName'];
+            const textRanking = RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Close_Date_Text__c' });
+            const listedEntryIds = entryIdsOf(textRanking.suggestedEntries.concat(textRanking.otherEntries));
+
+            expect(sortedCopy(entryIdsOf(textRanking.suggestedEntries).filter(entryId => entryId.startsWith('dateText.')))).toEqual(dateAsTextEntryIds);
+            expect(listedEntryIds.filter(entryId => /^date(time)?\.(?!month$|weekday$)/.test(entryId))).toEqual([]);
+
+            ['Date', 'DateTime'].forEach(fieldType => {
+                const dateFieldEntryIds = entryIdsOf(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'CloseDate' }));
+                expect(dateFieldEntryIds.filter(entryId => entryId.startsWith('dateText.') || entryId === 'date.month' || entryId === 'date.weekday')).toEqual([]);
+            });
+
+        });
+
+    });
+
+    test.each([['Picklist'], ['Lookup'], ['MasterDetail'], ['']])('a %s field has no entry', (fieldType) => {
 
         expect(RecipeFakerCatalog.listEntriesForField({ fieldType, fieldApiName: 'Website' })).toEqual([]);
         expect(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName: 'Website' })).toEqual({ suggestedEntries: [], otherEntries: [] });
+
+    });
+
+    describe('the entries faker 10 brought (#784)', () => {
+
+        test('a Checkbox field lists only true-or-false entries: IsActive__c suggests True or false, Do_Not_Call__c suggests Mostly false', () => {
+
+            const activeRanking = RecipeFakerCatalog.rankForField({ fieldType: 'Checkbox', fieldApiName: 'IsActive__c', fieldLabel: 'Active' });
+
+            expect(entryIdsOf([...activeRanking.suggestedEntries, ...activeRanking.otherEntries]).sort()).toEqual(['datatype.boolean', 'datatype.boolean.mostlyFalse', 'datatype.boolean.mostlyTrue']);
+            expect(entryIdsOf(activeRanking.suggestedEntries)[0]).toBe('datatype.boolean.mostlyTrue');
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Checkbox', fieldApiName: 'Do_Not_Call__c' }).suggestedEntries)[0]).toBe('datatype.boolean.mostlyFalse');
+
+        });
+
+        test.each([
+            ['Text', 'UPC__c', 'Product UPC', 'commerce.upc'],
+            ['TextArea', 'Mailing_Address__c', 'Mailing Address', 'location.postalAddress'],
+            ['Text', 'Routing_Number__c', 'Routing Number', 'finance.routingNumber'],
+            ['Text', 'Currency_Name__c', 'Currency Name', 'finance.currencyName'],
+            ['Text', 'Street_Name__c', 'Street Name', 'location.street'],
+            ['Text', 'Country_ISO3__c', 'Country ISO3', 'location.countryCode.alpha3'],
+            ['Text', 'Country_Code_Alpha_3__c', 'Country Code Alpha 3', 'location.countryCode.alpha3'],
+            ['Text', 'VIN__c', 'Vehicle VIN', 'vehicle.vin'],
+            ['Text', 'License_Plate__c', 'License Plate', 'vehicle.vrm'],
+            ['Text', 'Middle_Name__c', 'Middle Name', 'person.middleName'],
+            ['Text', 'Card_CVV__c', 'CVV', 'finance.creditCardCVV'],
+            ['Number', 'Port__c', 'Port', 'internet.port'],
+            ['Date', 'Upcoming_Reminder__c', 'Upcoming Reminder', 'date.soon']
+        ])('a %s field named %s suggests its entry first', (fieldType, fieldApiName, fieldLabel, expectedEntryId) => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType, fieldApiName, fieldLabel }).suggestedEntries)[0]).toBe(expectedEntryId);
+
+        });
+
+        test.each([
+            ['Phone_Extension__c', 'system.fileExt'],
+            ['Ext__c', 'system.fileExt'],
+            ['Vehicle_Type__c', 'vehicle.vin'],
+            ['Registration_Status__c', 'vehicle.vrm']
+        ])('a field named %s does not suggest %s, which only shares a word with it', (fieldApiName, unrelatedEntryId) => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName }).suggestedEntries)).not.toContain(unrelatedEntryId);
+
+        });
+
+        test('Card brand gives the same names in both backends', () => {
+
+            const cardBrandEntry = RecipeFakerCatalog.findEntry('finance.creditCardIssuer')!;
+            const brandsIn = (expression: string) => (expression.match(/'[^']+'|"[^"]+"/g) ?? []).map(quoted => quoted.slice(1, -1));
+
+            expect(brandsIn(cardBrandEntry.expressions['faker-js'])).toEqual(brandsIn(cardBrandEntry.expressions.snowfakery));
+            expect(brandsIn(cardBrandEntry.expressions['faker-js']).length).toBeGreaterThan(1);
+
+        });
+
+        test('"routing" suggests the routing number, no longer the SWIFT / BIC code', () => {
+
+            expect(entryIdsOf(RecipeFakerCatalog.rankForField({ fieldType: 'Text', fieldApiName: 'Routing__c' }).suggestedEntries)).toEqual(['finance.routingNumber']);
+
+        });
 
     });
 

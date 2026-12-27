@@ -160,8 +160,13 @@ describe('RecipeCockpitMetadataRetrievePackage (#506)', () => {
                 .toEqual({ version: '61.0', types: [{ name: 'CustomObject', members: ['Account'] }] });
         });
 
+        it('names a standard field for an object row\'s metadata actions (#806), which a deploy never does', () => {
+            expect(RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([field('Account.Industry')], '61.0').unpackaged)
+                .toEqual({ version: '61.0', types: [{ name: 'CustomField', members: ['Account.Industry'] }] });
+        });
+
         it('refuses a member that is not an api name in its type\'s shape, an API version that is not one, and an empty request', () => {
-            expect(() => RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([field('Account.Name')], '62.0')).toThrow(/nothing was retrieved/);
+            expect(() => RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([field('Account.Name.Extra')], '62.0')).toThrow(/nothing was retrieved/);
             expect(() => RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([field('Account.<x>__c')], '62.0')).toThrow(/nothing was retrieved/);
             expect(() => RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([{ type: 'CustomObject', member: '../Account' }], '62.0')).toThrow(/nothing was retrieved/);
             expect(() => RecipeCockpitMetadataRetrievePackage.buildRetrieveRequest([field('Account.Rating__c')], 'latest')).toThrow(/not an API version/);

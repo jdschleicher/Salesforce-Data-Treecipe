@@ -44,6 +44,10 @@ describe('SnowfakeryRecipeFakerService Shared Intstance Tests', () => {
             expect(fieldTypeToSnowfakeryMappings['masterdetail']).toBe(RelationshipService.referenceIdRequiredTodo);
         });
 
+        test('Hierarchy writes the same lookup TODO as Lookup, for RecipeService to use once its parent is known (#763)', () => {
+            expect(fieldTypeToSnowfakeryMappings['hierarchy']).toBe(fieldTypeToSnowfakeryMappings['lookup']);
+        });
+
         test('Text field returns correct faker expression', () => {
             expect(fieldTypeToSnowfakeryMappings['text']).toBe('${{fake.text(max_nb_chars=50)}}');
         });
@@ -136,7 +140,7 @@ describe('SnowfakeryRecipeFakerService Shared Intstance Tests', () => {
                 'text', 'textarea', 'longtextarea', 'html', 'email', 
                 'phone', 'url', 'number', 'currency', 'percent', 'date', 
                 'datetime', 'time', 'picklist', 'multiselectpicklist', 'checkbox', 
-                'lookup', 'masterdetail'
+                'lookup', 'masterdetail', 'hierarchy'
             ];
 
             expectedFields.forEach(field => {

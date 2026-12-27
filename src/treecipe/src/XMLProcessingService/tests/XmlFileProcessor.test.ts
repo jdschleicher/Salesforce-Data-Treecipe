@@ -798,3 +798,35 @@ describe('processXmlFieldContent reads whether the field XML makes the field req
     });
 
 });
+
+describe('processXmlFieldContent reads a Hierarchy field\'s <referenceTo> as it does a Lookup\'s (#763)', () => {
+
+    const buildFieldXml = (innerMarkup: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approver__c</fullName>
+    <label>Approver</label>
+    ${innerMarkup}
+</CustomField>`;
+
+    test.each([
+        ['a Hierarchy with <referenceTo>', '<type>Hierarchy</type><referenceTo>User</referenceTo>', 'User'],
+        ['a Lookup with <referenceTo>', '<type>Lookup</type><referenceTo>User</referenceTo>', 'User'],
+        ['a Hierarchy with none, as source format usually writes it, sets no key', '<type>Hierarchy</type>', undefined],
+        ['a Lookup with none', '<type>Lookup</type>', null]
+    ])('%s', async (unusedCase, innerMarkup, expectedReferenceTo) => {
+
+        const fieldDetail = await XmlFileProcessor.processXmlFieldContent(buildFieldXml(innerMarkup), 'Approver__c.field-meta.xml');
+
+        expect(fieldDetail.referenceTo).toBe(expectedReferenceTo);
+
+    });
+
+    test('a Text field with a stray <referenceTo> reads none', async () => {
+
+        const fieldDetail = await XmlFileProcessor.processXmlFieldContent(buildFieldXml('<type>Text</type><length>40</length><referenceTo>User</referenceTo>'), 'Approver__c.field-meta.xml');
+
+        expect(fieldDetail.referenceTo).toBeUndefined();
+
+    });
+
+});

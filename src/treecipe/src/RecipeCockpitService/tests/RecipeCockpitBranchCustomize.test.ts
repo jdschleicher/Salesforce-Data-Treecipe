@@ -15,9 +15,11 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 import { RecipeCockpitService } from '../RecipeCockpitService';
+import { RecipeCockpitBranchFieldHeatRun } from '../RecipeCockpitBranchFieldHeatRun';
 import { RecipeCockpitBranchHeatRun } from '../RecipeCockpitBranchHeatRun';
 import { RECIPE_COCKPIT_BRANCH_CHOICES_STATE_KEY, RECIPE_COCKPIT_BRANCH_CHOICES_VERSION } from '../RecipeCockpitBranchesHost';
 import { RECIPE_COCKPIT_CUSTOM_TREECIPE_VERSION, RecipeCockpitCustomTreecipe } from '../RecipeCockpitCustomTreecipe';
+import { RecipeCockpitTreeHistory } from '../RecipeCockpitTreeHistory';
 import { RecipeCockpitCustomTreecipeHost } from '../RecipeCockpitCustomTreecipeHost';
 import { VSCodeWorkspaceService } from '../../VSCodeWorkspace/VSCodeWorkspaceService';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
@@ -255,6 +257,106 @@ describe('"Customize from this branch" (#768), host half', () => {
 
         });
 
+        it('asks for the counts under the root the reader chose with "Count from here", not the marks\' root (#797)', async () => {
+
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findChosenCountRoot').mockReturnValue('Opportunity');
+            const findHeldCounts = jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(undefined);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(findHeldCounts.mock.calls.at(-1)?.[2]).toBe('Opportunity');
+
+        });
+
+    });
+
+    describe('with field counts (#769)', () => {
+
+        const HELD_COUNTS = {
+            orgUsername: 'qa@acme.example',
+            orgLabel: 'qa · qa@acme.example',
+            heatCounts: {
+                rootObjectApiName: 'Account', whereClause: '', isRootSampled: false, sampledRootCount: 2, rootValueFields: [], isCancelled: false, readRecordsByObjectApiName: new Map(),
+                objectCounts: [
+                    { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, rootPositions: [0, 1], isRootSetPartial: false },
+                    { objectApiName: 'Claim__c', status: 'counted', recordCount: 3, isUnderPartialSet: false, rootPositions: [0], isRootSetPartial: false }
+                ]
+            }
+        } as ReturnType<typeof RecipeCockpitBranchHeatRun.findHeldCounts>;
+        const counted = (fieldApiName: string, filledCount: number) => ({ fieldApiName, status: 'counted' as const, filledCount });
+        const holdFieldCounts = (objectCounts: unknown[]) => {
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(HELD_COUNTS);
+            return jest.spyOn(RecipeCockpitBranchFieldHeatRun, 'findHeldFieldCounts').mockReturnValue({
+                heldCounts: HELD_COUNTS!,
+                objectCountsByApiName: new Map((objectCounts as { objectApiName: string }[]).map(objectCount => [objectCount.objectApiName, objectCount])) as any
+            });
+        };
+
+        it('starts without each field no counted record fills, but keeps required fields, the branch\'s lookups and every field of a removed object', async () => {
+
+            holdFieldCounts([
+                { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [counted('Name', 0), counted('Type', 0)] },
+                { objectApiName: 'Claim__c', status: 'counted', recordCount: 3, isUnderPartialSet: false, fieldCounts: [counted('Summary__c', 0), counted('Account__c', 0)] },
+                { objectApiName: 'Case', status: 'counted', recordCount: 4, isUnderPartialSet: false, fieldCounts: [counted('Subject', 0)] }
+            ]);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            const preview = lastPosted('customTreecipePreview');
+            // Account.Name IS REQUIRED BY SALESFORCE; Claim__c.Account__c TIES THE BRANCH TO ITS KEPT PARENT; Case IS REMOVED WHOLE
+            expect(preview.branchStart).toMatchObject({
+                removedFields: [{ objectApiName: 'Account', fieldApiName: 'Type' }, { objectApiName: 'Claim__c', fieldApiName: 'Summary__c' }],
+                emptyFieldOrgLabel: 'qa · qa@acme.example'
+            });
+            // THE PREVIEW IS THE CARD'S OWN FOR THAT REMOVAL, AS FOR A READER'S ✕
+            const excludedFields = Object.fromEntries(preview.fieldSelection.objects.map((objectFieldSelection: any) => [objectFieldSelection.objectApiName, objectFieldSelection.excludedFieldApiNames]));
+            expect(excludedFields).toMatchObject({ Account: ['Type'], Claim__c: ['Summary__c'] });
+
+        });
+
+        it('keeps every field of an object with no records, and a field the count did not read as counted', async () => {
+
+            holdFieldCounts([
+                { objectApiName: 'Claim__c', status: 'counted', recordCount: 0, isUnderPartialSet: false, fieldCounts: [] },
+                { objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [{ fieldApiName: 'Type', status: 'notReadable', reason: 'hidden' }] }
+            ]);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toEqual([]);
+
+        });
+
+        it('leaves out a field the card locks, as its ✕ would be off', async () => {
+
+            holdFieldCounts([{ objectApiName: 'Account', status: 'counted', recordCount: 2, isUnderPartialSet: false, fieldCounts: [counted('Type', 0)] }]);
+            const buildCustomTreecipeTree = RecipeCockpitCustomTreecipeHost.buildCustomTreecipeTree.bind(RecipeCockpitCustomTreecipeHost);
+            jest.spyOn(RecipeCockpitCustomTreecipeHost, 'buildCustomTreecipeTree').mockImplementation((...buildArguments) => {
+                const customTree = buildCustomTreecipeTree(...buildArguments);
+                return { ...customTree, fieldSelection: { objects: [{ objectApiName: 'Account', excludedFieldApiNames: [], lockedFields: [{ fieldApiName: 'Type', reason: 'locked' }] }] } };
+            });
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toEqual([]);
+
+        });
+
+        it('without field counts says nothing of fields', async () => {
+
+            jest.spyOn(RecipeCockpitBranchHeatRun, 'findHeldCounts').mockReturnValue(HELD_COUNTS);
+            const recipeDataMessage = await openAndDraw();
+
+            await customizeFromBranch(recipeDataMessage.renderSequence);
+
+            expect(lastPosted('customTreecipePreview').branchStart.removedFields).toBeUndefined();
+
+        });
+
     });
 
     describe('is refused, and answers nothing, for', () => {
@@ -329,15 +431,61 @@ describe('"Customize from this branch" (#768), host half', () => {
 
     describe('Save as new Treecipe from a branch\'s removal', () => {
 
-        const saveClaimBranch = async () => {
+        const saveClaimBranch = async (extraSaveFields: Record<string, unknown> = {}) => {
             const recipeDataMessage = await openAndDraw();
             await customizeFromBranch(recipeDataMessage.renderSequence);
             // WHAT THE MODAL POSTS ON SAVE: THE NAMES THE ANSWER GAVE IT
             await receivedMessageHandler({
                 command: 'saveCustomTreecipe', treeKey: TREE_KEY, renderSequence: recipeDataMessage.renderSequence, name: 'Claims',
-                removedObjectApiNames: lastPosted('customTreecipePreview').branchStart.removedObjectApiNames, removedFields: [], outOfRunObjectApiNames: []
+                removedObjectApiNames: lastPosted('customTreecipePreview').branchStart.removedObjectApiNames, removedFields: [], outOfRunObjectApiNames: [],
+                ...extraSaveFields
             });
         };
+        const customFolderPath = (runFolderName: string) => path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes', runFolderName, `custom-${TREE_KEY}`);
+
+        describe('with the branch the modal was opened from (#810)', () => {
+
+            const runFolderName = `recipe-${RUN_TIMESTAMP}`;
+
+            it('records the branch\'s object in customTreecipe.json, so a data set made from the tree reads as from a branch', async () => {
+
+                await saveClaimBranch({ fromBranchIndex: CLAIM_BRANCH_INDEX });
+
+                const definition = RecipeCockpitCustomTreecipe.readDefinition(fs.readFileSync(path.join(customFolderPath(runFolderName), 'customTreecipe.json'), 'utf8'));
+                expect(definition?.branchRootObjectApiName).toBe('Claim__c');
+
+                const isBranchTree = RecipeCockpitTreeHistory.buildBranchTreeReader(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes'), () => true);
+                expect([isBranchTree(runFolderName, `custom-${TREE_KEY}`), isBranchTree(runFolderName, TREE_KEY), isBranchTree('recipe-none', `custom-${TREE_KEY}`)]).toEqual([true, false, false]);
+                // A FILE OUTSIDE THE WORKSPACE IS NEVER READ
+                expect(RecipeCockpitTreeHistory.buildBranchTreeReader(path.join(workspaceRoot, 'treecipe', 'GeneratedRecipes'), () => false)(runFolderName, `custom-${TREE_KEY}`)).toBe(false);
+
+            });
+
+            it.each([
+                ['an index that is no branch of the tree', 99],
+                ['an index that is not a number', 'Claim__c']
+            ])('saves nothing for %s', async (_case, fromBranchIndex) => {
+
+                await saveClaimBranch({ fromBranchIndex: fromBranchIndex });
+
+                expect(fs.existsSync(customFolderPath(runFolderName))).toBe(false);
+
+            });
+
+            it('reads a branch name that is no api name in the file as no branch', async () => {
+
+                await saveClaimBranch({ fromBranchIndex: CLAIM_BRANCH_INDEX });
+                const savedDefinition = JSON.parse(fs.readFileSync(path.join(customFolderPath(runFolderName), 'customTreecipe.json'), 'utf8'));
+                const readWithBranch = (branchRootObjectApiName: unknown) => RecipeCockpitCustomTreecipe.readDefinition(JSON.stringify({ ...savedDefinition, branchRootObjectApiName: branchRootObjectApiName }));
+
+                expect(readWithBranch('Claim__c')?.branchRootObjectApiName).toBe('Claim__c');
+                expect(readWithBranch('../Claim')).toMatchObject({ sourceTreeFolderName: TREE_KEY });
+                expect(readWithBranch('../Claim')).not.toHaveProperty('branchRootObjectApiName');
+                expect(readWithBranch(7)).not.toHaveProperty('branchRootObjectApiName');
+
+            });
+
+        });
 
         const readSaved = (runFolderName: string, recipePrefix: string) => {
             const sourceRecipeText = fs.readFileSync(path.join(treeFolderPath(runFolderName), `${recipePrefix}--${TREE_KEY}-${RUN_TIMESTAMP}.yml`), 'utf8');

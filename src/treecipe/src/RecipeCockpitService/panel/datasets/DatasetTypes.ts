@@ -25,6 +25,7 @@ export interface IDatasetLastInsert {
     savedRecordCount?: number;
     failedRecordCount?: number;
     hasResultsFile?: boolean;
+    isAdapterUpdate?: boolean;
 }
 
 export interface IDataset {
@@ -34,7 +35,8 @@ export interface IDataset {
     generatedAtLabel: string;
     fakerService: string;
     runFolderName: string | null;
-    isAdapted?: boolean;
+    sourceKind?: string;
+    hasNoRecords?: boolean;
     recordCounts?: IDatasetRecordCount[] | null;
     recordTypes?: IDatasetRecordTypes[];
     lastInsert?: IDatasetLastInsert;

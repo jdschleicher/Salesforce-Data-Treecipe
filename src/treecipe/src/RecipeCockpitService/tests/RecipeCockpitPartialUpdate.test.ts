@@ -52,7 +52,8 @@ describe('Recipe Cockpit partial updates (#226)', () => {
                 generatedAtLabel: '2026-09-21 00:00:00 UTC',
                 fakerService: 'snowfakery',
                 runFolderName: HISTORY_CURRENT_RUN,
-                recordCounts: [{ objectApiName: 'Lead', recordCount: 5 }]
+                recordCounts: [{ objectApiName: 'Lead', recordCount: 5 }],
+                sourceKind: 'treecipe'
             });
 
         });

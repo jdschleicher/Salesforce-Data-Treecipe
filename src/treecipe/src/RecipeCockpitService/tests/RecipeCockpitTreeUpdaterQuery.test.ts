@@ -296,6 +296,42 @@ describe('RecipeCockpitTreeUpdaterQuery (#416)', () => {
 
         });
 
+        describe('planPathLoad, a quick start\'s load (#822)', () => {
+
+            it('keeps the parent and only the levels the object is narrowed through, with planLoad\'s order and narrowing', () => {
+
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Account', 'Opportunity')).toEqual([
+                    { objectApiName: 'Account', depth: 0 },
+                    { objectApiName: 'Contact', depth: 1, narrowingLookup: { fieldApiName: 'AccountId', parentObjectApiName: 'Account' } },
+                    { objectApiName: 'Opportunity', depth: 2, narrowingLookup: { fieldApiName: 'ContactId__c', parentObjectApiName: 'Contact' } }
+                ]);
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Account', 'Contact')?.map(loadStep => loadStep.objectApiName)).toEqual(['Account', 'Contact']);
+
+            });
+
+            it('is the parent alone when the object is the parent, and nothing for an object not under it or a parent the card does not list', () => {
+
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Account', 'Account')).toEqual([{ objectApiName: 'Account', depth: 0 }]);
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Contact', 'Account')).toBeUndefined();
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Account', 'Lead')).toBeUndefined();
+                expect(RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'User', 'Contact')).toBeUndefined();
+
+            });
+
+            it('reads every field the tree lists, the parent under the host\'s WHERE and each level below under its narrowing only', () => {
+
+                const pathPlan = RecipeCockpitTreeUpdaterQuery.planPathLoad(ACCOUNT_TREE, 'Account', 'Case')!;
+
+                expect(RecipeCockpitTreeUpdaterQuery.buildPathRequests(ACCOUNT_TREE, pathPlan, `Id = '${accountId(1)}'`)).toEqual([
+                    { objectApiName: 'Account', fieldApiNames: ['Name', 'ParentId'], whereClause: `Id = '${accountId(1)}'` },
+                    { objectApiName: 'Contact', fieldApiNames: ['Name', 'AccountId', 'ReportsToId'], whereClause: '', narrowingLookup: { fieldApiName: 'AccountId', parentObjectApiName: 'Account' } },
+                    { objectApiName: 'Case', fieldApiNames: ['Name', 'ContactId'], whereClause: '', narrowingLookup: { fieldApiName: 'ContactId', parentObjectApiName: 'Contact' } }
+                ]);
+
+            });
+
+        });
+
         describe('readRequest with a parent', () => {
 
             const everyObjectUnder = (objectApiNames: string[]) => objectApiNames.map(objectApiName => ({ objectApiName: objectApiName, fieldApiNames: [] }));

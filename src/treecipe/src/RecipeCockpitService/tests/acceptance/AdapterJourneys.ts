@@ -1,3 +1,4 @@
+import { RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE } from '../../RecipeCockpitDatasetsTabConstants';
 import * as fs from 'fs';
 import * as path from 'path';
 import { RecipeCockpitJourney } from './RecipeCockpitJourney';
@@ -80,6 +81,8 @@ const insertResultsOf = (journey: RecipeCockpitJourney) => {
 };
 
 const NEW_CONTACT_COUNT = ACCOUNT_COUNT * 2;
+// A FAILED Insert records: WHAT WAS ROLLED BACK, AND THE DATA SET ROW THE RUN IS LISTED AS (#810)
+const FAILED_INSERT_NOTIFICATION_PATTERN = /^The insert of new Contact records into qa · qa@example\.com\.qa stopped at a request the org refused, and all-or-none was chosen: 1 record had errors of its own, and the rest of that request were rolled back with it\. The 200 records it had inserted were deleted again, so the org holds none of them\. The run is listed under Previously Used Data Sets as (Account-thru-Visit__c-adapted-\d{8}-\d{6})\.$/;
 
 // A LOAD THAT READS NO Contact, THEN Visit__c'S GENERATE VIEW WITH ONE Contact PER LOADED Account AND 2 Visit__c PER NEW Contact PREVIEWED (#751)
 async function previewVisitsWithContacts(journey: RecipeCockpitJourney): Promise<void> {
@@ -320,6 +323,17 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 screen.get('text', `Add new Contact records under the ${ACCOUNT_COUNT} Account records loaded.`);
                 expectEqual(screen.get('button', 'Generate records of Contact').states.includes('disabled'), false, 'Generate records with parents loaded');
             });
+            await journey.step('Generate records and Insert records come first in the view, before what the records go under and the fields to fill (#839)', () => {
+                const screen = journey.screen();
+                const viewLines = screen.lines(screen.get('region', 'Generate new records of Contact')).map(viewLine => viewLine.trim());
+                const lineIndexOf = (linePrefix: string) => viewLines.findIndex(viewLine => viewLine.startsWith(linePrefix));
+                const generateLine = lineIndexOf('button "Generate records of Contact"');
+                const insertLine = lineIndexOf('button "Insert records of Contact"');
+                const headingLine = lineIndexOf(`text "Add new Contact records under`);
+                const fieldsToFillLine = lineIndexOf('text "Fields to fill');
+                expectEqual([generateLine >= 0, insertLine > generateLine, headingLine > insertLine, fieldsToFillLine > headingLine], [true, true, true, true],
+                    `Generate, Insert, the heading and Fields to fill in that order, in ${JSON.stringify(viewLines.slice(0, 12))}`);
+            });
 
             await journey.type('Contact records per loaded Account record', '2');
             await journey.click('button', 'Generate records of Contact');
@@ -534,14 +548,24 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
 
             await journey.step('the one notification is an error that says what was rolled back and offers View errors, and the preview is still there to try again', () => {
                 const notification = journey.notifications.slice(-1)[0];
-                expectEqual({ kind: notification?.kind, text: notification?.text, buttons: notification?.buttons }, {
-                    kind: 'error',
-                    text: 'The insert of new Contact records into qa · qa@example.com.qa stopped at a request the org refused, and all-or-none was chosen: 1 record had errors of its own, and the rest of that request were rolled back with it. The 200 records it had inserted were deleted again, so the org holds none of them.',
-                    buttons: ['View errors']
-                }, 'The notification');
+                expectEqual([notification?.kind, notification?.buttons], ['error', ['View errors']], 'The notification\'s kind and buttons');
+                expectEqual(FAILED_INSERT_NOTIFICATION_PATTERN.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
                 const screen = journey.screen();
                 screen.get('text', `${NEW_CONTACT_COUNT} new Contact records, 2 per Account record`, screen.get('region', 'Generate new records of Contact'));
                 expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), false, 'Insert records with the preview kept');
+            });
+
+            await journey.openTab('Previously Used Data Sets');
+            await journey.step('the failed run is the first row of Previously Used Data Sets (#810): from the Adapter, its insert failed, it holds no records and cannot be inserted', () => {
+                const failedRunFolderName = FAILED_INSERT_NOTIFICATION_PATTERN.exec(journey.notifications.slice(-1)[0].text)?.[1] as string;
+                const screen = journey.screen();
+                const tabLines = screen.lines(screen.get('tabpanel', 'Previously Used Data Sets'));
+                const rowStart = tabLines.findIndex(tabLine => tabLine.includes(failedRunFolderName));
+                const nextRowStart = tabLines.findIndex((tabLine, lineIndex) => lineIndex > rowStart && tabLine.includes('as a favorite'));
+                const rowText = tabLines.slice(rowStart, nextRowStart > rowStart ? nextRowStart : undefined).join(' | ');
+                expectEqual(rowStart >= 0, true, `A row names ${failedRunFolderName}: ${JSON.stringify(tabLines.slice(0, 20))}`);
+                ['Adapter', 'Insert failed', RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE].forEach(expectedText => expectEqual(rowText.includes(expectedText), true, `The row says "${expectedText}": ${rowText}`));
+                expectEqual(readWorkspaceFile(journey, `treecipe/FakeDataSets/${failedRunFolderName}/BaseArtifactFiles/datasetSource.json`).includes('-Contact-insert-results.json'), true, 'The data set source names the run\'s results file');
             });
 
         }
@@ -681,6 +705,9 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 expectEqual(inserts[0].options, { allowRecursive: false, allOrNone: true }, 'The options of a request');
                 const contactInserts = inserts.filter(insert => insert.objectApiName === 'Contact').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
                 expectEqual(contactInserts.map(record => record.AccountId), ACCOUNT_IDS, 'The parent of each new Contact, in load order');
+                // #809: LastName HAS NO FIELD FILE IN THE PROJECT, AS Account.Name HAS NONE IN MOST, AND SALESFORCE REQUIRES IT. FirstName IS READ FROM THE RECIPE FILE TOO AND IS NOT REQUIRED
+                expectEqual(contactInserts.every(record => typeof record.LastName === 'string' && record.LastName !== ''), true, 'Every new Contact carries the LastName Salesforce requires');
+                expectEqual(contactInserts.some(record => 'FirstName' in record), false, 'A new Contact carries a field that is not required and is read only from the recipe file');
                 const newContactIds = objectInsertResultsOf(journey, 'Contact').insertedRecordIds as string[];
                 const visitInserts = inserts.filter(insert => insert.objectApiName === 'Visit__c').flatMap(insert => insert.records) as Array<Record<string, unknown>>;
                 const visitParentFieldName = Object.keys(visitInserts[0]).find(fieldName => newContactIds.includes(String(visitInserts[0][fieldName])));
@@ -741,15 +768,16 @@ export const ADAPTER_JOURNEYS: IAdapterJourney[] = [
                 expectEqual(deletes.slice(1).flatMap(deleteRequest => deleteRequest.records), contactResults.rollback.deletedRecordIds, 'The Contact Ids deleted are the Ids its results file says were rolled back');
             });
 
-            await journey.step('one error notification says where it stopped and that the org holds none of the run\'s records; the preview is kept, and no adapted data set is written', () => {
+            await journey.step('one error notification says where it stopped and that the org holds none of the run\'s records; the preview is kept, and the run is listed as a data set with no records (#810)', () => {
                 const notification = journey.notifications.slice(-1)[0];
                 expectEqual(notification?.kind, 'error', 'The notification\'s kind');
-                expectEqual(/^The insert of new Visit__c records and the records they need first into qa · qa@example\.com\.qa stopped at Visit__c: the org refused a record\. The errors are in \d{8}-\d{6}-Visit__c-insert-results\.json\. The 401 records this run had inserted were deleted again, so the org holds none of them\./.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
+                expectEqual(/^The insert of new Visit__c records and the records they need first into qa · qa@example\.com\.qa stopped at Visit__c: the org refused a record\. The errors are in \d{8}-\d{6}-Visit__c-insert-results\.json\. The 401 records this run had inserted were deleted again, so the org holds none of them\. The run is listed under Previously Used Data Sets as Account-thru-Visit__c-adapted-\d{8}-\d{6}\.$/.test(notification?.text ?? ''), true, `The notification's text, which was: ${notification?.text}`);
                 expectEqual(notification?.buttons, ['View errors'], 'The notification\'s buttons');
                 const screen = journey.screen();
                 screen.get('text', `${ACCOUNT_COUNT * 2} new Visit__c records, 2 per Contact record`, screen.get('region', 'Generate new records of Visit__c'));
                 expectEqual(screen.get('button', 'Insert records of Visit__c').states.includes('disabled'), false, 'Insert records, for another try');
-                expectEqual(journey.fileChanges.some(fileChange => fileChange.relativePath.startsWith('treecipe/FakeDataSets/') && fileChange.relativePath.includes('-adapted-')), false, 'An adapted data set was written');
+                expectEqual(journey.fileChanges.some(fileChange => fileChange.relativePath.startsWith('treecipe/FakeDataSets/') && fileChange.relativePath.includes('-adapted-') && fileChange.relativePath.endsWith('/BaseArtifactFiles/datasetSource.json')), true, 'The run\'s data set entry was written');
+                expectEqual(journey.fileChanges.some(fileChange => fileChange.relativePath.startsWith('treecipe/FakeDataSets/') && fileChange.relativePath.includes('-adapted-') && /collectionsApi-.*\.json$/.test(fileChange.relativePath)), false, 'A record file was written for a run that left no records');
             });
 
         }

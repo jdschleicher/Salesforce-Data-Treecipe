@@ -136,8 +136,10 @@ describe('RecipeCockpitService, "Assign permission sets to me…" in the Treecip
 
             expect(await discover()).toEqual({
                 permissionSets: [
-                    { name: 'Account_Tree_Access', relativeFilePath: ACCOUNT_TREE_ACCESS_PATH, coveredObjectApiNames: ['Account', 'OtherChildObject__c'], grantedObjectApiNames: ['OtherChildObject__c', 'Account'] },
-                    { name: 'Contact_Reader', relativeFilePath: CONTACT_READER_PATH, coveredObjectApiNames: ['Contact'], grantedObjectApiNames: ['contact'] }
+                    { name: 'Account_Tree_Access', relativeFilePath: ACCOUNT_TREE_ACCESS_PATH, coveredObjectApiNames: ['Account', 'OtherChildObject__c'], grantedObjectApiNames: ['OtherChildObject__c', 'Account'],
+                        grantedReads: { readableObjectApiNames: ['OtherChildObject__c'], readableFieldApiNames: ['Account.Rating__c', 'OtherChildObject__c.Score__c'] } },
+                    { name: 'Contact_Reader', relativeFilePath: CONTACT_READER_PATH, coveredObjectApiNames: ['Contact'], grantedObjectApiNames: ['contact'],
+                        grantedReads: { readableObjectApiNames: [], readableFieldApiNames: ['contact.Email'] } }
                 ],
                 unparseableFilePaths: [],
                 notApiNameFilePaths: []
@@ -177,6 +179,23 @@ describe('RecipeCockpitService, "Assign permission sets to me…" in the Treecip
             expect(await RecipeCockpitPermissionSetAssign.readGrantedObjectApiNames('<PermissionSet><objectPermissions><object><x>1</x></object></objectPermissions><fieldPermissions><field> </field></fieldPermissions></PermissionSet>')).toEqual([]);
             expect(await RecipeCockpitPermissionSetAssign.readGrantedObjectApiNames('<PermissionSet><objectPermissions>text</objectPermissions><objectPermissions><allowRead>true</allowRead></objectPermissions></PermissionSet>')).toEqual([]);
             expect(await RecipeCockpitPermissionSetAssign.readGrantedObjectApiNames('')).toBeUndefined();
+
+        });
+
+        it('reads Read only from entries whose own allowRead or readable says true (#798)', async () => {
+
+            expect(await RecipeCockpitPermissionSetAssign.readGrantedReads(`<PermissionSet>
+                <objectPermissions><allowCreate>true</allowCreate><allowRead>false</allowRead><object>Gadget__c</object></objectPermissions>
+                <objectPermissions><allowRead>true</allowRead><object>Widget__c</object></objectPermissions>
+                <objectPermissions><allowRead>true</allowRead><allowRead>true</allowRead><object>Doubled__c</object></objectPermissions>
+                <objectPermissions><object>Unflagged__c</object></objectPermissions>
+                <fieldPermissions><editable>false</editable><field>Widget__c.Gadget__c</field><readable>true</readable></fieldPermissions>
+                <fieldPermissions><editable>true</editable><field>Widget__c.Hidden__c</field><readable>false</readable></fieldPermissions>
+            </PermissionSet>`)).toEqual({ readableObjectApiNames: ['Widget__c'], readableFieldApiNames: ['Widget__c.Gadget__c'] });
+
+            expect(await RecipeCockpitPermissionSetAssign.readGrantedReads('<PermissionSet></PermissionSet>')).toEqual({ readableObjectApiNames: [], readableFieldApiNames: [] });
+            expect(await RecipeCockpitPermissionSetAssign.readGrantedReads('<Profile><x/></Profile>')).toBeUndefined();
+            expect(await RecipeCockpitPermissionSetAssign.readGrantedReads('not xml <')).toBeUndefined();
 
         });
 
@@ -900,6 +919,31 @@ describe('RecipeCockpitService, "Assign permission sets to me…" in the Treecip
             expect(promptSpy).not.toHaveBeenCalled();
             expect(insertCalls).toEqual([]);
             expect(lastAssignState()).toMatchObject({ isRunning: false });
+
+        });
+
+        it('ticks the permission sets a Branches tab search found (#798), and only those, and still asks for the confirmation', async () => {
+
+            await openCockpitWithQaSelected();
+            quickPick().mockImplementation(async (items: any[]) => items.filter(pickItem => pickItem.picked));
+
+            const assignAction = RecipeCockpitService.routePanelMessage({ command: 'assignTreePermissionSets', treeKey: ACCOUNT_TREE_KEY, orgIndex: 0 }, panelState());
+            expect(assignAction).toMatchObject({ kind: 'assignTreePermissionSets', isSelectedOrg: true });
+            await RecipeCockpitService.runPanelAction((RecipeCockpitService as any).recipeCockpitPanel, { ...assignAction, preselectedPermissionSetNames: ['contact_reader'] } as any);
+            await flushAsyncWork();
+
+            expect(quickPick().mock.calls[0][0].map((pickItem: any) => [pickItem.label, pickItem.picked])).toEqual([['Account_Tree_Access', false], ['Contact_Reader', true]]);
+            expect(modalCalls()).toHaveLength(1);
+            expect(assignCalls()).toEqual([['Contact_Reader']]);
+
+        });
+
+        it('ticks nothing when the reader opened it from the Troubleshooting tab', async () => {
+
+            await openCockpitWithQaSelected();
+            await assignPermissionSets();
+
+            expect(quickPick().mock.calls[0][0].every((pickItem: any) => pickItem.picked === false)).toBe(true);
 
         });
 

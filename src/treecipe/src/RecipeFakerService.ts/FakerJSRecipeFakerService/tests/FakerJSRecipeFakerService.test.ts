@@ -46,6 +46,10 @@ describe('FakerJSRecipeFakerService Shared Intstance Tests', () => {
             expect(fieldTypeToNPMFakerMappings['masterdetail']).toBe(RelationshipService.referenceIdRequiredTodo);
         });
 
+        test('Hierarchy writes the same lookup TODO as Lookup, for RecipeService to use once its parent is known (#763)', () => {
+            expect(fieldTypeToNPMFakerMappings['hierarchy']).toBe(fieldTypeToNPMFakerMappings['lookup']);
+        });
+
         test('Text field returns correct npm faker expression', () => {
             expect(fieldTypeToNPMFakerMappings['text']).toBe('${{ faker.lorem.text(5).substring(0, 255) }}');
         });
@@ -149,7 +153,7 @@ describe('FakerJSRecipeFakerService Shared Intstance Tests', () => {
                 'text', 'textarea', 'longtextarea', 'html', 'email', 
                 'phone', 'url', 'number', 'currency', 'percent', 'date', 
                 'datetime', 'time', 'picklist', 'multiselectpicklist', 'checkbox', 
-                'lookup', 'masterdetail'
+                'lookup', 'masterdetail', 'hierarchy'
             ];
 
             expectedFields.forEach(field => {

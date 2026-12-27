@@ -104,3 +104,18 @@ export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = 'No field of ';
 // WHAT THE EMPTY NOTE CALLS THE CARD'S OTHER FILTERS WHEN THEY NARROW Required, VR OR Formula TO NO ROW
 export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = 'Record type fields only';
 export const RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = 'the search';
+
+/*
+    The pop-up a chain-link unlink opens when some children would be left with no included parent
+    (#824). Every box starts unticked: by default only the clicked object is unlinked.
+*/
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX = 'Unlink ';
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_NOTE = 'These objects would be left with no included parent. A child you leave unticked stays in the Treecipe and is generated without its lookup to the unlinked parent. Tick a child to unlink it too, and its own children are listed under it.';
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_LIST_LABEL_PREFIX = 'Children to unlink with ';
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_CONFIRM_LABEL = 'Unlink';
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_CANCEL_LABEL = 'Cancel';
+// "<Field> is required: an insert fails without its <Parent> record"
+export const RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX = ' is required: an insert fails without its ';
+export const RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX = ' record';
+// THE MOST CHILDREN ONE ANSWER MAY NAME: A TREE IS THOUSANDS OF OBJECTS AT MOST (#219'S MEASURED SCALE)
+export const RECIPE_COCKPIT_UNLINK_CHILDREN_MAX = 20000;

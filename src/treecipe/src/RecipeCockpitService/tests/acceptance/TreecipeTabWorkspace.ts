@@ -32,7 +32,7 @@ export function readWorkspaceFile(journey: RecipeCockpitJourney, relativePath: s
 }
 
 // EVERY FIELD A `- object:` BLOCK OF THE RECIPE WRITES, BY OBJECT
-function readRecipeFieldNamesByObject(recipeText: string): Map<string, string[]> {
+export function readRecipeFieldNamesByObject(recipeText: string): Map<string, string[]> {
     const fieldNamesByObject = new Map<string, string[]>();
     let objectFieldNames: string[] | undefined;
     recipeText.split('\n').forEach(recipeLine => {

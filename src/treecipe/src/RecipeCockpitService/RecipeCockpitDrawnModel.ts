@@ -530,7 +530,10 @@ export class RecipeCockpitDrawnModel {
     static addDatasetToAllowLists(treeHistoryAllowLists: IRecipeCockpitTreeHistoryAllowLists, dataset: IRecipeCockpitTreeDatasetViewModel) {
 
         treeHistoryAllowLists.openableDatasetFolderNames.add(dataset.datasetFolderName);
-        treeHistoryAllowLists.insertableDatasetFolderNames.add(dataset.datasetFolderName);
+        // AN ADAPTER RUN'S ENTRY WITH NO RECORDS (#810) HAS NOTHING TO INSERT, SO ITS Insert… IS NEVER ROUTED
+        if ( dataset.hasNoRecords !== true ) {
+            treeHistoryAllowLists.insertableDatasetFolderNames.add(dataset.datasetFolderName);
+        }
         treeHistoryAllowLists.nameableDatasetFolderNames.add(dataset.datasetFolderName);
 
         if ( dataset.recordCounts === null ) {

@@ -483,6 +483,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitLoadProgressConstants.ts
+  var RECIPE_COCKPIT_LOAD_NOTES = Object.freeze({
+    open: "You can close this panel; the cockpit loads again when you reopen it.",
+    switch: "You can choose a different run or close this panel; edits are paused until it opens.",
+    reload: ""
+  });
+  var RECIPE_COCKPIT_LOAD_RING_LABEL = "Loading the Recipe Cockpit";
+  var RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE = "Loading stopped: this run could not be drawn.";
+  var RECIPE_COCKPIT_LOAD_FAILED_ADVICE = Object.freeze({
+    open: 'Run "Open Recipe Cockpit" again, or "Generate Treecipe" to write a new run.',
+    switch: "The run on screen is unchanged and can still be used. Choose the run again to retry, or choose another one.",
+    reload: 'The cards may not show your latest change. Run "Open Recipe Cockpit" to read this run again.'
+  });
+
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitPanelConstants.ts
   var RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX = "0 0 24 24";
   var RECIPE_COCKPIT_TREE_GLYPH_TRANSFORM = "rotate(45 12 12)";
@@ -529,7 +543,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   });
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitAdapterConstants.ts
-  var RECIPE_COCKPIT_UPDATER_INTRO = "Load records reads the parent records and only the records under them, with every field this treecipe lists, from the sandbox or scratch org chosen in Target Org Manager. Mark the rows to change with the pencil at the start of each row, then the sample die makes a new value for a cell or a whole column from the field's faker expression, a cell's pencil takes a value you type, and ↺ puts a loaded value back. Update records writes only the changed cells of the marked rows, by Id, after saving their old values to RunArtifacts in the tree folder, and Restore previous values… puts saved ones back.";
   var RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER = "Filter by fields & objects to add";
   var RECIPE_COCKPIT_UPDATER_PARENT_STEP_HEADING = "1. Choose the parent object, and query for the parent records you expect";
   var RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL = "Parent object";
@@ -550,25 +563,30 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL = "not retrieved from the org";
   var RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE = "Only in the org: this project has no file for it yet.";
   var RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE = "No sample die in the record table: this recipe's faker backend writes no expression for its type in the org. Type a value with the cell's pencil.";
+  var RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX = "New in org, with no column in the table: ";
+  var RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON = "press Load records to read it";
+  var RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX = "Its sample die runs ";
+  var RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE = "No records loaded. Press Load records.";
   var RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL = "new child object in org";
   var RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE = "Only in the org: this treecipe has no block for it yet.";
   var RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL = "Generate new records";
   var RECIPE_COCKPIT_ADAPTER_CHILD_NOT_LOADED_REASON = "Load records first: new child records are added under the parent records the last load read.";
   var RECIPE_COCKPIT_ADAPTER_CHILD_NO_PARENTS_REASON = "The last load read no records of the parent object, so there is nothing to add under.";
   var RECIPE_COCKPIT_ADAPTER_CHILD_PARENT_EXCLUDED_REASON_PREFIX = "The parent object is excluded on the Treecipe tab: ";
-  var RECIPE_COCKPIT_ADAPTER_HINTS_HEADING = "Recent changes in the org";
-  var RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING = "Source tracking";
-  var RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING = "Setup audit trail, last 180 days";
   var RECIPE_COCKPIT_ADAPTER_APPLY_LABEL = "Apply retrieved files to project";
   var RECIPE_COCKPIT_ADAPTER_APPLYING_LABEL = "Applying…";
   var RECIPE_COCKPIT_ADAPTER_APPLY_TITLE = "Copy the field files the org changed or added into this project: a changed field over its project file, a new field into the default package directory. Asks first.";
   var RECIPE_COCKPIT_ADAPTER_APPLY_NOTHING_REASON = "No field file is new or changed against this project, so there is nothing to apply.";
   var RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN = "No fields chosen";
   var RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED = "No rows marked to update";
-  var RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON = "read from the recipe file, so its type is not known";
+  var RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE = "the org did not confirm this field, so it takes any text";
+  var RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL = "not confirmed";
   var RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON = "the record type is not changed here";
   var RECIPE_COCKPIT_UPDATER_LOOKUP_REASON = "a lookup points to another record, which the Adapter does not change";
   var RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON = "Salesforce sets this field's value";
+  var RECIPE_COCKPIT_UPDATER_FORMULA_REASON = "a formula: Salesforce calculates its value";
+  var RECIPE_COCKPIT_UPDATER_NOT_UPDATEABLE_REASON = "the org does not let this user change it";
+  var RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON = "the org does not let this user set it on a new record";
   var RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES = ["AutoNumber", "Summary"];
   var RECIPE_COCKPIT_UPDATER_LOAD_LABEL = "Load records";
   var RECIPE_COCKPIT_UPDATER_LOADING_LABEL = "Loading…";
@@ -592,6 +610,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE = "A preview only: nothing is written to the org or the recipe file.";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON = "the last load did not read it: the org does not have it, or does not let this user read it";
   var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_NOT_LOADED_REASON = "Load records first: new records are added under the records a load read.";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL = "Reset to Treecipe selection";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE = "Tick the fields the Treecipe tab has ticked for this object again, and untick the rest. A field with nothing to generate from stays unticked. The Treecipe tab and the recipe are not changed.";
+  var RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_HEADING = "Fields to fill";
+  var RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_NONE_NOTE = "No field is chosen. Tick a field under Other fields.";
+  var RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_PREFIX = "Required and not filled: ";
+  var RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_TITLE_PREFIX = "Tick ";
+  var RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HEADING = "Other fields";
+  var RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_NONE_TITLE = "Open while no field is chosen";
+  var RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_FILTER_TITLE = "Open while the filter shows only the fields it found";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL = "Tag with parent name";
+  var RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE = "Start each new record's Name with the Name of the loaded top parent it sits under, for this object and every object created first. An object whose Name is read only is not tagged; the confirmation lists which are.";
   var NewRecordsReason = class {
     static describeNoParents(objectApiName, parentObjectApiName) {
       return "The last load read no " + parentObjectApiName + " records, so there is nothing to add " + objectApiName + " records under.";
@@ -604,9 +633,76 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING = "Created first";
-  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = "Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked.";
-  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING = "Also fill";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE = "Generate records makes these too, parents first, each with the fields its own Generate new records starts ticked and every field it requires.";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_LABEL = "Under";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_NONE_LABEL = "No parent: the count is in all";
+  var RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE = "Type a whole number of one or more in each count to see how many records Generate records makes.";
+  var PrerequisiteStepsText = class {
+    // "= 6 records": A STEP'S TOTAL BESIDE ITS COUNT
+    static describeStepTotal(recordCount) {
+      return "= " + recordCount + " " + (recordCount === 1 ? "record" : "records");
+    }
+    // "Generate records makes 8 records in all: 1 Opportunity, 1 Project__c, 6 Task__c."
+    static describeRunTotal(stepTotals) {
+      const totalRecordCount = stepTotals.reduce(function(total, stepTotal) {
+        return total + stepTotal.recordCount;
+      }, 0);
+      return "Generate records makes " + totalRecordCount + " " + (totalRecordCount === 1 ? "record" : "records") + " in all: " + stepTotals.map(function(stepTotal) {
+        return stepTotal.recordCount + " " + stepTotal.objectApiName;
+      }).join(", ") + ".";
+    }
+  };
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL = "Generate prerequisites and records";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING = "Parents";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE = "Where each lookup of the new records gets its parent: the records the last load read, new records created first, or records you choose from the org.";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS = {
+    loaded: "Loaded records",
+    createNew: "Create new",
+    chosen: "Choose existing records",
+    empty: "Leave empty"
+  };
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL = "Search";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL = "Searching…";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER = "Name or Id";
+  var RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL = "Use ticked records";
+  var RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL = "Clear";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_NOTE = "Searches the org the records were loaded from, by name or by Id, at most 50 records. Several chosen records are used in turn, or a count per record for the lookup the records go under.";
+  var RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH = 255;
+  var RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT = 200;
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG = "the count is per record of it";
+  var RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG = "required";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING = "Or start from one record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE = "Search the parent object for one record, pick the object to make new records of, and Load and generate reads only that record and the objects on the way down to that object. No WHERE to type.";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME = "Search the parent object for one record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME = "Search for one parent record";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL = "Generate records of";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL = "Load and generate";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL = "Loading…";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON = "Search for a record and pick one first.";
+  var RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON = "The parent object has no object under it in this tree to make records of.";
+  var LookupSourceReason = class {
+    static describeNoChosenRecords(objectApiName, fieldApiName, parentObjectApiName) {
+      return objectApiName + "." + fieldApiName + " is set to " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.chosen + ", and no " + parentObjectApiName + " record is chosen. Search for one and tick it, or pick another source.";
+    }
+    static describeLoadParentCreated(objectApiName, fieldApiName, parentObjectApiName) {
+      return objectApiName + "." + fieldApiName + " cannot " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew.toLowerCase() + ": " + parentObjectApiName + " is the object step 1 loads by its WHERE, so a later load would not read new records of it. Choose existing " + parentObjectApiName + " records instead.";
+    }
+    // "Choose existing records: Standard Price Book, Acme Pricebook" -- AT MOST FIVE NAMES, THEN HOW MANY MORE
+    // WHAT A LOOKUP SET TO Choose existing records SAYS UNDER ITS SOURCE: THE RECORDS CHOSEN, OR THAT NONE IS YET
+    static describeChosenLine(parentObjectApiName, recordNames) {
+      return recordNames.length === 0 ? "No " + parentObjectApiName + " record chosen yet." : "Chosen: " + this.describeChosenRecords(recordNames);
+    }
+    static describeMixedParentSources(parentObjectApiName, loadedLookupKey, createNewLookupKey) {
+      return loadedLookupKey + " takes " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.loaded.toLowerCase() + " of " + parentObjectApiName + " and " + createNewLookupKey + " is set to " + RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.createNew + ", and one run uses either the loaded " + parentObjectApiName + " records or new ones. Set both to the same source, or choose existing " + parentObjectApiName + " records for one of them.";
+    }
+    static describeNoSearchMatch(parentObjectApiName) {
+      return "No " + parentObjectApiName + " record matches.";
+    }
+    static describeChosenRecords(recordNames) {
+      const shownNames = recordNames.slice(0, 5).join(", ");
+      return recordNames.length > 5 ? shownNames + " and " + String(recordNames.length - 5) + " more" : shownNames;
+    }
+  };
   var RECIPE_COCKPIT_UPDATER_PREREQUISITES_STALE_PREVIEW_REASON = "The preview was made for other prerequisites than the ones listed now. Generate records again.";
   var RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL = "Update";
   var RECIPE_COCKPIT_UPDATER_RESET_GLYPH = "↺";
@@ -627,6 +723,108 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH = 4e3;
   var RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE = "Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save keeps it for the new records only.";
   var RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE = "Pick a faker function that fits this column’s type and name, with an example of each. It fills the cell’s box; Save makes the cell’s new value from it.";
+  var RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE = "A cell takes one value, not an expression: Save makes it from the function as picked. Pick it again, or type the value under Hard-coded value.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_LABEL = "Create Treecipe from loaded records";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_TITLE = "Open Customize and create new recipe with the objects the load read no records of and the fields no loaded record fills already removed. Saving copies this tree's recipe with each kept object's count from the load; no value read from the org is written.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_LOAD_REASON = "Load records first: the new Treecipe is started from the records the last load read.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_PREFIX = "The last load read no ";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_SUFFIX = " records: change the WHERE in step 1 and load again.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_RECIPE_FILE_REASON = "This tree has no recipe file of its own to copy.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_BUSY_REASON = "Records are being loaded, generated, updated or restored.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_READING_NOTE = "Reading the loaded records…";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SOURCE_NOTE = "Started from the records the Treecipe Adapter loaded: the objects it read no records of are removed, and Save gives each kept object its count from the load (records per parent record for a friend). No value read from the org is written.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_PREFIX = "Started from a sample of ";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_SUFFIX = " loaded records: the load stopped at its cap.";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_PREFIX = "Fields no record loaded from ";
+  var RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_SUFFIX = " fills start removed; fields the load did not read, locked and required fields and the lookups a kept object needs stay. ↺ restores any of them.";
+
+  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitOwnKey.ts
+  function hasOwnKey(record, key) {
+    return !!record && Object.prototype.hasOwnProperty.call(record, key);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterColumnOrgMark.ts
+  function describeAdapterFieldChange(fieldChange) {
+    const differences = Array.isArray(fieldChange.differences) ? fieldChange.differences.map(String) : [];
+    return (fieldChange.status === "new" ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL) + (differences.length > 0 ? ": " + differences.join("; ") : "");
+  }
+  function describeOrgOnlyColumn(fieldChange) {
+    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
+    if (!orgOnly) {
+      return RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE;
+    }
+    return RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE + " " + (typeof orgOnly.expression === "string" && orgOnly.expression ? RECIPE_COCKPIT_ADAPTER_COLUMN_EXPRESSION_PREFIX + orgOnly.expression : RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE);
+  }
+  function buildColumnOrgMarkElement(updaterObjectState, fieldApiName) {
+    const markElement = createElement("span", "updaterOrgChangeChip updaterColumnOrgMark hidden");
+    markElement.setAttribute("role", "img");
+    updaterObjectState.columnOrgMarks.push({ fieldApiName, element: markElement });
+    return markElement;
+  }
+  function describeFieldWithoutColumn(fieldChange) {
+    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
+    if (!orgOnly) {
+      return String(fieldChange.fieldApiName);
+    }
+    return String(fieldChange.fieldApiName) + " (" + (typeof orgOnly.lockReason === "string" && orgOnly.lockReason ? orgOnly.lockReason : RECIPE_COCKPIT_ADAPTER_FIELD_NOT_LOADED_REASON) + ")";
+  }
+  function drawFieldsWithoutColumn(updaterObjectState) {
+    const columnLowerNames = /* @__PURE__ */ Object.create(null);
+    updaterObjectState.columnOrgMarks.forEach(function(columnOrgMark) {
+      columnLowerNames[columnOrgMark.fieldApiName.toLowerCase()] = true;
+    });
+    const fieldsWithoutColumn = [];
+    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyRowState) {
+      const fieldChange = orgOnlyRowState.fieldChange;
+      if (fieldChange && !hasOwnKey(columnLowerNames, String(fieldChange.fieldApiName).toLowerCase())) {
+        fieldsWithoutColumn.push(describeFieldWithoutColumn(fieldChange));
+      }
+    });
+    const chipElement = updaterObjectState.orgChangesChipElement;
+    if (fieldsWithoutColumn.length === 0) {
+      chipElement.removeAttribute("title");
+      return;
+    }
+    chipElement.setAttribute("title", RECIPE_COCKPIT_ADAPTER_FIELDS_WITHOUT_COLUMN_PREFIX + fieldsWithoutColumn.join("; "));
+  }
+  function drawColumnOrgMarks(updaterObjectState) {
+    drawFieldsWithoutColumn(updaterObjectState);
+    if (updaterObjectState.columnOrgMarks.length === 0) {
+      return;
+    }
+    const fieldChangesByLowerName = /* @__PURE__ */ Object.create(null);
+    const orgOnlyLowerNames = /* @__PURE__ */ Object.create(null);
+    updaterObjectState.fieldStates.forEach(function(fieldState) {
+      if (fieldState.orgChange) {
+        fieldChangesByLowerName[fieldState.field.fieldApiName.toLowerCase()] = fieldState.orgChange;
+      }
+    });
+    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyRowState) {
+      if (!orgOnlyRowState.fieldChange) {
+        return;
+      }
+      const lowerFieldName = String(orgOnlyRowState.fieldChange.fieldApiName).toLowerCase();
+      fieldChangesByLowerName[lowerFieldName] = orgOnlyRowState.fieldChange;
+      orgOnlyLowerNames[lowerFieldName] = true;
+    });
+    updaterObjectState.columnOrgMarks.forEach(function(columnOrgMark) {
+      const lowerFieldName = columnOrgMark.fieldApiName.toLowerCase();
+      const markElement = columnOrgMark.element;
+      if (!hasOwnKey(fieldChangesByLowerName, lowerFieldName)) {
+        markElement.textContent = "";
+        markElement.removeAttribute("title");
+        markElement.removeAttribute("aria-label");
+        setShown(markElement, false);
+        return;
+      }
+      const fieldChange = fieldChangesByLowerName[lowerFieldName];
+      const tooltip = describeAdapterFieldChange(fieldChange) + (hasOwnKey(orgOnlyLowerNames, lowerFieldName) ? ". " + describeOrgOnlyColumn(fieldChange) : "");
+      markElement.textContent = fieldChange.status === "new" ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL;
+      markElement.setAttribute("title", tooltip);
+      markElement.setAttribute("aria-label", tooltip);
+      setShown(markElement, true);
+    });
+  }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitDatasetsTabConstants.ts
   var RECIPE_COCKPIT_DATASET_NAME_MAX_LENGTH = 80;
@@ -634,7 +832,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_NOT_FAVORITE_TREE_LABEL = "☆";
   var RECIPE_COCKPIT_FAVORITES_ONLY_LABEL = "Favorites only";
   var RECIPE_COCKPIT_ORG_CONNECTION_CHECK_INSERT_REASON = "checking the org connection…";
-  var RECIPE_COCKPIT_DATASET_ADAPTED_LABEL = "adapted";
+  var RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE = "No records: this Treecipe Adapter run did not complete, so its data set holds none. Its insert journey has the run's files, which say what the org kept.";
+  var RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON = "Nothing to insert: this Treecipe Adapter run did not complete, so the data set holds no records";
   var RECIPE_COCKPIT_DATASET_RECORD_TYPES_LABEL_PREFIX = "Record types: ";
   var RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY = {
     succeeded: { emoji: "✅", label: "Inserted" },
@@ -642,6 +841,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     failed: { emoji: "❌", label: "Insert failed" },
     cancelled: { emoji: "🚫", label: "Insert cancelled" },
     unknown: { emoji: "❔", label: "Insert outcome unknown" }
+  };
+  var RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS = {
+    succeeded: "Updated",
+    partial: "Partly updated",
+    failed: "Update failed",
+    cancelled: "Update cancelled",
+    unknown: "Update outcome unknown"
   };
   var RECIPE_COCKPIT_DATASET_INSERT_RESULTS_LABEL = "View results";
   var RECIPE_COCKPIT_DATASET_INSERT_UNRECORDED_NOTE = "No outcome was saved for this insert: it ran before Treecipe recorded how an insert ended, or it stopped before it could.";
@@ -691,7 +897,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_SEARCH_SCOPES_GROUP_LABEL = "What the search reads";
   var RECIPE_COCKPIT_LAST_SEARCH_SCOPE_NOTE = "The search has to read at least one of Field, Object and Faker";
   var RECIPE_COCKPIT_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the search or a filter to see every object.";
-  var RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = "No objects match. Clear the filter to see every object.";
+  var RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE = "No object or field matches. Clear the filter to see every object.";
   var RECIPE_COCKPIT_FRIEND_EMOJI = "👥";
   var RECIPE_COCKPIT_PARENT_NICKNAME_EMOJI = "🌳";
   var RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT = "Click to go to a child reference";
@@ -714,11 +920,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_TREECIPES_SEARCH_MORE_SUFFIX = " more — type more of the name to narrow the search";
   var RECIPE_COCKPIT_NO_FAVORITES_MESSAGE = "No favorite trees in this run. Turn off Favorites only to see all trees.";
   var RECIPE_COCKPIT_YAML_NON_STRING_NICKNAME_PATTERN = /^(?:y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF|null|Null|NULL)$/;
-
-  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitOwnKey.ts
-  function hasOwnKey(record, key) {
-    return !!record && Object.prototype.hasOwnProperty.call(record, key);
-  }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitDataOrgConstants.ts
   var RECIPE_COCKPIT_REFRESH_ORGS_LABEL = "Refresh orgs";
@@ -1081,6 +1282,46 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_DATASET_INSERT_RUNNING_REASON = "A data set is being inserted.";
   var RECIPE_COCKPIT_ASSIGN_PERMISSION_SETS_TITLE = "Choose the permission sets in this workspace's source that grant access to this tree's objects and assign the ones the org selected above, or a sandbox you choose, already holds to the user that org is authorized as, after a confirmation. Nothing is deployed.";
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitDatasetOrigin.ts
+  var DATASET_SOURCE_RULES = Object.freeze([
+    {
+      sourceKind: "branchAdapter",
+      label: "Branch · Adapter",
+      reason: "The Treecipe Adapter wrote this data set from records loaded with a branch's parent query.",
+      isMatch: (facts) => facts.isAdapterWritten && facts.isFromBranch
+    },
+    {
+      sourceKind: "adapter",
+      label: "Adapter",
+      reason: "The Treecipe Adapter wrote this data set from an update or an insert of new records.",
+      isMatch: (facts) => facts.isAdapterWritten
+    },
+    {
+      sourceKind: "branch",
+      label: "Branch",
+      reason: 'Made from a Treecipe saved by "Customize from this branch" on the Branches tab.',
+      isMatch: (facts) => facts.isFromBranch
+    },
+    {
+      sourceKind: "treecipe",
+      label: "Treecipe",
+      reason: "Made from this Treecipe's recipe.",
+      isMatch: () => true
+    }
+  ]);
+  var RecipeCockpitDatasetOrigin = class {
+    static findSourceKind(facts) {
+      return DATASET_SOURCE_RULES.find((rule) => rule.isMatch(facts))?.sourceKind ?? "treecipe";
+    }
+    // THE PANEL READS THE KIND AS POSTED: ONE IT DOES NOT KNOW DRAWS NO LABEL
+    static findRule(sourceKind) {
+      return DATASET_SOURCE_RULES.find((rule) => rule.sourceKind === sourceKind);
+    }
+    static isAdapterKind(sourceKind) {
+      return sourceKind === "adapter" || sourceKind === "branchAdapter";
+    }
+  };
+
   // src/treecipe/src/CockpitKit/CockpitGlyphs.ts
   var COCKPIT_GLYPH_VIEW_BOX = "0 0 24 24";
   var dot = (x, y, r) => \`M\${x - r} \${y} A\${r} \${r} 0 1 0 \${x + r} \${y} A\${r} \${r} 0 1 0 \${x - r} \${y} Z\`;
@@ -1097,6 +1338,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         { className: "cockpitGlyphDie", d: "M5.5 2.5 H18.5 A3 3 0 0 1 21.5 5.5 V18.5 A3 3 0 0 1 18.5 21.5 H5.5 A3 3 0 0 1 2.5 18.5 V5.5 A3 3 0 0 1 5.5 2.5 Z" },
         { className: "cockpitGlyphPip", d: [dot(6.5, 6.5, 1.4), dot(17.5, 6.5, 1.4), dot(6.5, 17.5, 1.4), dot(17.5, 17.5, 1.4)].join(" ") },
         { className: "cockpitGlyphPlay", d: "M9.5 7.5 L17 12 L9.5 16.5 Z" }
+      ])
+    }),
+    // AN EIGHT-TOOTH COG ROUND (12, 12): TEETH OUT TO 9.6, ROOTS AT 7.2, A HUB OF RADIUS 3
+    actionsMenu: Object.freeze({
+      action: "Open a row's menu of actions: an object row's metadata actions",
+      paths: Object.freeze([
+        { className: "cockpitGlyphStroke", d: "M9.89 5.11 L10.5 2.52 L13.5 2.52 L14.11 5.11 L15.38 5.64 L17.64 4.23 L19.77 6.36 L18.36 8.62 L18.89 9.89 L21.48 10.5 L21.48 13.5 L18.89 14.11 L18.36 15.38 L19.77 17.64 L17.64 19.77 L15.38 18.36 L14.11 18.89 L13.5 21.48 L10.5 21.48 L9.89 18.89 L8.62 18.36 L6.36 19.77 L4.23 17.64 L5.64 15.38 L5.11 14.11 L2.52 13.5 L2.52 10.5 L5.11 9.89 L5.64 8.62 L4.23 6.36 L6.36 4.23 L8.62 5.64 Z " + dot(12, 12, 3) }
       ])
     })
   });
@@ -1135,6 +1383,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function createFakerSampleButton(className) {
     const buttonElement = createButton("icon", "cockpitFakerSampleButton " + className);
     buttonElement.appendChild(buildCockpitGlyph("fakerSample"));
+    return buttonElement;
+  }
+  function createActionsMenuButton(className) {
+    const buttonElement = createButton("secondary", "cockpitActionsMenuButton " + className, void 0, "compact");
+    buttonElement.appendChild(buildCockpitGlyph("actionsMenu"));
     return buttonElement;
   }
   function buildCockpitFieldMarker(markerKind, title) {
@@ -1227,6 +1480,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_GROUP_LABEL = "Record counts";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL = "Count records in ";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL = "Count records…";
+  var RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL = "Count from here";
+  var RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE = "Counts in the selected org every record linked up to this object, with this object as the root: objects above it say Not under it. The WHERE box then narrows this object’s records. It only reads: nothing in the org is changed.";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL = "Counting…";
   var RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE = "Counts each object’s records that are linked up to the root object, or, with a WHERE, those under the root records it matches. It only reads: nothing in the org is changed.";
   var RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL = "WHERE, optional, for ";
@@ -1234,6 +1489,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT = "200";
   var RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX = "Not counted: ";
   var RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX = "Not under ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX = "Timed out. Add a WHERE above to narrow the ";
+  var RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX = " records it counts under.";
+  var RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX = "Not readable: ";
+  var RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL = "Find permission set…";
+  var RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE = "Searches this project’s permission set source for one that grants Read on this object and the lookups the count follows to it. It only reads: nothing is assigned or written until you choose to in the notification.";
   var RECIPE_COCKPIT_BRANCH_HEAT_FLOOR_NOTE = "or more: an object above it holds more records than the 2,000 this count reads under";
   var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX = "every record linked up to ";
   var RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX = " What travels together is read from the ";
@@ -1253,6 +1513,22 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_BRANCH_AFFINITY_USE_QUERY_TITLE = "Opens the Treecipe Adapter on step 1 with this object as the parent and this value as its WHERE. Nothing is loaded until you press Load there.";
   var RECIPE_COCKPIT_BRANCH_CUSTOMIZE_LABEL = "Customize from this branch";
   var RECIPE_COCKPIT_BRANCH_CUSTOMIZE_TITLE = "Opens Customize and create new recipe with the shared objects and this branch kept and every other object removed. Nothing is saved until you press Save as new Treecipe there.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL = "Count field values";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNTING_LABEL = "Counting fields…";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_TITLE = "Counts, for each field of this branch’s objects, how many of the records under the root records the record count read hold a value. It only reads: nothing in the org is changed.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NEEDS_RECORDS_TITLE = "Count records in the selected org first: the field counts read the same records.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELDS_PREFIX = "Fields: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_EMPTY_SUFFIX = " empty";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL = "Field values of ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT = "no records";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_NOTE = "No records under the sample, so nothing is said about its fields, and Customize keeps every one.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE = "Counted under part of the records: an object above it holds more than the 2,000 a count reads under.";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX = "not counted: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX = "not readable: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT = "not readable: probably hidden from you by field-level security";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX = "Fields not counted: ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX = "Fields no record fills in ";
+  var RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX = " start removed; locked and required fields and the lookups this branch needs stay. ↺ restores any of them.";
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitBranchAffinity.ts
   var RECIPE_COCKPIT_BRANCH_TRAVELS_TOGETHER_SHARE = 0.8;
@@ -1402,16 +1678,18 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return { markedSharedObjectApiNames: this.sortNames(markedShared), markedNotSharedObjectApiNames: this.sortNames(markedNotShared) };
     }
     /*
-        The object a record count starts from (#766): the first shared object in insert order, or
-        the tree's first object when none is shared. One rule, so the panel names the root the host
-        counts under. Undefined for a tree with no object.
+        The object a record count starts from (#766): the object the reader chose with "Count from
+        here" (#797) while the tree still lists it, otherwise the first shared object in insert
+        order, or the tree's first object when none is shared. One rule, so the panel names the root
+        the host counts under. Undefined for a tree with no object.
     */
-    static findCountRootObjectApiName(treeObjects, sharedChoices = NO_BRANCH_SHARED_CHOICES) {
-      return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices));
+    static findCountRootObjectApiName(treeObjects, sharedChoices = NO_BRANCH_SHARED_CHOICES, chosenRootObjectApiName) {
+      return this.findCountRootOfBranches(this.findBranches(treeObjects, sharedChoices), chosenRootObjectApiName);
     }
     // THE SAME ROOT, FOR A CALLER THAT ALREADY HOLDS THE BRANCHES
-    static findCountRootOfBranches(treeBranches) {
-      return treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
+    static findCountRootOfBranches(treeBranches, chosenRootObjectApiName) {
+      const isChosenRootListed = chosenRootObjectApiName !== void 0 && (treeBranches.sharedObjects.some((sharedObject) => sharedObject.objectApiName === chosenRootObjectApiName) || treeBranches.branches.some((branch) => branch.objectApiNames.includes(chosenRootObjectApiName)));
+      return isChosenRootListed ? chosenRootObjectApiName : treeBranches.sharedObjects[0]?.objectApiName ?? treeBranches.branches[0]?.objectApiNames[0];
     }
     /*
             What a recipe of ONE branch leaves out (#768): every object of the tree that is neither in
@@ -1586,11 +1864,30 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var RECIPE_COCKPIT_CUSTOM_TREECIPE_RESTORED_ALONG_PREFIX = "Also restored, to link it to the tree: ";
   var RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE = "Reading the branch…";
   var RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX = "No records in ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_ASK_NOTE = "These objects would be left with no kept parent. A child you leave unticked stays in the new recipe, without its lookup to the removed object. Tick a child to remove it too, and its own children are listed under it.";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_LIST_LABEL_PREFIX = "Children to remove with ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_REMOVE_LABEL_PREFIX = "Remove ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_KEEP_LABEL_PREFIX = "Keep ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_KEPT_WITHOUT_PREFIX = "Kept without ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_HIDE_REMOVED_LABEL = "Hide removed";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_HIDE_REMOVED_SEARCHING_NOTE = "shown while searching";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_CHANGED_HEADING = "What changes";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_UNCHANGED_SUFFIX = " kept as they are";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_REMOVED_FIELDS_LABEL_PREFIX = "Fields removed from ";
+  var RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_STATUS_LABELS = Object.freeze({
+    removed: "Removed",
+    keptWithoutParent: "Kept without its parent",
+    fieldsRemoved: "Fields removed",
+    unchanged: "Unchanged"
+  });
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeBranchStart.ts
   var NO_RECORD_ORG_LABEL_MAX_LENGTH = 200;
-  function readBranchStart(postedBranchStart, listedObjectApiNames) {
+  function readBranchStart(postedBranchStart, listedObjects) {
     const posted = postedBranchStart && typeof postedBranchStart === "object" ? postedBranchStart : {};
+    const listedObjectApiNames = listedObjects.map(function(listedObject) {
+      return listedObject.objectApiName;
+    });
     const readListedNames = function(postedNames) {
       const names = Array.isArray(postedNames) ? postedNames : [];
       return new Set(listedObjectApiNames.filter(function(objectApiName) {
@@ -1598,11 +1895,429 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }));
     };
     const noRecordOrgLabel = typeof posted.noRecordOrgLabel === "string" ? posted.noRecordOrgLabel.slice(0, NO_RECORD_ORG_LABEL_MAX_LENGTH) : "";
+    const emptyFieldOrgLabel = typeof posted.emptyFieldOrgLabel === "string" ? posted.emptyFieldOrgLabel.slice(0, NO_RECORD_ORG_LABEL_MAX_LENGTH) : "";
+    const removedObjects = readListedNames(posted.removedObjectApiNames);
     return {
-      removedObjects: readListedNames(posted.removedObjectApiNames),
+      removedObjects,
       noRecordObjects: noRecordOrgLabel ? readListedNames(posted.noRecordObjectApiNames) : /* @__PURE__ */ new Set(),
-      noRecordOrgLabel
+      noRecordOrgLabel,
+      removedFields: emptyFieldOrgLabel ? readListedFields(posted.removedFields, listedObjects, removedObjects) : /* @__PURE__ */ new Map(),
+      emptyFieldOrgLabel,
+      sampledRecordCount: typeof posted.sampledRecordCount === "number" && Number.isSafeInteger(posted.sampledRecordCount) && posted.sampledRecordCount > 0 ? posted.sampledRecordCount : 0
     };
+  }
+  function readListedFields(postedFields, listedObjects, removedObjects) {
+    const removedFields = /* @__PURE__ */ new Map();
+    (Array.isArray(postedFields) ? postedFields : []).forEach(function(postedField) {
+      const field = postedField && typeof postedField === "object" ? postedField : {};
+      const listedObject = listedObjects.find(function(candidateObject) {
+        return candidateObject.objectApiName === field.objectApiName;
+      });
+      if (!listedObject || removedObjects.has(listedObject.objectApiName) || !listedObject.fields.some(function(listedField) {
+        return listedField.fieldApiName === field.fieldApiName;
+      })) {
+        return;
+      }
+      removedFields.set(listedObject.objectApiName, (removedFields.get(listedObject.objectApiName) || /* @__PURE__ */ new Set()).add(field.fieldApiName));
+    });
+    return removedFields;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFieldRowsConstants.ts
+  var RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON = "parent excluded";
+  var RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL = "All fields";
+  var RECIPE_COCKPIT_STANDARD_FIELDS_LABEL = "Standard fields";
+  var RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX = "__c";
+  var RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE = "standard";
+  var RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL = "Hide unselected";
+  var RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE = "Every field of this object is ticked, so there is nothing to hide.";
+  var RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON = "object excluded";
+  var RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON = "unticked";
+  var RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON = "the record type is chosen by name";
+  var RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX = "depends on ";
+  var RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX = "set by Salesforce from ";
+  var RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL = "read only";
+  var RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX = ", so it is never inserted";
+  var RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX = "read only: ";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX = "formula: ";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH = 120;
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL = "Show formula";
+  var RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL = "Hide formula";
+  var RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES = ["Lookup", "MasterDetail", "Hierarchy"];
+  var RECIPE_COCKPIT_EXPRESSION_OPENER = "\${{";
+  var RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL = "fixed";
+  var RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL = "edited";
+  var RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX = "org record · ";
+  var RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL = "Edit values";
+  var RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON = "an edit replaces it";
+  var RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL = "rule not applied";
+  var RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX = "↗ ";
+  var RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = "NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED";
+  var RECIPE_COCKPIT_RESET_SELECTION_LABEL = "Reset Selections";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = "Test the faker value of ";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = "Generate one example value from this expression";
+  var RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = "Generating an example…";
+  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
+  var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
+  var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
+  var RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = " is required by layout: ";
+  var RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = "; also required by layout: ";
+  var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
+  var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
+  var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
+  var RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = "Required";
+  var RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = "VR";
+  var RECIPE_COCKPIT_FORMULA_FILTER_LABEL = "Formula";
+  var RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = " has no required field";
+  var RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = " has no field an active validation rule names";
+  var RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = " has no formula field";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
+  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX = "Unlink ";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_NOTE = "These objects would be left with no included parent. A child you leave unticked stays in the Treecipe and is generated without its lookup to the unlinked parent. Tick a child to unlink it too, and its own children are listed under it.";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_LIST_LABEL_PREFIX = "Children to unlink with ";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_CONFIRM_LABEL = "Unlink";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_CANCEL_LABEL = "Cancel";
+  var RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX = " is required: an insert fails without its ";
+  var RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX = " record";
+  var RECIPE_COCKPIT_UNLINK_CHILDREN_MAX = 2e4;
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitObjectSelection.ts
+  var RecipeCockpitObjectSelection = class {
+    static computeObjectSelection(treeObjects, directlyExcludedObjectApiNames, noFieldsSelectedObjectApiNames = [], removedLookups = [], chainLinkCascades = false) {
+      const lookupsByObjectApiName = /* @__PURE__ */ new Map();
+      const lookupKeys = /* @__PURE__ */ new Set();
+      treeObjects.forEach((treeObject) => {
+        const lookups = lookupsByObjectApiName.get(treeObject.objectApiName) ?? [];
+        treeObject.parentLookups.forEach((lookup) => {
+          const lookupKey = \`\${treeObject.objectApiName}
+\${lookup.fieldApiName}
+\${lookup.parentObjectApiName}\`;
+          if (!lookupKeys.has(lookupKey)) {
+            lookupKeys.add(lookupKey);
+            lookups.push(lookup);
+          }
+        });
+        lookupsByObjectApiName.set(treeObject.objectApiName, lookups);
+      });
+      const objectApiNames = [...lookupsByObjectApiName.keys()];
+      const isTreeParentOf = (objectApiName, lookup) => lookup.parentObjectApiName !== objectApiName && lookupsByObjectApiName.has(lookup.parentObjectApiName);
+      const removedLookupKeys = new Set([...removedLookups].map((removedLookup) => \`\${removedLookup.objectApiName}
+\${removedLookup.fieldApiName}\`));
+      const isRemoved = (objectApiName, lookup) => removedLookupKeys.has(\`\${objectApiName}
+\${lookup.fieldApiName}\`);
+      const hasTreeParent = new Set(objectApiNames.filter((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isTreeParentOf(objectApiName, lookup))));
+      const insertPositionByObjectApiName = new Map(objectApiNames.map((objectApiName, insertPosition) => [objectApiName, insertPosition]));
+      const isInsertOrderParentOf = (objectApiName, lookup) => isTreeParentOf(objectApiName, lookup) && insertPositionByObjectApiName.get(lookup.parentObjectApiName) < insertPositionByObjectApiName.get(objectApiName);
+      const hasInsertOrderParent = new Set(objectApiNames.filter((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).some((lookup) => isInsertOrderParentOf(objectApiName, lookup))));
+      const removedTreeLookupFieldsByObject = new Map(objectApiNames.map((objectApiName) => [objectApiName, (lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isInsertOrderParentOf(objectApiName, lookup) && isRemoved(objectApiName, lookup)).map((lookup) => lookup.fieldApiName).sort((left, right) => left < right ? -1 : left > right ? 1 : 0)]).filter(([, fieldApiNames]) => fieldApiNames.length > 0));
+      const excludedByChainLink = new Set([...directlyExcludedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName)));
+      const noFieldsSelected = new Set([...noFieldsSelectedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName) && !excludedByChainLink.has(objectApiName)));
+      const directlyExcluded = /* @__PURE__ */ new Set([...excludedByChainLink, ...noFieldsSelected]);
+      const parentsByObjectApiName = new Map(objectApiNames.map((objectApiName) => [objectApiName, [...new Set((lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isTreeParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup)).map((lookup) => lookup.parentObjectApiName))]]));
+      const parentsOf = (objectApiName) => parentsByObjectApiName.get(objectApiName) ?? [];
+      const childrenByParent = /* @__PURE__ */ new Map();
+      objectApiNames.forEach((objectApiName) => parentsOf(objectApiName).forEach((parentObjectApiName) => {
+        const children = childrenByParent.get(parentObjectApiName);
+        if (children) {
+          children.push(objectApiName);
+        } else {
+          childrenByParent.set(parentObjectApiName, [objectApiName]);
+        }
+      }));
+      const collectDescendants = (seedObjectApiNames, isFollowed) => {
+        const descendants = /* @__PURE__ */ new Set();
+        const pending = [...seedObjectApiNames];
+        while (pending.length > 0) {
+          const parentObjectApiName = pending.pop();
+          (childrenByParent.get(parentObjectApiName) ?? []).forEach((childObjectApiName) => {
+            if (!descendants.has(childObjectApiName) && isFollowed(childObjectApiName, parentObjectApiName)) {
+              descendants.add(childObjectApiName);
+              pending.push(childObjectApiName);
+            }
+          });
+        }
+        return descendants;
+      };
+      const cutByRemovedLookup = collectDescendants(removedTreeLookupFieldsByObject.keys(), (childObjectApiName, parentObjectApiName) => insertPositionByObjectApiName.get(parentObjectApiName) < insertPositionByObjectApiName.get(childObjectApiName));
+      [...removedTreeLookupFieldsByObject.keys()].forEach((objectApiName) => cutByRemovedLookup.add(objectApiName));
+      const includedWhenLeftOut = (leftOutObjectApiNames) => {
+        const descendantsOfLeftOut = collectDescendants(leftOutObjectApiNames, () => true);
+        const included2 = new Set(objectApiNames.filter((objectApiName) => !leftOutObjectApiNames.has(objectApiName) && (!descendantsOfLeftOut.has(objectApiName) || !hasTreeParent.has(objectApiName)) && (!cutByRemovedLookup.has(objectApiName) || !hasInsertOrderParent.has(objectApiName))));
+        const pendingIncluded = [...included2];
+        while (pendingIncluded.length > 0) {
+          (childrenByParent.get(pendingIncluded.pop()) ?? []).forEach((childObjectApiName) => {
+            if (!included2.has(childObjectApiName) && !leftOutObjectApiNames.has(childObjectApiName)) {
+              included2.add(childObjectApiName);
+              pendingIncluded.push(childObjectApiName);
+            }
+          });
+        }
+        return included2;
+      };
+      const included = chainLinkCascades || excludedByChainLink.size === 0 ? includedWhenLeftOut(directlyExcluded) : new Set([...includedWhenLeftOut(new Set([...noFieldsSelectedObjectApiNames].filter((objectApiName) => lookupsByObjectApiName.has(objectApiName))))].filter((objectApiName) => !excludedByChainLink.has(objectApiName)));
+      const exclusions = objectApiNames.filter((objectApiName) => !included.has(objectApiName)).map((objectApiName) => {
+        if (directlyExcluded.has(objectApiName)) {
+          return { objectApiName, kind: noFieldsSelected.has(objectApiName) ? "noFieldsSelected" : "excluded" };
+        }
+        const [removedLookupFieldApiName] = removedTreeLookupFieldsByObject.get(objectApiName) ?? [];
+        if (parentsOf(objectApiName).length === 0 && removedLookupFieldApiName !== void 0) {
+          return { objectApiName, kind: "autoExcluded", removedLookupFieldApiName };
+        }
+        const [excludedParentObjectApiName] = parentsOf(objectApiName).slice().sort((left, right) => Number(directlyExcluded.has(right)) - Number(directlyExcluded.has(left)) || (left < right ? -1 : left > right ? 1 : 0));
+        return { objectApiName, kind: "autoExcluded", excludedParentObjectApiName };
+      });
+      const disabledLookups = objectApiNames.filter((objectApiName) => included.has(objectApiName)).flatMap((objectApiName) => (lookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => isTreeParentOf(objectApiName, lookup) && !isRemoved(objectApiName, lookup) && !included.has(lookup.parentObjectApiName)).map((lookup) => ({ objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName })));
+      return {
+        exclusions,
+        disabledLookups,
+        includedObjectCount: included.size,
+        objectCount: objectApiNames.length
+      };
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitUnlinkChildren.ts
+  var byName = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+  var RecipeCockpitUnlinkChildren = class {
+    static buildLookupKey(objectApiName, fieldApiName) {
+      return \`\${objectApiName}
+\${fieldApiName}\`;
+    }
+    // EACH LEVEL RECOMPUTES THE CASCADE ONCE, SO A PLAN IS (TREE DEPTH x OBJECTS), NEVER (OBJECTS x OBJECTS)
+    static planUnlink(unlinkTree, unlinkedObjectApiName) {
+      const removedLookupKeys = new Set(unlinkTree.removedLookups.map((removedLookup) => this.buildLookupKey(removedLookup.objectApiName, removedLookup.fieldApiName)));
+      const treeObjectApiNames = new Set(unlinkTree.treeObjects.map((treeObject) => treeObject.objectApiName));
+      const parentLookupsByObjectApiName = /* @__PURE__ */ new Map();
+      unlinkTree.treeObjects.forEach((treeObject) => {
+        const parentLookups = parentLookupsByObjectApiName.get(treeObject.objectApiName) ?? [];
+        treeObject.parentLookups.filter((lookup) => lookup.parentObjectApiName !== treeObject.objectApiName && treeObjectApiNames.has(lookup.parentObjectApiName) && !removedLookupKeys.has(this.buildLookupKey(treeObject.objectApiName, lookup.fieldApiName))).forEach((lookup) => parentLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: lookup.parentObjectApiName }));
+        parentLookupsByObjectApiName.set(treeObject.objectApiName, parentLookups);
+      });
+      const listIncluded = (excludedObjectApiNames) => {
+        const selection = RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, excludedObjectApiNames, unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups);
+        const excluded = new Set(selection.exclusions.map((exclusion) => exclusion.objectApiName));
+        return new Set([...treeObjectApiNames].filter((objectApiName) => !excluded.has(objectApiName)));
+      };
+      if (!listIncluded(unlinkTree.directlyExcludedObjectApiNames).has(unlinkedObjectApiName)) {
+        return [];
+      }
+      const unlinking = /* @__PURE__ */ new Set([unlinkedObjectApiName]);
+      const candidates = [];
+      for (; ; ) {
+        const included = listIncluded([...unlinkTree.directlyExcludedObjectApiNames, ...unlinking]);
+        const nextLevel = [...parentLookupsByObjectApiName.keys()].filter((objectApiName) => !unlinking.has(objectApiName) && included.has(objectApiName)).filter((objectApiName) => {
+          const parentObjectApiNames = (parentLookupsByObjectApiName.get(objectApiName) ?? []).map((lookup) => lookup.parentObjectApiName);
+          return parentObjectApiNames.some((parentObjectApiName) => unlinking.has(parentObjectApiName)) && !parentObjectApiNames.some((parentObjectApiName) => included.has(parentObjectApiName));
+        }).sort(byName);
+        if (nextLevel.length === 0) {
+          return candidates;
+        }
+        nextLevel.forEach((objectApiName) => {
+          const unlinkingParentLookups = (parentLookupsByObjectApiName.get(objectApiName) ?? []).filter((lookup) => unlinking.has(lookup.parentObjectApiName));
+          candidates.push({
+            objectApiName,
+            unlinkingParentObjectApiNames: [...new Set(unlinkingParentLookups.map((lookup) => lookup.parentObjectApiName))].sort(byName),
+            requiredLookups: unlinkingParentLookups.filter((lookup) => unlinkTree.requiredLookupKeys.has(this.buildLookupKey(objectApiName, lookup.fieldApiName)))
+          });
+        });
+        nextLevel.forEach((objectApiName) => unlinking.add(objectApiName));
+      }
+    }
+    /*
+        A candidate is offered once every one of its unlinking parents is the unlinked object or a
+        ticked, offered candidate. Ticking only adds offers, so this settles within the candidate
+        count. A tick that is not offered -- its parent unticked, or a name the plan never held -- is
+        dropped here, which is how the host refuses it.
+    */
+    static resolveOffer(candidates, unlinkedObjectApiName, tickedObjectApiNames) {
+      const unlinked = /* @__PURE__ */ new Set();
+      let offered = [];
+      for (; ; ) {
+        offered = candidates.filter((candidate) => candidate.unlinkingParentObjectApiNames.every((parentObjectApiName) => parentObjectApiName === unlinkedObjectApiName || unlinked.has(parentObjectApiName)));
+        const ticked = offered.filter((candidate) => tickedObjectApiNames.has(candidate.objectApiName));
+        if (ticked.length === unlinked.size) {
+          break;
+        }
+        ticked.forEach((candidate) => unlinked.add(candidate.objectApiName));
+      }
+      const offerPositionByObjectApiName = new Map(offered.map((candidate, offerPosition) => [candidate.objectApiName, offerPosition]));
+      const childrenByListedUnder = /* @__PURE__ */ new Map();
+      offered.forEach((candidate) => {
+        const [listedUnderObjectApiName] = candidate.unlinkingParentObjectApiNames.filter((parentObjectApiName) => parentObjectApiName !== unlinkedObjectApiName).sort((left, right) => offerPositionByObjectApiName.get(right) - offerPositionByObjectApiName.get(left));
+        const listedUnder = listedUnderObjectApiName ?? unlinkedObjectApiName;
+        childrenByListedUnder.set(listedUnder, [...childrenByListedUnder.get(listedUnder) ?? [], candidate]);
+      });
+      const offeredChildren = [];
+      const listChildren = (listedUnderObjectApiName, depth) => {
+        (childrenByListedUnder.get(listedUnderObjectApiName) ?? []).forEach((candidate) => {
+          offeredChildren.push({
+            objectApiName: candidate.objectApiName,
+            listedUnderObjectApiName,
+            depth,
+            isTicked: unlinked.has(candidate.objectApiName),
+            requiredLookups: candidate.requiredLookups
+          });
+          listChildren(candidate.objectApiName, depth + 1);
+        });
+      };
+      listChildren(unlinkedObjectApiName, 0);
+      return {
+        offeredChildren,
+        unlinkedChildObjectApiNames: offeredChildren.filter((offeredChild) => offeredChild.isTicked).map((offeredChild) => offeredChild.objectApiName)
+      };
+    }
+    /*
+        A folder stored before #824 cascaded its chain-link exclusions. Its first chain-link click
+        stores what that cascade left out as direct exclusions, so the folder generates the same
+        objects from then on: what the old rule auto-excluded, less what #611 and #677 cut off
+        anyway, which they go on recomputing.
+    */
+    static materializeChainLinkCascade(unlinkTree, directlyExcludedObjectApiNames) {
+      const directlyExcluded = [...directlyExcludedObjectApiNames];
+      const cascaded = RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, directlyExcluded, unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups, true);
+      const cutOffWithoutChainLinks = new Set(RecipeCockpitObjectSelection.computeObjectSelection(unlinkTree.treeObjects, [], unlinkTree.noFieldsSelectedObjectApiNames, unlinkTree.removedLookups).exclusions.map((exclusion) => exclusion.objectApiName));
+      return /* @__PURE__ */ new Set([
+        ...directlyExcluded,
+        ...cascaded.exclusions.filter((exclusion) => exclusion.kind === "autoExcluded" && !cutOffWithoutChainLinks.has(exclusion.objectApiName)).map((exclusion) => exclusion.objectApiName)
+      ]);
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/unlinkChildren/UnlinkChildrenChoice.ts
+  var isStringList2 = (postedValue) => Array.isArray(postedValue) && postedValue.every(function(listedValue) {
+    return typeof listedValue === "string";
+  });
+  function readUnlinkCandidates(postedCandidates) {
+    if (!Array.isArray(postedCandidates) || postedCandidates.length > RECIPE_COCKPIT_UNLINK_CHILDREN_MAX) {
+      return [];
+    }
+    const candidates = [];
+    postedCandidates.forEach(function(postedCandidate) {
+      if (typeof postedCandidate !== "object" || postedCandidate === null) {
+        return;
+      }
+      const candidate = postedCandidate;
+      if (typeof candidate.objectApiName !== "string" || !isStringList2(candidate.unlinkingParentObjectApiNames) || !Array.isArray(candidate.requiredLookups)) {
+        return;
+      }
+      const requiredLookups = [];
+      candidate.requiredLookups.forEach(function(postedLookup) {
+        const requiredLookup = postedLookup;
+        if (requiredLookup && typeof requiredLookup.fieldApiName === "string" && typeof requiredLookup.parentObjectApiName === "string") {
+          requiredLookups.push({ fieldApiName: requiredLookup.fieldApiName, parentObjectApiName: requiredLookup.parentObjectApiName });
+        }
+      });
+      candidates.push({ objectApiName: candidate.objectApiName, unlinkingParentObjectApiNames: candidate.unlinkingParentObjectApiNames.slice(), requiredLookups });
+    });
+    return candidates;
+  }
+  function describeRequiredLookup(requiredLookup) {
+    return requiredLookup.fieldApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX + requiredLookup.parentObjectApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX;
+  }
+  function buildUnlinkChildrenChoice(candidates, unlinkedObjectApiName, listLabel, onTicked) {
+    let tickedObjectApiNames = /* @__PURE__ */ new Set();
+    let childCheckElements = [];
+    const listElement = createElement("div", "unlinkChildrenList");
+    listElement.setAttribute("role", "group");
+    listElement.setAttribute("aria-label", listLabel);
+    const drawChildren = function() {
+      listElement.textContent = "";
+      childCheckElements = [];
+      const resolution = RecipeCockpitUnlinkChildren.resolveOffer(candidates, unlinkedObjectApiName, tickedObjectApiNames);
+      tickedObjectApiNames = new Set(resolution.unlinkedChildObjectApiNames);
+      resolution.offeredChildren.forEach(function(offeredChild) {
+        const rowElement = createElement("div", "unlinkChild unlinkChildDepth" + Math.min(offeredChild.depth, 4));
+        const checkElement = createButton("check", "unlinkChildCheck", offeredChild.isTicked ? "✓" : "");
+        const labelElement = createElement("span", "unlinkChildLabel", offeredChild.objectApiName);
+        const toggleChild = function() {
+          const checkIndex = childCheckElements.indexOf(checkElement);
+          if (tickedObjectApiNames.has(offeredChild.objectApiName)) {
+            tickedObjectApiNames.delete(offeredChild.objectApiName);
+          } else {
+            tickedObjectApiNames.add(offeredChild.objectApiName);
+          }
+          drawChildren();
+          onTicked(checkIndex);
+        };
+        checkElement.setAttribute("role", "checkbox");
+        checkElement.setAttribute("aria-checked", offeredChild.isTicked ? "true" : "false");
+        checkElement.setAttribute("aria-label", offeredChild.objectApiName);
+        checkElement.addEventListener("click", toggleChild);
+        labelElement.addEventListener("click", toggleChild);
+        rowElement.appendChild(checkElement);
+        rowElement.appendChild(labelElement);
+        if (!offeredChild.isTicked) {
+          offeredChild.requiredLookups.forEach(function(requiredLookup) {
+            rowElement.appendChild(createElement("span", "unlinkChildWarning", describeRequiredLookup(requiredLookup)));
+          });
+        }
+        listElement.appendChild(rowElement);
+        childCheckElements.push(checkElement);
+      });
+    };
+    drawChildren();
+    return {
+      listElement,
+      listCheckElements: function() {
+        return childCheckElements;
+      },
+      listTickedObjectApiNames: function() {
+        return Array.from(tickedObjectApiNames);
+      }
+    };
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeChildren.ts
+  function postChildrenAsk(removalMessage, childrenAsk) {
+    removalMessage.command = "planCustomTreecipeObjectRemoval";
+    removalMessage.objectApiName = childrenAsk.objectApiName;
+    removalMessage.offerSequence = childrenAsk.offerSequence;
+    vscodeApi.postMessage(removalMessage);
+  }
+  function readChildrenOffer(hostMessage, childrenAsk, treeKey) {
+    if (hostMessage.treeKey !== treeKey || hostMessage.objectApiName !== childrenAsk.objectApiName || hostMessage.offerSequence !== childrenAsk.offerSequence) {
+      return null;
+    }
+    return readUnlinkCandidates(hostMessage.candidates);
+  }
+  function openChildrenChoice(childrenAsk, candidates, onTicked) {
+    childrenAsk.choice = buildUnlinkChildrenChoice(candidates, childrenAsk.objectApiName, RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_LIST_LABEL_PREFIX + childrenAsk.objectApiName, onTicked);
+  }
+  function buildChildrenAskBox(childrenAsk, addControl2, onRemove, onKeep) {
+    const choice = childrenAsk.choice;
+    if (!choice) {
+      return null;
+    }
+    const objectApiName = childrenAsk.objectApiName;
+    const boxElement = createElement("div", "customTreecipeAsk customTreecipeChildrenAsk");
+    boxElement.setAttribute("role", "group");
+    boxElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_REMOVE_LABEL_PREFIX + objectApiName + "?");
+    boxElement.appendChild(createElement("span", "customTreecipeAskTitle", RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_REMOVE_LABEL_PREFIX + objectApiName + "?"));
+    boxElement.appendChild(createElement("span", "", RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_ASK_NOTE));
+    boxElement.appendChild(choice.listElement);
+    choice.listCheckElements().forEach(function(checkElement, checkIndex) {
+      addControl2(checkElement, "children:check:" + checkIndex);
+    });
+    const actionsElement = createElement("div", "customTreecipeAskActions");
+    const keepElement = addControl2(createButton("secondary", "customTreecipeKeepObject", RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_KEEP_LABEL_PREFIX + objectApiName), "children:keep");
+    keepElement.addEventListener("click", onKeep);
+    const removeElement = addControl2(createButton("secondary", "customTreecipeRemoveObject", RECIPE_COCKPIT_CUSTOM_TREECIPE_CHILDREN_REMOVE_LABEL_PREFIX + objectApiName), "children:remove");
+    removeElement.addEventListener("click", function() {
+      onRemove(choice.listTickedObjectApiNames());
+    });
+    actionsElement.appendChild(keepElement);
+    actionsElement.appendChild(removeElement);
+    boxElement.appendChild(actionsElement);
+    return boxElement;
+  }
+  function restoreObjectWithChildren(removedObjects, removedWithByObject, objectApiName) {
+    removedObjects.delete(objectApiName);
+    (removedWithByObject.get(objectApiName) || []).forEach(function(childObjectApiName) {
+      removedObjects.delete(childObjectApiName);
+    });
+    removedWithByObject.delete(objectApiName);
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeFieldRestore.ts
@@ -1709,6 +2424,236 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return firstFieldApiName;
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeHideRemoved.ts
+  function buildHideRemovedCheck(onToggle) {
+    const element = createElement("span", "customTreecipeHideRemoved");
+    const checkElement = createButton("check", "customTreecipeHideRemovedCheck");
+    const labelElement = createElement("span", "customTreecipeHideRemovedLabel", RECIPE_COCKPIT_CUSTOM_TREECIPE_HIDE_REMOVED_LABEL);
+    const countElement = createElement("span", "customTreecipeHideRemovedCount muted");
+    checkElement.setAttribute("role", "checkbox");
+    checkElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_HIDE_REMOVED_LABEL);
+    countElement.setAttribute("aria-live", "polite");
+    checkElement.addEventListener("click", onToggle);
+    labelElement.addEventListener("click", function() {
+      if (!checkElement.disabled) {
+        onToggle();
+      }
+    });
+    element.appendChild(checkElement);
+    element.appendChild(labelElement);
+    element.appendChild(countElement);
+    return { element, checkElement, countElement };
+  }
+  function isRemovedHiddenNow(isRemovedHidden, searchText) {
+    return isRemovedHidden && searchText === "";
+  }
+  var describeCount = (count, singular) => count + " " + singular + (count === 1 ? "" : "s");
+  function describeHiddenRemoved(hiddenCount) {
+    const parts = [];
+    if (hiddenCount.objectCount > 0) {
+      parts.push(describeCount(hiddenCount.objectCount, "object"));
+    }
+    if (hiddenCount.fieldCount > 0) {
+      parts.push(describeCount(hiddenCount.fieldCount, "field"));
+    }
+    return parts.length === 0 ? "" : "(" + parts.join(", ") + " hidden)";
+  }
+  function drawHideRemovedCheck(check, isRemovedHidden, isSearching, hiddenCount, isDisabled) {
+    check.checkElement.textContent = isRemovedHidden ? "✓" : "";
+    check.checkElement.setAttribute("aria-checked", isRemovedHidden ? "true" : "false");
+    check.checkElement.disabled = isDisabled;
+    check.countElement.textContent = !isRemovedHidden ? "" : isSearching ? "(" + RECIPE_COCKPIT_CUSTOM_TREECIPE_HIDE_REMOVED_SEARCHING_NOTE + ")" : describeHiddenRemoved(hiddenCount);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeReview.ts
+  function summarizeCustomTreecipeReview(sources, removals) {
+    return sources.map(function(source) {
+      const objectApiName = source.objectApiName;
+      const removalText = removals.removalTextByObject.get(objectApiName);
+      if (removalText !== void 0) {
+        return { objectApiName, status: "removed", detail: removalText, warnings: [], fieldCount: source.fieldApiNames.length, keptFieldCount: 0, removedFieldApiNames: [] };
+      }
+      const removedFields = removals.removedFieldsByObject.get(objectApiName);
+      const cutLookups = source.parentLookups.filter(function(lookup) {
+        return removals.cutLookupKeys.has(objectApiName + "\\n" + lookup.fieldApiName);
+      });
+      const removedFieldApiNames = source.fieldApiNames.filter(function(fieldApiName) {
+        return !!removedFields && removedFields.has(fieldApiName) || removals.cutLookupKeys.has(objectApiName + "\\n" + fieldApiName);
+      });
+      return {
+        objectApiName,
+        status: cutLookups.length > 0 ? "keptWithoutParent" : removedFieldApiNames.length > 0 ? "fieldsRemoved" : "unchanged",
+        detail: cutLookups.length > 0 ? RECIPE_COCKPIT_CUSTOM_TREECIPE_KEPT_WITHOUT_PREFIX + cutLookups.map(function(lookup) {
+          return lookup.fieldApiName + " → " + lookup.parentObjectApiName;
+        }).join(", ") : "",
+        warnings: cutLookups.filter(function(lookup) {
+          return removals.requiredCutLookupKeys.has(objectApiName + "\\n" + lookup.fieldApiName);
+        }).map(function(lookup) {
+          return lookup.fieldApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_INFIX + lookup.parentObjectApiName + RECIPE_COCKPIT_UNLINK_REQUIRED_LOOKUP_SUFFIX;
+        }),
+        fieldCount: source.fieldApiNames.length,
+        keptFieldCount: source.fieldApiNames.length - removedFieldApiNames.length,
+        removedFieldApiNames
+      };
+    });
+  }
+  var describeCount2 = (count, singular) => count + " " + singular + (count === 1 ? "" : "s");
+  function describeCustomTreecipeReviewTotals(reviewObjects) {
+    const countWith = function(status) {
+      return reviewObjects.filter(function(reviewObject) {
+        return reviewObject.status === status;
+      }).length;
+    };
+    const keptObjects = reviewObjects.filter(function(reviewObject) {
+      return reviewObject.status !== "removed";
+    });
+    const keptFieldCount = keptObjects.reduce(function(total, reviewObject) {
+      return total + reviewObject.keptFieldCount;
+    }, 0);
+    const removedFieldCount = keptObjects.reduce(function(total, reviewObject) {
+      return total + reviewObject.removedFieldApiNames.length;
+    }, 0);
+    return "Keeps " + keptObjects.length + " of " + describeCount2(reviewObjects.length, "object") + " and " + describeCount2(keptFieldCount, "field") + ". " + describeCount2(countWith("removed"), "object") + " removed, " + countWith("keptWithoutParent") + " kept without a parent, " + describeCount2(removedFieldCount, "field") + " removed from kept objects.";
+  }
+  function buildNameList(className, label, names) {
+    const listElement = createElement("ul", "treeFieldsBox " + className);
+    listElement.setAttribute("aria-label", label);
+    names.forEach(function(name) {
+      listElement.appendChild(createElement("li", "treeField customTreecipeReviewName", name));
+    });
+    return listElement;
+  }
+  function buildToggle(className, isOpen, label) {
+    const toggleElement = createButton("secondary", className, (isOpen ? "▾ " : "▸ ") + label, "compact");
+    toggleElement.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    return toggleElement;
+  }
+  function buildChangedObjectRow(reviewObject, settings) {
+    const objectApiName = reviewObject.objectApiName;
+    const rowElement = createElement("div", "customTreecipeObject customTreecipeReviewObject sdtRowHeader" + (reviewObject.status === "removed" ? " isRemoved" : ""));
+    const primaryElement = createElement("div", "sdtRowHeaderPrimary customTreecipeObjectPrimary");
+    primaryElement.appendChild(createElement("span", "customTreecipeObjectName", objectApiName));
+    primaryElement.appendChild(createElement("span", "customTreecipeState customTreecipeReviewStatus", RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_STATUS_LABELS[reviewObject.status]));
+    primaryElement.appendChild(createElement("span", "customTreecipeFieldCount muted", reviewObject.keptFieldCount + " of " + reviewObject.fieldCount + " fields"));
+    rowElement.appendChild(primaryElement);
+    const isOpen = settings.reviewState.openedObjects.has(objectApiName);
+    const detailElement = createElement("div", "sdtRowHeaderDetail customTreecipeObjectDetail");
+    if (reviewObject.detail) {
+      detailElement.appendChild(createElement("span", "customTreecipeState", reviewObject.detail));
+    }
+    reviewObject.warnings.forEach(function(warning) {
+      detailElement.appendChild(createElement("span", "customTreecipeAskWarning", warning));
+    });
+    if (reviewObject.removedFieldApiNames.length > 0) {
+      const toggleElement = settings.addControl(
+        buildToggle("customTreecipeReviewFieldsToggle", isOpen, describeCount2(reviewObject.removedFieldApiNames.length, "field") + " removed"),
+        "review:fields:" + objectApiName
+      );
+      toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_REMOVED_FIELDS_LABEL_PREFIX + objectApiName);
+      toggleElement.addEventListener("click", function() {
+        if (isOpen) {
+          settings.reviewState.openedObjects.delete(objectApiName);
+        } else {
+          settings.reviewState.openedObjects.add(objectApiName);
+        }
+        settings.onToggled();
+      });
+      detailElement.appendChild(toggleElement);
+    }
+    if (detailElement.children.length > 0) {
+      rowElement.appendChild(detailElement);
+    }
+    return isOpen && reviewObject.removedFieldApiNames.length > 0 ? [rowElement, buildNameList("customTreecipeReviewFields", RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_REMOVED_FIELDS_LABEL_PREFIX + objectApiName, reviewObject.removedFieldApiNames)] : [rowElement];
+  }
+  function buildCustomTreecipeReview(settings) {
+    const reviewElement = createElement("div", "customTreecipeReview");
+    reviewElement.setAttribute("role", "region");
+    reviewElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_SAVE_LABEL);
+    reviewElement.appendChild(createElement("span", "customTreecipeAskTitle", RECIPE_COCKPIT_CUSTOM_TREECIPE_SAVE_LABEL));
+    const detailsElement = createElement("dl", "customTreecipeSaveDetails");
+    [["Folder", settings.folderName || "—"], ["Copy of", settings.copyOfFolderName]].forEach(function(pair) {
+      detailsElement.appendChild(createElement("dt", "muted", pair[0]));
+      detailsElement.appendChild(createElement("dd", "", pair[1]));
+    });
+    const nameLabelElement = createElement("dt", "muted", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_LABEL);
+    const nameCellElement = createElement("dd");
+    const nameInputElement = createElement("input", "customTreecipeNameInput");
+    nameInputElement.setAttribute("id", "customTreecipeName");
+    nameInputElement.setAttribute("maxlength", "80");
+    nameInputElement.setAttribute("placeholder", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_PLACEHOLDER);
+    nameInputElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_LABEL);
+    nameInputElement.value = settings.typedName;
+    nameInputElement.addEventListener("input", function() {
+      settings.onNameTyped(nameInputElement.value);
+    });
+    nameLabelElement.setAttribute("id", "customTreecipeNameLabel");
+    nameCellElement.appendChild(settings.addControl(nameInputElement, "save:name"));
+    detailsElement.appendChild(nameLabelElement);
+    detailsElement.appendChild(nameCellElement);
+    reviewElement.appendChild(detailsElement);
+    reviewElement.appendChild(createElement("p", "customTreecipeReviewTotals", describeCustomTreecipeReviewTotals(settings.reviewObjects)));
+    const changedObjects = settings.reviewObjects.filter(function(reviewObject) {
+      return reviewObject.status !== "unchanged";
+    });
+    const unchangedObjects = settings.reviewObjects.filter(function(reviewObject) {
+      return reviewObject.status === "unchanged";
+    });
+    if (changedObjects.length > 0) {
+      const changedElement = createElement("div", "customTreecipeReviewChanged");
+      changedElement.setAttribute("role", "group");
+      changedElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_CHANGED_HEADING);
+      changedElement.appendChild(createElement("span", "customTreecipeReviewHeading", RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_CHANGED_HEADING));
+      changedObjects.forEach(function(reviewObject) {
+        buildChangedObjectRow(reviewObject, settings).forEach(function(element) {
+          changedElement.appendChild(element);
+        });
+      });
+      reviewElement.appendChild(changedElement);
+    }
+    if (unchangedObjects.length > 0) {
+      const unchangedLabel = describeCount2(unchangedObjects.length, "object") + RECIPE_COCKPIT_CUSTOM_TREECIPE_REVIEW_UNCHANGED_SUFFIX;
+      const unchangedToggleElement = settings.addControl(buildToggle("customTreecipeReviewUnchangedToggle", settings.reviewState.isUnchangedOpen, unchangedLabel), "review:unchanged");
+      unchangedToggleElement.addEventListener("click", function() {
+        settings.reviewState.isUnchangedOpen = !settings.reviewState.isUnchangedOpen;
+        settings.onToggled();
+      });
+      const unchangedElement = createElement("div", "customTreecipeReviewUnchanged");
+      unchangedElement.appendChild(unchangedToggleElement);
+      if (settings.reviewState.isUnchangedOpen) {
+        unchangedElement.appendChild(buildNameList("customTreecipeReviewUnchangedList", unchangedLabel, unchangedObjects.map(function(reviewObject) {
+          return reviewObject.objectApiName;
+        })));
+      }
+      reviewElement.appendChild(unchangedElement);
+    }
+    const actionsElement = createElement("div", "customTreecipeAskActions");
+    const backElement = settings.addControl(createButton("secondary", "customTreecipeBack", RECIPE_COCKPIT_CUSTOM_TREECIPE_BACK_LABEL), "save:back");
+    backElement.setAttribute("type", "button");
+    backElement.addEventListener("click", settings.onBack);
+    const confirmElement = settings.addControl(createButton("primary", "customTreecipeConfirmSave", RECIPE_COCKPIT_CUSTOM_TREECIPE_CONFIRM_SAVE_LABEL), "save:confirm");
+    confirmElement.setAttribute("type", "button");
+    confirmElement.disabled = settings.isSaveRefused;
+    actionsElement.appendChild(backElement);
+    actionsElement.appendChild(confirmElement);
+    reviewElement.appendChild(actionsElement);
+    const save = function() {
+      if (!confirmElement.disabled) {
+        settings.onSave(nameInputElement.value);
+      }
+    };
+    confirmElement.addEventListener("click", save);
+    nameInputElement.addEventListener("keydown", function(event) {
+      if (event.key !== "Enter") {
+        return;
+      }
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      save();
+    });
+    return { element: reviewElement, nameInputElement };
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/customTreecipe/CustomTreecipeDialog.ts
   var customTreecipeDialog = null;
   function canCustomizeTree(tree) {
@@ -1755,7 +2700,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return dialogObjects;
   }
-  function openCustomTreecipeDialog(treeState, openerElement, branchIndex) {
+  function openCustomTreecipeDialog(treeState, openerElement, hostStart) {
     if (renderedSequence === null || isConfirmDialogOpen()) {
       return;
     }
@@ -1801,7 +2746,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       removedObjects: /* @__PURE__ */ new Set(),
       removedFields: /* @__PURE__ */ new Map(),
       outOfRunObjects: /* @__PURE__ */ new Set(),
-      pendingBranchIndex: branchIndex === void 0 ? null : branchIndex,
+      childrenAsk: null,
+      offerSequence: 0,
+      removedWithByObject: /* @__PURE__ */ new Map(),
+      // A START FROM A BRANCH OR A LOAD OPENS WITH MUCH ALREADY REMOVED, SO IT OPENS ON WHAT IS KEPT
+      isRemovedHidden: hostStart !== void 0,
+      review: { openedObjects: /* @__PURE__ */ new Set(), isUnchangedOpen: false },
+      pendingHostStart: hostStart === void 0 ? null : hostStart,
+      isFromLoadedRecords: hostStart === "loadedRecords",
+      fromBranchIndex: typeof hostStart === "number" ? hostStart : null,
       noRecordObjects: /* @__PURE__ */ new Set(),
       noRecordOrgLabel: "",
       expandedObjects: new Set(objects.length > 1 ? [objects[1].objectApiName] : []),
@@ -1811,10 +2764,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       isRootRemovalAsked: false,
       isEveryFieldRemovalAsked: false,
       restoredAlongNote: "",
+      branchStartNote: "",
       step: "edit",
       previewSequence: 0,
       preview: null,
       overlayElement,
+      sourceElement,
       summaryElement,
       bodyElement,
       statusElement,
@@ -1966,12 +2921,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       changeRemoval(function(dialog) {
         dialog.removedObjects.clear();
+        dialog.removedWithByObject.clear();
         dialog.removedFields.clear();
         dialog.isRootRemovalAsked = false;
         dialog.isEveryFieldRemovalAsked = false;
       });
     });
-    [searchElement, deselectObjectsElement, deselectFieldsElement, restoreAllElement].forEach(function(element) {
+    const hideRemovedCheck = buildHideRemovedCheck(function() {
+      if (!customTreecipeDialog) {
+        return;
+      }
+      customTreecipeDialog.isRemovedHidden = !customTreecipeDialog.isRemovedHidden;
+      drawCustomTreecipeDialog();
+    });
+    [searchElement, deselectObjectsElement, deselectFieldsElement, restoreAllElement, hideRemovedCheck.element].forEach(function(element) {
       toolbarElement.appendChild(element);
     });
     return {
@@ -1981,11 +2944,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         deselectObjectsElement,
         deselectFieldsElement,
         restoreAllElement,
+        hideRemovedCheck,
         controls: [
           { key: "toolbar:search", element: searchElement },
           { key: "toolbar:deselectObjects", element: deselectObjectsElement },
           { key: "toolbar:deselectFields", element: deselectFieldsElement },
-          { key: "toolbar:restoreAll", element: restoreAllElement }
+          { key: "toolbar:restoreAll", element: restoreAllElement },
+          { key: "toolbar:hideRemoved", element: hideRemovedCheck.checkElement }
         ]
       }
     };
@@ -1996,16 +2961,33 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function listShownObjects(dialog) {
     const searchText = readSearchText(dialog);
     const shownObjects = [];
+    if (isRemovedHiddenNow(dialog.isRemovedHidden, searchText)) {
+      dialog.objects.forEach(function(dialogObject) {
+        if (isObjectRemoved(dialog, dialogObject.objectApiName)) {
+          return;
+        }
+        const removedFields = removedFieldsOf(dialog, dialogObject.objectApiName);
+        shownObjects.push({
+          dialogObject,
+          shownFields: removedFields.size === 0 ? dialogObject.fields : dialogObject.fields.filter(function(field) {
+            return !removedFields.has(field.fieldApiName);
+          }),
+          isShownByFieldsOnly: false,
+          isEveryFieldMatched: true
+        });
+      });
+      return shownObjects;
+    }
     dialog.objects.forEach(function(dialogObject) {
       if (searchText === "" || dialogObject.objectApiName.toLowerCase().indexOf(searchText) !== -1) {
-        shownObjects.push({ dialogObject, shownFields: dialogObject.fields, isShownByFieldsOnly: false });
+        shownObjects.push({ dialogObject, shownFields: dialogObject.fields, isShownByFieldsOnly: false, isEveryFieldMatched: true });
         return;
       }
       const matchingFields = dialogObject.fields.filter(function(field) {
         return field.fieldApiName.toLowerCase().indexOf(searchText) !== -1;
       });
       if (matchingFields.length > 0) {
-        shownObjects.push({ dialogObject, shownFields: matchingFields, isShownByFieldsOnly: true });
+        shownObjects.push({ dialogObject, shownFields: matchingFields, isShownByFieldsOnly: true, isEveryFieldMatched: matchingFields.length === dialogObject.fields.length });
       }
     });
     return shownObjects;
@@ -2107,16 +3089,32 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return removedFieldsOf(dialog, rootObjectApiName).has(field.fieldApiName) || removableFieldApiNames.indexOf(field.fieldApiName) !== -1;
     });
   }
+  function countHiddenRemoved(dialog) {
+    let objectCount = 0;
+    let fieldCount = 0;
+    dialog.objects.forEach(function(dialogObject) {
+      if (isObjectRemoved(dialog, dialogObject.objectApiName)) {
+        objectCount += 1;
+        return;
+      }
+      const removedFields = removedFieldsOf(dialog, dialogObject.objectApiName);
+      fieldCount += dialogObject.fields.filter(function(field) {
+        return removedFields.has(field.fieldApiName);
+      }).length;
+    });
+    return { objectCount, fieldCount };
+  }
   function drawToolbar(dialog) {
     const toolbar = dialog.toolbar;
     const isSearching = readSearchText(dialog) !== "";
     toolbar.deselectObjectsElement.textContent = isSearching ? RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_SHOWN_OBJECTS_LABEL : RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_OBJECTS_LABEL;
     toolbar.deselectFieldsElement.textContent = isSearching ? RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_SHOWN_FIELDS_LABEL : RECIPE_COCKPIT_CUSTOM_TREECIPE_DESELECT_FIELDS_LABEL;
-    const isSaveStep = dialog.step === "save" || dialog.pendingBranchIndex !== null;
+    const isSaveStep = dialog.step === "save" || dialog.pendingHostStart !== null;
     toolbar.searchElement.disabled = isSaveStep;
     toolbar.deselectObjectsElement.disabled = isSaveStep || listDeselectableObjectApiNames(dialog).length === 0;
     toolbar.deselectFieldsElement.disabled = isSaveStep || !dialog.preview || dialog.isEveryFieldRemovalAsked || countRemovableShownFields(dialog) === 0;
     toolbar.restoreAllElement.disabled = isSaveStep || !hasRemovals(dialog);
+    drawHideRemovedCheck(toolbar.hideRemovedCheck, dialog.isRemovedHidden, isSearching, countHiddenRemoved(dialog), isSaveStep);
   }
   function buildRemovalMessage(dialog) {
     const removedFields = [];
@@ -2138,8 +3136,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     customTreecipeDialog.previewSequence += 1;
-    const message = customTreecipeDialog.pendingBranchIndex === null ? buildRemovalMessage(customTreecipeDialog) : { treeKey: customTreecipeDialog.tree.treeKey, renderSequence: renderedSequence, branchIndex: customTreecipeDialog.pendingBranchIndex };
-    message.command = customTreecipeDialog.pendingBranchIndex === null ? "previewCustomTreecipe" : "previewCustomTreecipeFromBranch";
+    const hostStart = customTreecipeDialog.pendingHostStart;
+    const message = hostStart === null ? buildRemovalMessage(customTreecipeDialog) : hostStart === "loadedRecords" ? { treeKey: customTreecipeDialog.tree.treeKey, renderSequence: renderedSequence } : { treeKey: customTreecipeDialog.tree.treeKey, renderSequence: renderedSequence, branchIndex: hostStart };
+    message.command = hostStart === null ? "previewCustomTreecipe" : hostStart === "loadedRecords" ? "previewCustomTreecipeFromLoadedRecords" : "previewCustomTreecipeFromBranch";
     message.previewSequence = customTreecipeDialog.previewSequence;
     vscodeApi.postMessage(message);
   }
@@ -2148,6 +3147,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     customTreecipeDialog.restoredAlongNote = "";
+    customTreecipeDialog.branchStartNote = "";
+    customTreecipeDialog.childrenAsk = null;
     applyChange(customTreecipeDialog);
     drawCustomTreecipeDialog();
     postCustomTreecipePreview();
@@ -2165,12 +3166,21 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!dialog || hostMessage.renderSequence !== renderedSequence || hostMessage.treeKey !== dialog.tree.treeKey || hostMessage.previewSequence !== dialog.previewSequence) {
       return;
     }
-    if (dialog.pendingBranchIndex !== null) {
-      const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects.map(function(dialogObject) {
-        return dialogObject.objectApiName;
-      }));
-      dialog.pendingBranchIndex = null;
+    if (dialog.pendingHostStart === "loadedRecords" && hostMessage.isStartRefused === true) {
+      closeCustomTreecipeDialog(true);
+      return;
+    }
+    if (dialog.pendingHostStart !== null) {
+      const branchStart = readBranchStart(hostMessage.branchStart, dialog.objects);
+      const isLoadedRecordsStart = dialog.pendingHostStart === "loadedRecords";
+      dialog.pendingHostStart = null;
       dialog.removedObjects = branchStart.removedObjects;
+      dialog.removedWithByObject.clear();
+      dialog.removedFields = branchStart.removedFields;
+      dialog.branchStartNote = branchStart.removedFields.size === 0 ? "" : isLoadedRecordsStart ? RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_PREFIX + branchStart.emptyFieldOrgLabel + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_EMPTY_FIELDS_NOTE_SUFFIX : RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX + branchStart.emptyFieldOrgLabel + RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX;
+      if (isLoadedRecordsStart) {
+        dialog.sourceElement.textContent = "From " + dialog.tree.folderName + ". " + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SOURCE_NOTE + (branchStart.sampledRecordCount > 0 ? " " + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_PREFIX + branchStart.sampledRecordCount + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_SAMPLE_NOTE_SUFFIX : "");
+      }
       dialog.noRecordObjects = branchStart.noRecordObjects;
       dialog.noRecordOrgLabel = branchStart.noRecordOrgLabel;
       const firstKeptObject = dialog.objects.slice(1).find(function(dialogObject) {
@@ -2195,6 +3205,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
       });
     }
+    const requiredCutLookupKeys = /* @__PURE__ */ new Set();
+    if (Array.isArray(hostMessage.requiredCutLookups)) {
+      hostMessage.requiredCutLookups.forEach(function(requiredCutLookup) {
+        const lookup = requiredCutLookup;
+        if (lookup && typeof lookup.objectApiName === "string" && typeof lookup.fieldApiName === "string" && cutLookupKeys.has(lookup.objectApiName + "\\n" + lookup.fieldApiName)) {
+          requiredCutLookupKeys.add(lookup.objectApiName + "\\n" + lookup.fieldApiName);
+        }
+      });
+    }
     const lockedFieldsByObject = /* @__PURE__ */ new Map();
     const fieldSelectionObjects = hostMessage.fieldSelection && hostMessage.fieldSelection.objects;
     if (Array.isArray(fieldSelectionObjects)) {
@@ -2216,6 +3235,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       removedByObject,
       outOfRunByObject,
       cutLookupKeys,
+      requiredCutLookupKeys,
       lockedFieldsByObject,
       keptObjectCount: typeof hostMessage.keptObjectCount === "number" ? hostMessage.keptObjectCount : dialog.objects.length,
       objectCount: typeof hostMessage.objectCount === "number" ? hostMessage.objectCount : dialog.objects.length,
@@ -2278,10 +3298,60 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawCustomTreecipeDialog();
       return;
     }
-    changeRemoval(function(dialog) {
-      dialog.removedObjects.add(objectApiName);
-      dialog.outOfRunObjects.delete(objectApiName);
+    customTreecipeDialog.offerSequence += 1;
+    customTreecipeDialog.childrenAsk = { objectApiName, offerSequence: customTreecipeDialog.offerSequence, choice: null };
+    postChildrenAsk(buildRemovalMessage(customTreecipeDialog), customTreecipeDialog.childrenAsk);
+    drawCustomTreecipeDialog();
+  }
+  function focusObjectRow(objectApiName) {
+    if (!customTreecipeDialog) {
+      return;
+    }
+    const rowControl = customTreecipeDialog.controls.find(function(control) {
+      return !control.element.disabled && control.key.split(":")[1] === objectApiName;
     });
+    focusWithoutScrolling(rowControl ? rowControl.element : customTreecipeDialog.toolbar.searchElement);
+  }
+  function applyObjectRemoval(objectApiName, alsoRemovedObjectApiNames) {
+    changeRemoval(function(dialog) {
+      dialog.removedWithByObject.delete(objectApiName);
+      dialog.removedWithByObject.forEach(function(childObjectApiNames, parentObjectApiName) {
+        dialog.removedWithByObject.set(parentObjectApiName, childObjectApiNames.filter(function(childObjectApiName) {
+          return childObjectApiName !== objectApiName;
+        }));
+      });
+      [objectApiName].concat(alsoRemovedObjectApiNames).forEach(function(removedObjectApiName) {
+        dialog.removedObjects.add(removedObjectApiName);
+        dialog.outOfRunObjects.delete(removedObjectApiName);
+      });
+      if (alsoRemovedObjectApiNames.length > 0) {
+        dialog.removedWithByObject.set(objectApiName, alsoRemovedObjectApiNames);
+      }
+    });
+  }
+  function renderCustomTreecipeChildren(hostMessage) {
+    const dialog = customTreecipeDialog;
+    if (!dialog || !dialog.childrenAsk || dialog.childrenAsk.choice || hostMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const childrenAsk = dialog.childrenAsk;
+    const candidates = readChildrenOffer(hostMessage, childrenAsk, dialog.tree.treeKey);
+    if (candidates === null) {
+      return;
+    }
+    if (candidates.length === 0) {
+      applyObjectRemoval(childrenAsk.objectApiName, []);
+      return;
+    }
+    const focusCheck = function(checkIndex) {
+      drawCustomTreecipeDialog();
+      const checkElements = childrenAsk.choice ? childrenAsk.choice.listCheckElements() : [];
+      if (checkElements[checkIndex]) {
+        focusElement(checkElements[checkIndex]);
+      }
+    };
+    openChildrenChoice(childrenAsk, candidates, focusCheck);
+    focusCheck(0);
   }
   function buildObjectRow(dialog, shownObject, isListShown) {
     const dialogObject = shownObject.dialogObject;
@@ -2296,7 +3366,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (isDirectlyRemoved) {
       primaryElement.appendChild(buildRoundButton("customTreecipeRestore", "↺", "Restore " + objectApiName, "object:" + objectApiName, function() {
         changeRemoval(function(changedDialog) {
-          changedDialog.removedObjects.delete(objectApiName);
+          restoreObjectWithChildren(changedDialog.removedObjects, changedDialog.removedWithByObject, objectApiName);
         });
       }));
     } else if (removal && removal.removedLookupFieldApiName) {
@@ -2381,6 +3451,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     } else if (outOfRun) {
       detailElement.appendChild(createElement("span", "customTreecipeState", describeOutOfRun(outOfRun)));
     }
+    if (!removal && !isDirectlyRemoved) {
+      const cutLookups = listCutLookups(dialog, dialogObject);
+      if (cutLookups.length > 0) {
+        detailElement.appendChild(createElement(
+          "span",
+          "customTreecipeState customTreecipeKeptWithout",
+          RECIPE_COCKPIT_CUSTOM_TREECIPE_KEPT_WITHOUT_PREFIX + cutLookups.map(function(lookup) {
+            return lookup.fieldApiName + " → " + lookup.parentObjectApiName;
+          }).join(", ")
+        ));
+      }
+      cutLookups.filter(function(lookup) {
+        return isRequiredCutLookup(dialog, objectApiName, lookup.fieldApiName);
+      }).forEach(function(lookup) {
+        detailElement.appendChild(createElement("span", "customTreecipeAskWarning", describeRequiredLookup(lookup)));
+      });
+    }
     if (!removal && !isDirectlyRemoved && dialog.noRecordObjects.has(objectApiName)) {
       detailElement.appendChild(createElement("span", "customTreecipeNoRecords muted", RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_RECORDS_PREFIX + dialog.noRecordOrgLabel));
     }
@@ -2389,8 +3476,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     return rowElement;
   }
+  function listCutLookups(dialog, dialogObject) {
+    const preview = dialog.preview;
+    return preview ? dialogObject.parentLookups.filter(function(lookup) {
+      return preview.cutLookupKeys.has(dialogObject.objectApiName + "\\n" + lookup.fieldApiName);
+    }) : [];
+  }
+  function isRequiredCutLookup(dialog, objectApiName, fieldApiName) {
+    return !!dialog.preview && dialog.preview.requiredCutLookupKeys.has(objectApiName + "\\n" + fieldApiName);
+  }
   function describeRemoveEveryField(shownObject) {
-    const prefix = shownObject.shownFields.length === shownObject.dialogObject.fields.length ? RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVE_EVERY_FIELD_PREFIX : RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVE_SHOWN_FIELDS_PREFIX;
+    const prefix = shownObject.isEveryFieldMatched ? RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVE_EVERY_FIELD_PREFIX : RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVE_SHOWN_FIELDS_PREFIX;
     return prefix + shownObject.dialogObject.objectApiName;
   }
   function countKeptFields(dialog, dialogObject) {
@@ -2520,77 +3616,69 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return removedFieldCount;
   }
-  function buildSaveForm(dialog) {
-    const formElement = createElement("div", "customTreecipeSaveForm");
-    formElement.setAttribute("role", "region");
-    formElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_SAVE_LABEL);
-    formElement.appendChild(createElement("span", "customTreecipeAskTitle", RECIPE_COCKPIT_CUSTOM_TREECIPE_SAVE_LABEL));
-    const detailsElement = createElement("dl", "customTreecipeSaveDetails");
+  function buildReview(dialog) {
     const preview = dialog.preview;
-    [
-      ["Folder", preview && preview.folderName ? preview.folderName : "—"],
-      ["Copy of", dialog.tree.folderName || ""],
-      ["Keeps", (preview ? preview.keptObjectCount : dialog.objects.length) + " of " + dialog.objects.length + " objects, " + countRemovedFields(dialog) + " field(s) removed"]
-    ].forEach(function(pair) {
-      detailsElement.appendChild(createElement("dt", "muted", pair[0]));
-      detailsElement.appendChild(createElement("dd", "", pair[1]));
-    });
-    const nameLabelElement = createElement("dt", "muted", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_LABEL);
-    const nameCellElement = createElement("dd");
-    const nameInputElement = createElement("input", "customTreecipeNameInput");
-    nameInputElement.setAttribute("id", "customTreecipeName");
-    nameInputElement.setAttribute("maxlength", "80");
-    nameInputElement.setAttribute("placeholder", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_PLACEHOLDER);
-    nameInputElement.setAttribute("aria-label", RECIPE_COCKPIT_CUSTOM_TREECIPE_NAME_LABEL);
-    nameInputElement.value = dialog.typedName;
-    nameInputElement.addEventListener("input", function() {
-      if (customTreecipeDialog) {
-        customTreecipeDialog.typedName = nameInputElement.value;
+    const removalTextByObject = /* @__PURE__ */ new Map();
+    dialog.objects.forEach(function(dialogObject) {
+      const removal = preview ? preview.removedByObject.get(dialogObject.objectApiName) : void 0;
+      if (removal) {
+        removalTextByObject.set(dialogObject.objectApiName, describeRemoval(removal));
+      } else if (dialog.removedObjects.has(dialogObject.objectApiName)) {
+        removalTextByObject.set(dialogObject.objectApiName, RECIPE_COCKPIT_CUSTOM_TREECIPE_REMOVED_TEXT);
       }
     });
-    nameLabelElement.setAttribute("id", "customTreecipeNameLabel");
-    nameCellElement.appendChild(addControl(nameInputElement, "save:name"));
-    detailsElement.appendChild(nameLabelElement);
-    detailsElement.appendChild(nameCellElement);
-    formElement.appendChild(detailsElement);
-    dialog.nameInputElement = nameInputElement;
-    const actionsElement = createElement("div", "customTreecipeAskActions");
-    const backElement = addControl(createButton("secondary", "customTreecipeBack", RECIPE_COCKPIT_CUSTOM_TREECIPE_BACK_LABEL), "save:back");
-    backElement.setAttribute("type", "button");
-    backElement.addEventListener("click", function() {
-      if (!customTreecipeDialog) {
-        return;
+    const review = buildCustomTreecipeReview({
+      reviewObjects: summarizeCustomTreecipeReview(
+        dialog.objects.map(function(dialogObject) {
+          return { objectApiName: dialogObject.objectApiName, parentLookups: dialogObject.parentLookups, fieldApiNames: dialogObject.fields.map(function(field) {
+            return field.fieldApiName;
+          }) };
+        }),
+        {
+          removalTextByObject,
+          removedFieldsByObject: dialog.removedFields,
+          cutLookupKeys: preview ? preview.cutLookupKeys : /* @__PURE__ */ new Set(),
+          requiredCutLookupKeys: preview ? preview.requiredCutLookupKeys : /* @__PURE__ */ new Set()
+        }
+      ),
+      reviewState: dialog.review,
+      folderName: preview ? preview.folderName : null,
+      copyOfFolderName: dialog.tree.folderName || "",
+      typedName: dialog.typedName,
+      isSaveRefused: !preview || !preview.folderName || !!preview.refusal,
+      addControl,
+      onNameTyped: function(typedName) {
+        if (customTreecipeDialog) {
+          customTreecipeDialog.typedName = typedName;
+        }
+      },
+      onToggled: drawCustomTreecipeDialog,
+      onBack: function() {
+        if (!customTreecipeDialog) {
+          return;
+        }
+        customTreecipeDialog.step = "edit";
+        drawCustomTreecipeDialog();
+      },
+      onSave: function(typedName) {
+        if (!customTreecipeDialog) {
+          return;
+        }
+        const message = buildRemovalMessage(customTreecipeDialog);
+        message.command = "saveCustomTreecipe";
+        message.name = typedName;
+        if (customTreecipeDialog.isFromLoadedRecords) {
+          message.fromLoadedRecords = true;
+        }
+        if (customTreecipeDialog.fromBranchIndex !== null) {
+          message.fromBranchIndex = customTreecipeDialog.fromBranchIndex;
+        }
+        vscodeApi.postMessage(message);
+        closeCustomTreecipeDialog(true);
       }
-      customTreecipeDialog.step = "edit";
-      drawCustomTreecipeDialog();
     });
-    const confirmElement = addControl(createButton("primary", "customTreecipeConfirmSave", RECIPE_COCKPIT_CUSTOM_TREECIPE_CONFIRM_SAVE_LABEL), "save:confirm");
-    confirmElement.setAttribute("type", "button");
-    confirmElement.disabled = !preview || !preview.folderName || !!preview.refusal;
-    actionsElement.appendChild(backElement);
-    actionsElement.appendChild(confirmElement);
-    formElement.appendChild(actionsElement);
-    const postSave = function() {
-      if (!customTreecipeDialog || confirmElement.disabled) {
-        return;
-      }
-      const message = buildRemovalMessage(customTreecipeDialog);
-      message.command = "saveCustomTreecipe";
-      message.name = nameInputElement.value;
-      vscodeApi.postMessage(message);
-      closeCustomTreecipeDialog(true);
-    };
-    confirmElement.addEventListener("click", postSave);
-    nameInputElement.addEventListener("keydown", function(event) {
-      if (event.key !== "Enter") {
-        return;
-      }
-      if (typeof event.preventDefault === "function") {
-        event.preventDefault();
-      }
-      postSave();
-    });
-    return formElement;
+    dialog.nameInputElement = review.nameInputElement;
+    return review.element;
   }
   function focusWithoutScrolling(element) {
     if (typeof element.focus === "function") {
@@ -2624,6 +3712,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       preview ? preview.removedByObject.get(objectApiName) || null : null,
       preview ? preview.outOfRunByObject.get(objectApiName) || null : null,
       countKeptFields(dialog, dialogObject),
+      listCutLookups(dialog, dialogObject).map(function(lookup) {
+        return [lookup.fieldApiName, isRequiredCutLookup(dialog, objectApiName, lookup.fieldApiName)];
+      }),
       isListShown ? [describeRemoveEveryField(shownObject), listRemovableShownFieldApiNames(dialog, shownObject)] : null
     ]);
   }
@@ -2689,18 +3780,49 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     dialog.nameInputElement = null;
     dialog.controls = [];
     const nextElements = [];
-    if (dialog.isRootRemovalAsked) {
+    const isReviewing = dialog.step === "save";
+    if (dialog.isRootRemovalAsked && !isReviewing) {
       nextElements.push(buildRootConfirmation(dialog));
     }
-    if (dialog.isEveryFieldRemovalAsked) {
+    if (dialog.isEveryFieldRemovalAsked && !isReviewing) {
       nextElements.push(buildEveryFieldConfirmation(dialog));
     }
-    const isReadingBranch = dialog.pendingBranchIndex !== null;
-    if (isReadingBranch) {
-      nextElements.push(createElement("p", "customTreecipeReadingBranch muted", RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE));
+    if (dialog.childrenAsk && !isReviewing) {
+      const childrenAskElement = buildChildrenAskBox(
+        dialog.childrenAsk,
+        addControl,
+        function(alsoRemovedObjectApiNames) {
+          if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) {
+            return;
+          }
+          const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
+          applyObjectRemoval(askedObjectApiName, alsoRemovedObjectApiNames);
+          focusObjectRow(askedObjectApiName);
+        },
+        function() {
+          if (!customTreecipeDialog || !customTreecipeDialog.childrenAsk) {
+            return;
+          }
+          const askedObjectApiName = customTreecipeDialog.childrenAsk.objectApiName;
+          customTreecipeDialog.childrenAsk = null;
+          drawCustomTreecipeDialog();
+          focusObjectRow(askedObjectApiName);
+        }
+      );
+      if (childrenAskElement) {
+        nextElements.push(childrenAskElement);
+      }
     }
-    const shownObjects = isReadingBranch ? [] : listShownObjects(dialog);
-    if (shownObjects.length === 0 && !isReadingBranch) {
+    const isReadingBranch = dialog.pendingHostStart !== null;
+    if (isReadingBranch) {
+      nextElements.push(createElement(
+        "p",
+        "customTreecipeReadingBranch muted",
+        dialog.pendingHostStart === "loadedRecords" ? RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_READING_NOTE : RECIPE_COCKPIT_CUSTOM_TREECIPE_READING_BRANCH_NOTE
+      ));
+    }
+    const shownObjects = isReadingBranch || isReviewing ? [] : listShownObjects(dialog);
+    if (shownObjects.length === 0 && !isReadingBranch && !isReviewing && readSearchText(dialog) !== "") {
       nextElements.push(createElement("p", "customTreecipeNoMatch muted", RECIPE_COCKPIT_CUSTOM_TREECIPE_NO_MATCH_PREFIX + '"' + dialog.searchText.trim() + '".'));
     }
     shownObjects.forEach(function(shownObject) {
@@ -2721,8 +3843,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }));
       }
     });
-    if (dialog.step === "save") {
-      nextElements.push(buildSaveForm(dialog));
+    if (isReviewing) {
+      nextElements.push(buildReview(dialog));
     }
     placeBodyElements(dialog.bodyElement, nextElements);
     drawToolbar(dialog);
@@ -2733,9 +3855,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       dialog.saveElement.classList.add("hidden");
     }
     dialog.saveElement.disabled = !hasRemovals(dialog) || isNothingLeft || !preview || !!preview.refusal;
-    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + " " : "") + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE : !hasRemovals(dialog) ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE : preview && preview.refusal ? preview.refusal : preview && preview.folderName ? "Ready to save as " + preview.folderName + "." : "");
+    dialog.statusElement.textContent = (dialog.restoredAlongNote ? dialog.restoredAlongNote + " " : "") + (dialog.branchStartNote ? dialog.branchStartNote + " " : "") + (isNothingLeft ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_LEFT_NOTE : !hasRemovals(dialog) ? RECIPE_COCKPIT_CUSTOM_TREECIPE_NOTHING_REMOVED_NOTE : preview && preview.refusal ? preview.refusal : preview && preview.folderName ? "Ready to save as " + preview.folderName + "." : "");
     dialog.bodyElement.scrollTop = scrollTop;
-    if (dialog.step === "save" && dialog.nameInputElement) {
+    const isReviewControlFocused = !!focusedKey && (focusedKey.indexOf("review:") === 0 || focusedKey === "save:back" || focusedKey === "save:confirm");
+    if (dialog.step === "save" && dialog.nameInputElement && !isReviewControlFocused) {
       focusWithoutScrolling(dialog.nameInputElement);
     } else if (focusedToolbarControl && focusedToolbarControl.element.disabled || focusedKey && focusedKey.indexOf("everyField:") === 0) {
       focusWithoutScrolling(dialog.toolbar.searchElement);
@@ -2822,69 +3945,258 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     dataOrgPicker.dataOrgUnansweredListingCount = 0;
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelShared.ts
-  function setTextShown(element, text) {
-    if (element.textContent !== text) {
-      element.textContent = text;
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitBranchCountFailureKind.ts
+  var NAMED_COLUMN_PATTERN = /(?:No such column|Didn't understand relationship)\\s+'([^']+)'/i;
+  var BRANCH_COUNT_FAILURE_RULES = Object.freeze([
+    {
+      name: "queryTimeout",
+      kind: "timeout",
+      reason: "the org stopped the query: it ran too long",
+      isMatch: (failureReason) => /\\bQUERY_TIMEOUT\\b|query request was running for too long/i.test(failureReason)
+    },
+    {
+      name: "requestTimeout",
+      kind: "timeout",
+      reason: "the socket or request timed out, or the run hit its own time limit",
+      isMatch: (failureReason) => /\\b(?:ETIMEDOUT|ESOCKETTIMEDOUT)\\b|\\btimed\\s+out\\b|\\btimeout\\b/i.test(failureReason)
+    },
+    {
+      name: "insufficientAccess",
+      kind: "permission",
+      reason: "the user the org is authorized as may not read the object",
+      isMatch: (failureReason) => /\\bINSUFFICIENT_ACCESS|insufficient access rights/i.test(failureReason)
+    },
+    {
+      name: "objectNotReadable",
+      kind: "permission",
+      reason: "the org does not offer the object to this user: it is missing, or not readable",
+      isMatch: (failureReason) => /\\bINVALID_TYPE\\b|sObject type '[^']*' is not supported/i.test(failureReason)
+    },
+    {
+      name: "followedLookupNotReadable",
+      kind: "permission",
+      reason: "a lookup the count follows to reach the object is hidden from this user, most often by field-level security",
+      isMatch: (failureReason, followedLookupFieldApiNames) => RecipeCockpitBranchCountFailureKind.findNamedField(failureReason, followedLookupFieldApiNames) !== void 0
     }
-    if (text) {
-      element.classList.remove("hidden");
-    } else {
-      element.classList.add("hidden");
-    }
+  ]);
+  function listFieldSpellings(fieldApiName) {
+    const lowerName = fieldApiName.toLowerCase();
+    const relationshipName = lowerName.endsWith("__c") ? lowerName.slice(0, -3) + "__r" : lowerName.endsWith("id") && lowerName.length > 2 ? lowerName.slice(0, -2) : lowerName;
+    return [lowerName, relationshipName];
   }
-  function drawActionCardState(actionCard, reason, title) {
-    const detail = actionCard.detailElement.textContent;
-    actionCard.buttonElement.disabled = reason !== "";
-    actionCard.buttonElement.setAttribute("title", (reason || title) + (detail && detail !== reason ? "\\n" + detail : ""));
-    setTextShown(actionCard.reasonElement, reason === detail ? "" : reason);
-  }
-  function setLoadStatus(statusMessage, isFailure) {
-    if (!loadStatusElement) {
-      return;
+  var RecipeCockpitBranchCountFailureKind = class {
+    static findRule(failureReason, followedLookupFieldApiNames) {
+      return BRANCH_COUNT_FAILURE_RULES.find((failureRule) => failureRule.isMatch(String(failureReason), followedLookupFieldApiNames));
     }
-    if (!statusMessage) {
-      loadStatusElement.classList.add("hidden");
-      return;
+    static classify(failureReason, followedLookupFieldApiNames) {
+      return this.findRule(failureReason, followedLookupFieldApiNames)?.kind ?? "other";
     }
-    loadStatusElement.textContent = String(statusMessage);
-    loadStatusElement.classList.remove("hidden");
-    if (isFailure) {
-      loadStatusElement.classList.add("failed");
-    } else {
-      loadStatusElement.classList.remove("failed");
+    /*
+        The field the org refused to read, as the caller spells it, when the column it names is one
+        of the candidates: by field (OpportunityId, Opportunity__c) or by relationship (Opportunity,
+        Opportunity__r), the first part of a path. Undefined for any other text.
+    */
+    static findNamedField(failureReason, candidateFieldApiNames) {
+      const namedColumn = NAMED_COLUMN_PATTERN.exec(String(failureReason));
+      if (!namedColumn) {
+        return void 0;
+      }
+      const lowerNamed = namedColumn[1].split(".")[0].toLowerCase();
+      return candidateFieldApiNames.find((fieldApiName) => listFieldSpellings(fieldApiName).includes(lowerNamed));
     }
-  }
-  function pluralize(count, singular, plural) {
-    return count + " " + (count === 1 ? singular : plural);
-  }
-  function buildSourceLink(className, labelText, filePath, lineNumber) {
-    if (!filePath || !lineNumber) {
-      return createElement("span", className, labelText);
+    // A FIELD COUNTED ALONE AND REFUSED: THE ORG NAMES IT AS A COLUMN IT DOES NOT HAVE, OR GIVES INVALID_FIELD WITHOUT A NAME
+    static isFieldHidden(failureReason, fieldApiName) {
+      return this.findNamedField(failureReason, [fieldApiName]) !== void 0 || /\\bINVALID_FIELD\\b/.test(String(failureReason));
     }
-    const sourceLinkElement = createButton("link", className + " sourceLink", labelText);
-    sourceLinkElement.setAttribute("title", "Open in the recipe file");
-    sourceLinkElement.addEventListener("click", function() {
-      vscodeApi.postMessage({ command: "openSource", filePath, lineNumber });
-    });
-    return sourceLinkElement;
+  };
+
+  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRunLocks.ts
+  var runLocks = {
+    // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
+    insertRunningTreeKey: null,
+    insertRunningDatasetFolderName: null,
+    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
+    isWireLookupRunning: false,
+    // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
+    isScratchOrgRunning: false,
+    // THE LOGIN (#630) SHARES THE SCRATCH ORG RUN'S LOCK, AND ONLY ITS OWN BUTTON SAYS IT IS RUNNING
+    isOrgAuthorizeRunning: false,
+    // "Assign permission sets to me…" (#274, #302): HOLDS THE PICKER, EVERY INSERT AND EVERY ASSIGN BUTTON DISABLED
+    isPermissionSetAssignRunning: false,
+    // THE TROUBLESHOOTING TAB'S RETRIEVES (#326, #382) AND DEPLOYS (#346); THE KEY NAMES THE CARD AND THE KIND CLICKED
+    isMetadataRetrieveRunning: false,
+    metadataRetrieveRunningKey: null,
+    isMetadataDeployRunning: false,
+    metadataDeployRunningKey: null,
+    // THE QUERY TAB'S RUN (#367)
+    isTreeQueryRunning: false,
+    // THE BRANCHES TAB'S RECORD COUNT (#766)
+    isBranchHeatRunning: false,
+    // A BRANCH'S FIELD COUNT (#769): THE TREE IT RUNS FOR; IT SHARES THE RECORD COUNT'S ONE RUN PER WINDOW
+    branchFieldHeatRunningTreeKey: null,
+    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
+    updaterLoadRunningTreeKey: null,
+    updaterRunKind: "",
+    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
+    updaterNewRecordsObjectApiName: "",
+    // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
+    adapterChildPreparingKey: "",
+    // THE SNAPSHOT A RESTORE (#419) WAS ASKED FOR, SO ONLY ITS BUTTON SAYS "Restoring…"
+    updaterRestoringSnapshotName: "",
+    // "Open in browser" (#279)
+    isOrgOpenRunning: false
+  };
+
+  // src/treecipe/src/ObjectInfoWrapper/ReadOnlyFields.ts
+  var READ_ONLY_FIELD_REASONS = ["formula", "roll-up summary", "auto number", "set by Salesforce"];
+  var ReadOnlyFields = class {
+    // A <formula> MAKES ANY FIELD READ ONLY, WHATEVER ITS RESULT <type>; OTHERWISE THE <type> DECIDES
+    static resolveCustomFieldReason(fieldType, hasFormula) {
+      if (hasFormula) {
+        return "formula";
+      }
+      const fieldTypeKey = typeof fieldType === "string" ? fieldType.toLowerCase() : "";
+      return Object.prototype.hasOwnProperty.call(this.reasonByCustomFieldType, fieldTypeKey) ? this.reasonByCustomFieldType[fieldTypeKey] : void 0;
+    }
+    static isStandardReadOnlyField(objectApiName, fieldApiName) {
+      return Object.prototype.hasOwnProperty.call(this.standardReadOnlyObjectFields, \`\${objectApiName}.\${fieldApiName}\`);
+    }
+    static listStandardReadOnlyObjectFields() {
+      return Object.keys(this.standardReadOnlyObjectFields);
+    }
+    static formatRecipeValue(reason) {
+      return \`\${this.recipeValuePrefix}\${reason}\`;
+    }
+    // THE REASON A RECIPE VALUE formatRecipeValue WROTE NAMES, OR undefined FOR ANY OTHER VALUE
+    static readReason(recipeValue) {
+      if (typeof recipeValue !== "string" || !recipeValue.startsWith(this.recipeValuePrefix)) {
+        return void 0;
+      }
+      const reason = recipeValue.slice(this.recipeValuePrefix.length).trim();
+      return READ_ONLY_FIELD_REASONS.find((knownReason) => knownReason === reason);
+    }
+    static isReadOnlyRecipeValue(recipeValue) {
+      return this.readReason(recipeValue) !== void 0;
+    }
+  };
+  ReadOnlyFields.recipeValuePrefix = "READ ONLY -- ";
+  ReadOnlyFields.reasonByCustomFieldType = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+    "summary": "roll-up summary",
+    "autonumber": "auto number"
+  }));
+  ReadOnlyFields.standardReadOnlyObjectFields = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+    "Asset.RootAssetId": true,
+    "Campaign.AmountAllOpportunities": true,
+    "Campaign.AmountWonOpportunities": true,
+    "Campaign.NumberOfContacts": true,
+    "Campaign.NumberOfConvertedLeads": true,
+    "Campaign.NumberOfLeads": true,
+    "Campaign.NumberOfOpportunities": true,
+    "Campaign.NumberOfResponses": true,
+    "Campaign.NumberOfWonOpportunities": true,
+    "Campaign.HierarchyActualCost": true,
+    "Campaign.HierarchyAmountAllOpportunities": true,
+    "Campaign.HierarchyAmountWonOpportunities": true,
+    "Campaign.HierarchyBudgetedCost": true,
+    "Campaign.HierarchyExpectedRevenue": true,
+    "Campaign.HierarchyNumberOfContacts": true,
+    "Campaign.HierarchyNumberOfConvertedLeads": true,
+    "Campaign.HierarchyNumberOfLeads": true,
+    "Campaign.HierarchyNumberOfOpportunities": true,
+    "Campaign.HierarchyNumberOfResponses": true,
+    "Campaign.HierarchyNumberOfWonOpportunities": true,
+    "Campaign.HierarchyNumberSent": true,
+    "CampaignMember.LeadOrContactId": true,
+    "Case.CaseNumber": true,
+    "Case.IsClosed": true,
+    "Contract.ContractNumber": true,
+    "Contract.EndDate": true,
+    "Opportunity.ExpectedRevenue": true,
+    "Opportunity.Fiscal": true,
+    "Opportunity.FiscalQuarter": true,
+    "Opportunity.FiscalYear": true,
+    "Opportunity.ForecastCategory": true,
+    "Opportunity.HasOpportunityLineItem": true,
+    "Opportunity.IsClosed": true,
+    "Opportunity.IsWon": true
+  }));
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
+  function readLayoutNames(field) {
+    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter((layoutName) => typeof layoutName === "string" && layoutName.length > 0) : [];
   }
-  function toStringSet(candidateList) {
-    const stringSet = /* @__PURE__ */ Object.create(null);
-    if (Array.isArray(candidateList)) {
-      candidateList.forEach(function(candidate) {
-        if (typeof candidate === "string") {
-          stringSet[candidate] = true;
+  function describeAlsoRequiredByLayouts(layoutNames) {
+    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") : "";
+  }
+  function readValidationRuleNames(field) {
+    const validationRules = field.validationRules;
+    if (!validationRules) {
+      return [];
+    }
+    const appliedRuleNames = Array.isArray(validationRules.appliedRuleNames) ? validationRules.appliedRuleNames : [];
+    const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
+    return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
+  }
+  var FIELD_MARKER_RULE_BY_KIND = {
+    required: {
+      reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
+      resolve: (field) => {
+        const layoutNames = readLayoutNames(field);
+        if (field.requiredBy === "field") {
+          return { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
         }
-      });
+        if (field.requiredBy === "standard") {
+          return { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+        }
+        return field.requiredBy === "layout" && layoutNames.length > 0 ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") } : void 0;
+      }
+    },
+    validationRule: {
+      reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
+      resolve: (field) => {
+        const ruleNames = readValidationRuleNames(field);
+        return ruleNames.length === 0 ? void 0 : {
+          markerKind: "validationRule",
+          title: field.fieldApiName + RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX + (ruleNames.length === 1 ? "validation rule " : "validation rules ") + ruleNames.join(", ")
+        };
+      }
+    },
+    formula: {
+      reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
+      resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
     }
-    return stringSet;
+  };
+  var FIELD_MARKER_RULES = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
+  function readFieldMarkers(field) {
+    const fieldMarkers = [];
+    FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
+      const fieldMarker = fieldMarkerRule.resolve(field);
+      if (fieldMarker) {
+        fieldMarkers.push(fieldMarker);
+      }
+    });
+    return fieldMarkers;
   }
-  function hasString(stringSet, candidate) {
-    return Object.prototype.hasOwnProperty.call(stringSet, candidate);
+  function hasFieldMarker(field, filterKind) {
+    return FIELD_MARKER_RULES.some((fieldMarkerRule) => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== void 0);
   }
-  function hasAnyString(stringSet) {
-    return Object.keys(stringSet).length > 0;
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowTrailing.ts
+  function buildFieldRowTrailing(field, fakerValueButtonElement, sourceLinkElement, fieldCountElement = null) {
+    const trailingElement = createElement("span", "treeFieldTrailing");
+    readFieldMarkers(field).forEach(function(fieldMarker) {
+      trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
+    });
+    if (fieldCountElement) {
+      trailingElement.appendChild(fieldCountElement);
+    }
+    if (fakerValueButtonElement) {
+      trailingElement.appendChild(fakerValueButtonElement);
+    }
+    if (sourceLinkElement) {
+      trailingElement.appendChild(sourceLinkElement);
+    }
+    return trailingElement.children.length > 0 ? trailingElement : null;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchAffinityLine.ts
@@ -2965,6 +4277,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
 
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatCell.ts
   var FAILURE_REASON_MAX_LENGTH = 300;
+  var FOLLOWED_LOOKUPS_MAX_COUNT = 100;
   function readBranchHeat(heatMessage, countedOrgPickerLabel) {
     const countsByObjectApiName = /* @__PURE__ */ new Map();
     (Array.isArray(heatMessage.objectCounts) ? heatMessage.objectCounts : []).forEach(function(postedCount) {
@@ -2982,7 +4295,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         });
       }
       if (candidateCount.status === "failed") {
-        countsByObjectApiName.set(objectApiName, { status: "failed", failureReason: String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH) });
+        const failureReason = String(candidateCount.failureReason || "").slice(0, FAILURE_REASON_MAX_LENGTH);
+        const followedLookupFieldApiNames = (Array.isArray(candidateCount.followedLookupFieldApiNames) ? candidateCount.followedLookupFieldApiNames : []).slice(0, FOLLOWED_LOOKUPS_MAX_COUNT).filter(function(fieldApiName) {
+          return typeof fieldApiName === "string";
+        });
+        countsByObjectApiName.set(objectApiName, {
+          status: "failed",
+          failureReason,
+          failureKind: RecipeCockpitBranchCountFailureKind.classify(failureReason, followedLookupFieldApiNames),
+          hiddenFieldApiName: RecipeCockpitBranchCountFailureKind.findNamedField(failureReason, followedLookupFieldApiNames)
+        });
       }
       if (candidateCount.status === "notUnderRoot") {
         countsByObjectApiName.set(objectApiName, { status: "notUnderRoot" });
@@ -3007,13 +4329,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function formatRecordCount(recordCount) {
     return String(recordCount).replace(/\\B(?=(\\d{3})+$)/g, ",");
   }
-  function buildBranchHeatCell(heat, objectApiName) {
+  function buildBranchHeatCell(heat, objectApiName, findPermissionSet) {
     const objectCount = heat ? heat.countsByObjectApiName.get(objectApiName) : void 0;
     if (!heat || !objectCount) {
       return createElement("td", "treeBranchHeat");
     }
     if (objectCount.status === "failed") {
-      return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + objectCount.failureReason);
+      return buildFailedCell(objectCount, heat.rootObjectApiName, objectApiName, findPermissionSet);
     }
     if (objectCount.status === "notUnderRoot") {
       return createElement("td", "treeBranchHeat muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_UNDER_ROOT_PREFIX + heat.rootObjectApiName);
@@ -3024,6 +4346,28 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const cellElement = createElement("td", "treeBranchHeat treeBranchHeat-" + heatBucket.key, countText);
     cellElement.setAttribute("title", floorNote ? formatRecordCount(objectCount.recordCount) + " " + floorNote : heatBucket.label);
     return cellElement;
+  }
+  function buildFailedCell(failedCount, rootObjectApiName, objectApiName, findPermissionSet) {
+    if (failedCount.failureKind === "timeout") {
+      const timedOutCell = createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_PREFIX + rootObjectApiName + RECIPE_COCKPIT_BRANCH_HEAT_TIMED_OUT_SUFFIX);
+      timedOutCell.setAttribute("title", failedCount.failureReason);
+      return timedOutCell;
+    }
+    if (failedCount.failureKind === "permission") {
+      const notReadableName = objectApiName + (failedCount.hiddenFieldApiName ? "." + failedCount.hiddenFieldApiName : "");
+      const notReadableCell = createElement("td", "treeBranchHeat treeBranchHeatFailed");
+      const findButton = createButton("secondary", "treeBranchFindPermissionSet", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL, "compact");
+      notReadableCell.appendChild(createElement("span", "", RECIPE_COCKPIT_BRANCH_HEAT_NOT_READABLE_PREFIX + notReadableName + " "));
+      notReadableCell.setAttribute("title", failedCount.failureReason);
+      findButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_LABEL + ": " + notReadableName);
+      findButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_PERMISSION_SET_FIND_TITLE);
+      findButton.addEventListener("click", function() {
+        findPermissionSet(objectApiName);
+      });
+      notReadableCell.appendChild(findButton);
+      return notReadableCell;
+    }
+    return createElement("td", "treeBranchHeat treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_HEAT_FAILED_PREFIX + failedCount.failureReason);
   }
   function describeBranchHeat(heat, objectApiNames) {
     let recordTotal = 0;
@@ -3046,6 +4390,232 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return formatRecordCount(recordTotal) + (isFloor ? "+" : "") + (recordTotal === 1 && !isFloor ? " record" : " records") + " · " + emptyObjectCount + " of " + objectApiNames.length + (objectApiNames.length === 1 ? " object empty" : " objects empty");
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchFieldHeat.ts
+  var REASON_MAX_LENGTH = 300;
+  function readBranchFieldHeat(fieldHeatMessage) {
+    const objectHeatsByApiName = /* @__PURE__ */ new Map();
+    const asRecord = function(posted) {
+      return typeof posted === "object" && posted !== null ? posted : {};
+    };
+    const isCount = function(posted) {
+      return typeof posted === "number" && Number.isSafeInteger(posted) && posted >= 0;
+    };
+    (Array.isArray(fieldHeatMessage.objectCounts) ? fieldHeatMessage.objectCounts : []).forEach(function(postedObjectCount) {
+      const objectCount = asRecord(postedObjectCount);
+      if (typeof objectCount.objectApiName !== "string") {
+        return;
+      }
+      if (objectCount.status === "failed") {
+        objectHeatsByApiName.set(objectCount.objectApiName, { status: "failed", failureReason: String(objectCount.failureReason || "").slice(0, REASON_MAX_LENGTH) });
+        return;
+      }
+      if (objectCount.status !== "counted" || !isCount(objectCount.recordCount)) {
+        return;
+      }
+      const fieldCountsByApiName = /* @__PURE__ */ new Map();
+      (Array.isArray(objectCount.fieldCounts) ? objectCount.fieldCounts : []).forEach(function(postedFieldCount) {
+        const fieldCount = asRecord(postedFieldCount);
+        if (typeof fieldCount.fieldApiName !== "string") {
+          return;
+        }
+        if (fieldCount.status === "counted" && isCount(fieldCount.filledCount)) {
+          fieldCountsByApiName.set(fieldCount.fieldApiName, { status: "counted", filledCount: fieldCount.filledCount });
+        }
+        const reason = String(fieldCount.reason || "").slice(0, REASON_MAX_LENGTH);
+        if (fieldCount.status === "notCounted") {
+          fieldCountsByApiName.set(fieldCount.fieldApiName, { status: "notCounted", reason });
+        }
+        if (fieldCount.status === "notReadable") {
+          fieldCountsByApiName.set(fieldCount.fieldApiName, {
+            status: "notReadable",
+            reason,
+            isHiddenField: RecipeCockpitBranchCountFailureKind.isFieldHidden(reason, fieldCount.fieldApiName)
+          });
+        }
+      });
+      objectHeatsByApiName.set(objectCount.objectApiName, {
+        status: "counted",
+        recordCount: objectCount.recordCount,
+        isUnderPartialSet: objectCount.isUnderPartialSet === true,
+        fieldCountsByApiName
+      });
+    });
+    return { orgLabel: typeof fieldHeatMessage.orgLabel === "string" ? fieldHeatMessage.orgLabel : "", objectHeatsByApiName };
+  }
+  function buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView) {
+    const countButton = createButton("secondary", "treeBranchFieldHeatCount", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL, "compact");
+    const countFieldValues = fieldHeatView.countFieldValues;
+    countButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL + ": " + branch.branchName);
+    if (countFieldValues) {
+      countButton.addEventListener("click", function() {
+        if (!countButton.disabled) {
+          countFieldValues(branchIndex);
+        }
+      });
+    }
+    fieldHeatView.countButtons.push(countButton);
+    drawBranchFieldHeatButton(countButton, treeKey, countFieldValues !== null);
+    return countButton;
+  }
+  function drawBranchFieldHeatButton(countButton, treeKey, hasRecordCounts) {
+    countButton.textContent = runLocks.branchFieldHeatRunningTreeKey === treeKey ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNTING_LABEL : RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_LABEL;
+    countButton.setAttribute("title", hasRecordCounts ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_COUNT_TITLE : RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NEEDS_RECORDS_TITLE);
+    countButton.disabled = !hasRecordCounts || runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null;
+  }
+  function buildObjectFieldHeatRow(objectApiName, columnCount, fieldHeatView, redraw) {
+    const objectHeat = fieldHeatView.fieldHeat ? fieldHeatView.fieldHeat.objectHeatsByApiName.get(objectApiName) : void 0;
+    if (!objectHeat) {
+      return null;
+    }
+    const rowElement = createElement("tr", "treeBranchFieldsRow");
+    const cellElement = createElement("td", "treeBranchFields");
+    cellElement.setAttribute("colspan", String(columnCount));
+    rowElement.appendChild(cellElement);
+    if (objectHeat.status === "failed") {
+      cellElement.appendChild(createElement("div", "treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FAILED_PREFIX + objectHeat.failureReason));
+      return rowElement;
+    }
+    const fields = fieldHeatView.listFields(objectApiName);
+    const emptyFieldCount = fields.filter(function(field) {
+      const fieldCount = objectHeat.fieldCountsByApiName.get(field.fieldApiName);
+      return fieldCount !== void 0 && fieldCount.status === "counted" && fieldCount.filledCount === 0;
+    }).length;
+    const isOpen = fieldHeatView.openObjectApiNames.has(objectApiName);
+    const summaryText = RECIPE_COCKPIT_BRANCH_FIELD_HEAT_FIELDS_PREFIX + (objectHeat.recordCount === 0 ? RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_TEXT : emptyFieldCount + " of " + fields.length + RECIPE_COCKPIT_BRANCH_FIELD_HEAT_EMPTY_SUFFIX);
+    const toggleButton = createButton("secondary", "treeBranchFieldsToggle", (isOpen ? "▾ " : "▸ ") + summaryText, "compact");
+    toggleButton.setAttribute("aria-expanded", String(isOpen));
+    toggleButton.setAttribute("aria-label", summaryText + " · " + objectApiName);
+    toggleButton.addEventListener("click", function() {
+      if (fieldHeatView.openObjectApiNames.has(objectApiName)) {
+        fieldHeatView.openObjectApiNames.delete(objectApiName);
+      } else {
+        fieldHeatView.openObjectApiNames.add(objectApiName);
+      }
+      redraw(objectApiName);
+    });
+    fieldHeatView.toggleButtonsByObjectApiName.set(objectApiName, toggleButton);
+    cellElement.appendChild(toggleButton);
+    if (!isOpen) {
+      return rowElement;
+    }
+    if (objectHeat.recordCount === 0) {
+      cellElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NO_RECORDS_NOTE));
+      return rowElement;
+    }
+    if (objectHeat.isUnderPartialSet) {
+      cellElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_PART_NOTE));
+    }
+    const listElement = createElement("div", "treeFieldsBox treeBranchFieldList");
+    listElement.setAttribute("role", "group");
+    listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_LIST_LABEL + objectApiName);
+    fields.forEach(function(field) {
+      listElement.appendChild(buildFieldHeatRow(objectApiName, field, objectHeat.fieldCountsByApiName.get(field.fieldApiName), objectHeat.recordCount, fieldHeatView));
+    });
+    cellElement.appendChild(listElement);
+    return rowElement;
+  }
+  function buildFieldHeatRow(objectApiName, field, fieldCount, recordCount, fieldHeatView) {
+    const fieldRowElement = createElement("div", "treeField");
+    const fieldHeaderElement = createElement("div", "treeFieldHeader");
+    fieldHeatView.buildFieldEditButtons(objectApiName, field.fieldApiName, fieldRowElement).forEach(function(editButton) {
+      fieldHeaderElement.appendChild(editButton);
+    });
+    fieldHeaderElement.appendChild(createElement("span", "treeFieldName", field.fieldApiName));
+    if (field.fieldTypeWithSize || field.fieldType) {
+      fieldHeaderElement.appendChild(createElement("span", "fieldType", field.fieldTypeWithSize || field.fieldType));
+    }
+    const trailingElement = buildFieldRowTrailing(field, null, null, buildFieldCountElement(fieldCount, recordCount));
+    if (trailingElement) {
+      fieldHeaderElement.appendChild(trailingElement);
+    }
+    fieldRowElement.appendChild(fieldHeaderElement);
+    return fieldRowElement;
+  }
+  function buildFieldCountElement(fieldCount, recordCount) {
+    if (!fieldCount) {
+      return createElement("span", "treeBranchFieldCount muted", "");
+    }
+    if (fieldCount.status === "notCounted") {
+      return createElement("span", "treeBranchFieldCount muted", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_COUNTED_PREFIX + fieldCount.reason);
+    }
+    if (fieldCount.status === "notReadable" && fieldCount.isHiddenField) {
+      const hiddenElement = createElement("span", "treeBranchFieldCount treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_HIDDEN_FIELD_TEXT);
+      hiddenElement.setAttribute("title", fieldCount.reason);
+      return hiddenElement;
+    }
+    if (fieldCount.status === "notReadable") {
+      return createElement("span", "treeBranchFieldCount treeBranchHeatFailed", RECIPE_COCKPIT_BRANCH_FIELD_HEAT_NOT_READABLE_PREFIX + fieldCount.reason);
+    }
+    const sharePercent = recordCount > 0 ? Math.floor(fieldCount.filledCount * 100 / recordCount) : 0;
+    const countText = formatRecordCount(fieldCount.filledCount) + " of " + formatRecordCount(recordCount) + " · " + sharePercent + "%";
+    return createElement("span", "treeBranchFieldCount" + (fieldCount.filledCount === 0 ? " treeBranchFieldEmpty" : ""), countText);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelShared.ts
+  function setTextShown(element, text) {
+    if (element.textContent !== text) {
+      element.textContent = text;
+    }
+    if (text) {
+      element.classList.remove("hidden");
+    } else {
+      element.classList.add("hidden");
+    }
+  }
+  function drawActionCardState(actionCard, reason, title) {
+    const detail = actionCard.detailElement.textContent;
+    actionCard.buttonElement.disabled = reason !== "";
+    actionCard.buttonElement.setAttribute("title", (reason || title) + (detail && detail !== reason ? "\\n" + detail : ""));
+    setTextShown(actionCard.reasonElement, reason === detail ? "" : reason);
+  }
+  function pluralize(count, singular, plural) {
+    return count + " " + (count === 1 ? singular : plural);
+  }
+  function buildSourceLink(className, labelText, filePath, lineNumber) {
+    if (!filePath || !lineNumber) {
+      return createElement("span", className, labelText);
+    }
+    const sourceLinkElement = createButton("link", className + " sourceLink", labelText);
+    sourceLinkElement.setAttribute("title", "Open in the recipe file");
+    sourceLinkElement.addEventListener("click", function() {
+      vscodeApi.postMessage({ command: "openSource", filePath, lineNumber });
+    });
+    return sourceLinkElement;
+  }
+  function toStringSet(candidateList) {
+    const stringSet = /* @__PURE__ */ Object.create(null);
+    if (Array.isArray(candidateList)) {
+      candidateList.forEach(function(candidate) {
+        if (typeof candidate === "string") {
+          stringSet[candidate] = true;
+        }
+      });
+    }
+    return stringSet;
+  }
+  function hasString(stringSet, candidate) {
+    return Object.prototype.hasOwnProperty.call(stringSet, candidate);
+  }
+  function hasAnyString(stringSet) {
+    return Object.keys(stringSet).length > 0;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchCountRootButton.ts
+  function buildCountRootButton(objectApiName, countRootView) {
+    const countButton = createButton("secondary", "treeBranchCountFrom", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL, "compact");
+    countButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_LABEL + ": " + objectApiName);
+    countButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_COUNT_FROM_HERE_TITLE);
+    countButton.addEventListener("click", function() {
+      countRootView.countFromHere(objectApiName);
+    });
+    countRootView.buttonsByObjectApiName.set(objectApiName, countButton);
+    drawCountRootButton(countButton);
+    return countButton;
+  }
+  function drawCountRootButton(countButton) {
+    countButton.disabled = runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null;
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/branches/BranchList.ts
   function buildBranchList() {
     const listElement = createElement("div", "treeBranchesList");
@@ -3053,7 +4623,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     listElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_LIST_HEADING);
     return listElement;
   }
-  function drawBranchList(listElement, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch) {
+  function drawBranchList(listElement, treeKey, treeBranches, heat, branchAffinities, markObjectShared, useParentQuery, customizeFromBranch, fieldHeatView, redraw, countRootView, findPermissionSet) {
     const markButtons = [];
     listElement.textContent = "";
     listElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_LIST_HEADING + " (" + treeBranches.branches.length + ")"));
@@ -3063,8 +4633,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     treeBranches.branches.forEach(function(branch, branchIndex) {
       const affinityLineElement = buildBranchAffinityLine(heat, branchAffinities[branchIndex], useParentQuery);
-      const customizeButton = customizeFromBranch ? buildCustomizeButton(branch, branchIndex, customizeFromBranch) : null;
-      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons));
+      const headerButtons = [buildBranchFieldHeatButton(branch, branchIndex, treeKey, fieldHeatView)].concat(customizeFromBranch ? [buildCustomizeButton(branch, branchIndex, customizeFromBranch)] : []);
+      listElement.appendChild(buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView, findPermissionSet));
     });
     return markButtons;
   }
@@ -3077,7 +4647,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     return customizeButton;
   }
-  function buildBranch(branch, heat, affinityLineElement, customizeButton, markObjectShared, markButtons) {
+  function buildBranch(branch, heat, affinityLineElement, headerButtons, markObjectShared, markButtons, fieldHeatView, redraw, countRootView, findPermissionSet) {
     const branchElement = createElement("div", "treeBranch");
     const headerElement = createElement("div", "treeBranchHeader");
     const branchTable = buildRowTable({ className: "treeBranchTable", columns: RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS });
@@ -3086,9 +4656,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     headerElement.appendChild(createElement("span", "treeBranchName", branch.branchName));
     headerElement.appendChild(createElement("span", "treeBranchCount muted", pluralize(branch.objectApiNames.length, "object", "objects")));
     headerElement.appendChild(createElement("span", "treeBranchRecords muted", describeBranchHeat(heat, branch.objectApiNames)));
-    if (customizeButton) {
-      headerElement.appendChild(customizeButton);
-    }
+    headerButtons.forEach(function(headerButton) {
+      headerElement.appendChild(headerButton);
+    });
     branch.objectApiNames.forEach(function(objectApiName) {
       const rowElement = createElement("tr", "");
       const actionCellElement = createElement("td", "");
@@ -3099,10 +4669,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         markObjectShared(objectApiName, true);
       });
       actionCellElement.appendChild(markButton);
+      actionCellElement.appendChild(buildCountRootButton(objectApiName, countRootView));
       rowElement.appendChild(createElement("td", "treeBranchesObject", objectApiName));
-      rowElement.appendChild(buildBranchHeatCell(heat, objectApiName));
+      rowElement.appendChild(buildBranchHeatCell(heat, objectApiName, findPermissionSet));
       rowElement.appendChild(actionCellElement);
       branchTable.bodyElement.appendChild(rowElement);
+      const fieldHeatRowElement = buildObjectFieldHeatRow(objectApiName, RECIPE_COCKPIT_BRANCHES_BRANCH_COLUMNS.length, fieldHeatView, redraw);
+      if (fieldHeatRowElement) {
+        branchTable.bodyElement.appendChild(fieldHeatRowElement);
+      }
     });
     branchElement.appendChild(headerElement);
     branchElement.appendChild(affinityLineElement);
@@ -3110,714 +4685,386 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return branchElement;
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRunLocks.ts
-  var runLocks = {
-    // THE TREE WHOSE INSERT IS RUNNING; A DATA SET ROW'S Insert… (#541) HOLDS '' HERE AND ITS DATA SET BELOW
-    insertRunningTreeKey: null,
-    insertRunningDatasetFolderName: null,
-    // "Wire to…" / "Wire TODO lookups" (#151) AND EVERY OTHER RECIPE WRITE, "Set up self-reference" (#733) INCLUDED
-    isWireLookupRunning: false,
-    // "+ New scratch org" (#200): HOLDS THE PICKER AND EVERY INSERT DISABLED; HOW IT ENDED IS A NOTIFICATION'S (#301)
-    isScratchOrgRunning: false,
-    // THE LOGIN (#630) SHARES THE SCRATCH ORG RUN'S LOCK, AND ONLY ITS OWN BUTTON SAYS IT IS RUNNING
-    isOrgAuthorizeRunning: false,
-    // "Assign permission sets to me…" (#274, #302): HOLDS THE PICKER, EVERY INSERT AND EVERY ASSIGN BUTTON DISABLED
-    isPermissionSetAssignRunning: false,
-    // THE TROUBLESHOOTING TAB'S RETRIEVES (#326, #382) AND DEPLOYS (#346); THE KEY NAMES THE CARD AND THE KIND CLICKED
-    isMetadataRetrieveRunning: false,
-    metadataRetrieveRunningKey: null,
-    isMetadataDeployRunning: false,
-    metadataDeployRunningKey: null,
-    // THE QUERY TAB'S RUN (#367)
-    isTreeQueryRunning: false,
-    // THE BRANCHES TAB'S RECORD COUNT (#766)
-    isBranchHeatRunning: false,
-    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
-    updaterLoadRunningTreeKey: null,
-    updaterRunKind: "",
-    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
-    updaterNewRecordsObjectApiName: "",
-    // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
-    adapterChildPreparingKey: "",
-    // THE SNAPSHOT A RESTORE (#419) WAS ASKED FOR, SO ONLY ITS BUTTON SAYS "Restoring…"
-    updaterRestoringSnapshotName: "",
-    // "Open in browser" (#279)
-    isOrgOpenRunning: false
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitTreecipeFieldEditorConstants.ts
+  var RECIPE_COCKPIT_FIXED_VALUE_NUMBER_FIELD_TYPES = ["Number", "Currency", "Percent"];
+  var RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH = 32768;
+  var RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER = "15- or 18-character Salesforce Id";
+  var RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT = "Saved as the Id of an existing record: every record generated points at it, and the tree insert checks the org it inserts into holds it, unless the lookup can point at more than one object. Save writes it into the recipe file; Clear puts back the lines the field had.";
+  var RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES = {
+    Latitude: { suffix: "__Latitude__s", limit: 90 },
+    Longitude: { suffix: "__Longitude__s", limit: 180 }
   };
+  var RECIPE_COCKPIT_PICKLIST_RESET_LABEL = "Reset to generated";
+  var RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON = "Tick at least one value to save.";
+  var RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE = "This field has an edit that is not a choice of its values. Saving a choice replaces it.";
+  var RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL = "Wire to…";
+  var RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX = "Create ";
+  var RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX = " in recipe";
+  var RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_PREFIX = "Use existing ";
+  var RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_SUFFIX = " from org…";
+  var RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS = {
+    "no-parent-template": "There is no minimum required fields template for {parent}, so it cannot be added to the recipe.",
+    "parent-object-already-exists": 'The recipe already has a "- object: {parent}" block; point this lookup at it with Wire to… or by hand.',
+    "parent-not-inserted-first": "{parent} is not at a lower relationship level than {object}, so the insert would not send it first."
+  };
+  var RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL = "Wire TODO lookups";
+  var RECIPE_COCKPIT_FAKER_PICKER_LABEL = "Faker?";
+  var RECIPE_COCKPIT_FAKER_PICKER_TITLE = "Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save writes it.";
+  var RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX = "Cannot be edited: ";
+  var RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX = "Faker functions for ";
+  var RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER = "Search faker functions";
+  var RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX = "Suggested for ";
+  var RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX = "Other ";
+  var RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX = " functions";
+  var RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL = "Recommended";
+  var RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE = "A good first choice for this field. Salesforce accepts the value it generates as written.";
+  var RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX = "Use ";
+  var RECIPE_COCKPIT_FAKER_PICKER_GENERATING = "Generating…";
+  var RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX = "Example: ";
+  var RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX = "No example: ";
+  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX = 'No faker function matches "';
+  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE = '" for a ';
+  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX = " field.";
+  var RECIPE_COCKPIT_VALUE_SOURCE_GROUP_LABEL_PREFIX = "Value source for ";
+  var RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL = "Hard-coded value";
+  var RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_TITLE = "Type the one value every record gets.";
+  var RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL = "Faker function";
+  var RECIPE_COCKPIT_VALUE_SOURCE_FAKER_TITLE = "Pick a faker function that fits this field, then fine-tune its expression in the box.";
+  var RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_PREFIX = "No faker function in the list fits a ";
+  var RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_SUFFIX = " field: type a value, or edit or type an expression starting with \${{.";
+  var RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT = "Pick a function from the list, then fine-tune its expression here, or type one starting with \${{.";
 
-  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatControls.ts
-  function buildBranchHeatControls(countRecords) {
-    const controlsElement = createElement("div", "treeBranchHeatControls");
-    const whereInputElement = createElement("input", "treeBranchHeatWhere");
-    const countButton = createButton("secondary", "treeBranchHeatCount", RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL);
-    const sampleElement = createElement("div", "treeBranchHeatSample muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE);
-    const rowElement = createElement("div", "treeBranchHeatRow");
-    controlsElement.setAttribute("role", "group");
-    controlsElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_HEAT_GROUP_LABEL);
-    whereInputElement.setAttribute("type", "text");
-    whereInputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
-    countButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE);
-    countButton.addEventListener("click", function() {
-      countRecords(String(whereInputElement.value || ""));
-    });
-    rowElement.appendChild(whereInputElement);
-    rowElement.appendChild(countButton);
-    controlsElement.appendChild(rowElement);
-    controlsElement.appendChild(sampleElement);
-    return { controlsElement, whereInputElement, countButton, sampleElement };
-  }
-  function drawBranchHeatControls(heatControls, rootObjectApiName, orgPickerLabel, heat) {
-    const whereLabel = RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL + (rootObjectApiName || "");
-    heatControls.whereInputElement.setAttribute("placeholder", whereLabel);
-    heatControls.whereInputElement.setAttribute("aria-label", whereLabel);
-    heatControls.countButton.textContent = runLocks.isBranchHeatRunning ? RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL : orgPickerLabel ? RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL + orgPickerLabel : RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL;
-    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || rootObjectApiName === void 0;
-    heatControls.sampleElement.textContent = heat ? describeBranchHeatSample(heat) : RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE;
-  }
-  function describeBranchHeatSample(heat) {
-    if (heat.isEveryLinkedRecordCounted) {
-      return "Counted in " + heat.orgLabel + ": " + RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX + heat.rootObjectApiName + "." + (heat.isRootSampled ? RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + " newest " + heat.rootObjectApiName + " records." : "");
+  // src/treecipe/src/ObjectInfoWrapper/StandardDerivedFields.ts
+  var StandardDerivedFields = class {
+    static resolveDerivedField(objectApiName, fieldApiName) {
+      const objectFieldKey = \`\${objectApiName}.\${fieldApiName}\`;
+      return Object.prototype.hasOwnProperty.call(this.derivedFieldByObjectField, objectFieldKey) ? this.derivedFieldByObjectField[objectFieldKey] : void 0;
     }
-    const rootCount = heat.countsByObjectApiName.get(heat.rootObjectApiName);
-    const rootRecordCount = rootCount && rootCount.status === "counted" ? rootCount.recordCount : 0;
-    const whereText = heat.whereClause.trim() ? " matching WHERE " + heat.whereClause.trim() : "";
-    const rootText = heat.isRootSampled ? "A sample: the " + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + " newest " + heat.rootObjectApiName + " records" + whereText + ". The org holds more." : "Every " + heat.rootObjectApiName + " record" + whereText + ": " + formatRecordCount(rootRecordCount) + ".";
-    return "Counted in " + heat.orgLabel + ", under " + rootText.charAt(0).toLowerCase() + rootText.slice(1);
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/branches/SharedObjectsSection.ts
-  function buildSharedObjectsSection() {
-    const sectionElement = createElement("div", "treeBranchesShared");
-    sectionElement.setAttribute("role", "group");
-    sectionElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING);
-    return sectionElement;
-  }
-  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared) {
-    const markButtons = [];
-    sectionElement.textContent = "";
-    sectionElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + " (" + treeBranches.sharedObjects.length + ")"));
-    if (treeBranches.sharedObjects.length === 0) {
-      const noSharedObjectNote = treeBranches.turnedDownSuggestionCount > 0 ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE : treeBranches.branches.length > 1 ? RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE;
-      sectionElement.appendChild(createElement("div", "treeBranchesNote muted", noSharedObjectNote));
-      return markButtons;
+    static listDerivedFieldApiNames(objectApiName) {
+      const objectPrefix = \`\${objectApiName}.\`;
+      return Object.keys(this.derivedFieldByObjectField).filter((objectFieldKey) => objectFieldKey.startsWith(objectPrefix)).map((objectFieldKey) => objectFieldKey.slice(objectPrefix.length));
     }
-    const sharedTable = buildRowTable({ className: "treeBranchesSharedTable", columns: RECIPE_COCKPIT_BRANCHES_SHARED_COLUMNS });
-    treeBranches.sharedObjects.forEach(function(sharedObject) {
-      const rowElement = createElement("tr", "");
-      const actionCellElement = createElement("td", "");
-      const markButton = createButton("secondary", "treeBranchesMark", RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL, "compact");
-      markButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL + ": " + sharedObject.objectApiName);
-      markButtons.push({ objectApiName: sharedObject.objectApiName, buttonElement: markButton });
-      markButton.addEventListener("click", function() {
-        markObjectShared(sharedObject.objectApiName, false);
-      });
-      actionCellElement.appendChild(markButton);
-      rowElement.appendChild(createElement("td", "treeBranchesObject", sharedObject.objectApiName));
-      rowElement.appendChild(createElement("td", "", RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
-      rowElement.appendChild(createElement("td", "", String(sharedObject.branchCount)));
-      rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName));
-      rowElement.appendChild(actionCellElement);
-      sharedTable.bodyElement.appendChild(rowElement);
-    });
-    sectionElement.appendChild(sharedTable.wrapElement);
-    return markButtons;
-  }
+    static listDerivedObjectFields() {
+      return Object.keys(this.derivedFieldByObjectField);
+    }
+    // THE VALUE A RECIPE WRITES: THE SOURCE RECORD'S NICKNAME AND THE FIELD SALESFORCE COPIES FROM IT
+    static formatRecipeValue(sourceNickname, derivedField) {
+      return \`\${sourceNickname}.\${derivedField.sourceFieldApiName}\`;
+    }
+    /*
+        The record a through lookup's recipe value names (#704): a bare nickname, or the one a
+        snowfakery child copy's \${{reference(<nickname>)...}} names. Only the first line counts, and
+        only when every later line is a comment (#194's record type blocks note), as for any other
+        nickname the Recipe Cockpit reads. Anything else (a TODO, an expression, an Id, a
+        reference() in a comment) names no record.
+    */
+    static readThroughSourceNickname(throughValue) {
+      if (typeof throughValue !== "string") {
+        return void 0;
+      }
+      const firstLineEnd = throughValue.indexOf("\\n");
+      const firstLine = (firstLineEnd === -1 ? throughValue : throughValue.slice(0, firstLineEnd)).trim();
+      const isFollowedOnlyByComments = firstLineEnd === -1 || throughValue.slice(firstLineEnd + 1).split("\\n").every((valueLine) => valueLine.trim().startsWith("#"));
+      if (!isFollowedOnlyByComments) {
+        return void 0;
+      }
+      return /^[A-Za-z]\\w*$/.test(firstLine) ? firstLine : /^[^#]*\\$\\{\\{\\s*reference\\(([A-Za-z]\\w*)\\)/.exec(firstLine)?.[1];
+    }
+    // THE SOURCE NICKNAME OF A RECIPE VALUE formatRecipeValue WROTE, OR undefined FOR ANY OTHER VALUE
+    static readSourceNickname(recipeValue, derivedField) {
+      if (typeof recipeValue !== "string") {
+        return void 0;
+      }
+      const fieldSuffix = \`.\${derivedField.sourceFieldApiName}\`;
+      const sourceNickname = recipeValue.endsWith(fieldSuffix) ? recipeValue.slice(0, -fieldSuffix.length) : "";
+      return /^[A-Za-z]\\w*$/.test(sourceNickname) ? sourceNickname : void 0;
+    }
+  };
+  StandardDerivedFields.derivedFieldByObjectField = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
+    "Quote.AccountId": Object.freeze({ throughFieldApiName: "OpportunityId", sourceObjectApiName: "Opportunity", sourceFieldApiName: "AccountId" })
+  }));
 
-  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchesTab.ts
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/LookupWiring.ts
   var vscodeApi2 = vscodeApi;
-  function buildBranchesTab(treeState, panelElement) {
-    const sharedObjectsElement = buildSharedObjectsSection();
-    const branchListElement = buildBranchList();
-    const heatControls = buildBranchHeatControls(function(rootWhereClause) {
-      vscodeApi2.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
-    });
-    panelElement.appendChild(createElement("div", "treeBranchesIntro muted", RECIPE_COCKPIT_BRANCHES_INTRO));
-    panelElement.appendChild(heatControls.controlsElement);
-    sharedObjectsElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCHES_READING_NOTE));
-    panelElement.appendChild(sharedObjectsElement);
-    panelElement.appendChild(branchListElement);
-    treeState.branchesTab = {
-      sharedObjectsElement,
-      branchListElement,
-      heatControls,
-      sharedChoices: null,
-      treeBranches: null,
-      heat: null,
-      branchAffinities: [],
-      markedObjectApiName: null
-    };
-    drawBranchHeatControls(heatControls, void 0, findSelectedDataOrgLabel(), null);
+  var wireLookupButtonElements = [];
+  var lookupDecisions = [];
+  function resetLookupButtons() {
+    wireLookupButtonElements = [];
+    lookupDecisions = [];
   }
-  function requestTreeBranchChoices(treeState) {
-    if (renderedSequence === null) {
-      treeState.isBranchChoicesWanted = true;
-      return;
-    }
-    treeState.isBranchChoicesWanted = false;
-    vscodeApi2.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+  var lookupWiringIndexByTree = /* @__PURE__ */ new WeakMap();
+  var addableParentIndexByTree = /* @__PURE__ */ new WeakMap();
+  var emptyLookupIndexByTree = /* @__PURE__ */ new WeakMap();
+  function lookupWiringKeyOf(objectApiName, objectNickname, fieldApiName) {
+    return objectApiName + "\\n" + (objectNickname || "") + "\\n" + fieldApiName;
   }
-  function renderTreeBranchChoices(choicesMessage) {
-    const treeState = findDrawnTreeState(choicesMessage);
-    const branchesTab = treeState ? treeState.branchesTab : void 0;
-    if (!treeState || !branchesTab) {
-      return;
+  function findLookupWiring(tree, object, fieldApiName) {
+    if (!tree.lookupWirings || tree.lookupWirings.length === 0) {
+      return null;
     }
-    const sharedChoices = {
-      markedSharedObjectApiNames: readObjectApiNames(choicesMessage.markedSharedObjectApiNames),
-      markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
-    };
-    const markedObjectApiName = branchesTab.markedObjectApiName;
-    branchesTab.sharedChoices = sharedChoices;
-    branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
-    branchesTab.markedObjectApiName = null;
-    if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
-      branchesTab.heat = null;
+    let lookupWiringIndex = lookupWiringIndexByTree.get(tree);
+    if (!lookupWiringIndex) {
+      lookupWiringIndex = /* @__PURE__ */ Object.create(null);
+      const builtIndex = lookupWiringIndex;
+      tree.lookupWirings.forEach(function(entry) {
+        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
+      });
+      lookupWiringIndexByTree.set(tree, lookupWiringIndex);
     }
-    deriveBranchAffinities(branchesTab);
-    drawBranchesTab(treeState, branchesTab).filter(function(markButton) {
-      return markButton.objectApiName === markedObjectApiName;
-    }).forEach(function(markButton) {
-      focusElement(markButton.buttonElement);
-    });
+    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
+    return Object.prototype.hasOwnProperty.call(lookupWiringIndex, key) ? lookupWiringIndex[key] : null;
   }
-  function renderTreeBranchHeat(heatMessage) {
-    const treeState = findDrawnTreeState(heatMessage);
-    const branchesTab = treeState ? treeState.branchesTab : void 0;
-    if (!treeState || !branchesTab) {
-      return;
-    }
-    const heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
-    if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
-      return;
-    }
-    branchesTab.heat = heat;
-    deriveBranchAffinities(branchesTab);
-    drawBranchesTab(treeState, branchesTab);
-  }
-  function drawBranchHeat() {
-    const orgPickerLabel = findSelectedDataOrgLabel();
-    treeStates.forEach(function(treeState) {
-      const branchesTab = treeState.branchesTab;
-      if (!branchesTab) {
+  function buildWireLookupElement(tree, wiring) {
+    const wireElement = createButton("secondary", "treeWireLookup", RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL);
+    const fieldLabel = wiring.objectApiName + (wiring.objectNickname ? " (" + wiring.objectNickname + ")" : "") + "." + wiring.fieldApiName;
+    wireElement.setAttribute("title", wiring.candidateNicknames.length === 1 ? "Point this lookup at " + wiring.candidateNicknames[0] + " in the recipe file, after a confirmation" : "Choose which of " + wiring.candidateNicknames.join(", ") + " this lookup points at in the recipe file");
+    wireElement.setAttribute("aria-label", "Wire " + fieldLabel);
+    wireElement.addEventListener("click", function() {
+      if (runLocks.isWireLookupRunning) {
         return;
       }
-      if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
-        branchesTab.heat = null;
-        deriveBranchAffinities(branchesTab);
-        drawBranchesTab(treeState, branchesTab);
+      setWireLookupRunning(true);
+      const wireMessage = { command: "wireLookup", treeKey: tree.treeKey, objectApiName: wiring.objectApiName, fieldApiName: wiring.fieldApiName };
+      if (wiring.objectNickname) {
+        wireMessage.objectNickname = wiring.objectNickname;
+      }
+      vscodeApi2.postMessage(wireMessage);
+    });
+    wireElement.disabled = runLocks.isWireLookupRunning;
+    wireLookupButtonElements.push(wireElement);
+    return wireElement;
+  }
+  function findAddableParent(tree, object, fieldApiName) {
+    if (!tree.addableParents || tree.addableParents.length === 0) {
+      return null;
+    }
+    let addableParentIndex = addableParentIndexByTree.get(tree);
+    if (!addableParentIndex) {
+      addableParentIndex = /* @__PURE__ */ Object.create(null);
+      const builtIndex = addableParentIndex;
+      tree.addableParents.forEach(function(entry) {
+        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
+      });
+      addableParentIndexByTree.set(tree, addableParentIndex);
+    }
+    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
+    return Object.prototype.hasOwnProperty.call(addableParentIndex, key) ? addableParentIndex[key] : null;
+  }
+  function findEmptyLookup(tree, object, fieldApiName) {
+    if (!tree.emptyLookups || tree.emptyLookups.length === 0) {
+      return null;
+    }
+    let emptyLookupIndex = emptyLookupIndexByTree.get(tree);
+    if (!emptyLookupIndex) {
+      emptyLookupIndex = /* @__PURE__ */ Object.create(null);
+      const builtIndex = emptyLookupIndex;
+      tree.emptyLookups.forEach(function(entry) {
+        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
+      });
+      emptyLookupIndexByTree.set(tree, emptyLookupIndex);
+    }
+    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
+    return Object.prototype.hasOwnProperty.call(emptyLookupIndex, key) ? emptyLookupIndex[key] : null;
+  }
+  function buildLookupDecisionElement(treeObjectState, fieldState, emptyLookup) {
+    const tree = treeObjectState.tree;
+    const addition = findAddableParent(tree, treeObjectState.object, emptyLookup.fieldApiName);
+    const fieldLabel = emptyLookup.objectApiName + (emptyLookup.objectNickname ? " (" + emptyLookup.objectNickname + ")" : "") + "." + emptyLookup.fieldApiName;
+    const decisionElement = createElement("span", "treeLookupDecision");
+    const createParentElement = createButton("secondary", "treeAddParentObject", RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX + emptyLookup.parentObjectApiName + RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX);
+    const useOrgRecordElement = createButton("secondary", "treeUseOrgRecord", RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_PREFIX + emptyLookup.parentObjectApiName + RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_SUFFIX);
+    const postDecision = function(command) {
+      if (runLocks.isWireLookupRunning) {
         return;
       }
-      drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
-    });
-  }
-  function drawBranchesTab(treeState, branchesTab) {
-    const treeKey = treeState.tree.treeKey;
-    const markObjectShared = function(objectApiName, isShared) {
-      branchesTab.markedObjectApiName = objectApiName;
-      vscodeApi2.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
+      setWireLookupRunning(true);
+      const decisionMessage = { command, treeKey: tree.treeKey, objectApiName: emptyLookup.objectApiName, fieldApiName: emptyLookup.fieldApiName };
+      if (emptyLookup.objectNickname) {
+        decisionMessage.objectNickname = emptyLookup.objectNickname;
+      }
+      vscodeApi2.postMessage(decisionMessage);
     };
-    const useParentQuery = function(valueFieldIndex, valueIndex) {
-      vscodeApi2.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
-    };
-    const cardTreeState = treeStates.find(function(candidateTreeState) {
-      return candidateTreeState.tree.treeKey === treeKey;
-    });
-    const customizeFromBranch = cardTreeState && canCustomizeTree(cardTreeState.tree) ? function(branchIndex, openerElement) {
-      if (branchesTab.markedObjectApiName !== null) {
+    createParentElement.setAttribute("aria-label", "Create " + emptyLookup.parentObjectApiName + " in the recipe for " + fieldLabel);
+    createParentElement.addEventListener("click", function() {
+      if (createParentElement.disabled || !addition) {
         return;
       }
-      openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
-    } : null;
-    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
-    if (!branchesTab.treeBranches) {
-      return [];
-    }
-    return drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared).concat(drawBranchList(branchesTab.branchListElement, branchesTab.treeBranches, branchesTab.heat, branchesTab.branchAffinities, markObjectShared, useParentQuery, customizeFromBranch));
-  }
-  function deriveBranchAffinities(branchesTab) {
-    branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount) : [];
-  }
-  function findCountRootObjectApiName(branchesTab) {
-    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches) : void 0;
-  }
-  function findDrawnTreeState(hostMessage) {
-    if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {
-      return void 0;
-    }
-    return treeStates.find(function(candidateTreeState) {
-      return candidateTreeState.tree.treeKey === hostMessage.treeKey;
+      postDecision("addParentObject");
     });
-  }
-  function readObjectApiNames(postedNames) {
-    return Array.isArray(postedNames) ? postedNames.filter(function(postedName) {
-      return typeof postedName === "string";
-    }) : [];
-  }
-
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitQueryTabConstants.ts
-  var RECIPE_COCKPIT_QUERY_INTRO = "The SOQL Generate Treecipe wrote for this tree. Edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks), then export what it returned as JSON or CSV. A query only reads.";
-  var RECIPE_COCKPIT_QUERY_MAX_LENGTH = 1e5;
-
-  // src/treecipe/src/RecipeCockpitService/panel/query/QueryTab.ts
-  var vscodeApi3 = vscodeApi;
-  function buildQueryTab(treeState, panelElement) {
-    const querySearch = buildTabSearch(treeState, "query", "Search queries", applyQueryFilter);
-    treeState.querySearch = querySearch;
-    panelElement.appendChild(querySearch.element);
-    panelElement.appendChild(createElement("div", "treeQueryIntro muted", RECIPE_COCKPIT_QUERY_INTRO));
-    const queryListElement = createElement("div", "treeQueryList");
-    treeState.queryListElement = queryListElement;
-    queryListElement.appendChild(createElement("div", "treeQueryIntro muted", "Reading this run’s queries…"));
-    panelElement.appendChild(queryListElement);
-    treeState.queryStates = [];
-    applyQueryFilter(treeState);
-  }
-  function requestTreeQueries(treeState) {
-    if (renderedSequence === null) {
-      treeState.isTreeQueriesWanted = true;
-      return;
-    }
-    treeState.isTreeQueriesWanted = false;
-    vscodeApi3.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
-  }
-  function renderTreeQueries(queriesMessage) {
-    if (renderedSequence === null || queriesMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = treeStates.find(function(candidateTreeState) {
-      return candidateTreeState.tree.treeKey === queriesMessage.treeKey;
+    useOrgRecordElement.setAttribute("aria-label", "Use an existing " + emptyLookup.parentObjectApiName + " record from an org for " + fieldLabel);
+    useOrgRecordElement.addEventListener("click", function() {
+      if (useOrgRecordElement.disabled) {
+        return;
+      }
+      postDecision("useOrgRecordForLookup");
     });
-    if (!treeState || !treeState.queryListElement) {
+    decisionElement.appendChild(createParentElement);
+    decisionElement.appendChild(useOrgRecordElement);
+    const decision = {
+      element: decisionElement,
+      createParentElement,
+      useOrgRecordElement,
+      emptyLookup,
+      createReason: addition ? "" : describeCreateParentRefusal(emptyLookup),
+      useReason: emptyLookup.orgRecordRefusal || ""
+    };
+    fieldState.lookupDecision = decision;
+    lookupDecisions.push(decision);
+    drawLookupDecisionButtons(decision);
+    return decisionElement;
+  }
+  function drawFieldRowLookupDecision(treeObjectState, fieldState) {
+    const decision = fieldState.lookupDecision;
+    if (!decision) {
       return;
     }
-    const queryListElement = treeState.queryListElement;
-    if (treeState.queryStates.length > 0 && !queriesMessage.failureMessage) {
-      return;
-    }
-    queryListElement.textContent = "";
-    treeState.queryStates = [];
-    if (queriesMessage.failureMessage) {
-      queryListElement.appendChild(createElement("div", "treeQueryIntro muted", String(queriesMessage.failureMessage)));
-    } else if (!Array.isArray(queriesMessage.queries) || queriesMessage.queries.length === 0) {
-      queryListElement.appendChild(createElement("div", "treeQueryIntro muted", "This tree has no generated queries."));
+    const tree = treeObjectState.tree;
+    const objectApiName = treeObjectState.object.objectApiName;
+    const fieldApiName = fieldState.field.fieldApiName;
+    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
+    const lockReason = objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
+    const isParentExcluded = lockReason === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON || !!findObjectExclusion(tree, decision.emptyLookup.parentObjectApiName);
+    if (isParentExcluded) {
+      decision.element.classList.add("hidden");
     } else {
-      queriesMessage.queries.forEach(function(treeQuery) {
-        buildTreeQuery(treeState, treeQuery);
-      });
+      decision.element.classList.remove("hidden");
     }
-    if (treeState.pendingQueryResult) {
-      const pendingQueryResult = treeState.pendingQueryResult;
-      treeState.pendingQueryResult = null;
-      renderTreeQueryResult(pendingQueryResult);
-    }
-    drawTreeQueryButtons();
-    applyQueryFilter(treeState);
+    decision.selectionReason = findObjectExclusion(tree, objectApiName) ? RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON : objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName) ? RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON : "";
+    drawLookupDecisionButtons(decision);
   }
-  function buildTreeQuery(treeState, treeQuery) {
-    const generatedText = String(treeQuery.generatedText || "");
-    const queryTitle = String(treeQuery.objectApiName) + " · " + String(treeQuery.kindLabel);
-    const notes = Array.isArray(treeQuery.notes) ? treeQuery.notes : [];
-    const queryElement = createElement("div", "treeQuery");
-    const textElement = createElement("textarea", "treeQueryText");
-    const editedElement = createElement("span", "treeQueryEdited muted hidden", "edited");
-    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
-    const controlsElement = createElement("div", "treeQueryControls");
-    const runCard = buildActionCard("runQuery", "treeQueryRun", "Run…");
-    const runButtonElement = runCard.buttonElement;
-    const resetButtonElement = createButton("secondary", "treeQueryReset", "Reset");
-    const exportJsonCard = buildActionCard("exportQueryJson", "treeQueryExport treeQueryExport-json", "Export JSON");
-    const exportCsvCard = buildActionCard("exportQueryCsv", "treeQueryExport treeQueryExport-csv", "Export CSV");
-    const exportJsonButtonElement = exportJsonCard.buttonElement;
-    const exportCsvButtonElement = exportCsvCard.buttonElement;
-    const cardsElement = createElement("div", "treeQueryCards actionCards");
-    const resultElement = createElement("div", "treeQueryResult hidden");
-    const titleElement = createElement("div", "treeQueryTitle", queryTitle);
-    queryElement.setAttribute("role", "group");
-    queryElement.setAttribute("aria-label", queryTitle);
-    titleElement.appendChild(editedElement);
-    queryElement.appendChild(titleElement);
-    notes.forEach(function(note) {
-      queryElement.appendChild(createElement("div", "treeQueryNote muted", String(note)));
-    });
-    textElement.value = typeof treeQuery.editedText === "string" ? treeQuery.editedText : generatedText;
-    textElement.setAttribute("aria-label", "SOQL for " + queryTitle);
-    textElement.setAttribute("spellcheck", "false");
-    textElement.setAttribute("maxlength", String(RECIPE_COCKPIT_QUERY_MAX_LENGTH));
-    textElement.setAttribute("rows", String(Math.min(12, Math.max(3, generatedText.split("\\n").length))));
-    queryElement.appendChild(textElement);
-    queryElement.appendChild(refusalElement);
-    const queryState = {
-      queryKey: String(treeQuery.queryKey),
-      objectApiName: String(treeQuery.objectApiName),
-      kindLabel: String(treeQuery.kindLabel),
-      notes: notes.map(String),
-      generatedText,
-      savedText: textElement.value,
-      element: queryElement,
-      textElement,
-      editedElement,
-      refusalElement,
-      runCard,
-      drawnRunLabel: null,
-      exportCards: [exportJsonCard, exportCsvCard],
-      resultElement,
-      hasResult: false
-    };
-    const drawEdited = function() {
-      if (textElement.value !== generatedText) {
-        editedElement.classList.remove("hidden");
-      } else {
-        editedElement.classList.add("hidden");
-      }
-    };
-    const saveEdit = function() {
-      if (renderedSequence === null || textElement.value === queryState.savedText) {
-        return;
-      }
-      queryState.savedText = textElement.value;
-      vscodeApi3.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
-    };
-    textElement.addEventListener("input", function() {
-      drawEdited();
-      refusalElement.classList.add("hidden");
-      if (treeState.searchQueries.query) {
-        applyQueryFilter(treeState);
-      }
-    });
-    textElement.addEventListener("change", saveEdit);
-    runButtonElement.addEventListener("click", function() {
-      if (runButtonElement.disabled || renderedSequence === null) {
-        return;
-      }
-      const refusal = describeQueryRefusal(textElement.value);
-      if (refusal) {
-        refusalElement.textContent = refusal;
-        refusalElement.setAttribute("role", "alert");
-        refusalElement.classList.remove("hidden");
-        return;
-      }
-      saveEdit();
-      runLocks.isTreeQueryRunning = true;
-      drawTreeQueryButtons();
-      vscodeApi3.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
-    });
-    resetButtonElement.addEventListener("click", function() {
-      if (resetButtonElement.disabled) {
-        return;
-      }
-      textElement.value = generatedText;
-      drawEdited();
-      refusalElement.classList.add("hidden");
-      saveEdit();
-      applyQueryFilter(treeState);
-    });
-    const exportEntries = [["json", exportJsonButtonElement], ["csv", exportCsvButtonElement]];
-    exportEntries.forEach(function(exportEntry) {
-      const exportButtonElement = exportEntry[1];
-      exportButtonElement.addEventListener("click", function() {
-        if (exportButtonElement.disabled || renderedSequence === null) {
-          return;
-        }
-        vscodeApi3.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
-      });
-    });
-    controlsElement.appendChild(resetButtonElement);
-    cardsElement.appendChild(runButtonElement);
-    cardsElement.appendChild(exportJsonButtonElement);
-    cardsElement.appendChild(exportCsvButtonElement);
-    queryElement.appendChild(controlsElement);
-    queryElement.appendChild(cardsElement);
-    queryElement.appendChild(resultElement);
-    drawEdited();
-    treeState.queryStates.push(queryState);
-    treeState.queryListElement.appendChild(queryElement);
+  function describeCreateParentRefusal(emptyLookup) {
+    const template = emptyLookup.createRefusalReason !== void 0 && hasOwnKey(RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS, emptyLookup.createRefusalReason) ? RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS[emptyLookup.createRefusalReason] : "the recipe cannot add {parent}";
+    return template.split("{parent}").join(emptyLookup.parentObjectApiName).split("{object}").join(emptyLookup.objectApiName);
   }
-  function describeQueryRefusal(queryText) {
-    const trimmedText = String(queryText || "").trim();
-    if (!trimmedText) {
-      return "The query is empty.";
+  function drawLookupDecisionButtons(decision) {
+    const parentObjectApiName = decision.emptyLookup.parentObjectApiName;
+    const useReason = decision.useReason || decision.selectionReason || "";
+    decision.createParentElement.disabled = runLocks.isWireLookupRunning || !!decision.createReason;
+    decision.createParentElement.setAttribute("title", decision.createReason ? "Cannot be created: " + decision.createReason : "Add a " + parentObjectApiName + " block with its minimum required fields to the recipe file and point this lookup at it, after a confirmation");
+    decision.useOrgRecordElement.disabled = runLocks.isWireLookupRunning || !!useReason;
+    decision.useOrgRecordElement.setAttribute("title", useReason ? "Cannot use an org record: " + useReason : "Choose an org, then search " + parentObjectApiName + " or enter a record Id; the Id is written into the recipe file after a confirmation");
+  }
+  function buildWireAllLookupsElement(tree) {
+    const singleCandidateCount = (tree.lookupWirings || []).filter(function(wiring) {
+      return wiring.candidateNicknames.length === 1;
+    }).length;
+    if (singleCandidateCount === 0) {
+      return null;
     }
-    if (trimmedText.length > RECIPE_COCKPIT_QUERY_MAX_LENGTH) {
-      return "The query is longer than " + RECIPE_COCKPIT_QUERY_MAX_LENGTH + " characters.";
+    const wireAllElement = createButton("secondary", "treeWireAllLookups", RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL + " (" + singleCandidateCount + ")");
+    wireAllElement.setAttribute("title", "Point every TODO lookup of this tree that has exactly one record to choose from at that record's nickname, in the recipe file, after a confirmation that lists them");
+    wireAllElement.addEventListener("click", function() {
+      if (runLocks.isWireLookupRunning) {
+        return;
+      }
+      setWireLookupRunning(true);
+      vscodeApi2.postMessage({ command: "wireAllLookups", treeKey: tree.treeKey });
+    });
+    wireAllElement.disabled = runLocks.isWireLookupRunning;
+    wireLookupButtonElements.push(wireAllElement);
+    return wireAllElement;
+  }
+  function setWireLookupRunning(isRunning) {
+    runLocks.isWireLookupRunning = isRunning;
+    wireLookupButtonElements.forEach(function(buttonElement) {
+      buttonElement.disabled = isRunning;
+    });
+    lookupDecisions.forEach(drawLookupDecisionButtons);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowValidationRule.ts
+  var vscodeApi3 = vscodeApi;
+  function hasSwitchableValidationRules(field) {
+    return !!field.lineNumber && !!field.validationRules && Array.isArray(field.validationRules.appliedRuleNames) && field.validationRules.appliedRuleNames.length > 0;
+  }
+  function isValidationRuleOff(tree, objectApiName, fieldApiName, nickname) {
+    const validationRulesOff = Array.isArray(tree.validationRulesOff) ? tree.validationRulesOff : [];
+    return validationRulesOff.some(function(candidate) {
+      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
+    });
+  }
+  function findValidationRuleLockReason(treeObjectState, fieldState) {
+    const tree = treeObjectState.tree;
+    const objectApiName = treeObjectState.object.objectApiName;
+    const fieldApiName = fieldState.field.fieldApiName;
+    const nickname = occurrenceNicknameOf(treeObjectState.object);
+    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, nickname);
+    if (findObjectExclusion(tree, objectApiName)) {
+      return RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON;
     }
-    if (!/^select\\s/i.test(trimmedText)) {
-      return "The query must be one SOQL SELECT statement.";
+    if (objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) && objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON) {
+      return RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON;
+    }
+    if (objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName)) {
+      return RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON;
+    }
+    if (findFixedValue(tree, objectApiName, fieldApiName, nickname) !== null) {
+      return RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON;
     }
     return "";
   }
-  function drawTreeQueryButtons() {
-    const orgLabel = dataOrgPicker.dataOrgLabels && dataOrgPicker.dataOrgSelectedIndex !== null && dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] ? dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] : "";
-    const runLabel = orgLabel ? "Run in " + orgLabel : "Run…";
-    const runTitle = orgLabel ? "Run this query against " + orgLabel + ", the org chosen in Target Org Manager" : "Choose the org to run this query against; it becomes the Target Org Manager selection";
-    treeStates.forEach(function(treeState) {
-      (treeState.queryStates || []).forEach(function(queryState) {
-        drawActionCardState(queryState.runCard, runLocks.isTreeQueryRunning ? "A query is running." : "", runTitle);
-        if (queryState.drawnRunLabel !== runLabel) {
-          queryState.drawnRunLabel = runLabel;
-          queryState.runCard.titleElement.textContent = runLabel;
-        }
-        queryState.exportCards.forEach(function(exportCard) {
-          drawActionCardState(exportCard, runLocks.isTreeQueryRunning ? "A query is running." : queryState.hasResult ? "" : "Run this query first", "Write what this query returned to RunArtifacts in the tree folder");
-        });
-      });
-    });
-  }
-  function renderTreeQueryResult(resultMessage) {
-    if (renderedSequence === null || resultMessage.renderSequence !== renderedSequence) {
+  function drawFieldRowValidationRule(treeObjectState, fieldState) {
+    const field = fieldState.field;
+    const buttonElement = fieldState.validationRuleElement;
+    if (!buttonElement) {
       return;
     }
-    const treeState = treeStates.find(function(candidateTreeState) {
-      return candidateTreeState.tree.treeKey === resultMessage.treeKey;
-    });
-    if (!treeState) {
-      return;
-    }
-    const queryState = (treeState.queryStates || []).find(function(candidateQueryState) {
-      return candidateQueryState.queryKey === resultMessage.queryKey;
-    });
-    if (!queryState) {
-      treeState.pendingQueryResult = resultMessage;
-      return;
-    }
-    treeStates.forEach(function(eachTreeState) {
-      (eachTreeState.queryStates || []).forEach(function(eachQueryState) {
-        eachQueryState.hasResult = false;
-        eachQueryState.resultElement.textContent = "";
-        eachQueryState.resultElement.classList.add("hidden");
-      });
-    });
-    const columns = Array.isArray(resultMessage.columns) ? resultMessage.columns.map(String) : [];
-    const rows = Array.isArray(resultMessage.rows) ? resultMessage.rows : [];
-    const recordCount = Number(resultMessage.recordCount) || 0;
-    let summaryText = pluralize(recordCount, "record", "records") + " from " + String(resultMessage.orgLabel || "the org");
-    if (resultMessage.isTruncated) {
-      summaryText += ", the first of " + String(resultMessage.totalSize) + " it matched";
-    }
-    const hiddenColumnCount = Number(resultMessage.hiddenColumnCount) || 0;
-    if (rows.length < recordCount) {
-      summaryText += ". Showing the first " + rows.length + " rows";
-    }
-    if (hiddenColumnCount > 0) {
-      summaryText += (rows.length < recordCount ? " and " : ". Showing ") + pluralize(columns.length, "column", "columns") + ", " + hiddenColumnCount + " more not shown";
-    }
-    if (rows.length < recordCount || hiddenColumnCount > 0) {
-      summaryText += "; Export writes them all.";
-    }
-    queryState.resultElement.appendChild(createElement("div", "treeQueryResultSummary muted", summaryText));
-    if (columns.length > 0) {
-      queryState.resultElement.appendChild(buildRecordTable(columns, rows, resultMessage.recordLinks, resultMessage.recordLinkSequence, void 0));
-    }
-    queryState.hasResult = true;
-    queryState.resultElement.classList.remove("hidden");
-    drawTreeQueryButtons();
-  }
-  function applyQueryFilter(treeState) {
-    const searchQuery = treeState.searchQueries.query;
-    const queryStates = treeState.queryStates || [];
-    let matchingCount = 0;
-    queryStates.forEach(function(queryState) {
-      const searchText = [queryState.objectApiName, queryState.kindLabel].concat(queryState.notes).concat([String(queryState.textElement.value || "")]).join("\\n").toLowerCase();
-      const isMatch = !searchQuery || searchText.indexOf(searchQuery) !== -1;
-      if (isMatch) {
-        matchingCount++;
-        queryState.element.classList.remove("hidden");
-      } else {
-        queryState.element.classList.add("hidden");
+    const validationRules = field.validationRules;
+    const objectApiName = treeObjectState.object.objectApiName;
+    const lockReason = findValidationRuleLockReason(treeObjectState, fieldState);
+    const isApplied = !lockReason && !isValidationRuleOff(treeObjectState.tree, objectApiName, field.fieldApiName, occurrenceNicknameOf(treeObjectState.object));
+    const ruleNames = validationRules.appliedRuleNames.join(", ");
+    fieldState.isValidationRuleApplied = isApplied;
+    buttonElement.textContent = isApplied ? "✓" : "";
+    buttonElement.setAttribute("aria-checked", isApplied ? "true" : "false");
+    buttonElement.disabled = !!lockReason;
+    const title = lockReason ? "Validation rules " + ruleNames + " cannot be switched: " + lockReason : isApplied ? "Validation rules applied: " + ruleNames + " — untick to generate without them" : "Validation rules not applied: " + ruleNames + " — tick to apply them";
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", field.fieldApiName + ": " + title);
+    if (fieldState.expressionElement && typeof validationRules.unconstrainedExpression === "string") {
+      const shownExpression = isApplied || lockReason ? field.recipeValue : validationRules.unconstrainedExpression;
+      if (fieldState.fakerValueExampleElement && fieldState.expressionElement.textContent !== shownExpression) {
+        fieldState.fakerValueExampleElement.textContent = "";
+        fieldState.fakerValueExampleElement.classList.add("hidden");
       }
-    });
-    if (treeState.querySearch) {
-      treeState.querySearch.matchCountElement.textContent = !searchQuery ? pluralize(queryStates.length, "query", "queries") : matchingCount > 0 ? matchingCount + " of " + pluralize(queryStates.length, "query", "queries") : "no matches";
+      fieldState.expressionElement.textContent = shownExpression;
     }
   }
-
-  // src/treecipe/src/RecipeCockpitService/panel/troubleshooting/TroubleshootingActions.ts
-  function buildDeployAction(treeState, deployKind) {
-    const actionCard = buildActionCard(RECIPE_COCKPIT_DEPLOY_ACTION_BY_KIND[deployKind], "troubleshootingDeploy troubleshootingDeploy-" + deployKind, RECIPE_COCKPIT_DEPLOY_ACTION_LABELS[deployKind]);
-    const buttonElement = actionCard.buttonElement;
-    actionCard.detailElement.classList.add("troubleshootingSummary");
-    setTextShown(actionCard.detailElement, "Reading this project…");
+  function buildFieldValidationRuleElement(treeObjectState, fieldState) {
+    const controlElement = createElement("span", "validationRuleControl");
+    const buttonElement = createButton("check", "treeFieldInclude treeFieldValidationRule");
+    const object = treeObjectState.object;
+    controlElement.appendChild(createElement("span", "muted", "rules"));
+    buttonElement.setAttribute("role", "checkbox");
     buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled || renderedSequence === null) {
+      if (buttonElement.disabled) {
         return;
       }
-      runLocks.isMetadataDeployRunning = true;
-      runLocks.metadataDeployRunningKey = treeState.tree.treeKey + "\\n" + deployKind;
-      drawTreeInserts();
-      drawDataOrgViews();
-      const deployMessage = { command: RECIPE_COCKPIT_DEPLOY_COMMAND_BY_KIND[deployKind], treeKey: treeState.tree.treeKey };
-      if (dataOrgPicker.dataOrgSelectedIndex !== null) {
-        deployMessage.orgIndex = dataOrgPicker.dataOrgSelectedIndex;
-      }
-      vscodeApi.postMessage(deployMessage);
-    });
-    treeState.deployCards[deployKind] = actionCard;
-    return actionCard;
-  }
-  function describeDeploySummary(summary, deployKind) {
-    if (!summary) {
-      return { text: "Reading this project…", emptyReason: "Reading this project…" };
-    }
-    if (summary.failureMessage) {
-      return { text: summary.failureMessage, emptyReason: summary.failureMessage };
-    }
-    if (deployKind === "permissionSet") {
-      return {
-        text: pluralize(summary.permissionSetCount, "permission set", "permission sets") + " in this project grant access to this tree.",
-        emptyReason: summary.permissionSetCount === 0 ? "No permission set in this project grants access to this tree. Generate permission set… writes one." : ""
+      const message = {
+        command: "setFieldValidationRuleApplied",
+        treeKey: treeObjectState.tree.treeKey,
+        objectApiName: object.objectApiName,
+        fieldApiName: fieldState.field.fieldApiName,
+        applied: !fieldState.isValidationRuleApplied
       };
-    }
-    if (deployKind === "fields") {
-      const notes = [];
-      if (summary.standardFieldCount > 0) {
-        notes.push(pluralize(summary.standardFieldCount, "standard field", "standard fields") + " never deployed");
+      if (object.nickname) {
+        message.nickname = object.nickname;
       }
-      if (summary.unreadableFieldCount > 0) {
-        notes.push(pluralize(summary.unreadableFieldCount, "custom field", "custom fields") + " with no readable source file");
-      }
-      const missingObjectCount = (summary.missingCustomObjectCount || 0) + (summary.unreadableCustomObjectCount || 0);
-      if (missingObjectCount > 0) {
-        notes.push(pluralize(missingObjectCount, "custom object", "custom objects") + " with no readable .object-meta.xml");
-      }
-      return {
-        text: pluralize(summary.customFieldCount, "CustomField", "CustomField") + (summary.customObjectCount > 0 ? " and " + pluralize(summary.customObjectCount, "CustomObject", "CustomObject") : "") + (notes.length > 0 ? "; " + notes.join("; ") : "") + ".",
-        emptyReason: summary.customFieldCount === 0 ? "This tree has no custom field whose source file this project holds." : ""
-      };
-    }
-    if (deployKind === "globalValueSets") {
-      return {
-        text: pluralize(summary.globalValueSetCount, "GlobalValueSet", "GlobalValueSet") + (summary.missingGlobalValueSetCount > 0 ? "; " + pluralize(summary.missingGlobalValueSetCount, "named value set", "named value sets") + " this project does not hold" : "") + ".",
-        emptyReason: summary.globalValueSetCount === 0 ? "No field of this tree names a global value set this project holds." : ""
-      };
-    }
-    return {
-      text: pluralize(summary.recordTypeCount, "RecordType", "RecordType") + ".",
-      emptyReason: summary.recordTypeCount === 0 ? "No object of this tree has a record type in this project." : ""
-    };
-  }
-  function buildRetrieveAction(treeState, retrieveKind) {
-    const className = retrieveKind === "validationRules" ? "treeRetrieveValidationRules" : "troubleshootingRetrieve troubleshootingRetrieve-" + retrieveKind;
-    const actionCard = buildActionCard(RECIPE_COCKPIT_RETRIEVE_ACTION_BY_KIND[retrieveKind], className, RECIPE_COCKPIT_RETRIEVE_ACTION_LABELS[retrieveKind]);
-    const retrieveButtonElement = actionCard.buttonElement;
-    retrieveButtonElement.addEventListener("click", function() {
-      if (retrieveButtonElement.disabled || renderedSequence === null) {
-        return;
-      }
-      runLocks.isMetadataRetrieveRunning = true;
-      runLocks.metadataRetrieveRunningKey = treeState.tree.treeKey + "\\n" + retrieveKind;
-      drawTreeInserts();
-      drawDataOrgViews();
-      vscodeApi.postMessage({ command: RECIPE_COCKPIT_RETRIEVE_COMMAND_BY_KIND[retrieveKind], treeKey: treeState.tree.treeKey });
+      vscodeApi3.postMessage(message);
     });
-    treeState.retrieveCards[retrieveKind] = actionCard;
-    return actionCard;
+    controlElement.appendChild(buttonElement);
+    fieldState.validationRuleElement = buttonElement;
+    return controlElement;
   }
-  function describeRetrieveSummary(treeState, retrieveKind) {
-    const summary = treeState.troubleshootingSummary;
-    if (retrieveKind === "validationRules") {
-      return { text: "", emptyReason: "" };
-    }
-    if (retrieveKind === "recordTypes") {
-      return {
-        text: pluralize(treeState.tree.objects.length, "object", "objects") + ", each asked for every record type the org holds.",
-        emptyReason: treeState.tree.objects.length === 0 ? "This tree has no object." : ""
-      };
-    }
-    if (!summary) {
-      return { text: "Reading this project…", emptyReason: "Reading this project…" };
-    }
-    if (summary.failureMessage) {
-      const retrieveFailureMessage = summary.failureMessage.replace(/^Nothing can be deployed: /, "Nothing can be retrieved: ");
-      return { text: retrieveFailureMessage, emptyReason: retrieveFailureMessage };
-    }
-    if (retrieveKind === "fields") {
-      const fieldCount = summary.customFieldCount + summary.unreadableFieldCount;
-      return {
-        text: pluralize(fieldCount, "custom field", "custom fields") + "; " + summary.customFieldCount + " with a source file here.",
-        emptyReason: fieldCount === 0 ? "This tree has no custom field to retrieve." : ""
-      };
-    }
-    const valueSetCount = summary.globalValueSetCount + summary.missingGlobalValueSetCount;
-    return {
-      text: pluralize(valueSetCount, "named value set", "named value sets") + "; " + summary.globalValueSetCount + " held here.",
-      emptyReason: valueSetCount === 0 ? "No field of this tree names a global value set." : ""
-    };
-  }
-  function buildAssignPermissionSetCard(treeState) {
-    const actionCard = buildActionCard("assignPermissionSets", "treePermissionSets", RECIPE_COCKPIT_PERMISSION_SET_ACTION_LABEL);
-    const buttonElement = actionCard.buttonElement;
-    buttonElement.setAttribute("title", RECIPE_COCKPIT_ASSIGN_PERMISSION_SETS_TITLE);
-    buttonElement.addEventListener("click", function() {
-      if (runLocks.isPermissionSetAssignRunning || runLocks.isMetadataDeployRunning || runLocks.insertRunningTreeKey !== null || runLocks.isScratchOrgRunning || renderedSequence === null) {
-        return;
-      }
-      runLocks.isPermissionSetAssignRunning = true;
-      drawTreeInserts();
-      drawDataOrgViews();
-      const permissionSetMessage = { command: "assignTreePermissionSets", treeKey: treeState.tree.treeKey };
-      if (dataOrgPicker.dataOrgSelectedIndex !== null) {
-        permissionSetMessage.orgIndex = dataOrgPicker.dataOrgSelectedIndex;
-      }
-      vscodeApi.postMessage(permissionSetMessage);
-    });
-    treeState.permissionSetCard = actionCard;
-    return actionCard;
-  }
-  function buildGeneratePermissionSetCard(treeState) {
-    const actionCard = buildActionCard("generatePermissionSet", "treeGeneratePermissionSet", RECIPE_COCKPIT_GENERATE_PERMISSION_SET_ACTION_LABEL);
-    const generateButtonElement = actionCard.buttonElement;
-    generateButtonElement.addEventListener("click", function() {
-      if (generateButtonElement.disabled || renderedSequence === null) {
-        return;
-      }
-      vscodeApi.postMessage({ command: "generateTreePermissionSet", treeKey: treeState.tree.treeKey });
-    });
-    treeState.generatePermissionSetCard = actionCard;
-    return actionCard;
-  }
-  function drawTreePermissionSet(treeState) {
-    const permissionSetCard = treeState.permissionSetCard;
-    if (permissionSetCard) {
-      const assignReason = runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isScratchOrgRunning ? "A scratch org is being set up." : "";
-      drawActionCardState(permissionSetCard, assignReason, RECIPE_COCKPIT_ASSIGN_PERMISSION_SETS_TITLE);
-    }
-    const generateCard = treeState.generatePermissionSetCard;
-    if (generateCard) {
-      const generateReason = listTreeInsertObjectApiNames(treeState).length === 0 ? "Every object of this tree is excluded, so there is nothing to grant." : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : "";
-      drawActionCardState(generateCard, generateReason, "Write a permission set granting Create and Read on this tree's objects and access to its fields into this project's permissionsets/SDT_Treecipe folder, after a confirmation. Nothing is deployed.");
-    }
-    const retrieveCards = treeState.retrieveCards || {};
-    Object.keys(retrieveCards).forEach(function(retrieveKind) {
-      const retrieveCard = retrieveCards[retrieveKind];
-      const described = describeRetrieveSummary(treeState, retrieveKind);
-      const busyReason = runLocks.isMetadataRetrieveRunning ? "Metadata is being retrieved." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : "";
-      const title = runLocks.metadataRetrieveRunningKey === treeState.tree.treeKey + "\\n" + retrieveKind ? "Retrieving…" : RECIPE_COCKPIT_RETRIEVE_ACTION_LABELS[retrieveKind];
-      setTextShown(retrieveCard.detailElement, described.text);
-      if (retrieveCard.titleElement.textContent !== title) {
-        retrieveCard.titleElement.textContent = title;
-      }
-      drawActionCardState(retrieveCard, described.emptyReason || busyReason, retrieveKind === "validationRules" ? "Retrieve the validation rules of this tree's objects from an org you choose in the command palette into this project, after a confirmation. Nothing is deployed; Generate Treecipe then applies them." : "Retrieve these components of this tree from an org you choose in the command palette into this project, after a confirmation. Nothing is deployed; run Generate Treecipe afterwards.");
-    });
-    const deployCards = treeState.deployCards || {};
-    Object.keys(deployCards).forEach(function(deployKind) {
-      const deployCard = deployCards[deployKind];
-      const described = describeDeploySummary(treeState.troubleshootingSummary, deployKind);
-      const busyReason = runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isScratchOrgRunning ? "A scratch org is being set up." : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataRetrieveRunning ? "Metadata is being retrieved." : "";
-      const deployReason = described.emptyReason || busyReason;
-      const title = runLocks.metadataDeployRunningKey === treeState.tree.treeKey + "\\n" + deployKind ? "Deploying…" : RECIPE_COCKPIT_DEPLOY_ACTION_LABELS[deployKind];
-      setTextShown(deployCard.detailElement, described.text);
-      if (deployCard.titleElement.textContent !== title) {
-        deployCard.titleElement.textContent = title;
-      }
-      drawActionCardState(deployCard, deployReason, "Deploy these components of this tree, through a generated package.xml, to the sandbox or scratch org selected above, or one you choose, after a confirmation.");
-    });
-    if (treeState.troubleshootingSubTabStates) {
-      applyTroubleshootingFilter(treeState, "actions");
-    }
-  }
-  function renderPermissionSetAssignState(hostMessage) {
-    runLocks.isPermissionSetAssignRunning = !!hostMessage.isRunning;
-    drawDataOrgViews();
-    drawTreeInserts();
+  function buildValidationRuleNotAppliedElement(field) {
+    const notAppliedRules = field.validationRules.notAppliedRules;
+    const noteElement = createElement("span", "validationRuleNotApplied muted", RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL + ": " + notAppliedRules.map(function(notAppliedRule) {
+      return notAppliedRule.ruleName;
+    }).join(", "));
+    noteElement.setAttribute("title", notAppliedRules.map(function(notAppliedRule) {
+      return notAppliedRule.ruleName + (notAppliedRule.reason ? " — " + notAppliedRule.reason : "");
+    }).join("\\n"));
+    return noteElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/datasets/DatasetsTab.ts
@@ -3980,1058 +5227,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     vscodeApi.postMessage({ command: "partialRendered", renderSequence: renderedSequence, updateSequence: lastInsertMessage.updateSequence });
   }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRetrieve.ts
-  var vscodeApi4 = vscodeApi;
-  function requestAdapterMetadataRetrieve(treeState) {
-    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterParentObjectApiName) {
-      return;
-    }
-    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = "retrieve";
-    drawUpdaterLoadButtons();
-    vscodeApi4.postMessage({ command: "retrieveAdapterMetadata", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName });
-  }
-  function requestAdapterRetrievedFilesApply(treeState) {
-    if (renderedSequence === null || !treeState.adapterChangesMessage || runLocks.updaterLoadRunningTreeKey !== null) {
-      return;
-    }
-    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = "apply";
-    drawUpdaterLoadButtons();
-    vscodeApi4.postMessage({ command: "applyAdapterRetrievedFiles", treeKey: treeState.tree.treeKey, renderSequence: treeState.adapterChangesMessage.renderSequence });
-  }
-  function countAdapterFileChanges(treeState) {
-    const changesMessage = treeState.adapterChangesMessage;
-    if (!changesMessage || !Array.isArray(changesMessage.objects)) {
-      return 0;
-    }
-    return changesMessage.objects.reduce(function(total, objectChanges) {
-      return total + (objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges.length : 0);
-    }, 0);
-  }
-  function renderAdapterMetadataChanges(changesMessage) {
-    if (renderedSequence === null || changesMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = findTreeState(changesMessage.treeKey);
-    if (!treeState) {
-      return;
-    }
-    treeStates.forEach(function(otherTreeState) {
-      if (otherTreeState !== treeState && otherTreeState.adapterChangesMessage) {
-        clearAdapterMetadataChanges(otherTreeState);
-      }
-    });
-    treeState.adapterChangesMessage = changesMessage;
-    applyAdapterMetadataChanges(treeState);
-  }
-  function clearAdapterMetadataChanges(treeState) {
-    treeState.adapterChangesMessage = { objects: [], orgLabel: "" };
-    applyAdapterMetadataChanges(treeState);
-    treeState.adapterChangesMessage = null;
-    if (treeState.updaterOrgChangesNoteElement) {
-      setShown(treeState.updaterOrgChangesNoteElement, false);
-    }
-    if (treeState.updaterApplyRetrievedElement) {
-      setShown(treeState.updaterApplyRetrievedElement, false);
-    }
-    drawUpdaterLoadButtons();
-  }
-  function applyAdapterMetadataChanges(treeState) {
-    const changesMessage = treeState.adapterChangesMessage;
-    const orgChangesNoteElement = treeState.updaterOrgChangesNoteElement;
-    if (!changesMessage || !treeState.updaterObjectStates || !orgChangesNoteElement) {
-      return;
-    }
-    const objectChangesByName = /* @__PURE__ */ Object.create(null);
-    (Array.isArray(changesMessage.objects) ? changesMessage.objects : []).forEach(function(objectChanges) {
-      if (objectChanges && typeof objectChanges.objectApiName === "string") {
-        objectChangesByName[objectChanges.objectApiName] = objectChanges;
-      }
-    });
-    let newCount = 0;
-    let changedCount = 0;
-    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
-      const objectChanges = hasOwnKey(objectChangesByName, updaterObjectState.object.objectApiName) ? objectChangesByName[updaterObjectState.object.objectApiName] : null;
-      const fieldChanges = objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges : [];
-      const fieldChangesByLowerName = /* @__PURE__ */ Object.create(null);
-      fieldChanges.forEach(function(fieldChange) {
-        if (fieldChange && typeof fieldChange.fieldApiName === "string") {
-          fieldChangesByLowerName[fieldChange.fieldApiName.toLowerCase()] = fieldChange;
-        }
-      });
-      updaterObjectState.orgChanges = objectChanges;
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        const lowerFieldName = fieldState.field.fieldApiName.toLowerCase();
-        fieldState.orgChange = hasOwnKey(fieldChangesByLowerName, lowerFieldName) ? fieldChangesByLowerName[lowerFieldName] : null;
-        fieldState.orgSearchText = fieldState.orgChange ? describeAdapterFieldChange(fieldState.orgChange).toLowerCase() : "";
-        drawAdapterFieldOrgChip(fieldState);
-      });
-      const modelFieldNames = /* @__PURE__ */ Object.create(null);
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        modelFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
-      });
-      const newChildObjects = objectChanges && Array.isArray(objectChanges.newChildObjects) ? objectChanges.newChildObjects : [];
-      const orgOnlyFieldStates = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "new" && !hasOwnKey(modelFieldNames, String(fieldChange.fieldApiName).toLowerCase());
-      }).map(function(fieldChange) {
-        return buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange);
-      });
-      updaterObjectState.orgOnlyFieldStates = orgOnlyFieldStates.concat(newChildObjects.map(function(childObject) {
-        return {
-          fieldChange: null,
-          childObject,
-          searchText: [childObject.childObjectApiName, childObject.fieldApiName, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL].join("\\n").toLowerCase(),
-          isMatch: true,
-          rowElement: null
-        };
-      }));
-      const moreNewChildObjectCount = objectChanges ? Number(objectChanges.moreNewChildObjectCount) || 0 : 0;
-      updaterObjectState.moreNewChildObjectCount = moreNewChildObjectCount;
-      drawUpdaterObjectCount(updaterObjectState);
-      const objectNewCount = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "new";
-      }).length;
-      const objectChangedCount = fieldChanges.filter(function(fieldChange) {
-        return fieldChange.status === "changed";
-      }).length;
-      newCount += objectNewCount;
-      changedCount += objectChangedCount;
-      const chipParts = [];
-      if (objectChanges && objectChanges.isRetrieved === false) {
-        chipParts.push(RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL);
-      }
-      if (objectNewCount > 0) {
-        chipParts.push(objectNewCount + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
-      }
-      if (objectChangedCount > 0) {
-        chipParts.push(objectChangedCount + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
-      }
-      const childObjectCount = newChildObjects.length + moreNewChildObjectCount;
-      if (childObjectCount > 0) {
-        chipParts.push(pluralize(childObjectCount, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects")));
-      }
-      updaterObjectState.orgChangesChipElement.textContent = chipParts.join(" · ");
-      setShown(updaterObjectState.orgChangesChipElement, chipParts.length > 0);
-      drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
-    });
-    drawUpdaterSummary(treeState);
-    orgChangesNoteElement.textContent = "Retrieved from " + String(changesMessage.orgLabel || "the org") + ": " + pluralize(newCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL + ", " + pluralize(changedCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL + ".";
-    if (changesMessage.childObjectsNote) {
-      orgChangesNoteElement.textContent += " " + String(changesMessage.childObjectsNote);
-    }
-    setShown(orgChangesNoteElement, true);
-    if (treeState.updaterApplyRetrievedElement) {
-      setShown(treeState.updaterApplyRetrievedElement, true);
-    }
-    drawAdapterOrgHints(treeState, changesMessage.hints);
-    drawUpdaterLoadButtons();
-    if (treeState.searchQueries.updater) {
-      applyUpdaterFilter(treeState);
-    }
-  }
-  function describeAdapterFieldChange(fieldChange) {
-    const differences = Array.isArray(fieldChange.differences) ? fieldChange.differences.map(String) : [];
-    return (fieldChange.status === "new" ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL) + (differences.length > 0 ? ": " + differences.join("; ") : "");
-  }
-  function drawAdapterFieldOrgChip(fieldState) {
-    const chipElement = fieldState.orgChipElement;
-    if (!chipElement) {
-      return;
-    }
-    if (!fieldState.orgChange) {
-      chipElement.textContent = "";
-      chipElement.removeAttribute("title");
-      setShown(chipElement, false);
-      return;
-    }
-    chipElement.textContent = fieldState.orgChange.status === "new" ? RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL : RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL;
-    chipElement.setAttribute("title", describeAdapterFieldChange(fieldState.orgChange));
-    setShown(chipElement, true);
-  }
-  function buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange) {
-    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
-    const fieldApiName = String(fieldChange.fieldApiName);
-    const field = !orgOnly ? null : {
-      fieldApiName,
-      fieldLabel: String(fieldChange.fieldLabel || ""),
-      fieldType: String(fieldChange.fieldType || ""),
-      fieldTypeWithSize: String(orgOnly.fieldTypeWithSize || ""),
-      recipeValue: typeof orgOnly.expression === "string" ? orgOnly.expression : "",
-      controllingField: "",
-      isOnlyInRecipeFile: false
-    };
-    const orgOnlyNote = orgOnly && typeof orgOnly.note === "string" ? orgOnly.note : "";
-    return {
-      fieldChange,
-      childObject: null,
-      field,
-      fieldKey: updaterFieldKeyOf(updaterObjectState.object.objectApiName, fieldApiName),
-      lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === "string" ? orgOnly.lockReason : "",
-      orgOnlyNote,
-      orgChange: fieldChange,
-      orgChipElement: null,
-      orgSearchText: "",
-      searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : "", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join("\\n").toLowerCase(),
-      isMatch: true,
-      rowElement: null,
-      chooseElement: null,
-      editButtonElement: null,
-      editBadgeElement: null,
-      editedValueElement: null,
-      expressionRowElement: null,
-      editorElement: null,
-      isEditorOpen: false
-    };
-  }
-  function drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState) {
-    const containerElement = updaterObjectState.orgOnlyFieldsElement;
-    if (!containerElement) {
-      return;
-    }
-    containerElement.textContent = "";
-    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
-      if (orgOnlyFieldState.childObject) {
-        const childObject = orgOnlyFieldState.childObject;
-        const childRowElement = createElement("div", "updaterField updaterOrgOnlyObject");
-        const childHeaderElement = createElement("div", "updaterFieldHeader");
-        childHeaderElement.appendChild(createElement("span", "updaterFieldName", String(childObject.childObjectApiName)));
-        childHeaderElement.appendChild(createElement("span", "updaterFieldLabel muted", "via " + String(childObject.fieldApiName)));
-        childHeaderElement.appendChild(createElement("span", "updaterOrgChangeChip", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
-        childHeaderElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
-        const addElement = createButton("secondary", "adapterChildAdd", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, "compact");
-        addElement.setAttribute("aria-label", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + " of " + String(childObject.childObjectApiName));
-        addElement.addEventListener("click", function() {
-          if (addElement.disabled) {
-            return;
-          }
-          requestAdapterChild(treeState, updaterObjectState, childObject);
-        });
-        orgOnlyFieldState.addElement = addElement;
-        childHeaderElement.appendChild(addElement);
-        childRowElement.appendChild(childHeaderElement);
-        const adapterChild = treeState.adapterChild;
-        if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
-          childRowElement.appendChild(adapterChild.editorElement);
-        }
-        drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
-        orgOnlyFieldState.rowElement = childRowElement;
-        setShown(childRowElement, orgOnlyFieldState.isMatch);
-        containerElement.appendChild(childRowElement);
-        return;
-      }
-      if (isChoosableOrgOnlyRow(orgOnlyFieldState)) {
-        const fieldRowElement = buildUpdaterFieldRow(treeState, updaterObjectState, orgOnlyFieldState);
-        setShown(fieldRowElement, orgOnlyFieldState.isMatch);
-        containerElement.appendChild(fieldRowElement);
-        return;
-      }
-      const fieldChange = orgOnlyFieldState.fieldChange;
-      const rowElement = createElement("div", "updaterField updaterOrgOnlyField");
-      const headerElement = createElement("div", "updaterFieldHeader");
-      headerElement.appendChild(createElement("span", "updaterFieldName", String(fieldChange.fieldApiName)));
-      if (fieldChange.fieldLabel && fieldChange.fieldLabel !== fieldChange.fieldApiName) {
-        headerElement.appendChild(createElement("span", "updaterFieldLabel muted", String(fieldChange.fieldLabel)));
-      }
-      if (fieldChange.fieldType) {
-        headerElement.appendChild(createElement("span", "fieldType", String(fieldChange.fieldType)));
-      }
-      headerElement.appendChild(createElement("span", "updaterOrgChangeChip", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL));
-      headerElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE));
-      rowElement.appendChild(headerElement);
-      orgOnlyFieldState.rowElement = rowElement;
-      setShown(rowElement, orgOnlyFieldState.isMatch);
-      containerElement.appendChild(rowElement);
-    });
-    const moreNewChildObjectCount = updaterObjectState.moreNewChildObjectCount || 0;
-    if (moreNewChildObjectCount > 0) {
-      containerElement.appendChild(createElement("div", "updaterOrgOnlyMore muted", moreNewChildObjectCount + " more " + RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects") + " not listed"));
-    }
-  }
-  function drawAdapterOrgHints(treeState, hints) {
-    const hintsElement = treeState.updaterOrgHintsElement;
-    if (!hintsElement) {
-      return;
-    }
-    hintsElement.textContent = "";
-    if (!hints) {
-      setShown(hintsElement, false);
-      return;
-    }
-    hintsElement.appendChild(createElement("div", "updaterOrgHintsHeading", RECIPE_COCKPIT_ADAPTER_HINTS_HEADING));
-    const hintParts = [
-      [RECIPE_COCKPIT_ADAPTER_SOURCE_TRACKING_HEADING, hints.sourceTracking, "updaterOrgHintsSourceTracking"],
-      [RECIPE_COCKPIT_ADAPTER_AUDIT_TRAIL_HEADING, hints.auditTrail, "updaterOrgHintsAuditTrail"]
-    ];
-    hintParts.forEach(function(hintPart) {
-      const hintList = hintPart[1] || {};
-      const rows = Array.isArray(hintList.rows) ? hintList.rows : [];
-      const listElement = createElement("div", "updaterOrgHintList " + hintPart[2]);
-      listElement.appendChild(createElement("div", "updaterOrgHintListHeading", hintPart[0]));
-      if (hintList.note) {
-        listElement.appendChild(createElement("div", "updaterOrgHintNote muted", String(hintList.note)));
-      } else if (rows.length === 0) {
-        listElement.appendChild(createElement("div", "updaterOrgHintNote muted", "Nothing listed for these objects."));
-      }
-      rows.forEach(function(hintRow) {
-        const rowElement = createElement("div", "updaterOrgHint");
-        if (hintRow.changedAt) {
-          rowElement.appendChild(createElement("span", "updaterOrgHintTime muted", String(hintRow.changedAt).slice(0, 16).replace("T", " ")));
-        }
-        rowElement.appendChild(createElement("span", "updaterOrgHintObject", String(hintRow.objectApiName)));
-        rowElement.appendChild(createElement("span", "updaterOrgHintText", String(hintRow.text)));
-        listElement.appendChild(rowElement);
-      });
-      const moreCount = Number(hintList.moreCount) || 0;
-      const skippedCount = Number(hintList.skippedCount) || 0;
-      if (moreCount > 0) {
-        listElement.appendChild(createElement("div", "updaterOrgHintNote muted", moreCount + " more not shown."));
-      }
-      if (skippedCount > 0) {
-        listElement.appendChild(createElement("div", "updaterOrgHintNote muted", pluralize(skippedCount, "row", "rows") + " could not be read."));
-      }
-      hintsElement.appendChild(listElement);
-    });
-    setShown(hintsElement, true);
-  }
-
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitTreecipeFieldEditorConstants.ts
-  var RECIPE_COCKPIT_FIXED_VALUE_NUMBER_FIELD_TYPES = ["Number", "Currency", "Percent"];
-  var RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH = 32768;
-  var RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER = "15- or 18-character Salesforce Id";
-  var RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT = "Saved as the Id of an existing record: every record generated points at it, and the tree insert checks the org it inserts into holds it, unless the lookup can point at more than one object. Save writes it into the recipe file; Clear puts back the lines the field had.";
-  var RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES = {
-    Latitude: { suffix: "__Latitude__s", limit: 90 },
-    Longitude: { suffix: "__Longitude__s", limit: 180 }
-  };
-  var RECIPE_COCKPIT_PICKLIST_RESET_LABEL = "Reset to generated";
-  var RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON = "Tick at least one value to save.";
-  var RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE = "This field has an edit that is not a choice of its values. Saving a choice replaces it.";
-  var RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL = "Wire to…";
-  var RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX = "Create ";
-  var RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX = " in recipe";
-  var RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_PREFIX = "Use existing ";
-  var RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_SUFFIX = " from org…";
-  var RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS = {
-    "no-parent-template": "There is no minimum required fields template for {parent}, so it cannot be added to the recipe.",
-    "parent-object-already-exists": 'The recipe already has a "- object: {parent}" block; point this lookup at it with Wire to… or by hand.',
-    "parent-not-inserted-first": "{parent} is not at a lower relationship level than {object}, so the insert would not send it first."
-  };
-  var RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL = "Wire TODO lookups";
-  var RECIPE_COCKPIT_FAKER_PICKER_LABEL = "Faker?";
-  var RECIPE_COCKPIT_FAKER_PICKER_TITLE = "Pick a faker function that fits this field’s type and name, with an example of each. It fills the pencil’s box; Save writes it.";
-  var RECIPE_COCKPIT_FAKER_PICKER_LOCKED_PREFIX = "Cannot be edited: ";
-  var RECIPE_COCKPIT_FAKER_PICKER_LIST_LABEL_PREFIX = "Faker functions for ";
-  var RECIPE_COCKPIT_FAKER_PICKER_SEARCH_PLACEHOLDER = "Search faker functions";
-  var RECIPE_COCKPIT_FAKER_PICKER_SUGGESTED_PREFIX = "Suggested for ";
-  var RECIPE_COCKPIT_FAKER_PICKER_OTHER_PREFIX = "Other ";
-  var RECIPE_COCKPIT_FAKER_PICKER_OTHER_SUFFIX = " functions";
-  var RECIPE_COCKPIT_FAKER_PICKER_PICK_LABEL_PREFIX = "Use ";
-  var RECIPE_COCKPIT_FAKER_PICKER_GENERATING = "Generating…";
-  var RECIPE_COCKPIT_FAKER_PICKER_EXAMPLE_PREFIX = "Example: ";
-  var RECIPE_COCKPIT_FAKER_PICKER_NO_EXAMPLE_PREFIX = "No example: ";
-  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_PREFIX = 'No faker function matches "';
-  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_MIDDLE = '" for a ';
-  var RECIPE_COCKPIT_FAKER_PICKER_NO_MATCH_SUFFIX = " field.";
-
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFieldRowsConstants.ts
-  var RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON = "parent excluded";
-  var RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL = "All fields";
-  var RECIPE_COCKPIT_STANDARD_FIELDS_LABEL = "Standard fields";
-  var RECIPE_COCKPIT_CUSTOM_FIELD_SUFFIX = "__c";
-  var RECIPE_COCKPIT_STANDARD_FIELDS_SCOPE = "standard";
-  var RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL = "Hide unselected";
-  var RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE = "Every field of this object is ticked, so there is nothing to hide.";
-  var RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON = "object excluded";
-  var RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON = "unticked";
-  var RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON = "the record type is chosen by name";
-  var RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX = "depends on ";
-  var RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX = "set by Salesforce from ";
-  var RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL = "read only";
-  var RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX = ", so it is never inserted";
-  var RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX = "read only: ";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX = "formula: ";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH = 120;
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL = "Show formula";
-  var RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL = "Hide formula";
-  var RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES = ["Lookup", "MasterDetail", "Hierarchy"];
-  var RECIPE_COCKPIT_EXPRESSION_OPENER = "\${{";
-  var RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL = "fixed";
-  var RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL = "edited";
-  var RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX = "org record · ";
-  var RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL = "Edit values";
-  var RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON = "an edit replaces it";
-  var RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL = "rule not applied";
-  var RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX = "↗ ";
-  var RECIPE_COCKPIT_NO_FIELDS_SELECTED_MESSAGE = "NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED";
-  var RECIPE_COCKPIT_RESET_SELECTION_LABEL = "Reset Selections";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX = "Test the faker value of ";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE = "Generate one example value from this expression";
-  var RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE = "Generating an example…";
-  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX = "Example: ";
-  var RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX = " is required by its field definition";
-  var RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX = " is required by Salesforce (standard field)";
-  var RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX = " is required by layout: ";
-  var RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX = "; also required by layout: ";
-  var RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX = " is named by ";
-  var RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX = " is a formula field: Salesforce calculates it";
-  var RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS = ["required", "validationRule", "formula"];
-  var RECIPE_COCKPIT_REQUIRED_FILTER_LABEL = "Required";
-  var RECIPE_COCKPIT_VALIDATION_RULE_FILTER_LABEL = "VR";
-  var RECIPE_COCKPIT_FORMULA_FILTER_LABEL = "Formula";
-  var RECIPE_COCKPIT_NO_REQUIRED_FIELD_SUFFIX = " has no required field";
-  var RECIPE_COCKPIT_NO_VALIDATION_RULE_FIELD_SUFFIX = " has no field an active validation rule names";
-  var RECIPE_COCKPIT_NO_FORMULA_FIELD_SUFFIX = " has no formula field";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_PREFIX = "No field of ";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_RECORD_TYPE_NAME = "Record type fields only";
-  var RECIPE_COCKPIT_NO_FILTERED_FIELDS_SEARCH_NAME = "the search";
-
-  // src/treecipe/src/ObjectInfoWrapper/StandardDerivedFields.ts
-  var StandardDerivedFields = class {
-    static resolveDerivedField(objectApiName, fieldApiName) {
-      const objectFieldKey = \`\${objectApiName}.\${fieldApiName}\`;
-      return Object.prototype.hasOwnProperty.call(this.derivedFieldByObjectField, objectFieldKey) ? this.derivedFieldByObjectField[objectFieldKey] : void 0;
-    }
-    static listDerivedFieldApiNames(objectApiName) {
-      const objectPrefix = \`\${objectApiName}.\`;
-      return Object.keys(this.derivedFieldByObjectField).filter((objectFieldKey) => objectFieldKey.startsWith(objectPrefix)).map((objectFieldKey) => objectFieldKey.slice(objectPrefix.length));
-    }
-    static listDerivedObjectFields() {
-      return Object.keys(this.derivedFieldByObjectField);
-    }
-    // THE VALUE A RECIPE WRITES: THE SOURCE RECORD'S NICKNAME AND THE FIELD SALESFORCE COPIES FROM IT
-    static formatRecipeValue(sourceNickname, derivedField) {
-      return \`\${sourceNickname}.\${derivedField.sourceFieldApiName}\`;
-    }
-    /*
-        The record a through lookup's recipe value names (#704): a bare nickname, or the one a
-        snowfakery child copy's \${{reference(<nickname>)...}} names. Only the first line counts, and
-        only when every later line is a comment (#194's record type blocks note), as for any other
-        nickname the Recipe Cockpit reads. Anything else (a TODO, an expression, an Id, a
-        reference() in a comment) names no record.
-    */
-    static readThroughSourceNickname(throughValue) {
-      if (typeof throughValue !== "string") {
-        return void 0;
-      }
-      const firstLineEnd = throughValue.indexOf("\\n");
-      const firstLine = (firstLineEnd === -1 ? throughValue : throughValue.slice(0, firstLineEnd)).trim();
-      const isFollowedOnlyByComments = firstLineEnd === -1 || throughValue.slice(firstLineEnd + 1).split("\\n").every((valueLine) => valueLine.trim().startsWith("#"));
-      if (!isFollowedOnlyByComments) {
-        return void 0;
-      }
-      return /^[A-Za-z]\\w*$/.test(firstLine) ? firstLine : /^[^#]*\\$\\{\\{\\s*reference\\(([A-Za-z]\\w*)\\)/.exec(firstLine)?.[1];
-    }
-    // THE SOURCE NICKNAME OF A RECIPE VALUE formatRecipeValue WROTE, OR undefined FOR ANY OTHER VALUE
-    static readSourceNickname(recipeValue, derivedField) {
-      if (typeof recipeValue !== "string") {
-        return void 0;
-      }
-      const fieldSuffix = \`.\${derivedField.sourceFieldApiName}\`;
-      const sourceNickname = recipeValue.endsWith(fieldSuffix) ? recipeValue.slice(0, -fieldSuffix.length) : "";
-      return /^[A-Za-z]\\w*$/.test(sourceNickname) ? sourceNickname : void 0;
-    }
-  };
-  StandardDerivedFields.derivedFieldByObjectField = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
-    "Quote.AccountId": Object.freeze({ throughFieldApiName: "OpportunityId", sourceObjectApiName: "Opportunity", sourceFieldApiName: "AccountId" })
-  }));
-
-  // src/treecipe/src/ObjectInfoWrapper/ReadOnlyFields.ts
-  var READ_ONLY_FIELD_REASONS = ["formula", "roll-up summary", "auto number", "set by Salesforce"];
-  var ReadOnlyFields = class {
-    // A <formula> MAKES ANY FIELD READ ONLY, WHATEVER ITS RESULT <type>; OTHERWISE THE <type> DECIDES
-    static resolveCustomFieldReason(fieldType, hasFormula) {
-      if (hasFormula) {
-        return "formula";
-      }
-      const fieldTypeKey = typeof fieldType === "string" ? fieldType.toLowerCase() : "";
-      return Object.prototype.hasOwnProperty.call(this.reasonByCustomFieldType, fieldTypeKey) ? this.reasonByCustomFieldType[fieldTypeKey] : void 0;
-    }
-    static isStandardReadOnlyField(objectApiName, fieldApiName) {
-      return Object.prototype.hasOwnProperty.call(this.standardReadOnlyObjectFields, \`\${objectApiName}.\${fieldApiName}\`);
-    }
-    static listStandardReadOnlyObjectFields() {
-      return Object.keys(this.standardReadOnlyObjectFields);
-    }
-    static formatRecipeValue(reason) {
-      return \`\${this.recipeValuePrefix}\${reason}\`;
-    }
-    // THE REASON A RECIPE VALUE formatRecipeValue WROTE NAMES, OR undefined FOR ANY OTHER VALUE
-    static readReason(recipeValue) {
-      if (typeof recipeValue !== "string" || !recipeValue.startsWith(this.recipeValuePrefix)) {
-        return void 0;
-      }
-      const reason = recipeValue.slice(this.recipeValuePrefix.length).trim();
-      return READ_ONLY_FIELD_REASONS.find((knownReason) => knownReason === reason);
-    }
-    static isReadOnlyRecipeValue(recipeValue) {
-      return this.readReason(recipeValue) !== void 0;
-    }
-  };
-  ReadOnlyFields.recipeValuePrefix = "READ ONLY -- ";
-  ReadOnlyFields.reasonByCustomFieldType = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
-    "summary": "roll-up summary",
-    "autonumber": "auto number"
-  }));
-  ReadOnlyFields.standardReadOnlyObjectFields = Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), {
-    "Asset.RootAssetId": true,
-    "Campaign.AmountAllOpportunities": true,
-    "Campaign.AmountWonOpportunities": true,
-    "Campaign.NumberOfContacts": true,
-    "Campaign.NumberOfConvertedLeads": true,
-    "Campaign.NumberOfLeads": true,
-    "Campaign.NumberOfOpportunities": true,
-    "Campaign.NumberOfResponses": true,
-    "Campaign.NumberOfWonOpportunities": true,
-    "Campaign.HierarchyActualCost": true,
-    "Campaign.HierarchyAmountAllOpportunities": true,
-    "Campaign.HierarchyAmountWonOpportunities": true,
-    "Campaign.HierarchyBudgetedCost": true,
-    "Campaign.HierarchyExpectedRevenue": true,
-    "Campaign.HierarchyNumberOfContacts": true,
-    "Campaign.HierarchyNumberOfConvertedLeads": true,
-    "Campaign.HierarchyNumberOfLeads": true,
-    "Campaign.HierarchyNumberOfOpportunities": true,
-    "Campaign.HierarchyNumberOfResponses": true,
-    "Campaign.HierarchyNumberOfWonOpportunities": true,
-    "Campaign.HierarchyNumberSent": true,
-    "CampaignMember.LeadOrContactId": true,
-    "Case.CaseNumber": true,
-    "Case.IsClosed": true,
-    "Contract.ContractNumber": true,
-    "Contract.EndDate": true,
-    "Opportunity.ExpectedRevenue": true,
-    "Opportunity.Fiscal": true,
-    "Opportunity.FiscalQuarter": true,
-    "Opportunity.FiscalYear": true,
-    "Opportunity.ForecastCategory": true,
-    "Opportunity.HasOpportunityLineItem": true,
-    "Opportunity.IsClosed": true,
-    "Opportunity.IsWon": true
-  }));
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/LookupWiring.ts
-  var vscodeApi5 = vscodeApi;
-  var wireLookupButtonElements = [];
-  var lookupDecisions = [];
-  function resetLookupButtons() {
-    wireLookupButtonElements = [];
-    lookupDecisions = [];
-  }
-  var lookupWiringIndexByTree = /* @__PURE__ */ new WeakMap();
-  var addableParentIndexByTree = /* @__PURE__ */ new WeakMap();
-  var emptyLookupIndexByTree = /* @__PURE__ */ new WeakMap();
-  function lookupWiringKeyOf(objectApiName, objectNickname, fieldApiName) {
-    return objectApiName + "\\n" + (objectNickname || "") + "\\n" + fieldApiName;
-  }
-  function findLookupWiring(tree, object, fieldApiName) {
-    if (!tree.lookupWirings || tree.lookupWirings.length === 0) {
-      return null;
-    }
-    let lookupWiringIndex = lookupWiringIndexByTree.get(tree);
-    if (!lookupWiringIndex) {
-      lookupWiringIndex = /* @__PURE__ */ Object.create(null);
-      const builtIndex = lookupWiringIndex;
-      tree.lookupWirings.forEach(function(entry) {
-        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
-      });
-      lookupWiringIndexByTree.set(tree, lookupWiringIndex);
-    }
-    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
-    return Object.prototype.hasOwnProperty.call(lookupWiringIndex, key) ? lookupWiringIndex[key] : null;
-  }
-  function buildWireLookupElement(tree, wiring) {
-    const wireElement = createButton("secondary", "treeWireLookup", RECIPE_COCKPIT_WIRE_LOOKUP_ACTION_LABEL);
-    const fieldLabel = wiring.objectApiName + (wiring.objectNickname ? " (" + wiring.objectNickname + ")" : "") + "." + wiring.fieldApiName;
-    wireElement.setAttribute("title", wiring.candidateNicknames.length === 1 ? "Point this lookup at " + wiring.candidateNicknames[0] + " in the recipe file, after a confirmation" : "Choose which of " + wiring.candidateNicknames.join(", ") + " this lookup points at in the recipe file");
-    wireElement.setAttribute("aria-label", "Wire " + fieldLabel);
-    wireElement.addEventListener("click", function() {
-      if (runLocks.isWireLookupRunning) {
-        return;
-      }
-      setWireLookupRunning(true);
-      const wireMessage = { command: "wireLookup", treeKey: tree.treeKey, objectApiName: wiring.objectApiName, fieldApiName: wiring.fieldApiName };
-      if (wiring.objectNickname) {
-        wireMessage.objectNickname = wiring.objectNickname;
-      }
-      vscodeApi5.postMessage(wireMessage);
-    });
-    wireElement.disabled = runLocks.isWireLookupRunning;
-    wireLookupButtonElements.push(wireElement);
-    return wireElement;
-  }
-  function findAddableParent(tree, object, fieldApiName) {
-    if (!tree.addableParents || tree.addableParents.length === 0) {
-      return null;
-    }
-    let addableParentIndex = addableParentIndexByTree.get(tree);
-    if (!addableParentIndex) {
-      addableParentIndex = /* @__PURE__ */ Object.create(null);
-      const builtIndex = addableParentIndex;
-      tree.addableParents.forEach(function(entry) {
-        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
-      });
-      addableParentIndexByTree.set(tree, addableParentIndex);
-    }
-    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
-    return Object.prototype.hasOwnProperty.call(addableParentIndex, key) ? addableParentIndex[key] : null;
-  }
-  function findEmptyLookup(tree, object, fieldApiName) {
-    if (!tree.emptyLookups || tree.emptyLookups.length === 0) {
-      return null;
-    }
-    let emptyLookupIndex = emptyLookupIndexByTree.get(tree);
-    if (!emptyLookupIndex) {
-      emptyLookupIndex = /* @__PURE__ */ Object.create(null);
-      const builtIndex = emptyLookupIndex;
-      tree.emptyLookups.forEach(function(entry) {
-        builtIndex[lookupWiringKeyOf(entry.objectApiName, entry.objectNickname, entry.fieldApiName)] = entry;
-      });
-      emptyLookupIndexByTree.set(tree, emptyLookupIndex);
-    }
-    const key = lookupWiringKeyOf(object.objectApiName, object.nickname, fieldApiName);
-    return Object.prototype.hasOwnProperty.call(emptyLookupIndex, key) ? emptyLookupIndex[key] : null;
-  }
-  function buildLookupDecisionElement(treeObjectState, fieldState, emptyLookup) {
-    const tree = treeObjectState.tree;
-    const addition = findAddableParent(tree, treeObjectState.object, emptyLookup.fieldApiName);
-    const fieldLabel = emptyLookup.objectApiName + (emptyLookup.objectNickname ? " (" + emptyLookup.objectNickname + ")" : "") + "." + emptyLookup.fieldApiName;
-    const decisionElement = createElement("span", "treeLookupDecision");
-    const createParentElement = createButton("secondary", "treeAddParentObject", RECIPE_COCKPIT_CREATE_PARENT_ACTION_PREFIX + emptyLookup.parentObjectApiName + RECIPE_COCKPIT_CREATE_PARENT_ACTION_SUFFIX);
-    const useOrgRecordElement = createButton("secondary", "treeUseOrgRecord", RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_PREFIX + emptyLookup.parentObjectApiName + RECIPE_COCKPIT_USE_ORG_RECORD_ACTION_SUFFIX);
-    const postDecision = function(command) {
-      if (runLocks.isWireLookupRunning) {
-        return;
-      }
-      setWireLookupRunning(true);
-      const decisionMessage = { command, treeKey: tree.treeKey, objectApiName: emptyLookup.objectApiName, fieldApiName: emptyLookup.fieldApiName };
-      if (emptyLookup.objectNickname) {
-        decisionMessage.objectNickname = emptyLookup.objectNickname;
-      }
-      vscodeApi5.postMessage(decisionMessage);
-    };
-    createParentElement.setAttribute("aria-label", "Create " + emptyLookup.parentObjectApiName + " in the recipe for " + fieldLabel);
-    createParentElement.addEventListener("click", function() {
-      if (createParentElement.disabled || !addition) {
-        return;
-      }
-      postDecision("addParentObject");
-    });
-    useOrgRecordElement.setAttribute("aria-label", "Use an existing " + emptyLookup.parentObjectApiName + " record from an org for " + fieldLabel);
-    useOrgRecordElement.addEventListener("click", function() {
-      if (useOrgRecordElement.disabled) {
-        return;
-      }
-      postDecision("useOrgRecordForLookup");
-    });
-    decisionElement.appendChild(createParentElement);
-    decisionElement.appendChild(useOrgRecordElement);
-    const decision = {
-      element: decisionElement,
-      createParentElement,
-      useOrgRecordElement,
-      emptyLookup,
-      createReason: addition ? "" : describeCreateParentRefusal(emptyLookup),
-      useReason: emptyLookup.orgRecordRefusal || ""
-    };
-    fieldState.lookupDecision = decision;
-    lookupDecisions.push(decision);
-    drawLookupDecisionButtons(decision);
-    return decisionElement;
-  }
-  function drawFieldRowLookupDecision(treeObjectState, fieldState) {
-    const decision = fieldState.lookupDecision;
-    if (!decision) {
-      return;
-    }
-    const tree = treeObjectState.tree;
-    const objectApiName = treeObjectState.object.objectApiName;
-    const fieldApiName = fieldState.field.fieldApiName;
-    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
-    const lockReason = objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
-    const isParentExcluded = lockReason === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON || !!findObjectExclusion(tree, decision.emptyLookup.parentObjectApiName);
-    if (isParentExcluded) {
-      decision.element.classList.add("hidden");
-    } else {
-      decision.element.classList.remove("hidden");
-    }
-    decision.selectionReason = findObjectExclusion(tree, objectApiName) ? RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON : objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName) ? RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON : "";
-    drawLookupDecisionButtons(decision);
-  }
-  function describeCreateParentRefusal(emptyLookup) {
-    const template = emptyLookup.createRefusalReason !== void 0 && hasOwnKey(RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS, emptyLookup.createRefusalReason) ? RECIPE_COCKPIT_CREATE_PARENT_REFUSAL_TEXTS[emptyLookup.createRefusalReason] : "the recipe cannot add {parent}";
-    return template.split("{parent}").join(emptyLookup.parentObjectApiName).split("{object}").join(emptyLookup.objectApiName);
-  }
-  function drawLookupDecisionButtons(decision) {
-    const parentObjectApiName = decision.emptyLookup.parentObjectApiName;
-    const useReason = decision.useReason || decision.selectionReason || "";
-    decision.createParentElement.disabled = runLocks.isWireLookupRunning || !!decision.createReason;
-    decision.createParentElement.setAttribute("title", decision.createReason ? "Cannot be created: " + decision.createReason : "Add a " + parentObjectApiName + " block with its minimum required fields to the recipe file and point this lookup at it, after a confirmation");
-    decision.useOrgRecordElement.disabled = runLocks.isWireLookupRunning || !!useReason;
-    decision.useOrgRecordElement.setAttribute("title", useReason ? "Cannot use an org record: " + useReason : "Choose an org, then search " + parentObjectApiName + " or enter a record Id; the Id is written into the recipe file after a confirmation");
-  }
-  function buildWireAllLookupsElement(tree) {
-    const singleCandidateCount = (tree.lookupWirings || []).filter(function(wiring) {
-      return wiring.candidateNicknames.length === 1;
-    }).length;
-    if (singleCandidateCount === 0) {
-      return null;
-    }
-    const wireAllElement = createButton("secondary", "treeWireAllLookups", RECIPE_COCKPIT_WIRE_ALL_LOOKUPS_ACTION_LABEL + " (" + singleCandidateCount + ")");
-    wireAllElement.setAttribute("title", "Point every TODO lookup of this tree that has exactly one record to choose from at that record's nickname, in the recipe file, after a confirmation that lists them");
-    wireAllElement.addEventListener("click", function() {
-      if (runLocks.isWireLookupRunning) {
-        return;
-      }
-      setWireLookupRunning(true);
-      vscodeApi5.postMessage({ command: "wireAllLookups", treeKey: tree.treeKey });
-    });
-    wireAllElement.disabled = runLocks.isWireLookupRunning;
-    wireLookupButtonElements.push(wireAllElement);
-    return wireAllElement;
-  }
-  function setWireLookupRunning(isRunning) {
-    runLocks.isWireLookupRunning = isRunning;
-    wireLookupButtonElements.forEach(function(buttonElement) {
-      buttonElement.disabled = isRunning;
-    });
-    lookupDecisions.forEach(drawLookupDecisionButtons);
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowValidationRule.ts
-  var vscodeApi6 = vscodeApi;
-  function hasSwitchableValidationRules(field) {
-    return !!field.lineNumber && !!field.validationRules && Array.isArray(field.validationRules.appliedRuleNames) && field.validationRules.appliedRuleNames.length > 0;
-  }
-  function isValidationRuleOff(tree, objectApiName, fieldApiName, nickname) {
-    const validationRulesOff = Array.isArray(tree.validationRulesOff) ? tree.validationRulesOff : [];
-    return validationRulesOff.some(function(candidate) {
-      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
-    });
-  }
-  function findValidationRuleLockReason(treeObjectState, fieldState) {
-    const tree = treeObjectState.tree;
-    const objectApiName = treeObjectState.object.objectApiName;
-    const fieldApiName = fieldState.field.fieldApiName;
-    const nickname = occurrenceNicknameOf(treeObjectState.object);
-    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, nickname);
-    if (findObjectExclusion(tree, objectApiName)) {
-      return RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON;
-    }
-    if (objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) && objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON) {
-      return RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON;
-    }
-    if (objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName)) {
-      return RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON;
-    }
-    if (findFixedValue(tree, objectApiName, fieldApiName, nickname) !== null) {
-      return RECIPE_COCKPIT_VALIDATION_RULE_FIXED_VALUE_REASON;
-    }
-    return "";
-  }
-  function drawFieldRowValidationRule(treeObjectState, fieldState) {
-    const field = fieldState.field;
-    const buttonElement = fieldState.validationRuleElement;
-    if (!buttonElement) {
-      return;
-    }
-    const validationRules = field.validationRules;
-    const objectApiName = treeObjectState.object.objectApiName;
-    const lockReason = findValidationRuleLockReason(treeObjectState, fieldState);
-    const isApplied = !lockReason && !isValidationRuleOff(treeObjectState.tree, objectApiName, field.fieldApiName, occurrenceNicknameOf(treeObjectState.object));
-    const ruleNames = validationRules.appliedRuleNames.join(", ");
-    fieldState.isValidationRuleApplied = isApplied;
-    buttonElement.textContent = isApplied ? "✓" : "";
-    buttonElement.setAttribute("aria-checked", isApplied ? "true" : "false");
-    buttonElement.disabled = !!lockReason;
-    const title = lockReason ? "Validation rules " + ruleNames + " cannot be switched: " + lockReason : isApplied ? "Validation rules applied: " + ruleNames + " — untick to generate without them" : "Validation rules not applied: " + ruleNames + " — tick to apply them";
-    buttonElement.setAttribute("title", title);
-    buttonElement.setAttribute("aria-label", field.fieldApiName + ": " + title);
-    if (fieldState.expressionElement && typeof validationRules.unconstrainedExpression === "string") {
-      const shownExpression = isApplied || lockReason ? field.recipeValue : validationRules.unconstrainedExpression;
-      if (fieldState.fakerValueExampleElement && fieldState.expressionElement.textContent !== shownExpression) {
-        fieldState.fakerValueExampleElement.textContent = "";
-        fieldState.fakerValueExampleElement.classList.add("hidden");
-      }
-      fieldState.expressionElement.textContent = shownExpression;
-    }
-  }
-  function buildFieldValidationRuleElement(treeObjectState, fieldState) {
-    const controlElement = createElement("span", "validationRuleControl");
-    const buttonElement = createButton("check", "treeFieldInclude treeFieldValidationRule");
-    const object = treeObjectState.object;
-    controlElement.appendChild(createElement("span", "muted", "rules"));
-    buttonElement.setAttribute("role", "checkbox");
-    buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled) {
-        return;
-      }
-      const message = {
-        command: "setFieldValidationRuleApplied",
-        treeKey: treeObjectState.tree.treeKey,
-        objectApiName: object.objectApiName,
-        fieldApiName: fieldState.field.fieldApiName,
-        applied: !fieldState.isValidationRuleApplied
-      };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      vscodeApi6.postMessage(message);
-    });
-    controlElement.appendChild(buttonElement);
-    fieldState.validationRuleElement = buttonElement;
-    return controlElement;
-  }
-  function buildValidationRuleNotAppliedElement(field) {
-    const notAppliedRules = field.validationRules.notAppliedRules;
-    const noteElement = createElement("span", "validationRuleNotApplied muted", RECIPE_COCKPIT_VALIDATION_RULE_NOT_APPLIED_LABEL + ": " + notAppliedRules.map(function(notAppliedRule) {
-      return notAppliedRule.ruleName;
-    }).join(", "));
-    noteElement.setAttribute("title", notAppliedRules.map(function(notAppliedRule) {
-      return notAppliedRule.ruleName + (notAppliedRule.reason ? " — " + notAppliedRule.reason : "");
-    }).join("\\n"));
-    return noteElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/troubleshooting/TroubleshootingValidationRules.ts
-  function buildTroubleshootingValidationRules(treeState, subTabState) {
-    subTabState.noun = ["rule", "rules"];
-    subTabState.ruleGroups = [];
-    treeState.validationRuleSubTabState = subTabState;
-    const validationRuleListElement = createElement("div", "validationRuleList troubleshootingGroupCards");
-    treeState.validationRuleListElement = validationRuleListElement;
-    validationRuleListElement.appendChild(createElement("div", "treeEmpty muted", RECIPE_COCKPIT_VALIDATION_RULES_LOADING_NOTE));
-    subTabState.listElement.appendChild(validationRuleListElement);
-  }
-  function requestTreeValidationRules(treeState) {
-    if (renderedSequence === null || treeState.isValidationRulesRequested || !treeState.validationRuleListElement) {
-      return;
-    }
-    treeState.isValidationRulesRequested = true;
-    vscodeApi.postMessage({ command: "loadValidationRules", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
-  }
-  function buildValidationRuleSearchText(objectApiName, entry) {
-    const texts = [objectApiName, entry.ruleName, entry.statusLabel, entry.activeLabel, entry.messageText, entry.fieldsText].concat(entry.reasonTexts);
-    if (entry.isFormulaExpanded) {
-      texts.push(entry.rule.formula);
-    }
-    return texts.join("\\n").toLowerCase();
-  }
-  function renderTreeValidationRules(rulesMessage) {
-    if (renderedSequence === null || rulesMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = findTreeState(rulesMessage.treeKey);
-    if (!treeState || !treeState.validationRuleListElement) {
-      return;
-    }
-    const listElement = treeState.validationRuleListElement;
-    const subTabState = treeState.validationRuleSubTabState;
-    const ruleGroups = [];
-    listElement.textContent = "";
-    subTabState.ruleGroups = ruleGroups;
-    if (rulesMessage.failureMessage) {
-      treeState.isValidationRulesRequested = false;
-      listElement.appendChild(createElement("div", "treeEmpty muted", String(rulesMessage.failureMessage)));
-      applyTroubleshootingFilter(treeState, "validationRules");
-      return;
-    }
-    const objects = Array.isArray(rulesMessage.objects) ? rulesMessage.objects : [];
-    const openableRuleKeys = /* @__PURE__ */ Object.create(null);
-    (Array.isArray(rulesMessage.openableRules) ? rulesMessage.openableRules : []).forEach(function(openableRule) {
-      openableRuleKeys[String(openableRule.objectApiName) + "\\n" + String(openableRule.ruleName)] = true;
-    });
-    const hasLocalRules = objects.some(function(object) {
-      return Array.isArray(object.rules) && object.rules.some(function(rule) {
-        return !rule.isFileMissing;
-      }) || object.unreadRuleCount > 0;
-    });
-    if (!hasLocalRules) {
-      listElement.appendChild(createElement("div", "validationRuleNoLocalRules muted", RECIPE_COCKPIT_NO_LOCAL_VALIDATION_RULES_NOTE));
-    }
-    objects.forEach(function(object) {
-      const rules = Array.isArray(object.rules) ? object.rules : [];
-      const objectApiName = String(object.objectApiName);
-      const groupState = {
-        objectApiName,
-        element: null,
-        toggleElement: null,
-        countElement: createElement("span", "validationRuleCount muted"),
-        bodyElement: createElement("div", "validationRuleRows hidden"),
-        entries: rules.map(function(rule) {
-          const entry = buildValidationRuleEntryState(objectApiName, rule);
-          entry.isSourceOpenable = !rule.isFileMissing && hasOwnKey(openableRuleKeys, objectApiName + "\\n" + entry.ruleName);
-          return entry;
-        }),
-        matchingCount: 0,
-        isBuilt: false,
-        isExpanded: false,
-        isShown: true
-      };
-      const groupCard = buildTroubleshootingGroupCard("validationRules", "validationRuleObject", "validationRuleToggle", objectApiName, "validationRuleObjectName", groupState.countElement, null, groupState.entries.length > 0);
-      const groupElement = groupCard.element;
-      groupState.element = groupElement;
-      const statusDetail = describeValidationRuleStatuses(groupState.entries);
-      if (statusDetail) {
-        groupCard.headerElement.appendChild(createElement("span", "validationRuleDetail muted", statusDetail));
-      }
-      if (groupState.entries.length > 0) {
-        groupState.toggleElement = groupCard.headerElement;
-        groupState.toggleElement.addEventListener("click", function() {
-          setValidationRuleGroupExpanded(treeState, groupState, !groupState.isExpanded, true);
-        });
-      }
-      if (groupState.entries.length === 0 && !(object.unreadRuleCount > 0)) {
-        groupElement.appendChild(createElement("div", "validationRuleEmpty muted", RECIPE_COCKPIT_OBJECT_NO_VALIDATION_RULES_NOTE));
-      }
-      groupElement.appendChild(groupState.bodyElement);
-      if (object.unreadRuleCount > 0) {
-        groupElement.appendChild(createElement("div", "validationRuleUnread muted", pluralize(object.unreadRuleCount, "more rule file was", "more rule files were") + " not read."));
-      }
-      listElement.appendChild(groupElement);
-      ruleGroups.push(groupState);
-    });
-    applyTroubleshootingFilter(treeState, "validationRules");
-    if (Object.keys(openableRuleKeys).length > 0) {
-      vscodeApi.postMessage({ command: "validationRulesRendered", treeKey: rulesMessage.treeKey, renderSequence: rulesMessage.renderSequence, listSequence: rulesMessage.listSequence });
-    }
-  }
-  function buildValidationRuleEntryState(objectApiName, rule) {
-    const fieldApiNames = Array.isArray(rule.fieldApiNames) ? rule.fieldApiNames : [];
-    const reasonTexts = (Array.isArray(rule.reasons) ? rule.reasons : []).map(function(reason) {
-      return "Why not applied: " + String(reason);
-    });
-    if (rule.status === "notInRun") {
-      reasonTexts.push(RECIPE_COCKPIT_VALIDATION_RULE_NOT_IN_RUN_NOTE);
-    }
-    if (rule.isFileMissing) {
-      reasonTexts.push(RECIPE_COCKPIT_VALIDATION_RULE_FILE_MISSING_NOTE);
-    }
-    const entry = {
-      rule,
-      ruleName: String(rule.ruleName),
-      statusLabel: hasOwnKey(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS, rule.status) ? RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS[rule.status] : String(rule.status),
-      activeLabel: rule.isActive === true ? "active" : rule.isActive === false ? "inactive" : "",
-      messageText: typeof rule.errorMessage === "string" && rule.errorMessage !== "" ? "Error message: " + rule.errorMessage : "",
-      fieldsText: fieldApiNames.length > 0 ? "Constrains: " + fieldApiNames.map(String).join(", ") : RECIPE_COCKPIT_VALIDATION_RULE_NO_FIELDS_NOTE,
-      reasonTexts,
-      hasFormula: typeof rule.formula === "string" && rule.formula !== "",
-      isFormulaExpanded: false,
-      formulaElement: null,
-      searchText: "",
-      isMatch: true,
-      isShown: true,
-      element: null
-    };
-    entry.searchText = buildValidationRuleSearchText(objectApiName, entry);
-    return entry;
-  }
-  function setValidationRuleGroupExpanded(treeState, groupState, isExpanded, isAnimated) {
-    if (!groupState.toggleElement) {
-      return;
-    }
-    if (isExpanded && !groupState.isBuilt) {
-      groupState.entries.forEach(function(entry) {
-        const ruleElement = buildValidationRuleRow(treeState, groupState, entry);
-        entry.element = ruleElement;
-        if (!entry.isMatch) {
-          ruleElement.classList.add("hidden");
-        }
-        entry.isShown = entry.isMatch;
-        groupState.bodyElement.appendChild(ruleElement);
-      });
-      groupState.isBuilt = true;
-    }
-    groupState.isExpanded = isExpanded;
-    setShownWithMotion(groupState.bodyElement, isExpanded, isAnimated);
-    drawTroubleshootingGroupExpanded(groupState, isExpanded);
-  }
-  function describeValidationRuleStatuses(entries) {
-    const countsByLabel = /* @__PURE__ */ Object.create(null);
-    const labels = [];
-    Object.keys(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS).forEach(function(status) {
-      labels.push(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS[status]);
-    });
-    entries.forEach(function(entry) {
-      if (!hasOwnKey(countsByLabel, entry.statusLabel)) {
-        countsByLabel[entry.statusLabel] = 0;
-        if (labels.indexOf(entry.statusLabel) === -1) {
-          labels.push(entry.statusLabel);
-        }
-      }
-      countsByLabel[entry.statusLabel]++;
-    });
-    return labels.filter(function(label) {
-      return hasOwnKey(countsByLabel, label);
-    }).map(function(label) {
-      return countsByLabel[label] + " " + label.toLowerCase();
-    }).join(" · ");
-  }
-  function buildValidationRuleRow(treeState, groupState, entry) {
-    const rule = entry.rule;
-    const ruleElement = createElement("div", "validationRule validationRule-" + String(rule.status));
-    const headerElement = createElement("div", "validationRuleHeader");
-    headerElement.appendChild(createElement("span", "validationRuleName", entry.ruleName));
-    headerElement.appendChild(createElement("span", "validationRuleStatus", entry.statusLabel));
-    if (entry.activeLabel) {
-      headerElement.appendChild(createElement("span", "validationRuleActive muted", entry.activeLabel));
-    }
-    if (entry.isSourceOpenable) {
-      headerElement.appendChild(buildValidationRuleSourceLink("validationRuleSource", RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LIST_LINK_LABEL, groupState.objectApiName, entry.ruleName));
-    }
-    ruleElement.appendChild(headerElement);
-    if (entry.messageText) {
-      ruleElement.appendChild(createElement("div", "validationRuleMessage", entry.messageText));
-    }
-    ruleElement.appendChild(createElement("div", "validationRuleFields muted", entry.fieldsText));
-    entry.reasonTexts.forEach(function(reasonText) {
-      ruleElement.appendChild(createElement("div", "validationRuleReason muted", reasonText));
-    });
-    if (entry.hasFormula) {
-      const toggleElement = createButton("secondary", "validationRuleFormulaToggle", "Show formula", "compact");
-      toggleElement.setAttribute("aria-expanded", "false");
-      toggleElement.addEventListener("click", function() {
-        if (!entry.formulaElement) {
-          entry.formulaElement = createElement("div", "validationRuleFormula hidden", rule.formula);
-          ruleElement.appendChild(entry.formulaElement);
-        }
-        entry.isFormulaExpanded = !entry.isFormulaExpanded;
-        entry.searchText = buildValidationRuleSearchText(groupState.objectApiName, entry);
-        toggleElement.textContent = entry.isFormulaExpanded ? "Hide formula" : "Show formula";
-        toggleElement.setAttribute("aria-expanded", entry.isFormulaExpanded ? "true" : "false");
-        setShownWithMotion(entry.formulaElement, entry.isFormulaExpanded, true);
-        applyTroubleshootingFilter(treeState, "validationRules");
-      });
-      ruleElement.appendChild(toggleElement);
-    }
-    return ruleElement;
-  }
-  function buildValidationRuleSourceLink(className, labelText, objectApiName, ruleName) {
-    const sourceLinkElement = createButton("link", className + " sourceLink", labelText);
-    const description = RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_TITLE_PREFIX + " " + objectApiName + "." + ruleName;
-    sourceLinkElement.setAttribute("title", description);
-    sourceLinkElement.setAttribute("aria-label", description);
-    sourceLinkElement.addEventListener("click", function() {
-      vscodeApi.postMessage({ command: "openValidationRuleSource", objectApiName, ruleName });
-    });
-    return sourceLinkElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitRecordTypesConstants.ts
-  var RECIPE_COCKPIT_RECORD_TYPE_FIELDS_ONLY_LABEL = "Click to show record type impacted fields only";
-  var RECIPE_COCKPIT_NO_RECORD_TYPE_FIELDS_NOTE = "No object in this tree has more than one record type, so no field depends on one.";
-  var RECIPE_COCKPIT_TODOS_ONLY_LABEL = "Click to show fields with open TODOs";
-  var RECIPE_COCKPIT_NO_TODOS_NOTE = "No object of this tree has a TODO comment in the recipe.";
-  var RECIPE_COCKPIT_TODO_IN_VALUE_LABEL = "TODO in the value above";
-  var RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL = "TODOs only";
-  var RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE = "This object has no TODO comment in the recipe.";
-  var RECIPE_COCKPIT_RECORD_TYPES_SECTION_TITLE = "Record types";
-  var RECIPE_COCKPIT_MANAGE_RECORD_TYPES_LABEL = "Manage record types";
-  var RECIPE_COCKPIT_RECORD_TYPES_UNAVAILABLE_SUMMARY = "No objects in this tree have two or more record types in local metadata";
-  var RECIPE_COCKPIT_RECORD_TYPES_INTRO = 'Tick the record types "Generate fake data and insert" generates for each object: one recipe block per ticked record type, each with its own RecordTypeId and picklist values. The run on screen is not rewritten.';
-  var RECIPE_COCKPIT_REMEMBER_RECORD_TYPES_LABEL = "Remember this selection";
-  var RECIPE_COCKPIT_REMEMBER_RECORD_TYPES_TITLE = "Save the ticked record types in treecipe/treecipe.config.json when the data is generated, so Generate Treecipe reuses them. With every object at its default record type, forgets a saved choice.";
 
   // src/treecipe/src/RelationshipService/ReferenceIdRequiredTodo.ts
   var REFERENCE_ID_REQUIRED_TODO = "### TODO -- REFERENCE ID REQUIRED";
@@ -5324,64 +5519,140 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return pathParts[pathParts.length - 1];
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowMarkers.ts
-  function readLayoutNames(field) {
-    return Array.isArray(field.requiredByLayoutNames) ? field.requiredByLayoutNames.filter((layoutName) => typeof layoutName === "string" && layoutName.length > 0) : [];
-  }
-  function describeAlsoRequiredByLayouts(layoutNames) {
-    return layoutNames.length > 0 ? RECIPE_COCKPIT_ALSO_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") : "";
-  }
-  function readValidationRuleNames(field) {
-    const validationRules = field.validationRules;
-    if (!validationRules) {
-      return [];
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitRecordTypesConstants.ts
+  var RECIPE_COCKPIT_RECORD_TYPE_FIELDS_ONLY_LABEL = "Click to show record type impacted fields only";
+  var RECIPE_COCKPIT_NO_RECORD_TYPE_FIELDS_NOTE = "No object in this tree has more than one record type, so no field depends on one.";
+  var RECIPE_COCKPIT_TODOS_ONLY_LABEL = "Click to show fields with open TODOs";
+  var RECIPE_COCKPIT_NO_TODOS_NOTE = "No object of this tree has a TODO comment in the recipe.";
+  var RECIPE_COCKPIT_TODO_IN_VALUE_LABEL = "TODO in the value above";
+  var RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL = "TODOs only";
+  var RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE = "This object has no TODO comment in the recipe.";
+  var RECIPE_COCKPIT_RECORD_TYPES_SECTION_TITLE = "Record types";
+  var RECIPE_COCKPIT_MANAGE_RECORD_TYPES_LABEL = "Manage record types";
+  var RECIPE_COCKPIT_RECORD_TYPES_UNAVAILABLE_SUMMARY = "No objects in this tree have two or more record types in local metadata";
+  var RECIPE_COCKPIT_RECORD_TYPES_INTRO = 'Tick the record types "Generate fake data and insert" generates for each object: one recipe block per ticked record type, each with its own RecordTypeId and picklist values. The run on screen is not rewritten.';
+  var RECIPE_COCKPIT_REMEMBER_RECORD_TYPES_LABEL = "Remember this selection";
+  var RECIPE_COCKPIT_REMEMBER_RECORD_TYPES_TITLE = "Save the ticked record types in treecipe/treecipe.config.json when the data is generated, so Generate Treecipe reuses them. With every object at its default record type, forgets a saved choice.";
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/recordTypes/TodosToggles.ts
+  function todoCountOf(treeState) {
+    if (typeof treeState.todoCount !== "number") {
+      treeState.todoCount = treeState.objectStates.reduce(function(todoCount, treeObjectState) {
+        return todoCount + treeObjectState.todoCount;
+      }, 0);
     }
-    const appliedRuleNames = Array.isArray(validationRules.appliedRuleNames) ? validationRules.appliedRuleNames : [];
-    const notAppliedRuleNames = Array.isArray(validationRules.notAppliedRules) ? validationRules.notAppliedRules.map((notAppliedRule) => notAppliedRule.ruleName) : [];
-    return appliedRuleNames.concat(notAppliedRuleNames).map((ruleName) => String(ruleName)).filter((ruleName, ruleIndex, ruleNames) => ruleNames.indexOf(ruleName) === ruleIndex);
+    return treeState.todoCount;
   }
-  var FIELD_MARKER_RULE_BY_KIND = {
-    required: {
-      reason: 'the host posts requiredBy only on a required field (#745, #746); "field" is the field XML, any other source is drawn outlined, and the layouts are named whichever source wins',
-      resolve: (field) => {
-        const layoutNames = readLayoutNames(field);
-        if (field.requiredBy === "field") {
-          return { markerKind: "requiredByField", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_FIELD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
+  function isTodosOnlyIn(treeState) {
+    return treeState.isTodosOnly === true && todoCountOf(treeState) > 0;
+  }
+  function appendTodosToggle(treeState, tileElement) {
+    const rowElement = createElement("div", "treecipeFilterRow");
+    tileElement.appendChild(rowElement);
+    const todoCount = todoCountOf(treeState);
+    const checkElement = createElement("span", "treeTodosCheck");
+    const toggleElement = createButton("check", "treeFieldInclude treeTodosToggle");
+    const labelElement = createElement("span", "treeTodosLabel", todoCount > 0 ? RECIPE_COCKPIT_TODOS_ONLY_LABEL + " (" + todoCount + ")" : RECIPE_COCKPIT_TODOS_ONLY_LABEL);
+    toggleElement.setAttribute("role", "checkbox");
+    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_TODOS_ONLY_LABEL + " (" + displayTitleOf(treeState.tree) + ")");
+    if (todoCount > 0) {
+      const title = "Show only the fields and objects with a TODO comment in the recipe (" + pluralize(todoCount, "TODO", "TODOs") + ")";
+      const toggleTodosOnly = function() {
+        if (toggleElement.disabled) {
+          return;
         }
-        if (field.requiredBy === "standard") {
-          return { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_STANDARD_TITLE_SUFFIX + describeAlsoRequiredByLayouts(layoutNames) };
-        }
-        return field.requiredBy === "layout" && layoutNames.length > 0 ? { markerKind: "requiredOtherwise", title: field.fieldApiName + RECIPE_COCKPIT_REQUIRED_BY_LAYOUT_TITLE_INFIX + layoutNames.join(", ") } : void 0;
-      }
-    },
-    validationRule: {
-      reason: "an active rule names the field, whether or not the recipe applies it (#324, #325)",
-      resolve: (field) => {
-        const ruleNames = readValidationRuleNames(field);
-        return ruleNames.length === 0 ? void 0 : {
-          markerKind: "validationRule",
-          title: field.fieldApiName + RECIPE_COCKPIT_VALIDATION_RULE_MARKER_TITLE_INFIX + (ruleNames.length === 1 ? "validation rule " : "validation rules ") + ruleNames.join(", ")
-        };
-      }
-    },
-    formula: {
-      reason: 'a formula field is written "READ ONLY -- formula" (#685), whatever its result type',
-      resolve: (field) => ReadOnlyFields.readReason(field.recipeValue) === "formula" ? { markerKind: "formula", title: field.fieldApiName + RECIPE_COCKPIT_FORMULA_MARKER_TITLE_SUFFIX } : void 0
+        treeState.isTodosOnly = !treeState.isTodosOnly;
+        applyStructureFilter(treeState);
+        savePanelPlace();
+      };
+      toggleElement.setAttribute("title", title);
+      labelElement.setAttribute("title", title);
+      toggleElement.addEventListener("click", toggleTodosOnly);
+      labelElement.addEventListener("click", toggleTodosOnly);
+    } else {
+      toggleElement.disabled = true;
+      toggleElement.setAttribute("title", RECIPE_COCKPIT_NO_TODOS_NOTE);
+      checkElement.classList.add("disabled");
     }
-  };
-  var FIELD_MARKER_RULES = RECIPE_COCKPIT_FIELD_MARKER_FILTER_KINDS.map((filterKind) => ({ filterKind, ...FIELD_MARKER_RULE_BY_KIND[filterKind] }));
-  function readFieldMarkers(field) {
-    const fieldMarkers = [];
-    FIELD_MARKER_RULES.forEach(function(fieldMarkerRule) {
-      const fieldMarker = fieldMarkerRule.resolve(field);
-      if (fieldMarker) {
-        fieldMarkers.push(fieldMarker);
+    treeState.todosToggleElement = toggleElement;
+    checkElement.appendChild(toggleElement);
+    checkElement.appendChild(labelElement);
+    rowElement.appendChild(checkElement);
+    if (todoCount === 0) {
+      rowElement.appendChild(createElement("span", "treeTodosNote muted", RECIPE_COCKPIT_NO_TODOS_NOTE));
+    }
+    drawTodosToggle(treeState);
+  }
+  function drawTodosToggle(treeState) {
+    const toggleElement = treeState.todosToggleElement;
+    if (!toggleElement) {
+      return;
+    }
+    const isChecked = isTodosOnlyIn(treeState);
+    toggleElement.textContent = isChecked ? "✓" : "";
+    toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
+  }
+  function buildTodoListElement(recipeFilePath, todos) {
+    const listElement = createElement("div", "treeTodos");
+    todos.forEach(function(todo) {
+      const todoElement = createElement("div", "treeTodo");
+      todoElement.appendChild(typeof todo.text === "string" ? createElement("span", "treeTodoText", todo.text) : createElement("span", "treeTodoText muted", RECIPE_COCKPIT_TODO_IN_VALUE_LABEL + " (line " + todo.lineNumber + ")"));
+      if (recipeFilePath && todo.lineNumber) {
+        todoElement.appendChild(buildSourceLink("treeTodoSource", "↗ yml", recipeFilePath, todo.lineNumber));
       }
+      listElement.appendChild(todoElement);
     });
-    return fieldMarkers;
+    return listElement;
   }
-  function hasFieldMarker(field, filterKind) {
-    return FIELD_MARKER_RULES.some((fieldMarkerRule) => fieldMarkerRule.filterKind === filterKind && fieldMarkerRule.resolve(field) !== void 0);
+  function isObjectTodosOnlyIn(treeObjectState) {
+    return treeObjectState.isTodosOnly === true && treeObjectState.todoCount > 0;
+  }
+  function buildObjectTodosToggle(treeObjectState) {
+    const objectApiName = treeObjectState.object.objectApiName;
+    const checkElement = createElement("span", "treeFieldSelectAllCheck treeObjectTodosCheck");
+    const toggleElement = createButton("check", "treeObjectTodosToggle");
+    const labelText = treeObjectState.todoCount > 0 ? RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL + " (" + treeObjectState.todoCount + ")" : RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL;
+    const labelElement = createElement("span", "treeObjectTodosLabel", labelText);
+    toggleElement.setAttribute("role", "checkbox");
+    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL + " (" + objectApiName + ")");
+    if (treeObjectState.todoCount > 0) {
+      const title = "Show only the fields of " + objectApiName + " with a TODO comment in the recipe (" + pluralize(treeObjectState.todoCount, "TODO", "TODOs") + ")";
+      const toggleTodosOnly = function() {
+        if (toggleElement.disabled) {
+          return;
+        }
+        treeObjectState.isTodosOnly = !treeObjectState.isTodosOnly;
+        if (treeObjectState.treeState.structureSearch) {
+          filterTreeObjectRows(treeObjectState.treeState, treeObjectState);
+          drawStructureMatchCount(treeObjectState.treeState);
+        }
+        drawObjectTodosToggle(treeObjectState);
+        savePanelPlace();
+      };
+      toggleElement.setAttribute("title", title);
+      labelElement.setAttribute("title", title);
+      toggleElement.addEventListener("click", toggleTodosOnly);
+      labelElement.addEventListener("click", toggleTodosOnly);
+    } else {
+      toggleElement.disabled = true;
+      toggleElement.setAttribute("title", RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE);
+      labelElement.setAttribute("title", RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE);
+      checkElement.classList.add("disabled");
+    }
+    treeObjectState.todosToggleElement = toggleElement;
+    checkElement.appendChild(toggleElement);
+    checkElement.appendChild(labelElement);
+    drawObjectTodosToggle(treeObjectState);
+    return checkElement;
+  }
+  function drawObjectTodosToggle(treeObjectState) {
+    const toggleElement = treeObjectState.todosToggleElement;
+    if (!toggleElement) {
+      return;
+    }
+    const isChecked = isObjectTodosOnlyIn(treeObjectState);
+    toggleElement.textContent = isChecked ? "✓" : "";
+    toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldMarkerFilters.ts
@@ -5464,7 +5735,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldScope.ts
-  var vscodeApi7 = vscodeApi;
+  var vscodeApi4 = vscodeApi;
   function drawObjectFieldSelection(treeObjectState) {
     const tree = treeObjectState.tree;
     const objectApiName = treeObjectState.object.objectApiName;
@@ -5540,7 +5811,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (fieldScope) {
         message.fieldScope = fieldScope;
       }
-      vscodeApi7.postMessage(message);
+      vscodeApi4.postMessage(message);
     });
   }
   function isStandardFieldApiName(fieldApiName) {
@@ -6276,13 +6547,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const usages = listNicknameUsages(treeObjectState) || [];
     openReferenceMenu(treeObjectState, treeObjectState.headerElement, function() {
       return treeObjectState.nicknameChipElement;
-    }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, usages.map(function(usage) {
+    }, RECIPE_COCKPIT_CHILD_REFERENCE_MENU_HINT, "goTo", usages.map(function(usage) {
       return { label: describeNicknameUsage(usage), choose: function() {
         chooseNicknameUsage(usage);
       } };
     }));
   }
-  function openReferenceMenu(menuOwner, hostElement, openerOf, hintText, entries) {
+  function openReferenceMenu(menuOwner, hostElement, openerOf, hintText, entryKind, entries) {
     closeNicknameMenu(false);
     if (!menuOwner.nicknameMenuElement) {
       menuOwner.nicknameMenuElement = createElement("div", "treeNicknameMenu hidden");
@@ -6295,12 +6566,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const hintElement = createElement("span", "treeNicknameMenuHint", hintText);
     hintElement.setAttribute("id", hintId);
     menuElement.appendChild(hintElement);
-    const itemsElement = createElement("div", "treeNicknameMenuItems");
+    const itemsElement = createElement("div", "treeNicknameMenuItems" + (entryKind === "action" ? " treeNicknameMenuActions" : ""));
     itemsElement.setAttribute("role", "menu");
     itemsElement.setAttribute("aria-labelledby", hintId);
     menuElement.appendChild(itemsElement);
     const itemElements = entries.map(function(entry, entryIndex) {
-      const itemElement = createButton("link", "treeNicknameMenuItem", entry.label);
+      const itemElement = entryKind === "action" ? createButton("secondary", "treeNicknameMenuItem", entry.label, "compact") : createButton("link", "treeNicknameMenuItem", entry.label);
       itemElement.setAttribute("role", "menuitem");
       itemElement.setAttribute("tabindex", entryIndex === 0 ? "0" : "-1");
       itemElement.addEventListener("click", function() {
@@ -6437,7 +6708,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         closeNicknameMenu(true);
         return;
       }
-      openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, [{
+      openReferenceMenu(menuOwner, fieldHeaderElement, openerOf, RECIPE_COCKPIT_PARENT_REFERENCE_MENU_HINT, "goTo", [{
         label: describeMenuObject(ownerState) + describeExclusion(ownerState),
         choose: function() {
           closeNicknameMenu(false);
@@ -6483,7 +6754,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const treeState = treeObjectState.treeState;
     openReferenceMenu(treeObjectState.friendsMenuOwner, treeObjectState.headerElement, function() {
       return treeObjectState.friendsButtonElement;
-    }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, listFriendsOf(treeObjectState).map(function(friend) {
+    }, RECIPE_COCKPIT_FRIENDS_MENU_HINT, "goTo", listFriendsOf(treeObjectState).map(function(friend) {
       return {
         label: friend.label + ": " + describeMenuObject(friend.friendState) + describeExclusion(friend.friendState),
         choose: function() {
@@ -6641,8 +6912,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitObjectRefreshConstants.ts
-  var RECIPE_COCKPIT_OBJECT_REFRESH_LABEL = "Get latest detail";
-  var RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH = "M19 12 A7 7 0 1 1 16.95 7.05 M16.95 3.55 V7.05 H13.45";
+  var RECIPE_COCKPIT_OBJECT_ACTIONS_LABEL = "Metadata actions";
+  var RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT = "Get this object's metadata from an org:";
   var OBJECT_REFRESH_KINDS = Object.freeze(["fields", "validationRules", "recordTypes", "globalValueSets"]);
   var OBJECT_REFRESH_KIND_LABELS = Object.freeze({
     fields: "Fields",
@@ -6650,42 +6921,40 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     recordTypes: "Record types",
     globalValueSets: "Global value sets"
   });
+  var OBJECT_REFRESH_MODES = Object.freeze(["deltas", "existing"]);
+  var OBJECT_REFRESH_MODE_LABELS = Object.freeze({
+    deltas: "Get latest metadata deltas",
+    existing: "Get existing metadata detail from org"
+  });
+  var OBJECT_REFRESH_MODE_KINDS = Object.freeze({
+    deltas: OBJECT_REFRESH_KINDS,
+    existing: Object.freeze(["fields"])
+  });
+  var OBJECT_REFRESH_MODE_INTROS = Object.freeze({
+    deltas: "then what to compare with this project and the recipe. Only what the org's source tracking names as changed is retrieved.",
+    existing: "Every field the org has on it that this project has no file for is retrieved, standard fields included."
+  });
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/objectRefresh/ObjectRefreshDialog.ts
+  var UNRETRIEVED_NAMES_SHOWN = 12;
   var objectRefreshDialog = null;
   var objectRefreshOpenerElement = null;
-  function buildObjectRefreshButton(treeKey, object) {
-    const buttonElement = createButton("secondary", "treeObjectRefresh", "", "compact");
-    const glyphElement = document.createElementNS(SVG_NAMESPACE, "svg");
-    const pathElement = document.createElementNS(SVG_NAMESPACE, "path");
-    glyphElement.setAttribute("class", "objectRefreshGlyph");
-    glyphElement.setAttribute("viewBox", RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX);
-    glyphElement.setAttribute("aria-hidden", "true");
-    glyphElement.setAttribute("focusable", "false");
-    pathElement.setAttribute("d", RECIPE_COCKPIT_OBJECT_REFRESH_GLYPH_PATH);
-    glyphElement.appendChild(pathElement);
-    buttonElement.appendChild(glyphElement);
-    buttonElement.appendChild(createElement("span", "objectRefreshButtonLabel", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL));
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + " for " + object.objectApiName + (object.nickname ? " · " + object.nickname : ""));
-    buttonElement.setAttribute("title", "Retrieve " + object.objectApiName + "'s fields, validation rules, record types and global value sets from an org, see what is new or changed, and apply only what you tick");
-    buttonElement.addEventListener("click", function() {
-      if (renderedSequence === null) {
-        return;
-      }
-      objectRefreshOpenerElement = buttonElement;
-      const openMessage = { command: "openObjectRefresh", treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName };
-      if (object.nickname) {
-        openMessage.nickname = object.nickname;
-      }
-      vscodeApi.postMessage(openMessage);
-    });
-    return buttonElement;
+  function openObjectRefreshFrom(openerElement, treeKey, object, mode) {
+    if (renderedSequence === null) {
+      return;
+    }
+    objectRefreshOpenerElement = openerElement;
+    const openMessage = { command: "openObjectRefresh", treeKey, renderSequence: renderedSequence, objectApiName: object.objectApiName, mode };
+    if (object.nickname) {
+      openMessage.nickname = object.nickname;
+    }
+    vscodeApi.postMessage(openMessage);
   }
   function renderObjectRefreshState(hostMessage) {
     if (typeof hostMessage.refreshId !== "string" || !hostMessage.refreshId || hostMessage.renderSequence !== renderedSequence) {
       return;
     }
-    if (typeof hostMessage.objectApiName !== "string" || !Array.isArray(hostMessage.kinds)) {
+    if (typeof hostMessage.objectApiName !== "string" || !Array.isArray(hostMessage.kinds) || OBJECT_REFRESH_MODES.indexOf(hostMessage.mode) === -1) {
       return;
     }
     if (hostMessage.step === "closed" || hostMessage.step === "confirming") {
@@ -6704,7 +6973,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const overlayElement = createElement("div", "confirmOverlay objectRefreshOverlay");
     const dialogElement = createElement("div", "confirmDialog objectRefreshDialog");
     const objectLabel = refreshState.objectApiName + (typeof refreshState.nickname === "string" && refreshState.nickname ? " · " + refreshState.nickname : "");
-    const titleElement = createElement("h2", "confirmTitle", RECIPE_COCKPIT_OBJECT_REFRESH_LABEL + ": " + objectLabel);
+    const titleElement = createElement("h2", "confirmTitle", OBJECT_REFRESH_MODE_LABELS[refreshState.mode] + ": " + objectLabel);
     const bodyElement = createElement("div", "confirmBody");
     const actionsElement = createElement("div", "confirmActions");
     titleElement.setAttribute("id", "objectRefreshTitle");
@@ -6777,7 +7046,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
   function drawObjectRefreshChoose(hostMessage, bodyElement, actionsElement) {
     const dialog = objectRefreshDialog;
-    bodyElement.appendChild(createElement("div", "confirmSummary", "Choose the org to read " + hostMessage.objectApiName + " from, then what to compare with this project and the recipe. Nothing is written until you apply what you tick."));
+    const offeredKinds = OBJECT_REFRESH_MODE_KINDS[hostMessage.mode];
+    bodyElement.appendChild(createElement("div", "confirmSummary", "Choose the org to read " + hostMessage.objectApiName + " from" + (offeredKinds.length > 1 ? ", " : ". ") + OBJECT_REFRESH_MODE_INTROS[hostMessage.mode] + " Nothing is written until you apply what you tick."));
     const orgElement = createElement("div", "objectRefreshOrg");
     const orgView = buildDataOrgView(false);
     orgElement.appendChild(orgView.element);
@@ -6786,7 +7056,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     [orgView.loadElement, orgView.orgSelect.triggerElement, orgView.openOrgElement, orgView.refreshElement].forEach(function(element) {
       dialog.focusableElements.push(element);
     });
-    const tickedKinds = OBJECT_REFRESH_KINDS.filter(function(kind) {
+    const tickedKinds = offeredKinds.filter(function(kind) {
       return hostMessage.kinds.indexOf(kind) !== -1;
     });
     const kindsElement = createElement("div", "objectRefreshKinds");
@@ -6796,7 +7066,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const drawNext = function() {
       nextElement.disabled = tickedKinds.length === 0;
     };
-    OBJECT_REFRESH_KINDS.forEach(function(kind) {
+    (offeredKinds.length > 1 ? offeredKinds : []).forEach(function(kind) {
       const rowElement = createElement("div", "objectRefreshKind");
       const checkElement = createButton("check", "objectRefreshKindCheck");
       const labelElement = createElement("span", "objectRefreshKindLabel", OBJECT_REFRESH_KIND_LABELS[kind]);
@@ -6825,7 +7095,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       kindsElement.appendChild(rowElement);
       dialog.focusableElements.push(checkElement);
     });
-    bodyElement.appendChild(kindsElement);
+    if (offeredKinds.length > 1) {
+      bodyElement.appendChild(kindsElement);
+    }
     const nextButtonElement = addObjectRefreshButton(actionsElement, "primary", "objectRefreshNext", "Next", function() {
       if (!objectRefreshDialog || tickedKinds.length === 0) {
         return;
@@ -6880,7 +7152,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         applyElement.disabled = tickedIndexes.length === 0;
       }
     };
-    bodyElement.appendChild(createElement("div", "confirmSummary", itemCount === 0 ? hostMessage.objectApiName + " in " + orgText + " holds nothing new or changed for what you chose." : "What " + orgText + " holds that is new or changed against this project. Tick what to apply: only those files are copied, and only their recipe lines are written."));
+    bodyElement.appendChild(createElement("div", "confirmSummary", itemCount === 0 ? hostMessage.objectApiName + " in " + orgText + (hostMessage.mode === "existing" ? " returned no field this project lacks." : " holds nothing new or changed for what you chose.") : (hostMessage.mode === "existing" ? "The fields " + orgText + " has that this project has no file for." : "What " + orgText + "'s source tracking names that is new or changed against this project.") + " Tick what to apply: only those files are copied, and only their recipe lines are written."));
     let nextItemIndex = 0;
     groups.forEach(function(group, groupIndex) {
       const items = Array.isArray(group.items) ? group.items : [];
@@ -6929,6 +7201,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         if (unreadableCount > 0) {
           notes.push(unreadableCount + " could not be read, so " + (unreadableCount === 1 ? "it was" : "they were") + " not compared.");
+        }
+        const unretrievedNames = Array.isArray(group.unretrievedNames) ? group.unretrievedNames.filter(function(name) {
+          return typeof name === "string";
+        }) : [];
+        if (unretrievedNames.length > 0) {
+          notes.push(unretrievedNames.length + " not retrievable, so " + (unretrievedNames.length === 1 ? "it is" : "they are") + " not listed: " + unretrievedNames.slice(0, UNRETRIEVED_NAMES_SHOWN).join(", ") + (unretrievedNames.length > UNRETRIEVED_NAMES_SHOWN ? " and " + (unretrievedNames.length - UNRETRIEVED_NAMES_SHOWN) + " more" : "") + ".");
         }
         notes.forEach(function(note) {
           groupBodyElement.appendChild(createElement("div", "objectRefreshGroupNote muted", note));
@@ -7079,6 +7357,37 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (isFocusReturned) {
       objectRefreshOpenerElement = null;
     }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/objectRefresh/ObjectActionsMenu.ts
+  function buildObjectActionsButton(treeKey, object, objectHeaderElement) {
+    const cogElement = createActionsMenuButton("treeObjectActions");
+    const menuOwner = { nicknameMenuElement: null };
+    const actionsLabel = RECIPE_COCKPIT_OBJECT_ACTIONS_LABEL + " for " + object.objectApiName + (object.nickname ? " · " + object.nickname : "");
+    cogElement.setAttribute("aria-label", actionsLabel);
+    cogElement.setAttribute("title", actionsLabel + ": " + OBJECT_REFRESH_MODES.map(function(mode) {
+      return OBJECT_REFRESH_MODE_LABELS[mode];
+    }).join(", or "));
+    cogElement.setAttribute("aria-haspopup", "menu");
+    cogElement.setAttribute("aria-expanded", "false");
+    cogElement.addEventListener("click", function() {
+      if (navigationState.openNicknameMenu && navigationState.openNicknameMenu.menuOwner === menuOwner) {
+        closeNicknameMenu(true);
+        return;
+      }
+      openReferenceMenu(menuOwner, objectHeaderElement, function() {
+        return cogElement;
+      }, RECIPE_COCKPIT_OBJECT_ACTIONS_MENU_HINT, "action", OBJECT_REFRESH_MODES.map(function(mode) {
+        return {
+          label: OBJECT_REFRESH_MODE_LABELS[mode],
+          choose: function() {
+            closeNicknameMenu(false);
+            openObjectRefreshFrom(cogElement, treeKey, object, mode);
+          }
+        };
+      }));
+    });
+    return cogElement;
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitSelfReferenceConstants.ts
@@ -7683,7 +7992,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     objectHeaderElement.appendChild(treeObjectState.exclusionElement);
     objectHeaderElement.appendChild(treeObjectState.countElement);
     if (tree.folderName && !object.iteration) {
-      objectHeaderElement.appendChild(buildObjectRefreshButton(treeKey, object));
+      objectHeaderElement.appendChild(buildObjectActionsButton(treeKey, object, objectHeaderElement));
     }
     treeObjectState.headerDetailElements = Array.prototype.slice.call(objectHeaderElement.children, nameChildCount);
     objectHeaderElement.appendChild(treeObjectState.noFieldsSelectedElement);
@@ -8274,305 +8583,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return treeKey + "\\n" + objectApiName;
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/recordTypes/TodosToggles.ts
-  function todoCountOf(treeState) {
-    if (typeof treeState.todoCount !== "number") {
-      treeState.todoCount = treeState.objectStates.reduce(function(todoCount, treeObjectState) {
-        return todoCount + treeObjectState.todoCount;
-      }, 0);
-    }
-    return treeState.todoCount;
-  }
-  function isTodosOnlyIn(treeState) {
-    return treeState.isTodosOnly === true && todoCountOf(treeState) > 0;
-  }
-  function appendTodosToggle(treeState, tileElement) {
-    const rowElement = createElement("div", "treecipeFilterRow");
-    tileElement.appendChild(rowElement);
-    const todoCount = todoCountOf(treeState);
-    const checkElement = createElement("span", "treeTodosCheck");
-    const toggleElement = createButton("check", "treeFieldInclude treeTodosToggle");
-    const labelElement = createElement("span", "treeTodosLabel", todoCount > 0 ? RECIPE_COCKPIT_TODOS_ONLY_LABEL + " (" + todoCount + ")" : RECIPE_COCKPIT_TODOS_ONLY_LABEL);
-    toggleElement.setAttribute("role", "checkbox");
-    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_TODOS_ONLY_LABEL + " (" + displayTitleOf(treeState.tree) + ")");
-    if (todoCount > 0) {
-      const title = "Show only the fields and objects with a TODO comment in the recipe (" + pluralize(todoCount, "TODO", "TODOs") + ")";
-      const toggleTodosOnly = function() {
-        if (toggleElement.disabled) {
-          return;
-        }
-        treeState.isTodosOnly = !treeState.isTodosOnly;
-        applyStructureFilter(treeState);
-        savePanelPlace();
-      };
-      toggleElement.setAttribute("title", title);
-      labelElement.setAttribute("title", title);
-      toggleElement.addEventListener("click", toggleTodosOnly);
-      labelElement.addEventListener("click", toggleTodosOnly);
-    } else {
-      toggleElement.disabled = true;
-      toggleElement.setAttribute("title", RECIPE_COCKPIT_NO_TODOS_NOTE);
-      checkElement.classList.add("disabled");
-    }
-    treeState.todosToggleElement = toggleElement;
-    checkElement.appendChild(toggleElement);
-    checkElement.appendChild(labelElement);
-    rowElement.appendChild(checkElement);
-    if (todoCount === 0) {
-      rowElement.appendChild(createElement("span", "treeTodosNote muted", RECIPE_COCKPIT_NO_TODOS_NOTE));
-    }
-    drawTodosToggle(treeState);
-  }
-  function drawTodosToggle(treeState) {
-    const toggleElement = treeState.todosToggleElement;
-    if (!toggleElement) {
-      return;
-    }
-    const isChecked = isTodosOnlyIn(treeState);
-    toggleElement.textContent = isChecked ? "✓" : "";
-    toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
-  }
-  function buildTodoListElement(recipeFilePath, todos) {
-    const listElement = createElement("div", "treeTodos");
-    todos.forEach(function(todo) {
-      const todoElement = createElement("div", "treeTodo");
-      todoElement.appendChild(typeof todo.text === "string" ? createElement("span", "treeTodoText", todo.text) : createElement("span", "treeTodoText muted", RECIPE_COCKPIT_TODO_IN_VALUE_LABEL + " (line " + todo.lineNumber + ")"));
-      if (recipeFilePath && todo.lineNumber) {
-        todoElement.appendChild(buildSourceLink("treeTodoSource", "↗ yml", recipeFilePath, todo.lineNumber));
-      }
-      listElement.appendChild(todoElement);
-    });
-    return listElement;
-  }
-  function isObjectTodosOnlyIn(treeObjectState) {
-    return treeObjectState.isTodosOnly === true && treeObjectState.todoCount > 0;
-  }
-  function buildObjectTodosToggle(treeObjectState) {
-    const objectApiName = treeObjectState.object.objectApiName;
-    const checkElement = createElement("span", "treeFieldSelectAllCheck treeObjectTodosCheck");
-    const toggleElement = createButton("check", "treeObjectTodosToggle");
-    const labelText = treeObjectState.todoCount > 0 ? RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL + " (" + treeObjectState.todoCount + ")" : RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL;
-    const labelElement = createElement("span", "treeObjectTodosLabel", labelText);
-    toggleElement.setAttribute("role", "checkbox");
-    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_OBJECT_TODOS_ONLY_LABEL + " (" + objectApiName + ")");
-    if (treeObjectState.todoCount > 0) {
-      const title = "Show only the fields of " + objectApiName + " with a TODO comment in the recipe (" + pluralize(treeObjectState.todoCount, "TODO", "TODOs") + ")";
-      const toggleTodosOnly = function() {
-        if (toggleElement.disabled) {
-          return;
-        }
-        treeObjectState.isTodosOnly = !treeObjectState.isTodosOnly;
-        if (treeObjectState.treeState.structureSearch) {
-          filterTreeObjectRows(treeObjectState.treeState, treeObjectState);
-          drawStructureMatchCount(treeObjectState.treeState);
-        }
-        drawObjectTodosToggle(treeObjectState);
-        savePanelPlace();
-      };
-      toggleElement.setAttribute("title", title);
-      labelElement.setAttribute("title", title);
-      toggleElement.addEventListener("click", toggleTodosOnly);
-      labelElement.addEventListener("click", toggleTodosOnly);
-    } else {
-      toggleElement.disabled = true;
-      toggleElement.setAttribute("title", RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE);
-      labelElement.setAttribute("title", RECIPE_COCKPIT_NO_OBJECT_TODOS_NOTE);
-      checkElement.classList.add("disabled");
-    }
-    treeObjectState.todosToggleElement = toggleElement;
-    checkElement.appendChild(toggleElement);
-    checkElement.appendChild(labelElement);
-    drawObjectTodosToggle(treeObjectState);
-    return checkElement;
-  }
-  function drawObjectTodosToggle(treeObjectState) {
-    const toggleElement = treeObjectState.todosToggleElement;
-    if (!toggleElement) {
-      return;
-    }
-    const isChecked = isObjectTodosOnlyIn(treeObjectState);
-    toggleElement.textContent = isChecked ? "✓" : "";
-    toggleElement.setAttribute("aria-checked", isChecked ? "true" : "false");
-  }
-
-  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFakerValueExample.ts
-  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH = 500;
-  var _RecipeCockpitFakerValueExample = class _RecipeCockpitFakerValueExample {
-    // THE VALUE THE ROW SHOWS AND A CLICK RUNS: THE SAVED EDIT WHEN THERE IS ONE, ELSE THE RECIPE'S
-    static readShownValue(field) {
-      return field.savedEditValue ?? field.recipeValue;
-    }
-    static findNoExampleReason(field) {
-      return this.rules.find((rule) => !rule.isMet(field))?.reason;
-    }
-    /*
-        The same test as RecipeCockpitRecipeWriter.findFirstExpressionLine, which the host runs to
-        take the expression out: a line that is, or double-quotes, one "\${{ ... }}" with no line
-        break either YAML reader sees. The writer is too large to bundle into the panel, so a test
-        holds the two to the same answer on every value the golden recipes write.
-    */
-    static hasExpressionLine(recipeValue) {
-      return String(recipeValue ?? "").split("\\n").some((valueLine) => {
-        const trimmedLine = valueLine.trim();
-        let candidate = trimmedLine;
-        if (trimmedLine.length >= 2 && trimmedLine.startsWith('"') && trimmedLine.endsWith('"')) {
-          try {
-            candidate = JSON.parse(trimmedLine);
-          } catch {
-            candidate = trimmedLine;
-          }
-        }
-        return typeof candidate === "string" && candidate.startsWith("\${{") && !/[\\r\\n\\u0085\\u2028\\u2029]/.test(candidate);
-      });
-    }
-    // A GENERATED VALUE AS ONE LINE OF TEXT: A STRING AS IT IS, ANYTHING ELSE AS JSON, CUT TO THE LIMIT
-    static toExampleText(generatedValue) {
-      const exampleText = typeof generatedValue === "string" ? generatedValue : JSON.stringify(generatedValue) ?? String(generatedValue);
-      return exampleText.length > RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH ? exampleText.slice(0, RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH) + "…" : exampleText;
-    }
-  };
-  _RecipeCockpitFakerValueExample.rules = [
-    // BEFORE hasExpression, WHICH ALSO FAILS A LITERAL EDIT: A FIXED VALUE IS REFUSED FOR WHAT IT IS, NOT FOR LACKING AN EXPRESSION
-    {
-      ruleName: "isNotFixedLiteral",
-      isMet: (field) => field.savedEditValue === void 0 || _RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),
-      reason: "has a fixed value in place of its faker expression"
-    },
-    {
-      ruleName: "hasExpression",
-      isMet: (field) => _RecipeCockpitFakerValueExample.hasExpressionLine(_RecipeCockpitFakerValueExample.readShownValue(field)),
-      reason: 'has no "\${{ ... }}" faker expression to run'
-    },
-    {
-      ruleName: "isNotReadOnly",
-      isMet: (field) => ReadOnlyFields.readReason(field.recipeValue) === void 0,
-      reason: "is set by Salesforce, not generated"
-    },
-    {
-      ruleName: "isNotDerived",
-      isMet: (field) => StandardDerivedFields.resolveDerivedField(field.objectApiName, field.fieldApiName) === void 0,
-      reason: "is set by Salesforce from another lookup"
-    },
-    {
-      ruleName: "isNotDependentPicklist",
-      isMet: (field) => !field.controllingField,
-      reason: "takes its value from its controlling field, so one field alone cannot be run"
-    }
-  ];
-  var RecipeCockpitFakerValueExample = _RecipeCockpitFakerValueExample;
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFakerValueTest.ts
-  var vscodeApi8 = vscodeApi;
-  var shownEditByButton = /* @__PURE__ */ new WeakMap();
-  var pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
-  function buildExampleKey(treeKey, objectApiName, nickname, fieldApiName) {
-    return JSON.stringify([treeKey, objectApiName, nickname || "", fieldApiName]);
-  }
-  function canTestFakerValue(treeObjectState, fieldState, savedEditValue) {
-    const field = fieldState.field;
-    return !!treeObjectState.canSelectFields && !!field.lineNumber && typeof field.recipeValue === "string" && RecipeCockpitFakerValueExample.findNoExampleReason({
-      objectApiName: treeObjectState.object.objectApiName,
-      fieldApiName: field.fieldApiName,
-      recipeValue: field.recipeValue,
-      controllingField: field.controllingField,
-      savedEditValue
-    }) === void 0;
-  }
-  function buildFakerValueTestElements(treeObjectState, fieldState) {
-    const tree = treeObjectState.tree;
-    const object = treeObjectState.object;
-    const field = fieldState.field;
-    const buttonElement = createFakerSampleButton("fakerValueTest");
-    const exampleElement = createElement("div", "fakerValueExample muted hidden");
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX + object.objectApiName + "." + field.fieldApiName);
-    buttonElement.setAttribute("title", RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE);
-    exampleElement.setAttribute("aria-live", "polite");
-    const setBusy = function(isBusy) {
-      buttonElement.disabled = isBusy;
-      buttonElement.setAttribute("aria-busy", isBusy ? "true" : "false");
-      buttonElement.setAttribute("title", isBusy ? RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE : RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE);
-    };
-    buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled) {
-        return;
-      }
-      const askedEdit = shownEditByButton.get(buttonElement) ?? null;
-      const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
-      const isAlreadyAsked = hasOwnKey(pendingExampleRowsByKey, exampleKey);
-      if (!isAlreadyAsked) {
-        pendingExampleRowsByKey[exampleKey] = [];
-      }
-      pendingExampleRowsByKey[exampleKey].push(function(exampleText) {
-        setBusy(false);
-        if (exampleText === void 0 || (shownEditByButton.get(buttonElement) ?? null) !== askedEdit) {
-          return;
-        }
-        exampleElement.textContent = RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX + exampleText;
-        setShown(exampleElement, true);
-      });
-      setBusy(true);
-      if (isAlreadyAsked) {
-        return;
-      }
-      const message = { command: "testFakerValue", treeKey: tree.treeKey, objectApiName: object.objectApiName, fieldApiName: field.fieldApiName };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      vscodeApi8.postMessage(message);
-    });
-    return { buttonElement, exampleElement };
-  }
-  function drawFakerValueTestForEdit(treeObjectState, fieldState, savedEditValue) {
-    const buttonElement = fieldState.fakerValueTestElement;
-    if (!buttonElement) {
-      return;
-    }
-    setShown(buttonElement, canTestFakerValue(treeObjectState, fieldState, savedEditValue ?? void 0));
-    if ((shownEditByButton.get(buttonElement) ?? null) !== savedEditValue && fieldState.fakerValueExampleElement) {
-      fieldState.fakerValueExampleElement.textContent = "";
-      setShown(fieldState.fakerValueExampleElement, false);
-    }
-    shownEditByButton.set(buttonElement, savedEditValue);
-  }
-  function resetFakerValueExampleRequests() {
-    pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
-  }
-  function renderFakerValueExample(exampleMessage) {
-    if (exampleMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const exampleKey = buildExampleKey(exampleMessage.treeKey, exampleMessage.objectApiName, exampleMessage.nickname, exampleMessage.fieldApiName);
-    if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) {
-      return;
-    }
-    const answerRows = pendingExampleRowsByKey[exampleKey];
-    delete pendingExampleRowsByKey[exampleKey];
-    const exampleText = typeof exampleMessage.exampleText === "string" ? exampleMessage.exampleText : void 0;
-    answerRows.forEach(function(answerRow) {
-      answerRow(exampleText);
-    });
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowTrailing.ts
-  function buildFieldRowTrailing(field, fakerValueButtonElement, sourceLinkElement) {
-    const trailingElement = createElement("span", "treeFieldTrailing");
-    readFieldMarkers(field).forEach(function(fieldMarker) {
-      trailingElement.appendChild(buildCockpitFieldMarker(fieldMarker.markerKind, fieldMarker.title));
-    });
-    if (fakerValueButtonElement) {
-      trailingElement.appendChild(fakerValueButtonElement);
-    }
-    if (sourceLinkElement) {
-      trailingElement.appendChild(sourceLinkElement);
-    }
-    return trailingElement.children.length > 0 ? trailingElement : null;
-  }
-
   // src/treecipe/src/RecipeFakerCatalog/RecipeFakerCatalog.ts
   var SHORT_TEXT_TYPES = ["Text", "TextArea", "LongTextArea"];
   var LONG_TEXT_TYPES = ["TextArea", "LongTextArea", "Html"];
   var ANY_TEXT_TYPES = ["Text", "TextArea", "LongTextArea", "Html"];
   var SNOWFAKERY_DATETIME_FORMAT = '.strftime("%Y-%m-%dT%H:%M:%S.000+0000")';
+  var FAKER_JS_THIS_MONTH = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)), to: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1) - 1) }";
+  var FAKER_JS_THIS_YEAR = "{ from: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)), to: new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1) - 1) }";
+  var FAKER_JS_LOCAL_TODAY = "faker.helpers.arrayElement([new Date(Date.now() - new Date().getTimezoneOffset() * 60000)]).toISOString().split('T')[0]";
+  var DATE_AS_TEXT_KEYWORDS = ["date", "dated", "day"];
+  var RECOMMENDED_ENTRY_IDS = ["date.today", "date.next90Days", "date.past", "datetime.now", "datetime.past"];
   var GEOLOCATION_COMPONENT_SUFFIXES = ["__Latitude__s", "__Longitude__s"];
   var _RecipeFakerCatalog = class _RecipeFakerCatalog {
     static defineEntry(entryId, label, category, fakerJsBody, snowfakeryBody, fieldTypes, keywords) {
@@ -8582,7 +8602,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         category,
         expressions: Object.freeze({ "faker-js": "\${{" + fakerJsBody + "}}", snowfakery: "\${{" + snowfakeryBody + "}}" }),
         fieldTypes: Object.freeze(fieldTypes.slice()),
-        keywords: Object.freeze(keywords.slice())
+        keywords: Object.freeze(keywords.slice()),
+        isRecommended: RECOMMENDED_ENTRY_IDS.includes(entryId)
       });
     }
     // AN ID THE PANEL POSTED: ONLY A STRING THAT NAMES AN ENTRY, NEVER A PROTOTYPE KEY
@@ -8611,15 +8632,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         Every entry for the field's type: first those whose keywords appear in its api name or label,
         most keywords matched first, under "Suggested"; then the rest under "Other", in catalog order.
         A keyword of several words matches only where they follow each other in one name.
+        Within either group a recommended entry comes before one that is not, where they otherwise tie.
     */
     static rankForField(field) {
       const fieldNames = [field.fieldApiName, field.fieldLabel ?? ""].map((name) => " " + this.splitNameIntoWords(name).join(" ") + " ");
       const countMatchedKeywords = (entry) => entry.keywords.filter((keyword) => fieldNames.some((fieldName) => fieldName.includes(" " + keyword + " "))).length;
+      const recommendedFirst = (first, second) => Number(second.isRecommended) - Number(first.isRecommended);
       const scoredEntries = this.listEntriesForField(field).map((entry, catalogIndex) => ({ entry, catalogIndex, matchCount: countMatchedKeywords(entry) }));
-      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
+      const suggestedEntries = scoredEntries.filter((scored) => scored.matchCount > 0).sort((first, second) => second.matchCount - first.matchCount || recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry);
       return {
         suggestedEntries,
-        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).map((scored) => scored.entry)
+        otherEntries: scoredEntries.filter((scored) => scored.matchCount === 0).sort((first, second) => recommendedFirst(first.entry, second.entry) || first.catalogIndex - second.catalogIndex).map((scored) => scored.entry)
       };
     }
     // WHAT THE LIST'S SEARCH BOX MATCHES: LABEL, CATEGORY, KEYWORDS AND THE EXPRESSION SHOWN, WITHOUT CASE
@@ -8634,6 +8657,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   _RecipeFakerCatalog.entries = Object.freeze([
     _RecipeFakerCatalog.defineEntry("person.firstName", "First name", "Person", "faker.person.firstName()", "fake.first_name", SHORT_TEXT_TYPES, ["first", "firstname", "given", "forename", "nickname"]),
     _RecipeFakerCatalog.defineEntry("person.lastName", "Last name", "Person", "faker.person.lastName()", "fake.last_name", SHORT_TEXT_TYPES, ["last", "lastname", "surname", "family"]),
+    _RecipeFakerCatalog.defineEntry("person.middleName", "Middle name", "Person", "faker.person.middleName()", "fake.first_name", SHORT_TEXT_TYPES, ["middle", "middlename", "middle name"]),
     _RecipeFakerCatalog.defineEntry("person.fullName", "Full name", "Person", "faker.person.fullName()", "fake.name", SHORT_TEXT_TYPES, ["name", "fullname", "contact", "person", "owner", "manager", "representative", "rep", "assignee", "author", "signer"]),
     _RecipeFakerCatalog.defineEntry("person.jobTitle", "Job title", "Person", "faker.person.jobTitle()", "fake.job", SHORT_TEXT_TYPES, ["title", "job", "position", "role", "occupation", "designation"]),
     _RecipeFakerCatalog.defineEntry("person.prefix", "Name prefix (Mr., Dr.)", "Person", "faker.person.prefix()", "fake.prefix", SHORT_TEXT_TYPES, ["salutation", "prefix", "honorific"]),
@@ -8642,6 +8666,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("company.catchPhrase", "Catch phrase", "Company", "faker.company.catchPhrase()", "fake.catch_phrase", SHORT_TEXT_TYPES, ["slogan", "tagline", "catchphrase", "motto", "pitch"]),
     _RecipeFakerCatalog.defineEntry("company.buzzPhrase", "Buzz phrase", "Company", "faker.company.buzzPhrase()", "fake.bs", SHORT_TEXT_TYPES, ["initiative", "strategy", "objective", "goal", "mission", "campaign"]),
     _RecipeFakerCatalog.defineEntry("location.streetAddress", "Street address", "Location", "faker.location.streetAddress()", "fake.street_address", SHORT_TEXT_TYPES, ["street", "address", "line1", "address1"]),
+    _RecipeFakerCatalog.defineEntry("location.street", "Street name", "Location", "faker.location.street()", "fake.street_name", SHORT_TEXT_TYPES, ["street", "street name", "road"]),
+    _RecipeFakerCatalog.defineEntry("location.buildingNumber", "Building number", "Location", "faker.location.buildingNumber()", "fake.building_number", SHORT_TEXT_TYPES, ["building", "house number", "street number"]),
     _RecipeFakerCatalog.defineEntry("location.secondaryAddress", "Suite or apartment", "Location", "faker.location.secondaryAddress()", "fake.secondary_address", SHORT_TEXT_TYPES, ["suite", "apartment", "apt", "unit", "floor", "line2", "address2"]),
     _RecipeFakerCatalog.defineEntry("location.city", "City", "Location", "faker.location.city()", "fake.city", SHORT_TEXT_TYPES, ["city", "town", "municipality", "locality"]),
     _RecipeFakerCatalog.defineEntry("location.state", "State", "Location", "faker.location.state()", "fake.state", SHORT_TEXT_TYPES, ["state", "province", "region", "territory"]),
@@ -8649,8 +8675,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("location.zipCode", "Zip code", "Location", "faker.location.zipCode()", "fake.zipcode", SHORT_TEXT_TYPES, ["zip", "zipcode", "postal", "postcode"]),
     _RecipeFakerCatalog.defineEntry("location.country", "Country", "Location", "faker.location.country()", "fake.country", SHORT_TEXT_TYPES, ["country", "nation", "nationality"]),
     _RecipeFakerCatalog.defineEntry("location.countryCode", "Country code (US)", "Location", "faker.location.countryCode()", "fake.country_code", SHORT_TEXT_TYPES, ["country code", "countrycode", "iso"]),
+    _RecipeFakerCatalog.defineEntry("location.countryCode.alpha3", "Country code, 3 letters (BRA)", "Location", "faker.location.countryCode('alpha-3')", "fake.country_code(representation='alpha-3')", SHORT_TEXT_TYPES, ["alpha3", "alpha 3", "iso3", "country iso3", "country code alpha 3"]),
     _RecipeFakerCatalog.defineEntry("location.timeZone", "Time zone", "Location", "faker.location.timeZone()", "fake.timezone", SHORT_TEXT_TYPES, ["timezone", "tz", "zone"]),
     _RecipeFakerCatalog.defineEntry("location.language", "Language", "Location", "faker.location.language().name", "fake.language_name", SHORT_TEXT_TYPES, ["language", "lang", "locale", "tongue"]),
+    _RecipeFakerCatalog.defineEntry("location.postalAddress", "Full mailing address, on several lines", "Location", "faker.location.postalAddress()", "fake.address", ["TextArea", "LongTextArea"], ["address", "mailing address", "postal address", "shipping address", "billing address", "full address"]),
     _RecipeFakerCatalog.defineEntry("internet.email", "Email address", "Internet", "faker.internet.email()", "fake.email", ["Email", ...SHORT_TEXT_TYPES], ["email", "mail", "e mail"]),
     _RecipeFakerCatalog.defineEntry("internet.exampleEmail", "Example email (example.com)", "Internet", "faker.internet.exampleEmail()", "fake.safe_email", ["Email", ...SHORT_TEXT_TYPES], ["test", "sample", "example", "safe"]),
     _RecipeFakerCatalog.defineEntry("internet.url", "Website URL", "Internet", "faker.internet.url()", "fake.url", ["Url", ...SHORT_TEXT_TYPES], ["website", "url", "site", "web", "homepage", "link", "webpage"]),
@@ -8661,6 +8689,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("internet.ipv6", "IPv6 address", "Internet", "faker.internet.ipv6()", "fake.ipv6", SHORT_TEXT_TYPES, ["ipv6"]),
     _RecipeFakerCatalog.defineEntry("internet.mac", "MAC address", "Internet", "faker.internet.mac()", "fake.mac_address", SHORT_TEXT_TYPES, ["mac", "device", "hardware"]),
     _RecipeFakerCatalog.defineEntry("internet.userAgent", "Browser user agent", "Internet", "faker.internet.userAgent()", "fake.user_agent", SHORT_TEXT_TYPES, ["useragent", "user agent", "browser", "agent"]),
+    _RecipeFakerCatalog.defineEntry("internet.port", "Network port", "Internet", "faker.internet.port()", "fake.port_number", ["Number", ...SHORT_TEXT_TYPES], ["port"]),
     _RecipeFakerCatalog.defineEntry("color.rgb", "Colour hex code (#a1b2c3)", "Colour", "faker.color.rgb()", "fake.hex_color", SHORT_TEXT_TYPES, ["color", "colour", "hex"]),
     _RecipeFakerCatalog.defineEntry("color.human", "Colour name", "Colour", "faker.color.human()", "fake.color_name", SHORT_TEXT_TYPES, ["color", "colour", "shade"]),
     _RecipeFakerCatalog.defineEntry("phone.number", "Phone number", "Phone", "faker.phone.number({ style: 'national' })", "fake.phone_number", ["Phone", ...SHORT_TEXT_TYPES], ["phone", "mobile", "fax", "telephone", "cell", "tel", "contact number"]),
@@ -8672,10 +8701,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("lorem.paragraphs", "Three paragraphs", "Text", "faker.lorem.paragraphs(3, ' ')", "fake.paragraphs(nb=3) | join(' ')", ["LongTextArea", "Html"], ["description", "content", "body", "article", "transcript", "history", "long"]),
     _RecipeFakerCatalog.defineEntry("lorem.slug", "URL slug", "Text", "faker.lorem.slug()", "fake.slug", SHORT_TEXT_TYPES, ["slug", "path", "permalink"]),
     _RecipeFakerCatalog.defineEntry("finance.iban", "IBAN", "Finance", "faker.finance.iban()", "fake.iban", SHORT_TEXT_TYPES, ["iban", "bank"]),
-    _RecipeFakerCatalog.defineEntry("finance.bic", "SWIFT / BIC code", "Finance", "faker.finance.bic()", "fake.swift", SHORT_TEXT_TYPES, ["swift", "bic", "routing"]),
+    _RecipeFakerCatalog.defineEntry("finance.bic", "SWIFT / BIC code", "Finance", "faker.finance.bic()", "fake.swift", SHORT_TEXT_TYPES, ["swift", "bic"]),
+    _RecipeFakerCatalog.defineEntry("finance.routingNumber", "ABA routing number", "Finance", "faker.finance.routingNumber()", "fake.aba", SHORT_TEXT_TYPES, ["routing", "routing number", "aba", "transit"]),
     _RecipeFakerCatalog.defineEntry("finance.accountNumber", "Bank account number", "Finance", "faker.finance.accountNumber()", "fake.numerify('########')", SHORT_TEXT_TYPES, ["account number", "accountnumber", "bank account", "acct"]),
     _RecipeFakerCatalog.defineEntry("finance.creditCardNumber", "Credit card number", "Finance", "faker.finance.creditCardNumber()", "fake.credit_card_number", SHORT_TEXT_TYPES, ["credit card", "creditcard", "card number", "pan"]),
+    _RecipeFakerCatalog.defineEntry("finance.creditCardCVV", "Card security code (3 or 4 digits)", "Finance", "faker.finance.creditCardCVV()", "fake.credit_card_security_code", SHORT_TEXT_TYPES, ["cvv", "cvc", "security code", "card code"]),
+    _RecipeFakerCatalog.defineEntry("finance.creditCardIssuer", "Card brand", "Finance", "faker.helpers.arrayElement(['Visa', 'Mastercard', 'American Express', 'Discover'])", 'random_choice("Visa", "Mastercard", "American Express", "Discover")', SHORT_TEXT_TYPES, ["card brand", "card type", "issuer"]),
+    _RecipeFakerCatalog.defineEntry("finance.pin", "PIN, 4 digits", "Finance", "faker.finance.pin()", "fake.numerify('####')", SHORT_TEXT_TYPES, ["pin", "passcode"]),
     _RecipeFakerCatalog.defineEntry("finance.currencyCode", "Currency code (USD)", "Finance", "faker.finance.currencyCode()", "fake.currency_code", SHORT_TEXT_TYPES, ["currency", "currencycode", "iso code"]),
+    _RecipeFakerCatalog.defineEntry("finance.currencyName", "Currency name", "Finance", "faker.finance.currencyName()", "fake.currency_name", SHORT_TEXT_TYPES, ["currency", "currency name"]),
     _RecipeFakerCatalog.defineEntry("finance.amount.small", "Amount, up to 1,000", "Finance", "faker.finance.amount({ min: 1, max: 1000, dec: 2 })", "fake.pydecimal(min_value=1, max_value=1000, right_digits=2)", ["Currency"], ["amount", "price", "cost", "fee", "total", "charge", "payment", "balance", "tax", "discount"]),
     _RecipeFakerCatalog.defineEntry("finance.amount.large", "Amount, 1,000 to 1,000,000", "Finance", "faker.finance.amount({ min: 1000, max: 1000000, dec: 2 })", "fake.pydecimal(min_value=1000, max_value=1000000, right_digits=2)", ["Currency"], ["revenue", "budget", "salary", "income", "sales", "value", "worth", "contract", "deal", "arr", "mrr"]),
     _RecipeFakerCatalog.defineEntry("number.int.quantity", "Whole number, 1 to 100", "Number", "faker.number.int({ min: 1, max: 100 })", "fake.random_int(min=1, max=100)", ["Number"], ["quantity", "qty", "count", "units", "items", "seats", "licenses", "licences"]),
@@ -8684,25 +8718,46 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     _RecipeFakerCatalog.defineEntry("number.int.year", "Year, 1950 to 2030", "Number", "faker.number.int({ min: 1950, max: 2030 })", "fake.random_int(min=1950, max=2030)", ["Number", ...SHORT_TEXT_TYPES], ["year", "founded", "established", "vintage"]),
     _RecipeFakerCatalog.defineEntry("number.int.employees", "Whole number, 1 to 10,000", "Number", "faker.number.int({ min: 1, max: 10000 })", "fake.random_int(min=1, max=10000)", ["Number"], ["employees", "headcount", "size", "population", "members", "visits", "views"]),
     _RecipeFakerCatalog.defineEntry("number.int.percent", "Whole percent, 0 to 100", "Number", "faker.number.int({ min: 0, max: 100 })", "fake.random_int(min=0, max=100)", ["Percent", "Number"], ["percent", "percentage", "pct", "rate", "probability", "discount", "completion", "progress", "share"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean", "True or false", "Checkbox", "faker.datatype.boolean()", 'random_choice("true", "false")', ["Checkbox"], ["flag", "checkbox", "has", "opt in", "consent", "allow"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyTrue", "Mostly true (80%)", "Checkbox", "faker.datatype.boolean({ probability: 0.8 })", 'random_choice("true", "true", "true", "true", "false")', ["Checkbox"], ["active", "enabled", "verified", "approved", "subscribed"]),
+    _RecipeFakerCatalog.defineEntry("datatype.boolean.mostlyFalse", "Mostly false (20%)", "Checkbox", "faker.datatype.boolean({ probability: 0.2 })", 'random_choice("true", "false", "false", "false", "false")', ["Checkbox"], ["do not", "opt out", "inactive", "deleted", "archived", "disabled", "blocked", "exempt", "primary"]),
     _RecipeFakerCatalog.defineEntry("string.uuid", "UUID", "Identifier", "faker.string.uuid()", "fake.uuid4", SHORT_TEXT_TYPES, ["uuid", "guid", "external id", "externalid", "key", "token"]),
     _RecipeFakerCatalog.defineEntry("string.referenceCode", "Reference code (AB-12345)", "Identifier", "faker.string.alpha({ length: 2, casing: 'upper' }) + '-' + faker.string.numeric(5)", "fake.bothify(text='??-#####', letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ')", SHORT_TEXT_TYPES, ["code", "sku", "reference", "ref", "serial", "invoice", "order number", "ticket", "tracking", "confirmation", "case number"]),
     _RecipeFakerCatalog.defineEntry("commerce.isbn", "ISBN-13", "Identifier", "faker.commerce.isbn(13)", "fake.isbn13", SHORT_TEXT_TYPES, ["isbn", "book"]),
+    _RecipeFakerCatalog.defineEntry("commerce.upc", "UPC barcode (12 digits)", "Identifier", "faker.commerce.upc()", "fake.upc_a", SHORT_TEXT_TYPES, ["upc", "barcode", "gtin", "ean"]),
+    _RecipeFakerCatalog.defineEntry("vehicle.vin", "Vehicle VIN", "Identifier", "faker.vehicle.vin()", "fake.vin", SHORT_TEXT_TYPES, ["vin", "chassis", "vehicle identification"]),
+    _RecipeFakerCatalog.defineEntry("vehicle.vrm", "License plate", "Identifier", "faker.vehicle.vrm()", "fake.license_plate", SHORT_TEXT_TYPES, ["plate", "license plate", "number plate", "registration number"]),
+    _RecipeFakerCatalog.defineEntry("system.semver", "Version (1.2.3)", "Identifier", "faker.system.semver()", "fake.numerify('%.#.#')", SHORT_TEXT_TYPES, ["version", "release", "firmware"]),
     _RecipeFakerCatalog.defineEntry("system.fileName", "File name", "Identifier", "faker.system.fileName()", "fake.file_name", SHORT_TEXT_TYPES, ["file", "filename", "attachment", "document"]),
+    _RecipeFakerCatalog.defineEntry("system.fileExt", "File extension", "Identifier", "faker.system.fileExt()", "fake.file_extension", SHORT_TEXT_TYPES, ["file extension", "file ext", "file type"]),
     _RecipeFakerCatalog.defineEntry("system.mimeType", "MIME type", "Identifier", "faker.system.mimeType()", "fake.mime_type", SHORT_TEXT_TYPES, ["mime", "content type", "contenttype", "format"]),
+    _RecipeFakerCatalog.defineEntry("date.today", "Today", "Date", FAKER_JS_LOCAL_TODAY, "fake.date_between(start_date='today', end_date='today')", ["Date"], ["today", "current", "now"]),
+    _RecipeFakerCatalog.defineEntry("date.next90Days", "Date in the next 90 days", "Date", "faker.date.soon({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+90d')", ["Date"], ["close", "forecast", "expected", "estimated", "delivery", "ship"]),
     _RecipeFakerCatalog.defineEntry("date.past", "Date in the past year", "Date", "faker.date.past({ years: 1 }).toISOString().split('T')[0]", "fake.date_between(start_date='-1y', end_date='today')", ["Date"], ["created", "start", "opened", "signed", "joined", "hired", "purchase", "purchased", "since", "past", "effective", "order"]),
     _RecipeFakerCatalog.defineEntry("date.recent", "Date in the past 30 days", "Date", "faker.date.recent({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='-30d', end_date='today')", ["Date"], ["recent", "last", "contacted", "activity", "modified", "updated", "visit", "visited"]),
+    _RecipeFakerCatalog.defineEntry("date.soon", "Date in the next 30 days", "Date", "faker.date.soon({ days: 30 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+30d')", ["Date"], ["upcoming", "soon", "reminder"]),
     _RecipeFakerCatalog.defineEntry("date.future", "Date in the next year", "Date", "faker.date.soon({ days: 365 }).toISOString().split('T')[0]", "fake.date_between(start_date='today', end_date='+1y')", ["Date"], ["due", "end", "close", "expiry", "expiration", "expires", "renewal", "deadline", "next", "followup", "follow up", "future", "target", "planned"]),
+    _RecipeFakerCatalog.defineEntry("date.past90Days", "Date in the past 90 days", "Date", "faker.date.recent({ days: 90 }).toISOString().split('T')[0]", "fake.date_between(start_date='-90d', end_date='today')", ["Date"], ["quarter", "previous", "prior"]),
+    _RecipeFakerCatalog.defineEntry("date.past5Years", "Date in the past 5 years", "Date", "faker.date.past({ years: 5 }).toISOString().split('T')[0]", "fake.date_between(start_date='-5y', end_date='today')", ["Date"], ["founded", "established", "original", "first", "anniversary", "history"]),
+    _RecipeFakerCatalog.defineEntry("date.thisMonth", "Date in this month", "Date", "faker.date.between(" + FAKER_JS_THIS_MONTH + ").toISOString().split('T')[0]", "fake.date_this_month(before_today=True, after_today=True)", ["Date"], ["month", "monthly", "billing", "invoice", "statement"]),
+    _RecipeFakerCatalog.defineEntry("date.thisYear", "Date in this year", "Date", "faker.date.between(" + FAKER_JS_THIS_YEAR + ").toISOString().split('T')[0]", "fake.date_this_year(before_today=True, after_today=True)", ["Date"], ["year", "yearly", "annual", "fiscal"]),
     _RecipeFakerCatalog.defineEntry("date.birthdate", "Birth date, age 18 to 80", "Date", "faker.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().split('T')[0]", "fake.date_of_birth(minimum_age=18, maximum_age=80)", ["Date"], ["birth", "birthday", "birthdate", "dob", "born"]),
     _RecipeFakerCatalog.defineEntry("date.month", "Month name", "Date", "faker.date.month()", "fake.month_name", SHORT_TEXT_TYPES, ["month"]),
     _RecipeFakerCatalog.defineEntry("date.weekday", "Day of the week", "Date", "faker.date.weekday()", "fake.day_of_week", SHORT_TEXT_TYPES, ["day", "weekday"]),
+    _RecipeFakerCatalog.defineEntry("dateText.monthFirst", "Date as text, MM/DD/YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%m/%d/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("dateText.dayFirst", "Date as text, DD/MM/YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%d/%m/%Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("dateText.monthName", "Date as text, Month DD, YYYY", "Date as text", "faker.date.past({ years: 1 }).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric', timeZone: 'UTC' })", "fake.date_between(start_date='-1y', end_date='today').strftime('%B %d, %Y')", SHORT_TEXT_TYPES, DATE_AS_TEXT_KEYWORDS),
+    _RecipeFakerCatalog.defineEntry("datetime.now", "Now", "Date and time", "faker.defaultRefDate().toISOString()", "(fake.date_time_between(start_date='now', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["now", "current", "timestamp", "today"]),
     _RecipeFakerCatalog.defineEntry("datetime.past", "Date and time in the past year", "Date and time", "faker.date.past({ years: 1 }).toISOString()", "(fake.date_time_between(start_date='-1y', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["created", "start", "opened", "signed", "submitted", "logged", "received", "past", "since"]),
     _RecipeFakerCatalog.defineEntry("datetime.recent", "Date and time in the past 7 days", "Date and time", "faker.date.recent({ days: 7 }).toISOString()", "(fake.date_time_between(start_date='-7d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["recent", "last", "activity", "modified", "updated", "login", "seen", "viewed"]),
-    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"])
+    _RecipeFakerCatalog.defineEntry("datetime.future", "Date and time in the next year", "Date and time", "faker.date.soon({ days: 365 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+1y'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["due", "end", "close", "expiry", "expiration", "expires", "scheduled", "appointment", "meeting", "next", "deadline", "future"]),
+    _RecipeFakerCatalog.defineEntry("datetime.past90Days", "Date and time in the past 90 days", "Date and time", "faker.date.recent({ days: 90 }).toISOString()", "(fake.date_time_between(start_date='-90d', end_date='now'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["quarter", "previous", "prior"]),
+    _RecipeFakerCatalog.defineEntry("datetime.next30Days", "Date and time in the next 30 days", "Date and time", "faker.date.soon({ days: 30 }).toISOString()", "(fake.date_time_between(start_date='now', end_date='+30d'))" + SNOWFAKERY_DATETIME_FORMAT, ["DateTime"], ["upcoming", "soon", "reminder", "start"])
   ]);
   var RecipeFakerCatalog = _RecipeFakerCatalog;
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/fakerPicker/FakerPicker.ts
-  var vscodeApi9 = vscodeApi;
+  var vscodeApi5 = vscodeApi;
   var openPicker = null;
   var exampleInFlight = null;
   function buildFieldKey(treeKey, objectApiName, nickname, fieldApiName) {
@@ -8783,14 +8838,14 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const field = openPicker.options.field;
     exampleInFlight = { fieldKey: openPicker.fieldKey, entryId };
     if (openPicker.options.exampleSurface === "adapter") {
-      vscodeApi9.postMessage({ command: "exampleAdapterFakerCatalogEntry", treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
+      vscodeApi5.postMessage({ command: "exampleAdapterFakerCatalogEntry", treeKey: field.treeKey, renderSequence: renderedSequence, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId });
       return;
     }
     const message = { command: "exampleFakerCatalogEntry", treeKey: field.treeKey, objectApiName: field.objectApiName, fieldApiName: field.fieldApiName, catalogEntryId: entryId };
     if (field.nickname) {
       message.nickname = field.nickname;
     }
-    vscodeApi9.postMessage(message);
+    vscodeApi5.postMessage(message);
   }
   function requestExample(picker, entryId) {
     if (picker.exampleStatesByEntryId.has(entryId)) {
@@ -8837,6 +8892,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     picker.exampleElementsByEntryId.set(entry.entryId, exampleElement);
     primaryElement.appendChild(pickElement);
     primaryElement.appendChild(createElement("span", "fakerPickerCategory muted", entry.category));
+    if (entry.isRecommended) {
+      const recommendedElement = primaryElement.appendChild(createElement("span", "fakerPickerRecommended", RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_LABEL));
+      recommendedElement.title = RECIPE_COCKPIT_FAKER_PICKER_RECOMMENDED_TITLE;
+    }
     detailElement.appendChild(createElement("code", "fakerPickerExpression", expression));
     detailElement.appendChild(exampleElement);
     rowElement.appendChild(primaryElement);
@@ -8919,32 +8978,2511 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     ranking.suggestedEntries.forEach((entry) => requestExample(picker, entry.entryId));
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fakerPicker/TreecipeFakerPicker.ts
-  function canOfferFakerPicker(treeObjectState, fieldState) {
-    const field = fieldState.field;
-    return !!treeObjectState.canSelectFields && !!field.lineNumber && !!treeObjectState.tree.fakerService && !isLookupField(treeObjectState.tree, treeObjectState.object.objectApiName, field) && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldValueSourceChoice.ts
+  function chooseStartingSource(startValue, hasFakerList, isStartTextHeld) {
+    if (!hasFakerList) {
+      return "hardCoded";
+    }
+    const trimmedValue = startValue.trim();
+    const isRecipeTodo = !isStartTextHeld && trimmedValue.charAt(0) === "#";
+    return trimmedValue === "" || isRecipeTodo || isExpressionValue(trimmedValue) ? "faker" : "hardCoded";
   }
-  function buildFieldFakerPickerElement(treeObjectState, fieldState) {
-    const buttonElement = createButton("secondary", "treeFieldFakerPicker", RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
+  function buildFieldValueSourceChoice(options) {
+    const valueElement = options.valueElement;
+    const fakerList = options.fakerList;
+    let source = chooseStartingSource(String(valueElement.value), fakerList !== null, options.isStartTextHeld);
+    const choiceElement = createElement("div", "fieldValueSourceChoice");
+    if (!fakerList) {
+      choiceElement.appendChild(createElement(
+        "div",
+        "fieldValueSourceNote muted",
+        RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_PREFIX + options.fieldType + RECIPE_COCKPIT_VALUE_SOURCE_NO_FAKER_SUFFIX
+      ));
+      return {
+        element: choiceElement,
+        readSource: function() {
+          return "hardCoded";
+        },
+        start: function() {
+          focusElement(valueElement);
+        },
+        close: function() {
+        }
+      };
+    }
+    const buttonsElement = createElement("div", "fieldValueSourceButtons");
+    buttonsElement.setAttribute("role", "group");
+    buttonsElement.setAttribute("aria-label", RECIPE_COCKPIT_VALUE_SOURCE_GROUP_LABEL_PREFIX + options.fieldDisplayName);
+    choiceElement.appendChild(buttonsElement);
+    const hardCodedElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_HARD_CODED_TITLE);
+    buttonsElement.appendChild(hardCodedElement);
+    const fakerElement = buildSourceButton(RECIPE_COCKPIT_VALUE_SOURCE_FAKER_LABEL, RECIPE_COCKPIT_VALUE_SOURCE_FAKER_TITLE);
+    fakerElement.setAttribute("aria-expanded", "false");
+    buttonsElement.appendChild(fakerElement);
+    const startText = String(valueElement.value);
+    const textsBySource = {
+      hardCoded: source === "hardCoded" ? startText : "",
+      faker: source === "faker" && isExpressionValue(startText.trim()) ? startText : ""
+    };
+    valueElement.value = textsBySource[source];
+    const drawSource = function() {
+      drawPressed(hardCodedElement, source === "hardCoded");
+      drawPressed(fakerElement, source === "faker");
+    };
+    const switchTo = function(nextSource) {
+      if (nextSource === source) {
+        return;
+      }
+      textsBySource[source] = String(valueElement.value);
+      source = nextSource;
+      valueElement.value = textsBySource[source];
+      drawSource();
+      options.onSourceChange();
+    };
+    const toggleList = function() {
+      toggleFakerPicker(choiceElement, null, {
+        field: fakerList.pickerField,
+        backend: fakerList.backend,
+        openerElement: fakerElement,
+        exampleSurface: fakerList.exampleSurface,
+        onPick: function(expression, entryId) {
+          switchTo("faker");
+          valueElement.value = expression;
+          options.onSourceChange();
+          if (options.onPick) {
+            options.onPick(expression, entryId);
+          }
+          focusElement(valueElement);
+        }
+      });
+    };
+    const closeList = function() {
+      if (isFakerPickerOpenFor(fakerElement)) {
+        closeFakerPicker();
+      }
+    };
+    hardCodedElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      closeList();
+      switchTo("hardCoded");
+      focusElement(valueElement);
+    });
+    fakerElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      switchTo("faker");
+      toggleList();
+    });
+    drawSource();
+    return {
+      element: choiceElement,
+      readSource: function() {
+        return source;
+      },
+      start: function() {
+        if (source === "faker" && String(valueElement.value).trim() === "") {
+          toggleList();
+          return;
+        }
+        focusElement(valueElement);
+      },
+      close: closeList
+    };
+  }
+  function buildSourceButton(label, title) {
+    const buttonElement = createButton("secondary", "fieldValueSource", label, "compact");
+    buttonElement.setAttribute("title", title);
+    return buttonElement;
+  }
+  function drawPressed(buttonElement, isPressed) {
+    buttonElement.setAttribute("aria-pressed", isPressed ? "true" : "false");
+    buttonElement.classList.remove(isPressed ? "sdtButton-secondary" : "sdtButton-primary");
+    buttonElement.classList.add(isPressed ? "sdtButton-primary" : "sdtButton-secondary");
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldEditor.ts
+  function buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState) {
+    const buttonElement = createPencilButton("updaterFieldEdit");
     buttonElement.setAttribute("aria-expanded", "false");
     buttonElement.addEventListener("click", function() {
-      const fakerService = treeObjectState.tree.fakerService;
+      if (buttonElement.disabled) {
+        return;
+      }
+      if (fieldState.isEditorOpen) {
+        closeUpdaterFieldEditor(fieldState);
+      } else {
+        openUpdaterFieldEditor(treeState, updaterObjectState, fieldState);
+      }
+    });
+    fieldState.editButtonElement = buttonElement;
+    return buttonElement;
+  }
+  function findUpdaterRecipeStartValue(tree, object, field) {
+    const recipeFileEdit = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
+    if (recipeFileEdit !== null) {
+      return recipeFileEdit;
+    }
+    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
+      return unquoteExpressionLine(valueLine.trim());
+    });
+    const expressionLine = valueLines.find(function(valueLine) {
+      return isExpressionValue(valueLine);
+    });
+    return expressionLine !== void 0 ? expressionLine : "";
+  }
+  function findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) {
+    if (hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey)) {
+      return treeState.updaterEditedValues[fieldState.fieldKey];
+    }
+    return findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, fieldState.field);
+  }
+  function openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, value) {
+    closeUpdaterFieldEditor(fieldState);
+    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
+  }
+  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, startValue) {
+    if (!fieldState.rowElement) {
+      return;
+    }
+    const field = fieldState.field;
+    const fieldLabel = updaterObjectState.object.objectApiName + "." + field.fieldApiName;
+    const recipeStartValue = findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, field);
+    if (!fieldState.editorElement) {
+      fieldState.editorElement = createElement("div", "fieldEditor updaterFieldEditor hidden");
+      fieldState.editorElement.setAttribute("role", "group");
+      fieldState.rowElement.appendChild(fieldState.editorElement);
+    }
+    const editorElement = fieldState.editorElement;
+    const inputsElement = createElement("div", "fieldEditorInputs");
+    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
+    editorElement.setAttribute("aria-label", "New value for " + fieldLabel);
+    inputsElement.appendChild(valueElement);
+    let valueSourceChoice = null;
+    const describeEdit = function() {
+      if (valueSourceChoice && valueSourceChoice.readSource() === "faker" && String(valueElement.value).trim() === "") {
+        return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT;
+      }
+      return (isExpressionValue(String(valueElement.value).trim()) ? "Generated from this faker expression for every new record." : "This fixed value for every new record. " + describeFixedValueForm(field) + " Start with \${{ to generate from a faker expression instead.") + " " + RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT;
+    };
+    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
+    valueElement.addEventListener("input", function() {
+      hintElement.textContent = describeEdit();
+    });
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
+    const fakerService = treeState.tree.fakerService;
+    valueSourceChoice = buildFieldValueSourceChoice({
+      fieldDisplayName: fieldLabel,
+      fieldType: pickerField.fieldType,
+      fakerList: fakerService && canOfferAdapterFakerPicker(treeState.tree, pickerField) ? { pickerField: { treeKey: treeState.tree.treeKey, ...pickerField }, backend: fakerService, exampleSurface: "adapter" } : null,
+      valueElement,
+      isStartTextHeld: startValue !== void 0 || hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey),
+      onSourceChange: function() {
+        hintElement.textContent = describeEdit();
+      }
+    });
+    hintElement.textContent = describeEdit();
+    const save = function() {
+      const typedValue = String(valueElement.value);
+      const value = isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
+      if (value === "" || value === recipeStartValue) {
+        delete treeState.updaterEditedValues[fieldState.fieldKey];
+      } else {
+        treeState.updaterEditedValues[fieldState.fieldKey] = value;
+      }
+      closeUpdaterFieldEditor(fieldState);
+      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
+    };
+    const actionsElement = createElement("div", "fieldEditorActions");
+    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
+    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
+    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
+    saveElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      save();
+    });
+    clearElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      delete treeState.updaterEditedValues[fieldState.fieldKey];
+      closeUpdaterFieldEditor(fieldState);
+      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
+    });
+    cancelElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      closeUpdaterFieldEditor(fieldState);
+    });
+    valueElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        save();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeUpdaterFieldEditor(fieldState);
+      }
+    });
+    actionsElement.appendChild(saveElement);
+    actionsElement.appendChild(clearElement);
+    actionsElement.appendChild(cancelElement);
+    editorElement.appendChild(valueSourceChoice.element);
+    editorElement.appendChild(inputsElement);
+    editorElement.appendChild(hintElement);
+    editorElement.appendChild(actionsElement);
+    editorElement.classList.remove("hidden");
+    fieldState.isEditorOpen = true;
+    fieldState.editorValueSourceChoice = valueSourceChoice;
+    if (fieldState.editButtonElement) {
+      fieldState.editButtonElement.setAttribute("aria-expanded", "true");
+    }
+    valueSourceChoice.start();
+  }
+  function closeUpdaterFieldEditor(fieldState) {
+    if (!fieldState.editorElement || !fieldState.isEditorOpen) {
+      return;
+    }
+    if (fieldState.editorValueSourceChoice) {
+      fieldState.editorValueSourceChoice.close();
+    }
+    fieldState.editorValueSourceChoice = null;
+    fieldState.editorElement.textContent = "";
+    fieldState.editorElement.classList.add("hidden");
+    fieldState.isEditorOpen = false;
+    if (fieldState.editButtonElement) {
+      fieldState.editButtonElement.setAttribute("aria-expanded", "false");
+      if (typeof fieldState.editButtonElement.focus === "function") {
+        fieldState.editButtonElement.focus();
+      }
+    }
+  }
+  function drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState) {
+    const isEdited = hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey);
+    const editedValue = isEdited ? treeState.updaterEditedValues[fieldState.fieldKey] : "";
+    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
+    const hasNoExpression = !isEdited && findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) === "";
+    if (fieldState.editedValueElement) {
+      fieldState.editedValueElement.textContent = editedValue;
+      setShown(fieldState.editedValueElement, isEdited);
+    }
+    if (fieldState.expressionRowElement) {
+      setShown(fieldState.expressionRowElement, !isEdited);
+    }
+    if (fieldState.fakerValueTestElement) {
+      setShown(fieldState.fakerValueTestElement, !isEdited);
+    }
+    if (isEdited && fieldState.fakerValueExampleElement) {
+      setShown(fieldState.fakerValueExampleElement, false);
+    }
+    if (fieldState.editBadgeElement) {
+      fieldState.editBadgeElement.textContent = !isEdited ? "" : isExpressionValue(editedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
+      setShown(fieldState.editBadgeElement, isEdited);
+    }
+    if (fieldState.editButtonElement) {
+      const title = isEdited ? "New value: " + editedValue + " — click to change it" : hasNoExpression ? "Its recipe has no faker expression for it: click to type a value or an expression" : "Click to type a fixed value, or edit the faker expression, for this field’s new values";
+      fieldState.editButtonElement.setAttribute("aria-pressed", isEdited ? "true" : "false");
+      fieldState.editButtonElement.setAttribute("title", title);
+      fieldState.editButtonElement.setAttribute("aria-label", fieldName + ": " + title);
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFakerPicker.ts
+  function canOfferAdapterFakerPicker(tree, field) {
+    return !!tree.fakerService && !!field.fieldType && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
+  }
+  function buildAdapterFakerPickerButton(className, field, title) {
+    const buttonElement = createButton("secondary", className, RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
+    buttonElement.setAttribute("aria-expanded", "false");
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.objectApiName + "." + field.fieldApiName + ": " + title);
+    return buttonElement;
+  }
+  function buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState) {
+    const field = fieldState.field;
+    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
+    const buttonElement = buildAdapterFakerPickerButton("updaterFieldFakerPicker", pickerField, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = treeState.tree.fakerService;
       if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
         return;
       }
-      const object = treeObjectState.object;
-      const field = fieldState.field;
-      toggleFakerPicker(fieldState.rowElement, fieldState.picklistSectionElement, {
-        field: { treeKey: treeObjectState.tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel },
+      toggleFakerPicker(fieldState.rowElement, fieldState.editorElement, {
+        field: { treeKey: treeState.tree.treeKey, ...pickerField },
         backend: fakerService,
         openerElement: buttonElement,
+        exampleSurface: "adapter",
         onPick: function(expression) {
-          openFieldEditorWithValue(treeObjectState, fieldState, expression);
+          openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression);
         }
       });
     });
-    fieldState.fakerPickerButtonElement = buttonElement;
     return buttonElement;
+  }
+  function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
+    const buttonElement = buildAdapterFakerPickerButton("updaterCellFakerPicker", field, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.fieldApiName + " of " + field.objectApiName + " " + rowName + ": " + RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
+    buttonElement.addEventListener("click", function() {
+      const fakerService = tree.fakerService;
+      if (buttonElement.disabled || !fakerService) {
+        return;
+      }
+      toggleFakerPicker(cellElement, null, {
+        field: { treeKey: tree.treeKey, ...field },
+        backend: fakerService,
+        openerElement: buttonElement,
+        exampleSurface: "adapter",
+        onPick
+      });
+    });
+    return buttonElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
+  var vscodeApi6 = vscodeApi;
+  function readColumnEdits(candidateColumnEdits, columnCount) {
+    const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
+    return Array.from({ length: columnCount }, function(_unused, columnIndex) {
+      const columnEdit = columnEdits[columnIndex];
+      if (!columnEdit || typeof columnEdit !== "object") {
+        return { lockReason: " ", canGenerate: false, fieldType: "", note: "" };
+      }
+      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === "string" ? columnEdit.fieldType : "", note: typeof columnEdit.note === "string" ? columnEdit.note : "" };
+    });
+  }
+  function readEditSummary(candidateSummary) {
+    const summary = candidateSummary && typeof candidateSummary === "object" ? candidateSummary : {};
+    return {
+      markedRecordCount: Number(summary.markedRecordCount) || 0,
+      updatableRecordCount: Number(summary.updatableRecordCount) || 0,
+      changedFieldApiNames: Array.isArray(summary.changedFieldApiNames) ? summary.changedFieldApiNames.map(String) : [],
+      hasUnmarkedChanges: summary.hasUnmarkedChanges === true
+    };
+  }
+  function requestUpdaterEdit(treeState, updaterObjectState, editKind, position) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    updaterObjectState.pressedEditKey = [String(editKind === "unmarkRow" ? "markRow" : editKind)].concat(
+      position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
+      position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
+    ).join(":");
+    vscodeApi6.postMessage({
+      command: "editUpdaterRecords",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      objectApiName: updaterObjectState.object.objectApiName,
+      pageIndex: updaterObjectState.loadedRecordsPageIndex,
+      editKind,
+      ...position
+    });
+  }
+  function drawUpdaterEditControls(updaterObjectState) {
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    (updaterObjectState.editButtonElements || []).forEach(function(editButton) {
+      editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
+      if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) {
+        closeFakerPicker();
+      }
+    });
+    const pagerElements = updaterObjectState.recordsPagerElements;
+    if (pagerElements) {
+      pagerElements.previousElement.disabled = isHeld || pagerElements.isPreviousAtEnd;
+      pagerElements.nextElement.disabled = isHeld || pagerElements.isNextAtEnd;
+    }
+  }
+  function focusEditButton(updaterObjectState, editKey) {
+    const [editKind, firstIndex] = editKey.split(":");
+    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1"), editKey.replace(/^catalogCell/, "fakerCell")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
+    const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function(candidateButton) {
+      return !candidateButton.element.disabled;
+    });
+    const keyedButton = candidateKeys.map(function(candidateKey) {
+      return enabledButtons.find(function(candidateButton) {
+        return candidateButton.editKey === candidateKey;
+      });
+    }).find(function(candidateButton) {
+      return candidateButton !== void 0;
+    });
+    const editButton = keyedButton || enabledButtons[0];
+    if (editButton) {
+      focusElement(editButton.element);
+    }
+  }
+  function describeEditSummary(editSummary) {
+    if (editSummary.markedRecordCount === 0) {
+      return "No row marked. Mark the rows to change with the pencil at the start of each row." + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
+    }
+    const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
+    return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with its sample die or its pencil." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
+  }
+  function openCellEditor(cellElement, openerElement, startText, placeholder, cellLabel, saveTypedValue, cellFakerList, isStartTextSavable = false) {
+    const cellChildren = Array.from(cellElement.children);
+    const editorElement = createElement("div", "updaterCellEditor");
+    const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
+    const startValue = String(inputElement.value);
+    const saveElement = createButton("primary", "updaterCellSave", "Save", "compact");
+    const cancelElement = createButton("secondary", "updaterCellCancel", "Cancel", "compact");
+    const editedPickNoteElement = createElement("div", "updaterCellNote muted hidden", RECIPE_COCKPIT_ADAPTER_CELL_EDITED_PICK_NOTE);
+    let pickedEntry = cellFakerList ? cellFakerList.pickedEntry : null;
+    const readPickedEntryId = function(typedValue) {
+      return pickedEntry && valueSourceChoice && valueSourceChoice.readSource() === "faker" && typedValue === pickedEntry.expression ? pickedEntry.entryId : null;
+    };
+    const drawEditedPickNote = function() {
+      const typedValue = String(inputElement.value);
+      setShown(editedPickNoteElement, !!valueSourceChoice && valueSourceChoice.readSource() === "faker" && isExpressionValue(typedValue.trim()) && readPickedEntryId(typedValue) === null);
+    };
+    const valueSourceChoice = cellFakerList ? buildFieldValueSourceChoice({
+      fieldDisplayName: cellLabel,
+      fieldType: cellFakerList.pickerField.fieldType,
+      fakerList: { pickerField: { treeKey: cellFakerList.tree.treeKey, ...cellFakerList.pickerField }, backend: cellFakerList.tree.fakerService, exampleSurface: "adapter" },
+      valueElement: inputElement,
+      // A CELL HOLDS A RECORD'S VALUE, NEVER A RECIPE TODO
+      isStartTextHeld: true,
+      onSourceChange: drawEditedPickNote,
+      onPick: function(expression, entryId) {
+        pickedEntry = { expression, entryId };
+        drawEditedPickNote();
+      }
+    }) : null;
+    const close = function() {
+      if (valueSourceChoice) {
+        valueSourceChoice.close();
+      }
+      cellElement.removeChild(editorElement);
+      cellChildren.forEach(function(cellChild) {
+        cellChild.classList.remove("hidden");
+      });
+      focusElement(openerElement);
+    };
+    const save = function() {
+      if (runLocks.updaterLoadRunningTreeKey !== null) {
+        return;
+      }
+      const typedValue = String(inputElement.value);
+      const pickedEntryId = readPickedEntryId(typedValue);
+      close();
+      if (typedValue !== "" && (isStartTextSavable || pickedEntryId !== null || typedValue !== startValue)) {
+        saveTypedValue(typedValue, pickedEntryId);
+      }
+    };
+    editorElement.setAttribute("role", "group");
+    editorElement.setAttribute("aria-label", "New value for " + cellLabel);
+    saveElement.addEventListener("click", save);
+    cancelElement.addEventListener("click", close);
+    inputElement.addEventListener("input", drawEditedPickNote);
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        save();
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+    cellChildren.forEach(function(cellChild) {
+      cellChild.classList.add("hidden");
+    });
+    if (valueSourceChoice) {
+      editorElement.appendChild(valueSourceChoice.element);
+    }
+    editorElement.appendChild(inputElement);
+    editorElement.appendChild(saveElement);
+    editorElement.appendChild(cancelElement);
+    editorElement.appendChild(editedPickNoteElement);
+    cellElement.appendChild(editorElement);
+    if (valueSourceChoice) {
+      valueSourceChoice.start();
+    } else {
+      focusElement(inputElement);
+    }
+  }
+  function drawNarrowedColumns(updaterObjectState) {
+    const narrowedToLowerFieldNames = updaterObjectState.narrowedToLowerFieldNames;
+    updaterObjectState.recordColumns.forEach(function(recordColumn, recordColumnIndex) {
+      const isShown = !narrowedToLowerFieldNames || recordColumnIndex === 0 || hasOwnKey(narrowedToLowerFieldNames, recordColumn.fieldApiName.toLowerCase());
+      recordColumn.elements.forEach(function(element) {
+        setShown(element, isShown);
+      });
+    });
+  }
+  function buildEditableRecordSection(treeState, updaterObjectState) {
+    const loadedRecords = updaterObjectState.loadedRecords || {};
+    const objectApiName = updaterObjectState.object.objectApiName;
+    const columns = Array.isArray(loadedRecords.columns) ? loadedRecords.columns.map(String) : [];
+    const rows = Array.isArray(loadedRecords.rows) ? loadedRecords.rows : [];
+    const columnEdits = readColumnEdits(loadedRecords.columnEdits, columns.length);
+    const editSummary = readEditSummary(loadedRecords.editSummary);
+    const pageIndex = updaterObjectState.loadedRecordsPageIndex;
+    const recordLinkSequence = updaterObjectState.loadedRecordsLinkSequence;
+    const markedRowIndexes = new Set(Array.isArray(loadedRecords.markedRowIndexes) ? loadedRecords.markedRowIndexes : []);
+    const changedCellKeys = new Set((Array.isArray(loadedRecords.changedCells) ? loadedRecords.changedCells : []).filter(function(changedCell) {
+      return Array.isArray(changedCell);
+    }).map(function(changedCell) {
+      return changedCell[0] + ":" + changedCell[1];
+    }));
+    const cutCellKeys = new Set((Array.isArray(loadedRecords.cutCells) ? loadedRecords.cutCells : []).filter(function(cutCell) {
+      return Array.isArray(cutCell);
+    }).map(function(cutCell) {
+      return cutCell[0] + ":" + cutCell[1];
+    }));
+    if ((updaterObjectState.editButtonElements || []).some(function(editButton2) {
+      return isFakerPickerOpenFor(editButton2.element);
+    })) {
+      closeFakerPicker();
+    }
+    const editButtonElements = [];
+    updaterObjectState.editButtonElements = editButtonElements;
+    const resetButton = function(className) {
+      return createButton("icon", className, RECIPE_COCKPIT_UPDATER_RESET_GLYPH, "compact");
+    };
+    const editButton = function(editKey, buttonElement, label, isDisabledByEdits, onClick) {
+      buttonElement.setAttribute("aria-label", label);
+      buttonElement.setAttribute("title", label);
+      buttonElement.addEventListener("click", onClick);
+      editButtonElements.push({ element: buttonElement, isDisabledByEdits, editKey });
+      return buttonElement;
+    };
+    const linkedRowIndexesByColumnIndex = /* @__PURE__ */ new Map();
+    if (typeof recordLinkSequence === "number") {
+      [loadedRecords.recordLinks].concat(Array.isArray(loadedRecords.lookupLinks) ? loadedRecords.lookupLinks : []).forEach(function(links) {
+        if (links && Number.isInteger(links.columnIndex) && Array.isArray(links.rowIndexes)) {
+          linkedRowIndexesByColumnIndex.set(links.columnIndex, new Set(links.rowIndexes));
+        }
+      });
+    }
+    const idColumnIndex = loadedRecords.recordLinks && Number.isInteger(loadedRecords.recordLinks.columnIndex) ? loadedRecords.recordLinks.columnIndex : 0;
+    const sectionElement = createElement("div", "updaterRecordEdit");
+    const toolbarElement = createElement("div", "updaterRecordEditToolbar");
+    toolbarElement.appendChild(createElement("span", "updaterRecordEditHeading", RECIPE_COCKPIT_UPDATER_EDIT_HEADING));
+    toolbarElement.appendChild(createElement("span", "updaterRecordEditSummary muted", describeEditSummary(editSummary)));
+    const hasChanges = editSummary.updatableRecordCount > 0 || editSummary.hasUnmarkedChanges;
+    const resetAllElement = createButton("secondary", "updaterResetAll", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL, "compact");
+    resetAllElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL + " changes of " + objectApiName);
+    resetAllElement.addEventListener("click", function() {
+      requestUpdaterEdit(treeState, updaterObjectState, "resetObject", {});
+    });
+    editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: "resetObject" });
+    toolbarElement.appendChild(resetAllElement);
+    sectionElement.appendChild(toolbarElement);
+    const fakerPickerFields = columns.map(function(column, columnIndex) {
+      const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
+      return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
+    });
+    const rowTable = buildRowTable({
+      className: "treeQueryTable",
+      hasPinnedColumns: true,
+      columns: [{ key: "mark", label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function(column, columnIndex) {
+        return { key: String(columnIndex), label: column };
+      }))
+    });
+    const isIdPinned = idColumnIndex === 0 && columns[0] === "Id";
+    const pinnedMarkClassName = "updaterPinnedCell updaterPinnedMark" + (isIdPinned ? "" : " updaterPinnedLast");
+    const pinnedIdClassName = "updaterPinnedCell updaterPinnedId updaterPinnedLast";
+    rowTable.headerElements[0].className = (rowTable.headerElements[0].className + " " + pinnedMarkClassName).trim();
+    if (isIdPinned) {
+      rowTable.headerElements[1].className = (rowTable.headerElements[1].className + " " + pinnedIdClassName).trim();
+    }
+    updaterObjectState.columnOrgMarks = [];
+    const recordColumns = columns.map(function(column, columnIndex) {
+      return { fieldApiName: column, elements: [rowTable.headerElements[columnIndex + 1]] };
+    });
+    updaterObjectState.recordColumns = recordColumns;
+    columns.forEach(function(column, columnIndex) {
+      const headerElement = rowTable.headerElements[columnIndex + 1];
+      const columnEdit = columnEdits[columnIndex];
+      headerElement.appendChild(buildColumnOrgMarkElement(updaterObjectState, column));
+      if (columnEdit.lockReason.trim()) {
+        const lockElement = createElement("span", "updaterColumnLock muted", RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
+        lockElement.setAttribute("title", "Cannot be changed: " + columnEdit.lockReason);
+        lockElement.setAttribute("role", "img");
+        lockElement.setAttribute("aria-label", column + " cannot be changed: " + columnEdit.lockReason);
+        headerElement.appendChild(lockElement);
+        return;
+      }
+      if (columnEdit.lockReason) {
+        return;
+      }
+      if (columnEdit.note) {
+        const noteElement = createElement("span", "updaterColumnNote muted", RECIPE_COCKPIT_UPDATER_UNCONFIRMED_COLUMN_LABEL);
+        noteElement.setAttribute("title", column + ": " + columnEdit.note);
+        headerElement.appendChild(noteElement);
+      }
+      if (columnEdit.canGenerate) {
+        headerElement.appendChild(editButton(
+          "generateColumn:" + columnIndex,
+          createFakerSampleButton("updaterColumnGenerate"),
+          "Generate " + column + " for every marked " + objectApiName + " row",
+          editSummary.markedRecordCount === 0,
+          function() {
+            requestUpdaterEdit(treeState, updaterObjectState, "generateColumn", { columnIndex });
+          }
+        ));
+      }
+      headerElement.appendChild(editButton(
+        "resetColumn:" + columnIndex,
+        resetButton("updaterColumnReset"),
+        "Put back the loaded " + column + " of every " + objectApiName + " row",
+        editSummary.changedFieldApiNames.indexOf(column) === -1 && !editSummary.hasUnmarkedChanges,
+        function() {
+          requestUpdaterEdit(treeState, updaterObjectState, "resetColumn", { columnIndex });
+        }
+      ));
+    });
+    rows.forEach(function(row, rowIndex) {
+      const isMarked = markedRowIndexes.has(rowIndex);
+      const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : "row " + (rowIndex + 1);
+      const rowElement = createElement("tr", isMarked ? "treeQueryRow updaterMarkedRow" : "treeQueryRow");
+      const markCellElement = createElement("td", "updaterMarkCell " + pinnedMarkClassName);
+      const markElement = editButton(
+        "markRow:" + rowIndex,
+        createPencilButton("updaterRowMark"),
+        (isMarked ? "Marked to update — click to leave " : "Mark to update ") + objectApiName + " " + rowName,
+        false,
+        function() {
+          requestUpdaterEdit(treeState, updaterObjectState, isMarked ? "unmarkRow" : "markRow", { rowIndex });
+        }
+      );
+      markElement.setAttribute("aria-pressed", isMarked ? "true" : "false");
+      markCellElement.appendChild(markElement);
+      rowElement.appendChild(markCellElement);
+      columns.forEach(function(column, columnIndex) {
+        const cellText = Array.isArray(row) && row[columnIndex] !== void 0 ? String(row[columnIndex]) : "";
+        const columnEdit = columnEdits[columnIndex];
+        const isChanged = changedCellKeys.has(rowIndex + ":" + columnIndex);
+        const isCut = cutCellKeys.has(rowIndex + ":" + columnIndex);
+        const cellElement = createElement("td", isIdPinned && columnIndex === 0 ? pinnedIdClassName : isChanged ? "updaterChangedCell" : "");
+        const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
+        if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== "") {
+          cellElement.appendChild(buildRecordLinkElement(cellText, { recordLinkSequence, rowIndex, objectApiName, pageIndex, columnIndex: columnIndex === idColumnIndex ? void 0 : columnIndex }));
+        } else {
+          cellElement.appendChild(createElement("span", "updaterCellValue", cellText));
+        }
+        if (!columnEdit.lockReason) {
+          if (isMarked) {
+            const pickerField = fakerPickerFields[columnIndex];
+            const fakerService = treeState.tree.fakerService;
+            const cellLabel = column + " of " + objectApiName + " " + rowName;
+            const saveCell = function(typedValue, pickedEntryId) {
+              if (pickedEntryId !== null) {
+                requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: pickedEntryId });
+              } else {
+                requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
+              }
+            };
+            const buildCellFakerList = function(pickedEntry) {
+              return pickerField && fakerService ? { tree: { ...treeState.tree, fakerService }, pickerField, pickedEntry } : null;
+            };
+            const typeElement = editButton(
+              "typeCell:" + rowIndex + ":" + columnIndex,
+              createPencilButton("updaterCellType"),
+              "Type a value for " + cellLabel,
+              false,
+              function() {
+                openCellEditor(cellElement, typeElement, isCut ? "" : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : "", cellLabel, saveCell, buildCellFakerList(null));
+              }
+            );
+            cellElement.appendChild(typeElement);
+            if (pickerField) {
+              const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
+                openCellEditor(cellElement, fakerElement, expression, "", cellLabel, saveCell, buildCellFakerList({ expression, entryId }), true);
+              });
+              editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: "fakerCell:" + rowIndex + ":" + columnIndex });
+              cellElement.appendChild(fakerElement);
+            }
+          }
+          if (isMarked && columnEdit.canGenerate) {
+            cellElement.appendChild(editButton(
+              "generateCell:" + rowIndex + ":" + columnIndex,
+              createFakerSampleButton("updaterCellGenerate"),
+              "Generate a value for " + column + " of " + objectApiName + " " + rowName,
+              false,
+              function() {
+                requestUpdaterEdit(treeState, updaterObjectState, "generateCell", { rowIndex, columnIndex });
+              }
+            ));
+          }
+          if (isChanged) {
+            cellElement.appendChild(editButton(
+              "resetCell:" + rowIndex + ":" + columnIndex,
+              resetButton("updaterCellReset"),
+              "Put back the loaded " + column + " of " + objectApiName + " " + rowName,
+              false,
+              function() {
+                requestUpdaterEdit(treeState, updaterObjectState, "resetCell", { rowIndex, columnIndex });
+              }
+            ));
+          }
+        }
+        rowElement.appendChild(cellElement);
+        recordColumns[columnIndex].elements.push(cellElement);
+      });
+      rowTable.bodyElement.appendChild(rowElement);
+    });
+    sectionElement.appendChild(rowTable.wrapElement);
+    drawColumnOrgMarks(updaterObjectState);
+    drawNarrowedColumns(updaterObjectState);
+    drawUpdaterEditControls(updaterObjectState);
+    return sectionElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFilter.ts
+  function applyUpdaterFilter(treeState) {
+    const updaterSearch = treeState.updaterSearch;
+    const updaterObjectStates = treeState.updaterObjectStates;
+    if (!updaterSearch || !updaterObjectStates) {
+      return;
+    }
+    const searchQuery = treeState.searchQueries.updater;
+    let totalFieldCount = 0;
+    let matchingFieldCount = 0;
+    let shownObjectCount = 0;
+    updaterObjectStates.forEach(function(updaterObjectState) {
+      const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
+      const matchingLowerFieldNames = /* @__PURE__ */ Object.create(null);
+      let objectMatchingFieldCount = 0;
+      let hasMatchingOrgOnlyField = false;
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        const isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || fieldState.orgSearchText !== "" && fieldState.orgSearchText.indexOf(searchQuery) !== -1;
+        if (!isMatch) {
+          return;
+        }
+        objectMatchingFieldCount++;
+        matchingLowerFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
+      });
+      updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
+        orgOnlyFieldState.isMatch = isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
+        if (orgOnlyFieldState.rowElement) {
+          setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch);
+        }
+        if (!orgOnlyFieldState.isMatch) {
+          return;
+        }
+        hasMatchingOrgOnlyField = true;
+        if (orgOnlyFieldState.fieldChange) {
+          matchingLowerFieldNames[String(orgOnlyFieldState.fieldChange.fieldApiName).toLowerCase()] = true;
+        }
+      });
+      const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
+      setShown(updaterObjectState.element, isObjectShown);
+      if (isObjectShown) {
+        shownObjectCount++;
+      }
+      const isShownWhole = isObjectNameMatch || objectMatchingFieldCount === 0;
+      const narrowingKey = isShownWhole ? null : Object.keys(matchingLowerFieldNames).join(",");
+      if (isObjectShown && narrowingKey !== updaterObjectState.drawnNarrowingKey) {
+        updaterObjectState.drawnNarrowingKey = narrowingKey;
+        updaterObjectState.narrowedToLowerFieldNames = isShownWhole ? null : matchingLowerFieldNames;
+        drawNarrowedColumns(updaterObjectState);
+        if (updaterObjectState.newRecords) {
+          narrowNewRecords(updaterObjectState.newRecords, updaterObjectState.narrowedToLowerFieldNames);
+        }
+      }
+      const objectFieldCount = updaterObjectState.fieldStates.length;
+      updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
+      totalFieldCount += objectFieldCount;
+      matchingFieldCount += objectMatchingFieldCount;
+      updaterObjectState.countText = isObjectNameMatch ? pluralize(objectFieldCount, "field", "fields") : objectMatchingFieldCount > 0 ? objectMatchingFieldCount + " of " + pluralize(objectFieldCount, "field", "fields") : "no matching fields";
+      drawUpdaterObjectCount(updaterObjectState);
+    });
+    updaterSearch.matchCountElement.textContent = !searchQuery ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
+    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
+    if (!searchQuery) {
+      updaterObjectStates.forEach(function(updaterObjectState) {
+        setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
+      });
+      return;
+    }
+    expandMatchesWithinBudget(
+      updaterObjectStates,
+      function(updaterObjectState) {
+        return updaterObjectState.matchingFieldCount;
+      },
+      function(updaterObjectState) {
+        return updaterObjectState.fieldStates.length;
+      },
+      function(updaterObjectState, isExpanded) {
+        setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, false);
+      }
+    );
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRetrieve.ts
+  var vscodeApi7 = vscodeApi;
+  function requestAdapterMetadataRetrieve(treeState) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterParentObjectApiName) {
+      return;
+    }
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "retrieve";
+    drawUpdaterLoadButtons();
+    vscodeApi7.postMessage({ command: "retrieveAdapterMetadata", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName });
+  }
+  function requestAdapterRetrievedFilesApply(treeState) {
+    if (renderedSequence === null || !treeState.adapterChangesMessage || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "apply";
+    drawUpdaterLoadButtons();
+    vscodeApi7.postMessage({ command: "applyAdapterRetrievedFiles", treeKey: treeState.tree.treeKey, renderSequence: treeState.adapterChangesMessage.renderSequence });
+  }
+  function countAdapterFileChanges(treeState) {
+    const changesMessage = treeState.adapterChangesMessage;
+    if (!changesMessage || !Array.isArray(changesMessage.objects)) {
+      return 0;
+    }
+    return changesMessage.objects.reduce(function(total, objectChanges) {
+      return total + (objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges.length : 0);
+    }, 0);
+  }
+  function renderAdapterMetadataChanges(changesMessage) {
+    if (renderedSequence === null || changesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(changesMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    treeStates.forEach(function(otherTreeState) {
+      if (otherTreeState !== treeState && otherTreeState.adapterChangesMessage) {
+        clearAdapterMetadataChanges(otherTreeState);
+      }
+    });
+    treeState.adapterChangesMessage = changesMessage;
+    applyAdapterMetadataChanges(treeState);
+  }
+  function clearAdapterMetadataChanges(treeState) {
+    treeState.adapterChangesMessage = { objects: [], orgLabel: "" };
+    applyAdapterMetadataChanges(treeState);
+    treeState.adapterChangesMessage = null;
+    if (treeState.updaterOrgChangesNoteElement) {
+      setShown(treeState.updaterOrgChangesNoteElement, false);
+    }
+    if (treeState.updaterApplyRetrievedElement) {
+      setShown(treeState.updaterApplyRetrievedElement, false);
+    }
+    drawUpdaterLoadButtons();
+  }
+  function applyAdapterMetadataChanges(treeState) {
+    const changesMessage = treeState.adapterChangesMessage;
+    const orgChangesNoteElement = treeState.updaterOrgChangesNoteElement;
+    if (!changesMessage || !treeState.updaterObjectStates || !orgChangesNoteElement) {
+      return;
+    }
+    const objectChangesByName = /* @__PURE__ */ Object.create(null);
+    (Array.isArray(changesMessage.objects) ? changesMessage.objects : []).forEach(function(objectChanges) {
+      if (objectChanges && typeof objectChanges.objectApiName === "string") {
+        objectChangesByName[objectChanges.objectApiName] = objectChanges;
+      }
+    });
+    let newCount = 0;
+    let changedCount = 0;
+    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
+      const objectChanges = hasOwnKey(objectChangesByName, updaterObjectState.object.objectApiName) ? objectChangesByName[updaterObjectState.object.objectApiName] : null;
+      const fieldChanges = objectChanges && Array.isArray(objectChanges.fieldChanges) ? objectChanges.fieldChanges : [];
+      const fieldChangesByLowerName = /* @__PURE__ */ Object.create(null);
+      fieldChanges.forEach(function(fieldChange) {
+        if (fieldChange && typeof fieldChange.fieldApiName === "string") {
+          fieldChangesByLowerName[fieldChange.fieldApiName.toLowerCase()] = fieldChange;
+        }
+      });
+      updaterObjectState.orgChanges = objectChanges;
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        const lowerFieldName = fieldState.field.fieldApiName.toLowerCase();
+        fieldState.orgChange = hasOwnKey(fieldChangesByLowerName, lowerFieldName) ? fieldChangesByLowerName[lowerFieldName] : null;
+        fieldState.orgSearchText = fieldState.orgChange ? describeAdapterFieldChange(fieldState.orgChange).toLowerCase() : "";
+      });
+      const modelFieldNames = /* @__PURE__ */ Object.create(null);
+      updaterObjectState.fieldStates.forEach(function(fieldState) {
+        modelFieldNames[fieldState.field.fieldApiName.toLowerCase()] = true;
+      });
+      const newChildObjects = objectChanges && Array.isArray(objectChanges.newChildObjects) ? objectChanges.newChildObjects : [];
+      const orgOnlyFieldStates = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "new" && !hasOwnKey(modelFieldNames, String(fieldChange.fieldApiName).toLowerCase());
+      }).map(function(fieldChange) {
+        return buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange);
+      });
+      updaterObjectState.orgOnlyFieldStates = orgOnlyFieldStates.concat(newChildObjects.map(function(childObject) {
+        return {
+          fieldChange: null,
+          childObject,
+          searchText: [childObject.childObjectApiName, childObject.fieldApiName, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL].join("\\n").toLowerCase(),
+          isMatch: true,
+          rowElement: null
+        };
+      }));
+      const moreNewChildObjectCount = objectChanges ? Number(objectChanges.moreNewChildObjectCount) || 0 : 0;
+      updaterObjectState.moreNewChildObjectCount = moreNewChildObjectCount;
+      drawUpdaterObjectCount(updaterObjectState);
+      const objectNewCount = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "new";
+      }).length;
+      const objectChangedCount = fieldChanges.filter(function(fieldChange) {
+        return fieldChange.status === "changed";
+      }).length;
+      newCount += objectNewCount;
+      changedCount += objectChangedCount;
+      const chipParts = [];
+      if (objectChanges && objectChanges.isRetrieved === false) {
+        chipParts.push(RECIPE_COCKPIT_ADAPTER_NOT_RETRIEVED_LABEL);
+      }
+      if (objectNewCount > 0) {
+        chipParts.push(objectNewCount + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL);
+      }
+      if (objectChangedCount > 0) {
+        chipParts.push(objectChangedCount + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL);
+      }
+      const childObjectCount = newChildObjects.length + moreNewChildObjectCount;
+      if (childObjectCount > 0) {
+        chipParts.push(pluralize(childObjectCount, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL, RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects")));
+      }
+      updaterObjectState.orgChangesChipElement.textContent = chipParts.join(" · ");
+      setShown(updaterObjectState.orgChangesChipElement, chipParts.length > 0);
+      drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
+      drawColumnOrgMarks(updaterObjectState);
+    });
+    drawUpdaterSummary(treeState);
+    orgChangesNoteElement.textContent = "Retrieved from " + String(changesMessage.orgLabel || "the org") + ": " + pluralize(newCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL + ", " + pluralize(changedCount, "field", "fields") + " " + RECIPE_COCKPIT_ADAPTER_CHANGED_IN_ORG_LABEL + ".";
+    if (changesMessage.childObjectsNote) {
+      orgChangesNoteElement.textContent += " " + String(changesMessage.childObjectsNote);
+    }
+    setShown(orgChangesNoteElement, true);
+    if (treeState.updaterApplyRetrievedElement) {
+      setShown(treeState.updaterApplyRetrievedElement, true);
+    }
+    drawUpdaterLoadButtons();
+    if (treeState.searchQueries.updater) {
+      applyUpdaterFilter(treeState);
+    }
+  }
+  function buildAdapterOrgOnlyFieldState(updaterObjectState, fieldChange) {
+    const orgOnly = fieldChange.orgOnly && typeof fieldChange.orgOnly === "object" ? fieldChange.orgOnly : null;
+    const fieldApiName = String(fieldChange.fieldApiName);
+    const field = !orgOnly ? null : {
+      fieldApiName,
+      fieldLabel: String(fieldChange.fieldLabel || ""),
+      fieldType: String(fieldChange.fieldType || ""),
+      fieldTypeWithSize: String(orgOnly.fieldTypeWithSize || ""),
+      recipeValue: typeof orgOnly.expression === "string" ? orgOnly.expression : "",
+      controllingField: "",
+      isOnlyInRecipeFile: false
+    };
+    const orgOnlyNote = orgOnly && typeof orgOnly.note === "string" ? orgOnly.note : "";
+    return {
+      fieldChange,
+      childObject: null,
+      field,
+      fieldKey: updaterFieldKeyOf(updaterObjectState.object.objectApiName, fieldApiName),
+      lockReason: !orgOnly ? RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE : typeof orgOnly.lockReason === "string" ? orgOnly.lockReason : "",
+      orgOnlyNote,
+      orgChange: fieldChange,
+      orgSearchText: "",
+      searchText: [fieldApiName, fieldChange.fieldLabel, field ? field.fieldTypeWithSize || field.fieldType : fieldChange.fieldType, field ? field.recipeValue : "", RECIPE_COCKPIT_ADAPTER_NEW_IN_ORG_LABEL, orgOnlyNote].join("\\n").toLowerCase(),
+      isMatch: true,
+      rowElement: null,
+      chooseElement: null,
+      editButtonElement: null,
+      editBadgeElement: null,
+      editedValueElement: null,
+      expressionRowElement: null,
+      editorElement: null,
+      isEditorOpen: false
+    };
+  }
+  function drawAdapterObjectNewChildObjects(treeState, updaterObjectState) {
+    const containerElement = updaterObjectState.newChildObjectsElement;
+    if (!containerElement) {
+      return;
+    }
+    containerElement.textContent = "";
+    updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
+      if (!orgOnlyFieldState.childObject) {
+        return;
+      }
+      const childObject = orgOnlyFieldState.childObject;
+      const childRowElement = createElement("div", "updaterField updaterOrgOnlyObject");
+      const childHeaderElement = createElement("div", "updaterFieldHeader");
+      childHeaderElement.appendChild(createElement("span", "updaterFieldName", String(childObject.childObjectApiName)));
+      childHeaderElement.appendChild(createElement("span", "updaterFieldLabel muted", "via " + String(childObject.fieldApiName)));
+      childHeaderElement.appendChild(createElement("span", "updaterOrgChangeChip", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL));
+      childHeaderElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_NOTE));
+      const addElement = createButton("secondary", "adapterChildAdd", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL, "compact");
+      addElement.setAttribute("aria-label", RECIPE_COCKPIT_ADAPTER_ADD_CHILD_LABEL + " of " + String(childObject.childObjectApiName));
+      addElement.addEventListener("click", function() {
+        if (addElement.disabled) {
+          return;
+        }
+        requestAdapterChild(treeState, updaterObjectState, childObject);
+      });
+      orgOnlyFieldState.addElement = addElement;
+      childHeaderElement.appendChild(addElement);
+      childRowElement.appendChild(childHeaderElement);
+      const adapterChild = treeState.adapterChild;
+      if (adapterChild && isAdapterChildOf(adapterChild, updaterObjectState.object.objectApiName, childObject)) {
+        childRowElement.appendChild(adapterChild.editorElement);
+      }
+      drawAdapterChildAddButton(treeState, updaterObjectState, orgOnlyFieldState);
+      orgOnlyFieldState.rowElement = childRowElement;
+      setShown(childRowElement, orgOnlyFieldState.isMatch);
+      containerElement.appendChild(childRowElement);
+    });
+    const moreNewChildObjectCount = updaterObjectState.moreNewChildObjectCount || 0;
+    if (moreNewChildObjectCount > 0) {
+      containerElement.appendChild(createElement("div", "updaterOrgOnlyMore muted", moreNewChildObjectCount + " more " + RECIPE_COCKPIT_ADAPTER_NEW_CHILD_OBJECT_LABEL.replace("object", "objects") + " not listed"));
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterCreateTreecipe.ts
+  function buildAdapterCreateTreecipeElement(treeState) {
+    const rowElement = createElement("div", "adapterCreateTreecipeRow");
+    const buttonElement = createButton("secondary", "adapterCreateTreecipe", RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_LABEL);
+    const reasonElement = createElement("span", "adapterCreateTreecipeReason muted");
+    const reasonElementId = "adapterCreateTreecipeReason-" + treeState.tree.treeKey;
+    reasonElement.setAttribute("id", reasonElementId);
+    buttonElement.setAttribute("aria-describedby", reasonElementId);
+    buttonElement.addEventListener("click", function() {
+      const cardTreeState = findCardTreeState(treeState);
+      if (buttonElement.disabled || !cardTreeState) {
+        return;
+      }
+      openCustomTreecipeDialog(cardTreeState, buttonElement, "loadedRecords");
+    });
+    treeState.adapterCreateTreecipeElement = buttonElement;
+    treeState.adapterCreateTreecipeReasonElement = reasonElement;
+    rowElement.appendChild(buttonElement);
+    rowElement.appendChild(reasonElement);
+    drawAdapterCreateTreecipeButton(treeState);
+    return rowElement;
+  }
+  function findCardTreeState(treeState) {
+    return treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === treeState.tree.treeKey;
+    });
+  }
+  function findAdapterCreateTreecipeReason(treeState) {
+    const cardTreeState = findCardTreeState(treeState);
+    if (!cardTreeState || !canCustomizeTree(cardTreeState.tree)) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_RECIPE_FILE_REASON;
+    }
+    if (runLocks.updaterLoadRunningTreeKey !== null) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_BUSY_REASON;
+    }
+    const recordsMessage = treeState.updaterRecordsMessage;
+    if (!recordsMessage) {
+      return RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_LOAD_REASON;
+    }
+    const parentObjectApiName = treeState.updaterParentObjectApiName;
+    const parentObject = (Array.isArray(recordsMessage.objects) ? recordsMessage.objects : []).find(function(loadedObject) {
+      return !!loadedObject && loadedObject.objectApiName === parentObjectApiName;
+    });
+    return parentObject && Number(parentObject.recordCount) > 0 ? "" : RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_PREFIX + parentObjectApiName + RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_NO_PARENT_RECORDS_REASON_SUFFIX;
+  }
+  function drawAdapterCreateTreecipeButton(treeState) {
+    const buttonElement = treeState.adapterCreateTreecipeElement;
+    const reasonElement = treeState.adapterCreateTreecipeReasonElement;
+    if (!buttonElement || !reasonElement) {
+      return;
+    }
+    const reason = findAdapterCreateTreecipeReason(treeState);
+    buttonElement.disabled = reason !== "";
+    buttonElement.setAttribute("title", reason || RECIPE_COCKPIT_ADAPTER_CREATE_TREECIPE_TITLE);
+    reasonElement.textContent = reason;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitAdapterFieldLocks.ts
+  var RecipeCockpitAdapterFieldLocks = class {
+    static findLockReason(lockInput) {
+      for (const rule of this.rules) {
+        const reason = rule.findReason(lockInput);
+        if (reason !== void 0) {
+          return reason;
+        }
+      }
+      return void 0;
+    }
+  };
+  RecipeCockpitAdapterFieldLocks.rules = [
+    {
+      name: "recordType",
+      findReason: ({ field }) => field.fieldApiName === "RecordTypeId" ? RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON : void 0
+    },
+    {
+      name: "lookup",
+      findReason: ({ field, isTreeLookup, orgAnswer }) => isTreeLookup || RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.includes(String(field.fieldType)) || orgAnswer?.describedField.fieldType === "reference" || (orgAnswer?.describedField.referenceTo.length ?? 0) > 0 ? RECIPE_COCKPIT_UPDATER_LOOKUP_REASON : void 0
+    },
+    {
+      // WHAT SALESFORCE SETS FROM ANOTHER LOOKUP (#680): AN UPDATE THAT NAMED ONE WOULD BE REFUSED WHOLE
+      name: "derivedLookup",
+      findReason: ({ objectApiName, field }) => {
+        const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, field.fieldApiName);
+        return derivedField ? \`\${RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX}\${derivedField.throughFieldApiName}\` : void 0;
+      }
+    },
+    {
+      // THE RECIPE LINE SAYS "READ ONLY -- <reason>" (#685): FORMULA, ROLL-UP SUMMARY, AUTO NUMBER, SET BY SALESFORCE
+      name: "readOnlyRecipeLine",
+      findReason: ({ field }) => {
+        const readOnlyReason = ReadOnlyFields.readReason(field.recipeValue);
+        return readOnlyReason ? \`\${RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX}\${readOnlyReason}\` : void 0;
+      }
+    },
+    {
+      name: "dependentPicklist",
+      findReason: ({ field, orgAnswer }) => {
+        const controllingField = field.controllingField || orgAnswer?.describedField.controllingField.slice(0, 80);
+        return controllingField ? \`\${RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX}\${controllingField}\` : void 0;
+      }
+    },
+    {
+      name: "autoNumberOrRollUp",
+      findReason: ({ field, orgAnswer }) => RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES.includes(String(field.fieldType)) || orgAnswer?.describedField.isAutoNumber === true ? RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON : void 0
+    },
+    {
+      name: "formulaInOrg",
+      findReason: ({ orgAnswer }) => orgAnswer?.describedField.isCalculated === true ? RECIPE_COCKPIT_UPDATER_FORMULA_REASON : void 0
+    },
+    {
+      name: "notWritableByThisUser",
+      findReason: ({ orgAnswer }) => {
+        if (!orgAnswer) {
+          return void 0;
+        }
+        if (orgAnswer.writeKind === "update") {
+          return orgAnswer.describedField.isUpdateable ? void 0 : RECIPE_COCKPIT_UPDATER_NOT_UPDATEABLE_REASON;
+        }
+        return orgAnswer.describedField.isCreateable ? void 0 : RECIPE_COCKPIT_UPDATER_NOT_CREATEABLE_REASON;
+      }
+    }
+  ];
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterQuickStart.ts
+  var vscodeApi8 = vscodeApi;
+  var QUICK_START_RECORD_LIMIT = 50;
+  function buildAdapterQuickStart(treeState) {
+    const treeKey = treeState.tree.treeKey;
+    const quickStartElement = createElement("div", "updaterQuickStart");
+    quickStartElement.setAttribute("role", "group");
+    quickStartElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING);
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartHeading", RECIPE_COCKPIT_UPDATER_QUICK_START_HEADING));
+    quickStartElement.appendChild(createElement("div", "updaterQuickStartNote muted", RECIPE_COCKPIT_UPDATER_QUICK_START_NOTE));
+    const searchRowElement = createElement("div", "updaterRecordSearchRow");
+    const inputElement = createElement("input", "updaterRecordSearchInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
+    inputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BOX_NAME);
+    const searchButtonElement = createButton("secondary", "updaterQuickStartSearch", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
+    searchButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_QUICK_START_SEARCH_BUTTON_NAME);
+    searchRowElement.appendChild(inputElement);
+    searchRowElement.appendChild(searchButtonElement);
+    quickStartElement.appendChild(searchRowElement);
+    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal");
+    failureElement.setAttribute("role", "alert");
+    quickStartElement.appendChild(failureElement);
+    const resultsElement = createElement("div", "updaterQuickStartResults");
+    quickStartElement.appendChild(resultsElement);
+    const objectRowElement = createElement("div", "updaterQuickStartObjectRow");
+    const cardIdPart = treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const selectId = "updaterQuickStartObject-" + cardIdPart;
+    const objectLabelElement = createElement("label", "updaterQuickStartObjectLabel", RECIPE_COCKPIT_UPDATER_QUICK_START_OBJECT_LABEL);
+    objectLabelElement.setAttribute("for", selectId);
+    const objectSelectElement = createElement("select", "updaterQuickStartObject");
+    objectSelectElement.setAttribute("id", selectId);
+    const loadButtonElement = createButton("secondary", "updaterQuickStartLoad", RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL, "compact");
+    objectRowElement.appendChild(objectLabelElement);
+    objectRowElement.appendChild(objectSelectElement);
+    objectRowElement.appendChild(loadButtonElement);
+    quickStartElement.appendChild(objectRowElement);
+    const reasonElement = createElement("div", "updaterQuickStartReason muted");
+    quickStartElement.appendChild(reasonElement);
+    const quickStart = {
+      parentObjectApiName: "",
+      search: { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) },
+      pickedIndex: null,
+      objectApiName: "",
+      resultsElement,
+      failureElement,
+      inputElement,
+      searchButtonElement,
+      objectSelectElement,
+      loadButtonElement,
+      reasonElement,
+      pickElements: [],
+      drawnOptionsKey: null,
+      drawnResultsKey: "",
+      // ONE RADIO GROUP PER CARD: TWO CARDS ON THE SAME PARENT OBJECT MUST NOT CLEAR EACH OTHER'S PICK
+      pickGroupPrefix: "updaterQuickStartPick-" + cardIdPart + "-"
+    };
+    treeState.adapterQuickStart = quickStart;
+    const requestSearch = function() {
+      requestQuickStartSearch(treeState, quickStart);
+    };
+    inputElement.addEventListener("input", function() {
+      quickStart.search.searchText = inputElement.value;
+    });
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        requestSearch();
+      }
+    });
+    searchButtonElement.addEventListener("click", requestSearch);
+    objectSelectElement.addEventListener("change", function() {
+      quickStart.objectApiName = String(objectSelectElement.value || "");
+      drawAdapterQuickStart(treeState);
+    });
+    loadButtonElement.addEventListener("click", function() {
+      requestQuickStartLoad(treeState, quickStart);
+    });
+    drawAdapterQuickStart(treeState);
+    return quickStartElement;
+  }
+  function drawAdapterQuickStart(treeState) {
+    const quickStart = treeState.adapterQuickStart;
+    if (!quickStart) {
+      return;
+    }
+    const parentObjectApiName = readUpdaterParentChoice(treeState);
+    if (parentObjectApiName !== quickStart.parentObjectApiName) {
+      quickStart.parentObjectApiName = parentObjectApiName;
+      quickStart.search = { searchText: quickStart.search.searchText, isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
+      quickStart.pickedIndex = null;
+    }
+    const objectApiNames = listUpdaterObjectsUnder(treeState, parentObjectApiName);
+    if (objectApiNames.indexOf(quickStart.objectApiName) === -1) {
+      quickStart.objectApiName = objectApiNames[0] || "";
+    }
+    const optionsKey = objectApiNames.join(",");
+    if (quickStart.drawnOptionsKey !== optionsKey) {
+      quickStart.objectSelectElement.textContent = "";
+      objectApiNames.forEach(function(objectApiName) {
+        const optionElement = createElement("option", "", objectApiName);
+        optionElement.value = objectApiName;
+        quickStart.objectSelectElement.appendChild(optionElement);
+      });
+      quickStart.drawnOptionsKey = optionsKey;
+    }
+    quickStart.objectSelectElement.value = quickStart.objectApiName;
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const isThisLoading = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterRunKind === "load";
+    quickStart.inputElement.disabled = isBusy;
+    quickStart.searchButtonElement.disabled = isBusy;
+    quickStart.searchButtonElement.textContent = quickStart.search.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL;
+    quickStart.objectSelectElement.disabled = isBusy || objectApiNames.length === 0;
+    quickStart.failureElement.textContent = quickStart.search.failureText;
+    setShown(quickStart.failureElement, quickStart.search.failureText !== "");
+    drawQuickStartResults(quickStart, isBusy);
+    const loadReason = objectApiNames.length === 0 ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : quickStart.pickedIndex === null ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_RECORD_PICKED_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.loadButtonElement.textContent = isThisLoading ? RECIPE_COCKPIT_UPDATER_QUICK_START_LOADING_LABEL : RECIPE_COCKPIT_UPDATER_QUICK_START_LOAD_LABEL;
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function drawQuickStartResults(quickStart, isBusy) {
+    const search = quickStart.search;
+    const resultsKey = JSON.stringify([quickStart.parentObjectApiName, search.hasAnswer, search.failureText, search.records, quickStart.pickedIndex]);
+    if (quickStart.drawnResultsKey !== resultsKey) {
+      quickStart.resultsElement.textContent = "";
+      quickStart.drawnResultsKey = resultsKey;
+      quickStart.pickElements = [];
+      if (search.hasAnswer && search.failureText === "" && search.records.length === 0) {
+        quickStart.resultsElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(quickStart.parentObjectApiName)));
+      } else if (search.hasAnswer && search.records.length > 0) {
+        const boxElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
+        boxElement.setAttribute("role", "radiogroup");
+        boxElement.setAttribute("aria-label", quickStart.parentObjectApiName + " records found");
+        search.records.forEach(function(foundRecord, recordIndex) {
+          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
+          const radioElement = createElement("input", "updaterQuickStartPick");
+          radioElement.setAttribute("type", "radio");
+          radioElement.setAttribute("name", quickStart.pickGroupPrefix + quickStart.parentObjectApiName);
+          radioElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
+          radioElement.checked = quickStart.pickedIndex === recordIndex;
+          radioElement.addEventListener("click", function() {
+            quickStart.pickedIndex = recordIndex;
+            quickStart.pickElements.forEach(function(pickElement, pickIndex) {
+              pickElement.checked = pickIndex === recordIndex;
+            });
+            drawQuickStartLoadReason(quickStart);
+          });
+          quickStart.pickElements.push(radioElement);
+          rowElement.appendChild(radioElement);
+          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
+          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
+          boxElement.appendChild(rowElement);
+        });
+        quickStart.resultsElement.appendChild(boxElement);
+      }
+    }
+    quickStart.pickElements.forEach(function(radioElement) {
+      radioElement.disabled = isBusy;
+    });
+  }
+  function drawQuickStartLoadReason(quickStart) {
+    const isBusy = runLocks.updaterLoadRunningTreeKey !== null || quickStart.search.isSearching;
+    const loadReason = quickStart.objectApiName === "" ? RECIPE_COCKPIT_UPDATER_QUICK_START_NO_OBJECT_REASON : "";
+    quickStart.loadButtonElement.disabled = isBusy || loadReason !== "";
+    quickStart.reasonElement.textContent = loadReason;
+    setShown(quickStart.reasonElement, loadReason !== "");
+  }
+  function requestQuickStartSearch(treeState, quickStart) {
+    if (renderedSequence === null || quickStart.search.isSearching || runLocks.updaterLoadRunningTreeKey !== null || quickStart.parentObjectApiName === "") {
+      return;
+    }
+    quickStart.search.isSearching = true;
+    drawAdapterQuickStart(treeState);
+    vscodeApi8.postMessage({
+      command: "searchAdapterQuickStart",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName: quickStart.parentObjectApiName,
+      searchText: quickStart.search.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
+    });
+  }
+  function requestQuickStartLoad(treeState, quickStart) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || quickStart.pickedIndex === null || quickStart.objectApiName === "") {
+      return;
+    }
+    const parentObjectApiName = quickStart.parentObjectApiName;
+    showUpdaterStructureStep(treeState, parentObjectApiName);
+    runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
+    runLocks.updaterRunKind = "load";
+    drawAdapterQuickStart(treeState);
+    vscodeApi8.postMessage({
+      command: "quickStartAdapterLoad",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      parentObjectApiName,
+      recordIndex: quickStart.pickedIndex,
+      objectApiName: quickStart.objectApiName
+    });
+  }
+  function readFoundRecords(candidateRecords) {
+    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, QUICK_START_RECORD_LIMIT) : [];
+    return candidates.flatMap(function(candidateRecord) {
+      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
+      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
+    });
+  }
+  function renderAdapterQuickStartSearch(searchMessage) {
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(searchMessage.treeKey);
+    const quickStart = treeState ? treeState.adapterQuickStart : null;
+    if (!treeState || !quickStart || searchMessage.parentObjectApiName !== quickStart.parentObjectApiName) {
+      return;
+    }
+    quickStart.search.isSearching = false;
+    quickStart.search.hasAnswer = true;
+    quickStart.search.records = readFoundRecords(searchMessage.records);
+    quickStart.search.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
+    quickStart.pickedIndex = null;
+    drawAdapterQuickStart(treeState);
+  }
+  function renderAdapterQuickStartReady(readyMessage) {
+    if (renderedSequence === null || readyMessage.renderSequence !== renderedSequence || typeof readyMessage.objectApiName !== "string" || typeof readyMessage.parentWhereClause !== "string") {
+      return;
+    }
+    const treeState = findTreeState(readyMessage.treeKey);
+    if (!treeState || readyMessage.parentObjectApiName !== treeState.updaterParentObjectApiName) {
+      return;
+    }
+    treeState.updaterParentWhereText = readyMessage.parentWhereClause;
+    treeState.updaterParentWhereInputElement.value = readyMessage.parentWhereClause;
+    drawUpdaterParentChip(treeState);
+    openUpdaterNewRecordsView(treeState, readyMessage.objectApiName);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterTab.ts
+  function updaterFieldKeyOf(objectApiName, fieldApiName) {
+    return objectApiName + "\\n" + fieldApiName;
+  }
+  function findUpdaterFieldLockReason(tree, objectApiName, field) {
+    return RecipeCockpitAdapterFieldLocks.findLockReason({
+      objectApiName,
+      field,
+      isTreeLookup: hasOwnKey(indexTreeLookupFields(tree), objectApiName + "\\n" + field.fieldApiName)
+    }) || "";
+  }
+  function buildUpdaterTab(treeState, panelElement) {
+    treeState.updaterCardObjectApiNames = listUpdaterCardObjectApiNames(treeState);
+    if (treeState.updaterCardObjectApiNames.indexOf(treeState.updaterParentObjectApiName) === -1) {
+      treeState.updaterParentObjectApiName = "";
+      treeState.updaterStep = "parent";
+    }
+    treeState.updaterParentStepElement = buildUpdaterParentStep(treeState);
+    panelElement.appendChild(treeState.updaterParentStepElement);
+    const structureElement = createElement("div", "updaterStructureStep hidden");
+    treeState.updaterStructureHeadingElement = createElement("div", "updaterStepHeading updaterStructureHeading");
+    structureElement.appendChild(treeState.updaterStructureHeadingElement);
+    const parentRowElement = createElement("div", "updaterParentRow");
+    treeState.updaterParentChipElement = createElement("span", "updaterParentChip");
+    const changeParentElement = createButton("primary", "updaterChangeParent", RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_LABEL, "compact");
+    treeState.updaterChangeParentElement = changeParentElement;
+    changeParentElement.addEventListener("click", function() {
+      requestUpdaterParentChange(treeState);
+    });
+    parentRowElement.appendChild(treeState.updaterParentChipElement);
+    parentRowElement.appendChild(changeParentElement);
+    structureElement.appendChild(parentRowElement);
+    const filterRowElement = createElement("div", "updaterFilterRow");
+    const updaterSearch = buildTabSearch(treeState, "updater", RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER, applyUpdaterFilter);
+    treeState.updaterSearch = updaterSearch;
+    filterRowElement.appendChild(updaterSearch.element);
+    const retrieveMetadataElement = createButton("secondary", "updaterRetrieveMetadata", RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_LABEL);
+    treeState.updaterRetrieveMetadataElement = retrieveMetadataElement;
+    retrieveMetadataElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_TITLE);
+    retrieveMetadataElement.addEventListener("click", function() {
+      requestAdapterMetadataRetrieve(treeState);
+    });
+    filterRowElement.appendChild(retrieveMetadataElement);
+    const orgChangesNoteElement = createElement("div", "updaterOrgChangesNote muted hidden");
+    treeState.updaterOrgChangesNoteElement = orgChangesNoteElement;
+    structureElement.appendChild(filterRowElement);
+    structureElement.appendChild(orgChangesNoteElement);
+    const applyRetrievedElement = createButton("secondary", "updaterApplyRetrieved hidden", RECIPE_COCKPIT_ADAPTER_APPLY_LABEL);
+    treeState.updaterApplyRetrievedElement = applyRetrievedElement;
+    applyRetrievedElement.addEventListener("click", function() {
+      requestAdapterRetrievedFilesApply(treeState);
+    });
+    structureElement.appendChild(applyRetrievedElement);
+    treeState.updaterSummaryElement = createElement("div", "updaterSummary");
+    structureElement.appendChild(treeState.updaterSummaryElement);
+    const loadRowElement = createElement("div", "updaterLoadRow");
+    const cardsElement = createElement("div", "updaterCards actionCards");
+    treeState.updaterLoadCard = buildActionCard("loadUpdaterRecords", "updaterLoad", RECIPE_COCKPIT_UPDATER_LOAD_LABEL);
+    const loadButtonElement = treeState.updaterLoadCard.buttonElement;
+    treeState.updaterLoadButtonElement = loadButtonElement;
+    loadButtonElement.addEventListener("click", function() {
+      requestUpdaterRecords(treeState);
+    });
+    treeState.updaterLoadNoteElement = createElement("span", "updaterLoadNote muted");
+    const updateCard = buildActionCard("updateUpdaterRecords", "updaterUpdate", RECIPE_COCKPIT_UPDATER_UPDATE_LABEL);
+    treeState.updaterUpdateCard = updateCard;
+    treeState.updaterUpdateButtonElement = updateCard.buttonElement;
+    treeState.updaterUpdateButtonElement.addEventListener("click", function() {
+      requestUpdaterUpdate(treeState);
+    });
+    cardsElement.appendChild(loadButtonElement);
+    cardsElement.appendChild(treeState.updaterUpdateButtonElement);
+    loadRowElement.appendChild(treeState.updaterLoadNoteElement);
+    structureElement.appendChild(cardsElement);
+    structureElement.appendChild(loadRowElement);
+    structureElement.appendChild(buildAdapterCreateTreecipeElement(treeState));
+    treeState.updaterObjectsElement = createElement("div", "updaterObjects");
+    structureElement.appendChild(treeState.updaterObjectsElement);
+    treeState.updaterNoObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
+    treeState.updaterNoObjectsMatchElement.setAttribute("role", "status");
+    structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
+    treeState.updaterStructureStepElement = structureElement;
+    panelElement.appendChild(structureElement);
+    const snapshotsElement = createElement("div", "updaterSnapshots");
+    snapshotsElement.appendChild(createElement("div", "updaterSnapshotsHeading", RECIPE_COCKPIT_UPDATER_SNAPSHOTS_HEADING));
+    const snapshotListElement = createElement("div", "updaterSnapshotList");
+    treeState.updaterSnapshotListElement = snapshotListElement;
+    snapshotListElement.appendChild(createElement("div", "updaterSnapshotsNote muted", "Reading the saved old values…"));
+    treeState.updaterSnapshotButtonElements = [];
+    snapshotsElement.appendChild(snapshotListElement);
+    panelElement.appendChild(snapshotsElement);
+    treeState.updaterObjectStates = [];
+    if (treeState.updaterStep === "structure") {
+      drawUpdaterStructure(treeState);
+    }
+    drawUpdaterStep(treeState);
+    drawUpdaterLoadButtons();
+  }
+  function listUpdaterCardObjectApiNames(treeState) {
+    const objectApiNames = [];
+    treeState.objectStates.forEach(function(treeObjectState) {
+      const objectApiName = treeObjectState.object.objectApiName;
+      if (treeObjectState.isIteration || objectApiNames.indexOf(objectApiName) !== -1) {
+        return;
+      }
+      objectApiNames.push(objectApiName);
+    });
+    return objectApiNames;
+  }
+  function indexUpdaterSubtree(treeState, parentObjectApiName) {
+    const tree = treeState.tree;
+    const drawableObjectApiNames = treeState.updaterCardObjectApiNames;
+    const subtreeObjectApiNames = /* @__PURE__ */ Object.create(null);
+    subtreeObjectApiNames[parentObjectApiName] = true;
+    let isGrowing = true;
+    while (isGrowing) {
+      isGrowing = false;
+      tree.objects.forEach(function(treeObject) {
+        if (hasOwnKey(subtreeObjectApiNames, treeObject.objectApiName) || drawableObjectApiNames.indexOf(treeObject.objectApiName) === -1) {
+          return;
+        }
+        const isUnderParent = treeObject.parentLookups.some(function(parentLookup) {
+          return parentLookup.parentObjectApiName !== treeObject.objectApiName && hasOwnKey(subtreeObjectApiNames, parentLookup.parentObjectApiName);
+        });
+        if (!isUnderParent) {
+          return;
+        }
+        subtreeObjectApiNames[treeObject.objectApiName] = true;
+        isGrowing = true;
+      });
+    }
+    return subtreeObjectApiNames;
+  }
+  function buildUpdaterParentStep(treeState) {
+    const stepElement = createElement("div", "updaterParentStep");
+    const fieldsElement = createElement("div", "updaterParentFields");
+    const selectId = "updaterParentSelect-" + treeState.tree.treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
+    const labelElement = createElement("label", "updaterParentSelectLabel", RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL);
+    const selectElement = createElement("select", "updaterParentSelect");
+    const whereInputElement = createElement("input", "updaterParentWhereInput");
+    const nextElement = createButton("primary", "updaterNext", RECIPE_COCKPIT_UPDATER_NEXT_LABEL);
+    const objectApiNames = treeState.updaterCardObjectApiNames;
+    const chosenIndex = Math.max(0, objectApiNames.indexOf(treeState.updaterParentObjectApiName));
+    stepElement.appendChild(createElement("div", "updaterStepHeading", RECIPE_COCKPIT_UPDATER_PARENT_STEP_HEADING));
+    selectElement.setAttribute("id", selectId);
+    selectElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL + " (" + displayTitleOf(treeState.tree) + ")");
+    labelElement.setAttribute("for", selectId);
+    objectApiNames.forEach(function(objectApiName, optionIndex) {
+      const optionElement = createElement("option", "", objectApiName);
+      optionElement.value = String(optionIndex);
+      optionElement.selected = optionIndex === chosenIndex;
+      selectElement.appendChild(optionElement);
+    });
+    selectElement.value = objectApiNames.length > 0 ? String(chosenIndex) : "";
+    selectElement.disabled = objectApiNames.length === 0;
+    whereInputElement.setAttribute("type", "text");
+    whereInputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER);
+    whereInputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
+    whereInputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER);
+    whereInputElement.value = treeState.updaterParentWhereText;
+    whereInputElement.addEventListener("input", function() {
+      treeState.updaterParentWhereText = String(whereInputElement.value || "");
+      savePanelPlace();
+    });
+    nextElement.disabled = objectApiNames.length === 0;
+    nextElement.addEventListener("click", function() {
+      const objectApiName = readUpdaterParentChoice(treeState);
+      if (!objectApiName) {
+        return;
+      }
+      showUpdaterStructureStep(treeState, objectApiName);
+    });
+    fieldsElement.appendChild(labelElement);
+    fieldsElement.appendChild(selectElement);
+    fieldsElement.appendChild(whereInputElement);
+    fieldsElement.appendChild(nextElement);
+    stepElement.appendChild(fieldsElement);
+    if (objectApiNames.length === 0) {
+      stepElement.appendChild(createElement("div", "treeEmpty muted", "This tree has no objects with a recipe."));
+    }
+    treeState.updaterParentSelectElement = selectElement;
+    treeState.updaterParentWhereInputElement = whereInputElement;
+    if (objectApiNames.length > 0) {
+      stepElement.appendChild(buildAdapterQuickStart(treeState));
+      selectElement.addEventListener("change", function() {
+        drawAdapterQuickStart(treeState);
+      });
+    }
+    return stepElement;
+  }
+  function readUpdaterParentChoice(treeState) {
+    const optionIndex = /^[0-9]+$/.test(String(treeState.updaterParentSelectElement.value)) ? Number(treeState.updaterParentSelectElement.value) : -1;
+    return treeState.updaterCardObjectApiNames[optionIndex] || "";
+  }
+  function showUpdaterStructureStep(treeState, parentObjectApiName) {
+    treeState.updaterParentObjectApiName = parentObjectApiName;
+    treeState.updaterStep = "structure";
+    drawUpdaterStructure(treeState);
+    drawUpdaterStep(treeState);
+    savePanelPlace();
+  }
+  function listUpdaterObjectsUnder(treeState, parentObjectApiName) {
+    const subtreeObjectApiNames = indexUpdaterSubtree(treeState, parentObjectApiName);
+    return treeState.updaterCardObjectApiNames.filter(function(objectApiName) {
+      return objectApiName !== parentObjectApiName && hasOwnKey(subtreeObjectApiNames, objectApiName);
+    });
+  }
+  function openUpdaterNewRecordsView(treeState, objectApiName) {
+    openUpdaterObject(treeState, objectApiName);
+    const updaterObjectState = (treeState.updaterObjectStates || []).find(function(candidateObjectState) {
+      return candidateObjectState.object.objectApiName === objectApiName;
+    });
+    if (!updaterObjectState || !updaterObjectState.newRecords) {
+      return;
+    }
+    selectUpdaterObjectView(updaterObjectState.newRecords, "new");
+    savePanelPlace();
+  }
+  function drawUpdaterStep(treeState) {
+    const isStructure = treeState.updaterStep === "structure";
+    setShown(treeState.updaterParentStepElement, !isStructure);
+    setShown(treeState.updaterStructureStepElement, isStructure);
+  }
+  function drawUpdaterStructure(treeState) {
+    const parentObjectApiName = treeState.updaterParentObjectApiName;
+    const subtreeObjectApiNames = indexUpdaterSubtree(treeState, parentObjectApiName);
+    const drawnObjectApiNames = /* @__PURE__ */ Object.create(null);
+    const updaterObjectStates = [];
+    treeState.updaterObjectsElement.textContent = "";
+    treeState.updaterObjectStates = updaterObjectStates;
+    treeState.objectStates.forEach(function(treeObjectState) {
+      const objectApiName = treeObjectState.object.objectApiName;
+      if (treeObjectState.isIteration || hasOwnKey(drawnObjectApiNames, objectApiName) || !hasOwnKey(subtreeObjectApiNames, objectApiName)) {
+        return;
+      }
+      drawnObjectApiNames[objectApiName] = true;
+      updaterObjectStates.push(buildUpdaterObjectState(treeState, treeObjectState));
+    });
+    const expandedObjectKeys = /* @__PURE__ */ Object.create(null);
+    updaterObjectStates.forEach(function(updaterObjectState) {
+      if (updaterObjectState.isExpandedByReader) {
+        expandedObjectKeys[updaterObjectState.object.objectApiName] = true;
+      }
+    });
+    treeState.updaterExpandedObjectKeys = expandedObjectKeys;
+    updaterObjectStates.forEach(function(updaterObjectState) {
+      treeState.updaterObjectsElement.appendChild(updaterObjectState.element);
+    });
+    treeState.updaterStructureHeadingElement.textContent = RECIPE_COCKPIT_UPDATER_STRUCTURE_STEP_HEADING_PREFIX + parentObjectApiName;
+    drawUpdaterParentChip(treeState);
+    drawUpdaterSummary(treeState);
+    applyUpdaterFilter(treeState);
+    drawUpdaterLoadButtons();
+    if (treeState.updaterRecordsMessage) {
+      applyUpdaterRecords(treeState, treeState.updaterRecordsMessage);
+    }
+    applyAdapterMetadataChanges(treeState);
+    if (treeState.adapterChildBlockMessage && !treeState.adapterChild) {
+      buildAdapterChildBlock(treeState);
+    }
+  }
+  function showUpdaterParentStep(treeState) {
+    treeState.updaterStep = "parent";
+    drawUpdaterStep(treeState);
+    if (typeof treeState.updaterParentSelectElement.focus === "function") {
+      treeState.updaterParentSelectElement.focus();
+    }
+    savePanelPlace();
+  }
+  function fillUpdaterParentStep(treeState, parentObjectApiName, whereText) {
+    if (treeState.updaterRecordsMessage || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    treeState.updaterParentWhereText = whereText.slice(0, RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH);
+    treeState.updaterStep = "parent";
+    if (!treeState.updaterParentStepElement) {
+      treeState.updaterParentObjectApiName = parentObjectApiName;
+      return;
+    }
+    const optionIndex = treeState.updaterCardObjectApiNames.indexOf(parentObjectApiName);
+    if (optionIndex !== -1) {
+      treeState.updaterParentObjectApiName = parentObjectApiName;
+      treeState.updaterParentSelectElement.value = String(optionIndex);
+    }
+    treeState.updaterParentWhereInputElement.value = treeState.updaterParentWhereText;
+    drawUpdaterStep(treeState);
+  }
+  function drawUpdaterParentChip(treeState) {
+    if (!treeState.updaterParentChipElement) {
+      return;
+    }
+    const parentObjectApiName = treeState.updaterParentObjectApiName;
+    const whereText = treeState.updaterParentWhereText.trim().replace(/^where\\s+/i, "").trim();
+    const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
+    const loadedParent = loadedObjects.find(function(loadedObject) {
+      return !!loadedObject && loadedObject.objectApiName === parentObjectApiName;
+    });
+    const chipParts = [
+      RECIPE_COCKPIT_UPDATER_PARENT_CHIP_PREFIX + parentObjectApiName,
+      whereText ? RECIPE_COCKPIT_UPDATER_PARENT_CHIP_WHERE_PREFIX + whereText : RECIPE_COCKPIT_UPDATER_PARENT_CHIP_EVERY_RECORD
+    ];
+    if (loadedParent && !loadedParent.failureMessage && !loadedParent.skippedReason) {
+      chipParts.push(pluralize(Number(loadedParent.recordCount) || 0, "record", "records"));
+    }
+    treeState.updaterParentChipElement.textContent = chipParts.join(RECIPE_COCKPIT_UPDATER_PARENT_CHIP_SEPARATOR);
+  }
+  function buildUpdaterObjectState(treeState, treeObjectState) {
+    const object = treeObjectState.object;
+    const objectElement = createElement("div", "updaterObject");
+    const headerElement = createElement("div", "updaterObjectHeader");
+    const toggleElement = buildToggleElement("updaterObjectToggle");
+    const updaterObjectState = {
+      object,
+      element: objectElement,
+      toggleElement,
+      bodyElement: createElement("div", "updaterObjectBody hidden"),
+      countElement: createElement("span", "updaterObjectCount muted"),
+      // WHAT THE LAST "Retrieve latest metadata" FOUND FOR THIS OBJECT (#445), ITS CHIP, ITS NEW CHILD OBJECT ROWS ONCE THE BODY IS BUILT, AND ITS TABLE'S HEADER MARKS (#829)
+      orgChanges: null,
+      orgChangesChipElement: createElement("span", "updaterOrgChangeChip hidden"),
+      newChildObjectsElement: null,
+      orgOnlyFieldStates: [],
+      columnOrgMarks: [],
+      narrowedToLowerFieldNames: null,
+      drawnNarrowingKey: null,
+      recordColumns: [],
+      objectSearchText: object.objectApiName.toLowerCase(),
+      isBodyBuilt: false,
+      isExpanded: false,
+      isExpandedByReader: hasOwnKey(treeState.updaterExpandedObjectKeys, object.objectApiName),
+      matchingFieldCount: object.fields.length,
+      chosenFieldCount: 0,
+      countText: "",
+      // WHAT THE LAST LOAD READ FOR THIS OBJECT (#416), AND ITS SECTION ONCE THE BODY IS BUILT
+      loadedRecords: null,
+      loadedRecordsPageIndex: 0,
+      requestedRecordsPageIndex: null,
+      recordsElement: null,
+      fieldStates: object.fields.map(function(field) {
+        return {
+          field,
+          fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
+          lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
+          orgChange: null,
+          orgSearchText: "",
+          // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
+          searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join("\\n").toLowerCase(),
+          isMatch: true,
+          rowElement: null,
+          chooseElement: null,
+          editButtonElement: null,
+          editBadgeElement: null,
+          editedValueElement: null,
+          expressionRowElement: null,
+          editorElement: null,
+          isEditorOpen: false
+        };
+      })
+    };
+    toggleElement.setAttribute("aria-expanded", "false");
+    toggleElement.setAttribute("aria-label", "Show or hide the records of " + object.objectApiName);
+    toggleElement.addEventListener("click", function() {
+      updaterObjectState.isExpandedByReader = !updaterObjectState.isExpanded;
+      if (updaterObjectState.isExpandedByReader) {
+        treeState.updaterExpandedObjectKeys[object.objectApiName] = true;
+      } else {
+        delete treeState.updaterExpandedObjectKeys[object.objectApiName];
+      }
+      setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, true);
+      savePanelPlace();
+    });
+    headerElement.appendChild(toggleElement);
+    headerElement.appendChild(buildSourceLink("updaterObjectName", object.objectApiName, object.recipeFilePath, object.lineNumber));
+    const parentLookupsText = formatParentLookups(treeObjectState.treeObject);
+    if (parentLookupsText) {
+      headerElement.appendChild(createElement("span", "treeLookups muted", parentLookupsText));
+    }
+    headerElement.appendChild(updaterObjectState.countElement);
+    headerElement.appendChild(updaterObjectState.orgChangesChipElement);
+    if (object.objectApiName !== treeState.updaterParentObjectApiName) {
+      const newRecordsButtonElement = createButton("secondary", "updaterObjectNewRecords", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL, "compact");
+      newRecordsButtonElement.setAttribute("aria-pressed", "false");
+      newRecordsButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL + " of " + object.objectApiName);
+      newRecordsButtonElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE);
+      newRecordsButtonElement.addEventListener("click", function() {
+        toggleUpdaterNewRecordsView(treeState, updaterObjectState);
+      });
+      updaterObjectState.newRecordsButtonElement = newRecordsButtonElement;
+      headerElement.appendChild(newRecordsButtonElement);
+    }
+    objectElement.appendChild(headerElement);
+    objectElement.appendChild(updaterObjectState.bodyElement);
+    return updaterObjectState;
+  }
+  function toggleUpdaterNewRecordsView(treeState, updaterObjectState) {
+    if (!updaterObjectState.isExpanded) {
+      updaterObjectState.isExpandedByReader = true;
+      treeState.updaterExpandedObjectKeys[updaterObjectState.object.objectApiName] = true;
+      setUpdaterObjectExpanded(treeState, updaterObjectState, true, true);
+      savePanelPlace();
+      if (updaterObjectState.newRecords) {
+        selectUpdaterObjectView(updaterObjectState.newRecords, "new");
+      }
+      return;
+    }
+    if (updaterObjectState.newRecords) {
+      selectUpdaterObjectView(updaterObjectState.newRecords, updaterObjectState.newRecords.selectedView === "new" ? "edit" : "new");
+    }
+  }
+  function openUpdaterObject(treeState, objectApiName) {
+    treeState.updaterExpandedObjectKeys[objectApiName] = true;
+    const updaterObjectState = (treeState.updaterObjectStates || []).find(function(candidateObjectState) {
+      return candidateObjectState.object.objectApiName === objectApiName;
+    });
+    if (!updaterObjectState || updaterObjectState.isExpanded) {
+      return;
+    }
+    updaterObjectState.isExpandedByReader = true;
+    setUpdaterObjectExpanded(treeState, updaterObjectState, true, false);
+  }
+  function setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, isAnimated) {
+    if (isExpanded && !updaterObjectState.isBodyBuilt) {
+      if (updaterObjectState.object.objectApiName !== treeState.updaterParentObjectApiName) {
+        updaterObjectState.bodyElement.appendChild(buildUpdaterWhereElement(treeState, updaterObjectState));
+      }
+      updaterObjectState.recordsElement = createElement("div", "updaterRecords hidden");
+      const isParentObject = updaterObjectState.object.objectApiName === treeState.updaterParentObjectApiName;
+      const editViewElement = isParentObject ? updaterObjectState.bodyElement : createElement("div", "updaterObjectView updaterObjectView-edit");
+      editViewElement.appendChild(updaterObjectState.recordsElement);
+      updaterObjectState.newChildObjectsElement = createElement("div", "updaterNewChildObjects");
+      editViewElement.appendChild(updaterObjectState.newChildObjectsElement);
+      if (!isParentObject && updaterObjectState.newRecordsButtonElement) {
+        updaterObjectState.bodyElement.appendChild(editViewElement);
+        updaterObjectState.bodyElement.appendChild(buildUpdaterObjectViews(treeState, updaterObjectState, editViewElement, updaterObjectState.newRecordsButtonElement));
+      }
+      drawUpdaterObjectRecords(treeState, updaterObjectState);
+      updaterObjectState.isBodyBuilt = true;
+      drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
+    }
+    setShownWithMotion(updaterObjectState.bodyElement, isExpanded, isAnimated);
+    updaterObjectState.isExpanded = isExpanded;
+    drawToggle(updaterObjectState.toggleElement, isExpanded, isAnimated);
+  }
+  function buildUpdaterFieldRow(treeState, updaterObjectState, fieldState) {
+    const field = fieldState.field;
+    const rowElement = createElement("div", "updaterField");
+    const headerElement = createElement("div", "updaterFieldHeader");
+    const isFieldChoiceOffered = treeState.isFieldChoiceOffered;
+    const chooseElement = createButton("check", "updaterFieldChoose");
+    chooseElement.setAttribute("role", "checkbox");
+    chooseElement.addEventListener("click", function() {
+      if (chooseElement.disabled) {
+        return;
+      }
+      if (hasOwnKey(treeState.updaterChosenFieldKeys, fieldState.fieldKey)) {
+        delete treeState.updaterChosenFieldKeys[fieldState.fieldKey];
+        updaterObjectState.chosenFieldCount--;
+      } else {
+        treeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
+        updaterObjectState.chosenFieldCount++;
+      }
+      drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState);
+      drawUpdaterObjectCount(updaterObjectState);
+      drawUpdaterSummary(treeState);
+      drawUpdaterLoadButtons();
+      savePanelPlace();
+    });
+    if (isFieldChoiceOffered) {
+      fieldState.chooseElement = chooseElement;
+      headerElement.appendChild(chooseElement);
+      if (!fieldState.lockReason) {
+        headerElement.appendChild(buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState));
+      }
+      if (!fieldState.lockReason && canOfferAdapterFakerPicker(treeState.tree, { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || "") })) {
+        headerElement.appendChild(buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState));
+      }
+    }
+    headerElement.appendChild(createElement("span", "updaterFieldName", field.fieldApiName));
+    if (field.fieldLabel && field.fieldLabel !== field.fieldApiName) {
+      headerElement.appendChild(createElement("span", "updaterFieldLabel muted", field.fieldLabel));
+    }
+    const fieldTypeText = field.fieldTypeWithSize || field.fieldType;
+    if (fieldTypeText) {
+      headerElement.appendChild(createElement("span", "fieldType", fieldTypeText));
+    }
+    if (fieldState.lockReason) {
+      headerElement.appendChild(createElement("span", "updaterFieldNote muted", fieldState.lockReason));
+    }
+    if (!fieldState.lockReason && fieldState.orgNote) {
+      headerElement.appendChild(createElement("span", "updaterFieldNote updaterFieldOrgNote muted", fieldState.orgNote));
+    }
+    fieldState.editBadgeElement = createElement("span", "fixedValueBadge hidden");
+    headerElement.appendChild(fieldState.editBadgeElement);
+    rowElement.appendChild(headerElement);
+    if (field.recipeValue) {
+      fieldState.expressionRowElement = createElement("div", "expressionRow");
+      fieldState.expressionRowElement.appendChild(createElement("pre", "expression", field.recipeValue));
+      rowElement.appendChild(fieldState.expressionRowElement);
+    }
+    fieldState.editedValueElement = createElement("pre", "updaterEditedValue hidden");
+    rowElement.appendChild(fieldState.editedValueElement);
+    fieldState.rowElement = rowElement;
+    drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState);
+    drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
+    return rowElement;
+  }
+  function drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState) {
+    const chooseElement = fieldState.chooseElement;
+    if (!chooseElement) {
+      return;
+    }
+    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
+    const isChosen = hasOwnKey(treeState.updaterChosenFieldKeys, fieldState.fieldKey);
+    const title = fieldState.lockReason ? "Cannot be chosen: " + fieldState.lockReason : isChosen ? "Chosen — click to leave this field out of the new records" : "Click to choose this field to fill";
+    chooseElement.textContent = isChosen ? "✓" : "";
+    chooseElement.setAttribute("aria-checked", isChosen ? "true" : "false");
+    chooseElement.disabled = !!fieldState.lockReason;
+    chooseElement.setAttribute("title", title);
+    chooseElement.setAttribute("aria-label", fieldName + ": " + title);
+  }
+  function drawUpdaterObjectCount(updaterObjectState) {
+    const loadedRecords = updaterObjectState.loadedRecords;
+    updaterObjectState.countElement.textContent = updaterObjectState.countText + (updaterObjectState.chosenFieldCount > 0 ? " · " + updaterObjectState.chosenFieldCount + " chosen" : "") + (!loadedRecords ? "" : loadedRecords.failureMessage || loadedRecords.skippedReason ? " · not read" : " · " + pluralize(Number(loadedRecords.recordCount) || 0, "record", "records"));
+  }
+  function buildUpdaterWhereElement(treeState, updaterObjectState) {
+    const objectApiName = updaterObjectState.object.objectApiName;
+    const whereElement = createElement("div", "updaterWhere");
+    const inputElement = createElement("input", "updaterWhereInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_WHERE_PLACEHOLDER);
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
+    inputElement.setAttribute("aria-label", "WHERE for " + objectApiName + " records");
+    inputElement.value = hasOwnKey(treeState.updaterWhereTexts, objectApiName) ? treeState.updaterWhereTexts[objectApiName] : "";
+    inputElement.addEventListener("input", function() {
+      treeState.updaterWhereTexts[objectApiName] = String(inputElement.value || "");
+    });
+    whereElement.appendChild(inputElement);
+    updaterObjectState.whereInputElement = inputElement;
+    return whereElement;
+  }
+  function drawUpdaterSummary(treeState) {
+    if (!treeState.updaterSummaryElement || !treeState.updaterObjectStates) {
+      return;
+    }
+    if (!treeState.isFieldChoiceOffered) {
+      const editTotals = sumUpdaterEdits(treeState);
+      treeState.updaterSummaryElement.textContent = editTotals.markedRecordCount === 0 ? RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED : pluralize(editTotals.markedRecordCount, "row", "rows") + " marked · " + pluralize(editTotals.updatableRecordCount, "record", "records") + " to update";
+      return;
+    }
+    let chosenFieldCount = 0;
+    let chosenObjectCount = 0;
+    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
+      chosenFieldCount += updaterObjectState.chosenFieldCount;
+      if (updaterObjectState.chosenFieldCount > 0) {
+        chosenObjectCount++;
+      }
+    });
+    treeState.updaterSummaryElement.textContent = chosenFieldCount === 0 ? RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN : pluralize(chosenFieldCount, "field", "fields") + " chosen on " + pluralize(chosenObjectCount, "object", "objects");
+  }
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitQueryTabConstants.ts
+  var RECIPE_COCKPIT_QUERY_INTRO = "The SOQL Generate Treecipe wrote for this tree. Edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks), then export what it returned as JSON or CSV. A query only reads.";
+  var RECIPE_COCKPIT_QUERY_MAX_LENGTH = 1e5;
+
+  // src/treecipe/src/RecipeCockpitService/panel/query/QueryTab.ts
+  var vscodeApi9 = vscodeApi;
+  function buildQueryTab(treeState, panelElement) {
+    const querySearch = buildTabSearch(treeState, "query", "Search queries", applyQueryFilter);
+    treeState.querySearch = querySearch;
+    panelElement.appendChild(querySearch.element);
+    panelElement.appendChild(createElement("div", "treeQueryIntro muted", RECIPE_COCKPIT_QUERY_INTRO));
+    const queryListElement = createElement("div", "treeQueryList");
+    treeState.queryListElement = queryListElement;
+    queryListElement.appendChild(createElement("div", "treeQueryIntro muted", "Reading this run’s queries…"));
+    panelElement.appendChild(queryListElement);
+    treeState.queryStates = [];
+    applyQueryFilter(treeState);
+  }
+  function requestTreeQueries(treeState) {
+    if (renderedSequence === null) {
+      treeState.isTreeQueriesWanted = true;
+      return;
+    }
+    treeState.isTreeQueriesWanted = false;
+    vscodeApi9.postMessage({ command: "loadTreeQueries", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+  }
+  function renderTreeQueries(queriesMessage) {
+    if (renderedSequence === null || queriesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === queriesMessage.treeKey;
+    });
+    if (!treeState || !treeState.queryListElement) {
+      return;
+    }
+    const queryListElement = treeState.queryListElement;
+    if (treeState.queryStates.length > 0 && !queriesMessage.failureMessage) {
+      return;
+    }
+    queryListElement.textContent = "";
+    treeState.queryStates = [];
+    if (queriesMessage.failureMessage) {
+      queryListElement.appendChild(createElement("div", "treeQueryIntro muted", String(queriesMessage.failureMessage)));
+    } else if (!Array.isArray(queriesMessage.queries) || queriesMessage.queries.length === 0) {
+      queryListElement.appendChild(createElement("div", "treeQueryIntro muted", "This tree has no generated queries."));
+    } else {
+      queriesMessage.queries.forEach(function(treeQuery) {
+        buildTreeQuery(treeState, treeQuery);
+      });
+    }
+    if (treeState.pendingQueryResult) {
+      const pendingQueryResult = treeState.pendingQueryResult;
+      treeState.pendingQueryResult = null;
+      renderTreeQueryResult(pendingQueryResult);
+    }
+    drawTreeQueryButtons();
+    applyQueryFilter(treeState);
+  }
+  function buildTreeQuery(treeState, treeQuery) {
+    const generatedText = String(treeQuery.generatedText || "");
+    const queryTitle = String(treeQuery.objectApiName) + " · " + String(treeQuery.kindLabel);
+    const notes = Array.isArray(treeQuery.notes) ? treeQuery.notes : [];
+    const queryElement = createElement("div", "treeQuery");
+    const textElement = createElement("textarea", "treeQueryText");
+    const editedElement = createElement("span", "treeQueryEdited muted hidden", "edited");
+    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
+    const controlsElement = createElement("div", "treeQueryControls");
+    const runCard = buildActionCard("runQuery", "treeQueryRun", "Run…");
+    const runButtonElement = runCard.buttonElement;
+    const resetButtonElement = createButton("secondary", "treeQueryReset", "Reset");
+    const exportJsonCard = buildActionCard("exportQueryJson", "treeQueryExport treeQueryExport-json", "Export JSON");
+    const exportCsvCard = buildActionCard("exportQueryCsv", "treeQueryExport treeQueryExport-csv", "Export CSV");
+    const exportJsonButtonElement = exportJsonCard.buttonElement;
+    const exportCsvButtonElement = exportCsvCard.buttonElement;
+    const cardsElement = createElement("div", "treeQueryCards actionCards");
+    const resultElement = createElement("div", "treeQueryResult hidden");
+    const titleElement = createElement("div", "treeQueryTitle", queryTitle);
+    queryElement.setAttribute("role", "group");
+    queryElement.setAttribute("aria-label", queryTitle);
+    titleElement.appendChild(editedElement);
+    queryElement.appendChild(titleElement);
+    notes.forEach(function(note) {
+      queryElement.appendChild(createElement("div", "treeQueryNote muted", String(note)));
+    });
+    textElement.value = typeof treeQuery.editedText === "string" ? treeQuery.editedText : generatedText;
+    textElement.setAttribute("aria-label", "SOQL for " + queryTitle);
+    textElement.setAttribute("spellcheck", "false");
+    textElement.setAttribute("maxlength", String(RECIPE_COCKPIT_QUERY_MAX_LENGTH));
+    textElement.setAttribute("rows", String(Math.min(12, Math.max(3, generatedText.split("\\n").length))));
+    queryElement.appendChild(textElement);
+    queryElement.appendChild(refusalElement);
+    const queryState = {
+      queryKey: String(treeQuery.queryKey),
+      objectApiName: String(treeQuery.objectApiName),
+      kindLabel: String(treeQuery.kindLabel),
+      notes: notes.map(String),
+      generatedText,
+      savedText: textElement.value,
+      element: queryElement,
+      textElement,
+      editedElement,
+      refusalElement,
+      runCard,
+      drawnRunLabel: null,
+      exportCards: [exportJsonCard, exportCsvCard],
+      resultElement,
+      hasResult: false
+    };
+    const drawEdited = function() {
+      if (textElement.value !== generatedText) {
+        editedElement.classList.remove("hidden");
+      } else {
+        editedElement.classList.add("hidden");
+      }
+    };
+    const saveEdit = function() {
+      if (renderedSequence === null || textElement.value === queryState.savedText) {
+        return;
+      }
+      queryState.savedText = textElement.value;
+      vscodeApi9.postMessage({ command: "saveTreeQueryEdit", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value === generatedText ? "" : textElement.value });
+    };
+    textElement.addEventListener("input", function() {
+      drawEdited();
+      refusalElement.classList.add("hidden");
+      if (treeState.searchQueries.query) {
+        applyQueryFilter(treeState);
+      }
+    });
+    textElement.addEventListener("change", saveEdit);
+    runButtonElement.addEventListener("click", function() {
+      if (runButtonElement.disabled || renderedSequence === null) {
+        return;
+      }
+      const refusal = describeQueryRefusal(textElement.value);
+      if (refusal) {
+        refusalElement.textContent = refusal;
+        refusalElement.setAttribute("role", "alert");
+        refusalElement.classList.remove("hidden");
+        return;
+      }
+      saveEdit();
+      runLocks.isTreeQueryRunning = true;
+      drawTreeQueryButtons();
+      vscodeApi9.postMessage({ command: "runTreeQuery", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, queryText: textElement.value });
+    });
+    resetButtonElement.addEventListener("click", function() {
+      if (resetButtonElement.disabled) {
+        return;
+      }
+      textElement.value = generatedText;
+      drawEdited();
+      refusalElement.classList.add("hidden");
+      saveEdit();
+      applyQueryFilter(treeState);
+    });
+    const exportEntries = [["json", exportJsonButtonElement], ["csv", exportCsvButtonElement]];
+    exportEntries.forEach(function(exportEntry) {
+      const exportButtonElement = exportEntry[1];
+      exportButtonElement.addEventListener("click", function() {
+        if (exportButtonElement.disabled || renderedSequence === null) {
+          return;
+        }
+        vscodeApi9.postMessage({ command: "exportTreeQueryResult", treeKey: treeState.tree.treeKey, queryKey: queryState.queryKey, exportFormat: exportEntry[0] });
+      });
+    });
+    controlsElement.appendChild(resetButtonElement);
+    cardsElement.appendChild(runButtonElement);
+    cardsElement.appendChild(exportJsonButtonElement);
+    cardsElement.appendChild(exportCsvButtonElement);
+    queryElement.appendChild(controlsElement);
+    queryElement.appendChild(cardsElement);
+    queryElement.appendChild(resultElement);
+    drawEdited();
+    treeState.queryStates.push(queryState);
+    treeState.queryListElement.appendChild(queryElement);
+  }
+  function describeQueryRefusal(queryText) {
+    const trimmedText = String(queryText || "").trim();
+    if (!trimmedText) {
+      return "The query is empty.";
+    }
+    if (trimmedText.length > RECIPE_COCKPIT_QUERY_MAX_LENGTH) {
+      return "The query is longer than " + RECIPE_COCKPIT_QUERY_MAX_LENGTH + " characters.";
+    }
+    if (!/^select\\s/i.test(trimmedText)) {
+      return "The query must be one SOQL SELECT statement.";
+    }
+    return "";
+  }
+  function drawTreeQueryButtons() {
+    const orgLabel = dataOrgPicker.dataOrgLabels && dataOrgPicker.dataOrgSelectedIndex !== null && dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] ? dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] : "";
+    const runLabel = orgLabel ? "Run in " + orgLabel : "Run…";
+    const runTitle = orgLabel ? "Run this query against " + orgLabel + ", the org chosen in Target Org Manager" : "Choose the org to run this query against; it becomes the Target Org Manager selection";
+    treeStates.forEach(function(treeState) {
+      (treeState.queryStates || []).forEach(function(queryState) {
+        drawActionCardState(queryState.runCard, runLocks.isTreeQueryRunning ? "A query is running." : "", runTitle);
+        if (queryState.drawnRunLabel !== runLabel) {
+          queryState.drawnRunLabel = runLabel;
+          queryState.runCard.titleElement.textContent = runLabel;
+        }
+        queryState.exportCards.forEach(function(exportCard) {
+          drawActionCardState(exportCard, runLocks.isTreeQueryRunning ? "A query is running." : queryState.hasResult ? "" : "Run this query first", "Write what this query returned to RunArtifacts in the tree folder");
+        });
+      });
+    });
+  }
+  function renderTreeQueryResult(resultMessage) {
+    if (renderedSequence === null || resultMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === resultMessage.treeKey;
+    });
+    if (!treeState) {
+      return;
+    }
+    const queryState = (treeState.queryStates || []).find(function(candidateQueryState) {
+      return candidateQueryState.queryKey === resultMessage.queryKey;
+    });
+    if (!queryState) {
+      treeState.pendingQueryResult = resultMessage;
+      return;
+    }
+    treeStates.forEach(function(eachTreeState) {
+      (eachTreeState.queryStates || []).forEach(function(eachQueryState) {
+        eachQueryState.hasResult = false;
+        eachQueryState.resultElement.textContent = "";
+        eachQueryState.resultElement.classList.add("hidden");
+      });
+    });
+    const columns = Array.isArray(resultMessage.columns) ? resultMessage.columns.map(String) : [];
+    const rows = Array.isArray(resultMessage.rows) ? resultMessage.rows : [];
+    const recordCount = Number(resultMessage.recordCount) || 0;
+    let summaryText = pluralize(recordCount, "record", "records") + " from " + String(resultMessage.orgLabel || "the org");
+    if (resultMessage.isTruncated) {
+      summaryText += ", the first of " + String(resultMessage.totalSize) + " it matched";
+    }
+    const hiddenColumnCount = Number(resultMessage.hiddenColumnCount) || 0;
+    if (rows.length < recordCount) {
+      summaryText += ". Showing the first " + rows.length + " rows";
+    }
+    if (hiddenColumnCount > 0) {
+      summaryText += (rows.length < recordCount ? " and " : ". Showing ") + pluralize(columns.length, "column", "columns") + ", " + hiddenColumnCount + " more not shown";
+    }
+    if (rows.length < recordCount || hiddenColumnCount > 0) {
+      summaryText += "; Export writes them all.";
+    }
+    queryState.resultElement.appendChild(createElement("div", "treeQueryResultSummary muted", summaryText));
+    if (columns.length > 0) {
+      queryState.resultElement.appendChild(buildRecordTable(columns, rows, resultMessage.recordLinks, resultMessage.recordLinkSequence, void 0));
+    }
+    queryState.hasResult = true;
+    queryState.resultElement.classList.remove("hidden");
+    drawTreeQueryButtons();
+  }
+  function applyQueryFilter(treeState) {
+    const searchQuery = treeState.searchQueries.query;
+    const queryStates = treeState.queryStates || [];
+    let matchingCount = 0;
+    queryStates.forEach(function(queryState) {
+      const searchText = [queryState.objectApiName, queryState.kindLabel].concat(queryState.notes).concat([String(queryState.textElement.value || "")]).join("\\n").toLowerCase();
+      const isMatch = !searchQuery || searchText.indexOf(searchQuery) !== -1;
+      if (isMatch) {
+        matchingCount++;
+        queryState.element.classList.remove("hidden");
+      } else {
+        queryState.element.classList.add("hidden");
+      }
+    });
+    if (treeState.querySearch) {
+      treeState.querySearch.matchCountElement.textContent = !searchQuery ? pluralize(queryStates.length, "query", "queries") : matchingCount > 0 ? matchingCount + " of " + pluralize(queryStates.length, "query", "queries") : "no matches";
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/shell/PinnedBars.ts
+  var PINNED_BAR_COMPACT_CLASS = "pinnedCompact";
+  var PINNED_BAR_NAMES = ["org", "picker", "header", "tabs"];
+  var PINNED_BAR_AT_PANEL_TOP = "org";
+  var PINNED_BAR_COMPACT_ENTER_PIXELS = 12;
+  var PINNED_BAR_COMPACT_EXIT_PIXELS = 2;
+  var PINNED_BAR_RELEASED_CLASS = "pinnedReleased";
+  var PINNED_BARS_MAX_PANEL_SHARE = 0.5;
+  var PINNED_BARS_MEASURING_CLASS = "pinnedMeasuring";
+  var PINNED_BARS_SCROLL_GAP_PIXELS = 8;
+  var readBarElement = null;
+  var isDrawScheduled = false;
+  var isRemeasureDue = false;
+  var drawnBarElements = [];
+  var barResizeObserver = null;
+  var observedBarElements = [];
+  var writtenStylesByElement = /* @__PURE__ */ new Map();
+  var stickyTopsByBarName = /* @__PURE__ */ Object.create(null);
+  var drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
+  var restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
+  var heldRowElements = [];
+  var stackBottomPixels = null;
+  function startPinnedBars(readElement) {
+    readBarElement = readElement;
+    window.addEventListener("scroll", schedulePinnedBarsDraw);
+    window.addEventListener("resize", typeof window.ResizeObserver === "function" ? schedulePinnedBarsDraw : schedulePinnedBarsRemeasure);
+  }
+  function schedulePinnedBarsDraw() {
+    if (typeof window.requestAnimationFrame !== "function") {
+      drawPinnedBars();
+      return;
+    }
+    if (isDrawScheduled) {
+      return;
+    }
+    isDrawScheduled = true;
+    window.requestAnimationFrame(function() {
+      isDrawScheduled = false;
+      drawPinnedBars();
+    });
+  }
+  function schedulePinnedBarsRemeasure() {
+    isRemeasureDue = true;
+    schedulePinnedBarsDraw();
+  }
+  function drawPinnedBars() {
+    if (!readBarElement) {
+      return;
+    }
+    const remeasuredBarElements = isRemeasureDue ? clearCompactBars() : [];
+    isRemeasureDue = false;
+    const barElements = [];
+    const releasedBarElements = [];
+    let stickyTop = 0;
+    let isStackFull = false;
+    PINNED_BAR_NAMES.forEach(function(barName) {
+      const barElement = readBarElement(barName);
+      if (!barElement || !isRendered(barElement)) {
+        return;
+      }
+      stickyTopsByBarName[barName] = stickyTop;
+      isStackFull = isStackFull || barName !== PINNED_BAR_AT_PANEL_TOP && stickyTop + readHeight(barElement) > window.innerHeight * PINNED_BARS_MAX_PANEL_SHARE;
+      if (isStackFull) {
+        barElement.classList.add(PINNED_BAR_RELEASED_CLASS);
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeStyle(barElement, "top", null);
+        writeStyle(barElement, "margin-bottom", null);
+        releasedBarElements.push(barElement);
+        return;
+      }
+      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+      if (barName !== PINNED_BAR_AT_PANEL_TOP) {
+        writeStyle(barElement, "top", stickyTop + "px");
+      }
+      const isDrawnCompact = barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
+      const isCompact = isDrawnCompact || remeasuredBarElements.indexOf(barElement) !== -1;
+      const distancePastRest = stickyTop - readRestingTop(barElement, stickyTop, isDrawnCompact);
+      const shouldBeCompact = distancePastRest > (isCompact ? PINNED_BAR_COMPACT_EXIT_PIXELS : PINNED_BAR_COMPACT_ENTER_PIXELS);
+      if (shouldBeCompact && !isDrawnCompact) {
+        const fullHeight = readHeight(barElement);
+        document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
+        barElement.classList.add(PINNED_BAR_COMPACT_CLASS);
+        writeSlack(barElement, fullHeight - readHeight(barElement));
+      }
+      if (!shouldBeCompact && isCompact) {
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeStyle(barElement, "margin-bottom", null);
+      }
+      const barHeight = readHeight(barElement);
+      drawnHeightsByBarElement.set(barElement, barHeight);
+      barElements.push(barElement);
+      stickyTop += barHeight;
+    });
+    drawnBarElements.forEach(function(barElement) {
+      if (barElements.indexOf(barElement) === -1) {
+        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+        writeStyle(barElement, "margin-bottom", null);
+      }
+      if (barElements.indexOf(barElement) === -1 && releasedBarElements.indexOf(barElement) === -1) {
+        barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+      }
+    });
+    drawnBarElements = barElements.concat(releasedBarElements);
+    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
+    stackBottomPixels = barElements.length > 0 ? stickyTop : null;
+    heldRowElements = heldRowElements.filter(function(rowElement) {
+      if (rowElement.isConnected !== false) {
+        return true;
+      }
+      writtenStylesByElement.delete(rowElement);
+      return false;
+    });
+    heldRowElements.forEach(writeHeldRowTop);
+    const heldRowHeight = heldRowElements.filter(isRendered).reduce(function(tallestHeight, rowElement) {
+      return Math.max(tallestHeight, readHeight(rowElement));
+    }, 0);
+    writeStyle(document.documentElement, "scroll-padding-top", barElements.length > 0 ? stickyTop + heldRowHeight + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
+    observeBarSizes(barElements);
+  }
+  function holdUnderPinnedBars(rowElement) {
+    if (heldRowElements.indexOf(rowElement) === -1) {
+      heldRowElements.push(rowElement);
+    }
+    writeHeldRowTop(rowElement);
+  }
+  function writeHeldRowTop(rowElement) {
+    writeStyle(rowElement, "top", stackBottomPixels === null ? null : stackBottomPixels + "px");
+  }
+  function scrollPinnedBarToRest(barName) {
+    const barElement = readBarElement ? readBarElement(barName) : null;
+    if (!barElement || !isRendered(barElement) || !barElement.classList.contains(PINNED_BAR_COMPACT_CLASS)) {
+      return;
+    }
+    const distancePastRest = (stickyTopsByBarName[barName] || 0) - readRestingTop(barElement, stickyTopsByBarName[barName] || 0, true);
+    window.scrollTo(0, Math.max(0, window.scrollY - distancePastRest));
+    drawPinnedBars();
+  }
+  function resetPinnedBars() {
+    clearCompactBars();
+    drawnBarElements.forEach(function(barElement) {
+      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
+    });
+    isRemeasureDue = false;
+    restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
+    drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
+    drawnBarElements = [];
+    heldRowElements = [];
+    stackBottomPixels = null;
+    if (barResizeObserver) {
+      barResizeObserver.disconnect();
+    }
+    observedBarElements = [];
+    Array.from(writtenStylesByElement.keys()).forEach(function(styledElement) {
+      Object.keys(writtenStylesByElement.get(styledElement) || {}).forEach(function(propertyName) {
+        writeStyle(styledElement, propertyName, null);
+      });
+    });
+    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
+  }
+  function clearCompactBars() {
+    const compactBarElements = drawnBarElements.filter(function(barElement) {
+      return barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
+    });
+    if (compactBarElements.length > 0) {
+      document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
+    }
+    compactBarElements.forEach(function(barElement) {
+      barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
+      writeStyle(barElement, "margin-bottom", null);
+    });
+    return compactBarElements;
+  }
+  function isRendered(element) {
+    return typeof element.getClientRects === "function" && element.getClientRects().length > 0;
+  }
+  function readHeight(barElement) {
+    return barElement.getBoundingClientRect().height;
+  }
+  function readRestingTop(barElement, stickyTop, isCompact) {
+    const referenceEdge = readRestingReferenceEdge(barElement);
+    const barTop = barElement.getBoundingClientRect().top;
+    if (!isCompact && barTop > stickyTop + 1) {
+      restingGapsByBarElement.set(barElement, barTop - referenceEdge);
+    }
+    return referenceEdge + (restingGapsByBarElement.get(barElement) || 0);
+  }
+  function readRestingReferenceEdge(barElement) {
+    for (let siblingElement = barElement.previousElementSibling; siblingElement; siblingElement = siblingElement.previousElementSibling) {
+      if (isRendered(siblingElement)) {
+        return siblingElement.getBoundingClientRect().bottom;
+      }
+    }
+    for (let holderElement = barElement.parentElement; holderElement; holderElement = holderElement.parentElement) {
+      if (isRendered(holderElement)) {
+        return holderElement.getBoundingClientRect().top;
+      }
+    }
+    return 0;
+  }
+  function writeSlack(barElement, slackPixels) {
+    if (!(slackPixels > 0)) {
+      writeStyle(barElement, "margin-bottom", null);
+      return;
+    }
+    writeStyle(barElement, "margin-bottom", slackPixels + readFollowingTopMargin(barElement) + "px");
+  }
+  function readFollowingTopMargin(barElement) {
+    if (typeof window.getComputedStyle !== "function") {
+      return 0;
+    }
+    for (let siblingElement = barElement.nextElementSibling; siblingElement; siblingElement = siblingElement.nextElementSibling) {
+      if (isRendered(siblingElement)) {
+        return parseFloat(window.getComputedStyle(siblingElement).marginTop) || 0;
+      }
+    }
+    return 0;
+  }
+  function writeStyle(styledElement, propertyName, propertyValue) {
+    const writtenStyles = writtenStylesByElement.get(styledElement) || /* @__PURE__ */ Object.create(null);
+    if ((writtenStyles[propertyName] || null) === propertyValue) {
+      return;
+    }
+    if (propertyValue === null) {
+      delete writtenStyles[propertyName];
+      styledElement.style.removeProperty(propertyName);
+    } else {
+      writtenStyles[propertyName] = propertyValue;
+      styledElement.style.setProperty(propertyName, propertyValue);
+    }
+    if (Object.keys(writtenStyles).length > 0) {
+      writtenStylesByElement.set(styledElement, writtenStyles);
+    } else {
+      writtenStylesByElement.delete(styledElement);
+    }
+  }
+  function observeBarSizes(barElements) {
+    if (typeof window.ResizeObserver !== "function") {
+      return;
+    }
+    barElements.forEach(function(barElement) {
+      if (observedBarElements.indexOf(barElement) !== -1) {
+        return;
+      }
+      observedBarElements.push(barElement);
+      barResizeObserver = barResizeObserver || new window.ResizeObserver(hearBarResizes);
+      barResizeObserver.observe(barElement);
+    });
+  }
+  function hearBarResizes(resizeEntries) {
+    const isEveryHeightAsDrawn = Array.isArray(resizeEntries) && resizeEntries.every(function(resizeEntry) {
+      const drawnHeight = drawnHeightsByBarElement.get(resizeEntry.target);
+      return drawnHeight !== void 0 && Math.abs(resizeEntry.target.getBoundingClientRect().height - drawnHeight) < 0.5;
+    });
+    if (!isEveryHeightAsDrawn) {
+      schedulePinnedBarsRemeasure();
+    }
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitHelpConstants.ts
@@ -8964,6 +11502,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       paragraphs: [
         "Generate Treecipe reads your object metadata and writes a run: a folder under treecipe/GeneratedRecipes holding the recipe files (.yml) and a list of the objects it read.",
         "The cockpit opens the newest run, or the one you pick in Select Generated Treecipe runs by date:, the first line of the Treecipes section (or at the top of the panel, when a run has no cards to show). Each card is one tree: related objects written to one recipe file, parents before children.",
+        "While a run opens, a line at the top of the panel names the run and the step it is on, with a count where there is one, such as Reading recipes, 12 of 40. When you switch runs, the cards of the run on screen are dimmed and cannot be clicked until the new one opens; you can choose a different run meanwhile. If a run cannot be opened, the line says why and what to do, and the run on screen can be used again.",
         "A tree you saved with Customize and create new recipe is its own entry in that list, under its run, ending in · custom- and the tree's name. Choose it to see that one card, marked custom copy of the tree it came from.",
         "At the top of the panel, the Target Org Manager section picks the org a card can insert into, opens it in your browser or makes a new scratch org, which lives the number of days you choose (1 to 30, 7 unless you change it) and which it creates and selects without deploying anything to it. Its dropdown opens on a Search for org box: type part of an org's alias or address to narrow the list, or choose one from the list below it, where each org shows as its alias, two dashes and the address it logs in at, so two orgs with similar aliases can be told apart. Authorize org, next to it, logs in to a sandbox that already exists: it asks for the sandbox's subdomain, such as acme--qa, and for an alias, which you can leave empty, then opens the Salesforce login page in your browser. Its confirmation offers Authorize with Salesforce CLI, which runs sf org login web so every sf command can use the org, and Authorize with @salesforce/core, which logs in inside VS Code without the CLI, though sf in a terminal set up differently from VS Code may not be able to use that login. Tick the box in its confirmation to also choose the org here and make it this workspace's default org; an org that is not a sandbox or scratch org is authorized, but it is never chosen or made the default here, and it does not get the alias. Beside the chosen org it says what it is: Scratch org with the day it expires, Sandbox, or Production with its edition, as the Salesforce CLI and the org report it. Refresh orgs checks again which authorized orgs are connected, forgets what it had read about each org's objects and checks the chosen org again, so a new login, a permission change or a deploy made elsewhere shows without restarting VS Code; while an insert, a deploy or another run is using the chosen org, it keeps the list and says which run that is. It stays at the top of the panel while you scroll. The Treecipes section below it starts with the run list, then shows one card at a time: pick it in the Treecipe dropdown, which starts on the one you picked last. Each card is named after the folder its tree was written to: its first object thru its last, such as Account-thru-Contact, or Lead-ONLY for a single object, until you rename it with the pencil before its name, beside the star that marks it a favorite. The pencil turns the name into a box where it is: press Enter or click away to save, or Escape to keep the old name, and leave it empty to go back to the folder name. A data set row's pencil works the same way.",
         "While you scroll down a tab, the Target Org Manager, the Treecipe dropdown, the card's name and its tabs stay at the top of the panel, each drawn smaller, so you can change the org, the Treecipe or the tab from anywhere. A tab chosen there opens from its top. On a short or narrow panel only as many of them stay as fit in half its height; the Target Org Manager always stays.",
@@ -8987,7 +11526,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "These settings change what is generated, but the recipe file stays exactly as Generate Treecipe wrote it, so it always shows what was generated from your metadata:"
       ],
       items: [
-        "Excluded objects (the chain link): the object and its children are left out. A child that another included parent keeps shows a half-broken link and names the excluded parent: it is still generated, without its lookup to that parent.",
+        "Excluded objects (the chain link): only the object is left out. Its children stay in, without their lookup to it, and show a half-broken link naming it. When a child would be left with no included parent, a pop-up lists those children, unticked: tick the ones to unlink too, and a ticked child lists its own children under it. A child whose lookup to the parent is required says so. Unlink saves, Cancel changes nothing. Linking an object again brings back only that object.",
         "Unticked fields: the field is left out. All fields, above an object's fields, ticks or unticks them all, and Standard fields beside it does the same for the fields whose name does not end in __c. Hide unselected beside them hides that object's unticked fields, and TODOs only shows its fields with a TODO. The insert's confirmation lists what is left out, object by object.",
         "R, VR and F: at the right end of a field's row, a solid R marks a field its own definition requires (a master-detail field is always one), an outlined R a field Salesforce requires on every record or a page layout in your project requires (its title names the layouts), VR a field an active validation rule names, and F a formula field; point at one to read why. Required, VR and Formula, after TODOs only, show only that object's fields carrying any box you tick, and Hide unselected and TODOs only narrow them further. They change nothing that is generated, and a box no field matches cannot be ticked.",
         "No fields selected: an object with every field unticked generates no records. Its row shows NO FIELDS SELECTED SO NO RECORDS WILL BE GENERATED in red in place of its nickname, friends and count, and its chain link turns red and cannot be clicked. Its children are left out with it, as for an excluded object. Tick any field to bring it back.",
@@ -9007,35 +11546,40 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "Wire to… and Wire TODO lookups: fill a lookup's TODO with its parent's nickname.",
         "Create <parent> in recipe, on a lookup that is still a TODO: adds a standard parent object, such as Account, above the child that needs it. In a faker-js recipe it can instead become the parent of the child's whole block, which moves under it. A parent with no template, such as a custom object, draws it disabled and says why.",
         "Use existing <parent> from org…, beside it: pick any connected org, then search the parent or enter a record Id, which is checked in that org. The Id is written as the lookup's value and the row shows org record and the org; the insert checks the Id exists in the org it inserts into. Clear, under the pencil, puts the TODO back.",
-        "Get latest detail, the red refresh arrow at the end of an object's row: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next retrieves that object and lists what is new or changed against your project, kind by kind. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run.",
+        "The cog at the end of an object's row opens two ways to get that object's metadata from an org. Get latest metadata deltas: pick the org and what to compare (fields, validation rules, record types, global value sets), then Next reads the org's source tracking and retrieves only what it names as changed for that object, standard fields included. It needs an org that tracks source, such as a scratch org. Get existing metadata detail from org: pick the org, then Next retrieves every field the org has on the object that your project has no file for, standard fields included; fields with no file of their own, such as Id, are named and left out. Both then list what is new or changed against your project. Tick what to apply: those files are copied into your project, then only their recipe lines are added or rewritten, and every other line stays as it was. A field with no generated value gets the same TODO or READ ONLY line Generate Treecipe writes. Cancel at any step changes nothing; a new record type's section is written by the next Generate Treecipe run.",
         "Set up self-reference, after the count box of an object that looks up to itself, such as Account through ParentId: opens a window that adds a copy of the object to the recipe, with a count of 1 and its lookup pointed at the object above it. Use the same relationship structure as this Treecipe gives the copy a copy of every friend that looks up to the object; Choose friends lets you tick which, and unticking a friend also unticks the friends nested under it. Save asks once, then writes the recipe. Once the recipe holds the copy the button reads Edit self-reference treecipe: change the ticks and Save, or Remove self-reference, which takes the copy and its friends out again and leaves every other line as it was. Generate Treecipe no longer writes this copy itself; the lookup is a TODO until you set it up. The card draws no row for the copy or its friends, so open the recipe file to change their own lines.",
         "Remove TODO (in the Troubleshooting tab's TODO's list): takes a TODO comment out of the recipe and lists it under Removed, where Restore puts it back exactly. The line is kept in a .removedTodos.json file beside the recipe. A TODO that is a field's whole value, such as a lookup's, stays.",
         "Edit (the pencil on a field): opens the field's faker expression to change its arguments or call another faker method, or to replace it with one fixed value for every record. On a lookup, including one with no parent in its metadata such as Product2.SellerId, it takes the 15- or 18-character Id of an existing record instead, and the tree insert checks the org it inserts into holds that record. On an object written more than once, it changes only the copy whose row you edit. It is written into the recipe so Run Faker by Recipe uses it too. The lines it replaced are kept in a .fixedValues.json file beside the recipe, and Clear puts them back exactly.",
         "Edit values (under a picklist's faker value): opens a tile for each of its values, ticked for what the field generates now. Untick the values you do not want and Save, which is enabled once the ticks change: the field's expression is rewritten to choose only the ticked ones, by the recipe's own backend, and saved like an edit. Once the field has an edit, Reset to generated, beside Save, puts the old lines back. While the tiles are open Edit values is hidden: Save or Cancel ends the edit (× and Escape also close it without saving, and are the way out while the values load). Each record type's own values are listed under the tiles; saving replaces the field's commented record type lines until Reset to generated puts them back.",
         "Test faker value (the sample die, a die with a white play triangle, at the right end of a field's row, before ↗ yml): runs the expression once with the recipe's own backend and shows Example: and the value under it; click again for another. It never changes the recipe. On a field whose saved edit is an expression (edited), it runs the edit instead; Clear brings back the original's. A lookup, a dependent picklist, a read-only field, or a field with a fixed value (fixed), has none.",
-        "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is."
+        "Faker? (right after a field's pencil): lists the faker functions that fit the field's type, those that suit its name or label first under Suggested for <field>, then the rest under Other <type> functions. An entry marked Recommended is a good first choice and comes first where nothing else sets the order; for a Date or Date/Time field those are today or now, the next 90 days and the past year, and every entry listed for such a field writes the one format Salesforce accepts. A date written another way (MM/DD/YYYY, DD/MM/YYYY, Month DD, YYYY) is offered for a Text field only. Each shows its expression in the recipe's own backend and an example: the suggested ones as the list opens, any other when you move to it, one at a time, Generating… until it comes, or No example: and why. Type in the search box to filter by name, kind or expression; the arrow keys move through the list, and Escape or a second click closes it. Picking one opens the pencil's box with that expression in it; nothing is written until you Save, which checks it as any typed expression. A lookup, a picklist, or a type no function fits, has none, and it is locked whenever the pencil is.",
+        "Hard-coded value or Faker function (at the top of the pencil's editor, wherever a field has one): choose how the field gets its value. Faker function opens the Faker? list inside the editor, and a pick puts its expression in the box, where you can change it before Save. A field that holds an expression, nothing or a TODO opens on Faker function, with the list open when the box is empty; one that holds a fixed value opens on Hard-coded value. Each choice keeps what you typed while the editor is open. A field no function fits says so and keeps only the box, and a lookup keeps its record Id box."
       ],
       closingParagraphs: [
         "Others write other files: Remember this selection, under Manage record types, saves the ticked record types to treecipe.config.json when you generate, so Generate Treecipe reuses them, and on a card's Troubleshooting tab, Generate permission set (under Permissions) writes a permission set into your project. Retrieve validation rules, Retrieve fields, Retrieve record types and Retrieve global value sets, each under its own area, copy that part of the org chosen in Target Org Manager into your project (with none chosen, they ask once and the pick becomes the selection), and change nothing in the org. With the setting Metadata Retrieve Method at jsforce, these retrieves and the Treecipe Adapter's read straight from the org instead of through the Salesforce CLI (listing an org's validation rules and record types never uses it), and Cancel stops a retrieve before anything is written.",
         "The Troubleshooting tab also deploys to a sandbox or scratch org, never production: Deploy permission set (Permissions), Deploy fields & dependencies (Fields: custom fields, the custom objects that hold them and the record pages and compact layouts those objects open, any such page or layout not in your project set back to the standard one in what is sent, with an optional box for every tree object's validation rules, record types and global value sets), Deploy record types (Record Types) and Deploy global value sets (Global Value Sets) each send just those parts of your project, after a confirmation that lists them and says how it deploys: through the Salesforce CLI, or, with the setting Metadata Deploy Method at jsforce, straight to the org, where Cancel cancels the deploy in the org. Every confirmation that acts on an org shows its alias in bold and its username beside it; Change org… there picks another org, makes it the one chosen in Target Org Manager, and starts the action again.",
-        "Customize and create new recipe, at the top of a card's Treecipe tab, opens its objects in a box: the red ✕ before an object or a field takes it out of a new recipe with whatever was linked only through it, ↺ puts it back, and removing the first object asks first. Save as new Treecipe, at the box's bottom right, writes a new recipe beside the tree's own, in a folder named custom- and the tree's name (-2, -3 for later copies), keeping your record counts and edits. The tree's own recipe is not changed, and a custom tree can be customized again.",
+        "Customize and create new recipe, at the top of a card's Treecipe tab, opens its objects in a box: the red ✕ before an object or a field takes it out of a new recipe, and ↺ puts it back. ✕ on a field takes whatever was linked only through it. ✕ on an object that other objects hang under lists those children: tick the ones to remove with it, and the rest stay in the new recipe without their lookup to it, each marked Kept without and the lookup's name, with a warning when that lookup is required. ↺ on the object brings back the children removed with it. Removing the first object asks first and takes everything. Hide removed, in the toolbar, takes removed objects and fields off the list and counts them; a search still finds them. It starts ticked when the box opens from a branch or from loaded records.",
+        "Save as new Treecipe, at the box's bottom right, opens a review in place of the list: the folder, an optional name, the totals, each object that changes (Removed, Kept without its parent, or Fields removed, opening to those fields) and the unchanged objects as one closed list. Back to editing returns to the list; Save writes a new recipe beside the tree's own, in a folder named custom- and the tree's name (-2, -3 for later copies), keeping your record counts and edits. The tree's own recipe is not changed, and a custom tree can be customized again.",
         "In that box, the search box above the objects shows only the objects and fields whose API name holds what you type. Deselect all objects removes every object but the first, Deselect all fields asks and then removes every field that can be removed (an object left with none is removed too), and Restore all puts everything back; while you search, the first two say shown and act only on what you see. Remove every field of, on an open object's row, does the same for that object's fields alone.",
         "A removed object still opens with its ›, so you can build it back up one field at a time: ↺ on one of its fields brings back that field, its object and the lookups that link it to the first object. The line at the bottom of the box names every field that came back with it.",
         "Each of these asks first, in a box over the cockpit. Scroll it to read everything it will do; Cancel or Escape does nothing.",
         "The Query tab writes no recipe either. It lists the SOQL Generate Treecipe wrote for the tree; edit a query, run it against the org chosen in Target Org Manager (with none chosen, it asks once and the pick becomes the selection; a query only reads), and export what came back as JSON or CSV under RunArtifacts in the tree folder, which git ignores.",
         "In the Query tab's results and the Treecipe Adapter's loaded records, each row's own Id is a link: click it to open that record in your browser, signed in to the org it was read from. In the Adapter's loaded records a lookup's Id is a link too and opens the parent record; elsewhere it is not. Nothing is opened once a newer query, load or update has replaced the rows.",
-        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories) and marks each field new in org or changed in org against your project, with new child objects in the org and the org's recent changes as hints; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest stay locked. Each object's rows describe its fields; a lookup, RecordTypeId, a dependent picklist, an auto number or roll-up summary field and a field read only from the recipe file cannot be changed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (All fields, Standard fields, Hide unselected and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, set how many to create per loaded record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each with 0 loaded or not in this load and a count, and Generate prerequisites and records makes them all in one run, after one confirmation; Also fill adds a lookup the metadata does not require. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as adapted, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
+        "The Treecipe Adapter tab, after Query, opens on two steps. First choose the parent object (it starts on the tree's root) and, if you want, a WHERE for the parent records you expect, then Next. Or start from one record, under it, needs no WHERE: search the parent object by name or Id, pick one record, choose the object to make records of, and Load and generate reads only that record and the objects on the way down to that object, then opens that object's Generate new records; the objects off that path say they were not loaded by it. The tab then draws that object and every object under it as the Treecipe tab does, under a filter for the fields and objects to add; a chip at the top names the parent and its WHERE, and Change parent object beside it goes back, asking first when records are loaded, since they are let go. Retrieve latest metadata, beside the filter, retrieves those objects from the org into RunArtifacts in the tree folder (never your package directories), counts on each object the fields that are new in org or changed in org against your project, marks each on its column of the loaded table, and lists new child objects in the org; a new field with no column yet is named when you point at the object's count, with why it is locked or that the next Load records reads it; Apply retrieved files to project asks first, then copies those files into your project. A field only the org holds is loaded and changed like the others: its new values come from the faker expression the recipe's backend writes for its type, or from what you type when it writes none, and a lookup, a formula and the rest are not loaded. An object's fields are listed only where you act on them: as the columns of its loaded table, and as the rows of Generate new records. Opened before a load, an object says to press Load records. While the filter holds text, only what matches is on screen: an object with no match is hidden, a loaded table shows only its matching columns and Id, and Generate new records shows only its matching field rows, with Parents, Created first, the count, Tag with parent name, the boxes above the rows, Generate records, Insert records and the preview hidden until you clear the filter, when each is back as you left it. An object found by its own name is shown whole. A lookup, RecordTypeId, a dependent picklist, a formula, an auto number or roll-up summary field and a field the org does not let you write cannot be changed. A standard field with a recipe line and no field file in your project, such as an opportunity's Name, can be: the load asks the org for its type, and when the org did not answer for its object the field takes any text and says not confirmed. Load records reads the parent records step 1's WHERE asks for, then, a level at a time, only the records under those already loaded (an optional WHERE under each object narrows them further), with every field the treecipe lists, from the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks). A field the org does not have or does not let you read is left out and named. A load opens each object it read records of, with how many it has and a table of them, 50 to a page: the Id, then the lookups, then the other fields, scrolling sideways in its own section while the Update pencil and the Id stay at the left (in a narrow panel only the pencil stays); the Id, and a lookup that holds a record Id, opens that record in the org. That table is Edit existing records: the pencil at the start of a row marks it to update, a marked row's sample die makes a new value for a cell from its field's faker expression with the recipe's own backend (the header's sample die does it for every marked row), a cell's pencil opens it to type a value, held to the Treecipe tab's rules for a fixed value (a number, a declared picklist value, never a faker expression; a cell showing only part of a long value opens empty, and what you type replaces all of it), Faker? beside the cell's pencil lists the faker functions that fit the column, and a pick opens the cell with its expression, which Save turns into the cell's new value with the recipe's own backend, the cell's pencil asks Hard-coded value or Faker function first when the column has faker functions (an expression changed by hand is refused, and it says so before you save), a changed cell is highlighted, and ↺ puts a loaded value back (Reset all does it for the object). A 🔒 column cannot be changed and says why. Every object below the parent has a Generate new records button on its header, which switches its section to the generate view and back, even when the load could not read the object itself: tick its fields (they start as the Treecipe tab ticks them, copied, and Reset to Treecipe selection ticks them that way again; All fields, Standard fields and the R, VR and F marks with their Required, VR and Formula boxes work as on the Treecipe tab, but change only this view's ticks; the fields you ticked are in the Fields to fill box, with the locked lookup the records go under, and the rest are under Other fields below it, closed until you press it, so ticking a field moves its row into the box with its typed value and Faker? pick, a required field left unticked is named in the box as Required and not filled and its name ticks it, and with nothing ticked the box says so and Other fields opens), give one a value for this run with the pencil if you want (Faker?, right after it, fills the pencil with a faker function that fits the field), choose under Under which loaded object they go under when it looks up to more than one, choose under Parents where each lookup of the new records gets its parent (Loaded records, Create new, Choose existing records or Leave empty; Choose existing records searches the org the records were loaded from by name or Id, and Use ticked records keeps the records you tick, each read again in the org before the insert), set how many to create per loaded or chosen record, and Generate records makes them with the recipe's own backend, each under a loaded parent, and shows them 50 to a page. Generate records and Insert records, with the reason either is off, come first in the view, right under the object's row, and stay in view under the bars held at the top while its fields scroll; the preview is at the end. Tag with parent name, off until you tick it, starts each new record's Name with the Name of the loaded parent record from step 1 it sits under (Acme Corp – Quote 000123), for the object and every object created first, cut to the Name's length; an object whose Name is read only, or that the recipe writes no Name for, is not tagged, and the confirmation says which are. It is a preview; nothing is written to the org or the recipe, and a new load lets them go. When the new records need parent records the load does not have (the object chosen under Under, or another lookup the object's metadata requires), the view lists those objects under Created first, parents before children, each in its own row with 0 loaded or not in this load, its own Under (the lookup its count is per record of), its own Parents for each of its lookups, as the object has (Loaded records, Create new, Choose existing records, or Leave empty for one the metadata does not require), a count and the records that count makes, and under the rows the total for the whole run, which follows every change. Choosing existing records for a lookup of one stops the chain there, the count then per chosen record; a choice that breaks a rule disables Generate records and says why on its row. Generate prerequisites and records makes them all in one run, after one confirmation that names each object, the parent it goes under and its record count. A prerequisite always gets every field its metadata requires, such as Account.Name, even one the project has no field file for; when such a field has no faker value in the recipe, nothing is generated and the notification names the field. The preview shows each object's new records, and Insert records then inserts them all in one run, parents first and all-or-none, each child under the Id the org gave its new parent; if any record is refused, or you cancel, every record of the run is deleted again, children first. Insert records, beside it, inserts the records previewed under those loaded parents, in the sandbox or scratch org they were loaded from: it checks first that the org takes every field and that no required field is missing, asks you to confirm and to choose all-or-none, and writes the Id of each record to RunArtifacts/InsertAttempts in the tree folder as it lands. If you cancel, or a request fails, every record that run inserted is deleted again; a request the org never answered is searched for by its parents and your user, and only records that were not there before the run are deleted. Once records are in the org the preview is let go and the tab says how many were inserted; Load records again to see them. An insert that completes also writes an adapted data set and an adapted recipe, as an update does: the data set holds the loaded records and the new ones, and the recipe marks the fields that were filled, or, for a child object only the org has, gains a block for it. A child object only the org has, drawn under its parent after Retrieve latest metadata, gets the same panel from the Generate new records button on its row. Update records then writes only the changed cells of the marked rows to their records by Id, in the sandbox they were loaded from: the loaded values of those cells are saved to RunArtifacts in the tree folder first, the confirmation and the all-or-none question are the insert's, and with all-or-none a failed request sets back what the update had already changed. An update that lands also writes an adapted data set, FakeDataSets/<tree folder>-adapted-<time>, holding the loaded records with their new values and listed under Previously Used Data Sets as Adapter with Updated as its status, and an adapted recipe beside the original (which is never changed), every adapted line ending in # ADAPTED with the date and the org; its notification opens either. Under Previous updates, Restore previous values… writes a saved snapshot's values back to its records the same way, in the sandbox it was taken in, after saving the values they hold now.",
+        "Create Treecipe from loaded records, under Load records on the Treecipe Adapter tab, turns the last load into a new recipe. It is on once a load read parent records, and says why when it is off. It opens Customize and create new recipe with each object the load read no records of removed, and each field it read that no loaded record fills removed. A field the load did not read, and an object it never reached (one its limit stopped, or one it could not read), are kept, as are required fields, locked fields and the lookups a kept object needs. ↺ brings any of them back. If the load stopped at its limit, the box says the start was made from a sample of that many records. Save as new Treecipe copies the tree's recipe as Customize always does, with each kept object's count from the load: the records loaded, or, for a friend, the records loaded per loaded parent record, rounded up (150 Contacts under 50 Accounts give 3 per Account). No value read from the org is written, the original recipe is not changed, and nothing is asked of the org. If the load was let go (the panel reopened, another load, another org chosen), a notification asks you to load again.",
         "The Branches tab, last on a card, writes no recipe, and asks no org until you count records. It reads the tree's lookups and lists the objects its hierarchies share, then each branch that hangs off them with its objects in insert order. An object is suggested as shared when it has no parent in the tree and the tree splits without it. Mark shared and Mark not shared change the list and redraw the branches. An object that looks up to two branches joins them into one branch until you mark it shared.",
-        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. With no WHERE, each object's count is every record the org holds that is linked up to that first object through the tree's lookups; a record whose lookups do not reach it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow the object's lookups up to the first object (it is more than six lookups below it, or a lookup such as WhatId can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
-        "After a count, when the tree has a shared object, each branch also says how many of the root records read it holds data under: the 200 newest, or the first 200 a WHERE matches, named as sampled when the org holds more. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed."
+        "Count records reads the org chosen in Target Org Manager, any org it lists, and writes nothing. It starts from the first shared object, or the tree's first object when none is shared. Count from here, on any object's row, starts a count from that object instead, with no WHERE: the objects above it and in other branches say Not under it, and the WHERE box and Count records then use it until you press Count from here on the first shared object again. The WHERE box is cleared whenever the root moves. With no WHERE, each object's count is every record the org holds that is linked up to the object it starts from through the tree's lookups; a record whose lookups do not reach it is not counted. An object with more than one path of lookups to it is counted when any path is filled. A path one query cannot follow (it is more than six lookups long, or passes a lookup such as WhatId that can name several objects), and any path past the ten shortest, is left out: a record linked only through it is not counted. With a WHERE you type, the count is under the first 200 records the WHERE matches. Each object's row is tinted by how many it holds: 1 to 9, 10 to 99, 100 to 999, or 1,000 and more. An empty object stays plain. A count followed by + is at least that many. With a WHERE, an object above it held more than 2,000 records. With none, one query could not follow any of the object's paths up to the first object (each is more than six lookups long, or passes a lookup such as WhatId that can name several objects), so it is counted under the 200 newest records only. Each branch shows its total and how many of its objects are empty. The counts are not saved, and are cleared when you choose another org.",
+        "After a count, when the tree has a shared object, each branch also says how many of the root records read it holds data under: the 200 newest, or the first 200 a WHERE matches, named as sampled when the org holds more. Travels with names the branches that hold data under nearly the same root records: 80% or more of them shared. If one record type or picklist value of the root object is on 90% or more of a branch's root records, and not on 90% of all of them, the branch names it. Use as the Adapter's parent query then opens the Treecipe Adapter on step 1 with that object as the parent and that value as its WHERE; nothing is loaded until you press Load records there. If the Adapter already holds loaded records for the tree, choose Change parent object there first. A branch under fewer than 10 root records says Too few records to say. A branch with an object past the 2,000 record limit was not read whole: it says so, and names nothing. If the org cannot read the record type or a picklist of the root object, the records are still counted and no branch names a value. A count made with a WHERE keeps it in the WHERE handed to the Adapter. Marking objects redraws these lines from the same count. Customize from this branch, at the end of a branch, opens Customize and create new recipe with the shared objects and that branch kept and every other object removed. Each removed object is still listed, and ↺ brings it back. If the selected org was counted, a kept object that holds no records there says so; it is not removed.",
+        "When an object could not be counted, its Records cell says why. A count that timed out says so: type a WHERE to narrow the root records, and count again. A count the org refused to read (you cannot read the object, or a lookup the count follows to it) says Not readable and has Find permission set…. When the org named the field it hides, the cell names it too (Not readable: Order.OpportunityId), and the search looks for Read on that field. It searches this project's own permission set source, in the package directories of sfdx-project.json, for the sets that grant Read on that object and on those lookups, and says what it found in one notification. Assign to me… opens Assign permission sets to me with those sets already ticked; its sandbox rule and confirmation stand, and it is not offered in production. When no set grants the read, Generate permission set… writes one for the tree. A permission set file that cannot be read is skipped and named. Nothing counts again on its own: press Count records once the set is assigned. Any other failure shows the org's reason.",
+        "Count field values, at the end of a branch, reads the records under the root records the last record count read (the 200 newest, or the first 200 a WHERE matches), in the same org, and writes nothing. With no WHERE it counts under those 200 even though the record count covers every linked record. For each object of the branch that holds records there, each field shows how many of them hold a value, and its share: 96 of 120 · 80%. Open an object's Fields line to see them. Long text, rich text, encrypted, address and location fields cannot be counted by the org, so they say not counted and why. A field you cannot read says not readable: probably hidden from you by field-level security when the org says it has no such column, with the org's own words in its tooltip. The others still fill. An object with no records says so, and Customize keeps all its fields; so do the shared objects, which are not counted. Press Count records first: the button waits for it. After a field count, Customize from this branch also starts with each field that no counted record fills removed. Locked fields, required fields and the lookups the branch needs stay, and ↺ brings any removed field back. The field counts are not saved, and are cleared with the record counts. Each counted field's row has the pencil and Faker? before its name, as on the Treecipe tab: Save changes the recipe the same way, for the first copy of the object on the card."
       ]
     },
     {
       heading: "Where your changes are stored",
       paragraphs: [
-        "The settings that leave the YAML alone are kept by VS Code for this workspace on this machine, per tree. They carry over when you regenerate the same objects, but they are not in your repository, so a teammate or a fresh clone starts without them. Switching to another run while a tree on screen has settings asks first: Reset selections clears them, Apply same selections keeps them for the trees of that run with the same folder, and Cancel stays on the run.",
+        "The settings that leave the YAML alone are kept by VS Code for this workspace on this machine, per tree. They carry over when you regenerate the same objects, but they are not in your repository, so a teammate or a fresh clone starts without them. Switching to another run clears the settings of the trees on screen, and a line at the top of the run that opens names those trees. Settings of a tree that is not on screen are kept, such as those of a run's own trees while one of its custom Treecipes is shown, and a tree with the same folder name in the other run opens with them. Fixed values and edited expressions are in the recipe file, so they stay. Choosing the run already on screen, or a custom Treecipe of the same run, clears nothing.",
         "When you generate, the cockpit applies them to a copy of the recipe. The data set keeps that copy as filteredRecipe-… beside originalRecipe-… in its BaseArtifactFiles folder, and datasetSource.json lists what was changed. With record types ticked, that copy is the recipe built for them.",
-        "Each insert of a data set saves its results, and how it ended, in the data set's InsertAttempts folder. Under Previously Used Data Sets, each row is two lines: the star, the pencil, its name, its last insert and its buttons first, then the ▸ with when, how and from which version it was made. A data set names the record types its records carry beside its name, for example Record types: Account · Business, Partner, unless they are only the default of an object with several. A row shows its last insert: Inserted, Partly inserted, Insert failed, Insert cancelled or Insert outcome unknown (no outcome was saved for it, as for an insert from before this was added), with when, which org and how many records in its tooltip. View results opens that insert's results file. A row's Insert… inserts into the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks), after a confirmation that lists its records per object and offers Change org…. The ▸ at the start of the second line opens its insert journey: a table of every insert of the data set and each Troubleshooting step of its tree from when the data set was made to its last insert, newest first, for the orgs it was inserted into. Each row shows its time, step, org, outcome in words, the first error of a failure, and where its files are, with View file; click a column heading to sort by it. A data set never inserted opens to No inserts yet.",
+        "Each insert of a data set saves its results, and how it ended, in the data set's InsertAttempts folder. Under Previously Used Data Sets, each row is two lines: the star, the pencil, its name, its last insert and its buttons first, then the ▸ with when, how, from where and from which version it was made. Where it came from is one of four: Treecipe (made from the tree's recipe), Adapter (written by a Treecipe Adapter update or insert), Branch (made from a Treecipe saved by Customize from this branch) or Branch · Adapter (an Adapter run whose parent query came from a branch). An Adapter row shows how its run ended, Updated or Update failed for an update, and its insert journey's first line is that run with its snapshot, results and adapted recipe one click away. An Adapter run the org refused, or rolled back, is listed too, with No records in place of its counts and its Insert… off: there is nothing to insert. A data set names the record types its records carry beside its name, for example Record types: Account · Business, Partner, unless they are only the default of an object with several. A row shows its last insert: Inserted, Partly inserted, Insert failed, Insert cancelled or Insert outcome unknown (no outcome was saved for it, as for an insert from before this was added), with when, which org and how many records in its tooltip. View results opens that insert's results file. A row's Insert… inserts into the sandbox or scratch org chosen in Target Org Manager (with none chosen, it asks), after a confirmation that lists its records per object and offers Change org…. The ▸ at the start of the second line opens its insert journey: a table of every insert of the data set and each Troubleshooting step of its tree from when the data set was made to its last insert, newest first, for the orgs it was inserted into. Each row shows its time, step, org, outcome in words, the first error of a failure, and where its files are, with View file; click a column heading to sort by it. A data set never inserted opens to No inserts yet.",
         "What the Troubleshooting and Treecipe Adapter tabs run for a tree is kept with its recipe, in a RunArtifacts folder inside the tree folder of the run: the package.xml and CLI answer of each deploy, retrieve and permission set assignment, a record of each Generate permission set, a summary of how each Troubleshooting step ended (what History lists), the Adapter's retrieved metadata, its update snapshots and results, and query exports. Git ignores that folder, and a notification says so when its .gitignore no longer ignores everything. Files written before this, under treecipe/OrgOperations, treecipe/UpdateAttempts and treecipe/QueryResults, stay where they are. Restore previous values… lists the tree's snapshots from every run, so a regeneration hides none, and still lists the older ones there. A scratch org is not made for one tree, so its output stays in treecipe/OrgOperations.",
         "Reset Selections, right of a card's Generate fake data and insert button, clears its settings. An edit is in the recipe file, so Reset leaves it: clear it with the field's pencil.",
         "Edits on the Query tab are kept the same way, per tree; Reset beside a query puts back the generated text.",
@@ -9192,2313 +11736,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     helpSectionElement = null;
     helpSummaryElement = null;
     helpTrees = [];
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRow.ts
-  var vscodeApi10 = vscodeApi;
-  var fieldSearchTexts = /* @__PURE__ */ new Map();
-  function resetFieldSearchTexts() {
-    fieldSearchTexts = /* @__PURE__ */ new Map();
-  }
-  function searchTextsOf(field) {
-    let searchTexts = fieldSearchTexts.get(field);
-    if (searchTexts === void 0) {
-      searchTexts = {
-        fieldText: [field.fieldApiName, field.fieldLabel, field.controllingField].join("\\n").toLowerCase(),
-        fakerText: String(field.recipeValue === void 0 || field.recipeValue === null ? "" : field.recipeValue).toLowerCase()
-      };
-      fieldSearchTexts.set(field, searchTexts);
-    }
-    return searchTexts;
-  }
-  function isFieldTextMatch(fieldState, searchQuery, searchScopes) {
-    const searchTexts = searchTextsOf(fieldState.field);
-    return searchScopes.isFieldOn && (searchTexts.fieldText.indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1) || searchScopes.isFakerOn && searchTexts.fakerText.indexOf(searchQuery) !== -1;
-  }
-  function formatParentLookups(treeObject, disabledFieldApiNames) {
-    if (!treeObject.parentLookups || treeObject.parentLookups.length === 0) {
-      return "";
-    }
-    return "(" + treeObject.parentLookups.map(function(parentLookup) {
-      if (parentLookup.parentObjectApiName === treeObject.objectApiName) {
-        return parentLookup.fieldApiName;
-      }
-      const lookupText = parentLookup.fieldApiName + " → " + parentLookup.parentObjectApiName;
-      return disabledFieldApiNames && disabledFieldApiNames.indexOf(parentLookup.fieldApiName) !== -1 ? lookupText + " · parent excluded" : lookupText;
-    }).join(", ") + ")";
-  }
-  function drawFieldSelection(treeState) {
-    let isAnyObjectRefiltered = false;
-    treeState.objectStates.forEach(function(treeObjectState) {
-      if (drawObjectFieldSelection(treeObjectState)) {
-        isAnyObjectRefiltered = true;
-      }
-    });
-    if (isAnyObjectRefiltered) {
-      drawStructureMatchCount(treeState);
-    }
-  }
-  function hasTreeSelection(tree) {
-    return !!tree.objectSelection || Array.isArray(tree.objectCounts) && tree.objectCounts.length > 0 || Array.isArray(tree.validationRulesOff) && tree.validationRulesOff.length > 0 || !!tree.fieldSelection && Array.isArray(tree.fieldSelection.objects) && tree.fieldSelection.objects.some(function(objectFieldSelection) {
-      return Array.isArray(objectFieldSelection.excludedFieldApiNames) && objectFieldSelection.excludedFieldApiNames.length > 0;
-    });
-  }
-  function drawResetSelection(treeState) {
-    if (!treeState.resetSelectionElement) {
-      return;
-    }
-    if (hasTreeSelection(treeState.tree)) {
-      treeState.resetSelectionElement.classList.remove("hidden");
-    } else {
-      treeState.resetSelectionElement.classList.add("hidden");
-    }
-  }
-  function renderObjectSelection(objectSelectionMessage) {
-    if (renderedSequence === null || objectSelectionMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    const treeState = findTreeState(objectSelectionMessage.treeKey);
-    if (!treeState) {
-      return;
-    }
-    treeState.tree.objectSelection = objectSelectionMessage.objectSelection || void 0;
-    treeState.tree.fieldSelection = objectSelectionMessage.fieldSelection || void 0;
-    treeState.tree.objectCounts = objectSelectionMessage.objectCounts || void 0;
-    treeState.tree.fixedValues = objectSelectionMessage.fixedValues || void 0;
-    treeState.tree.validationRulesOff = objectSelectionMessage.validationRulesOff || void 0;
-    drawObjectSelection(treeState);
-    drawTreeInsert(treeState);
-    drawTreePermissionSet(treeState);
-    drawHelpSummary();
-    if (treeState === navigationState.treePickerShownTreeState) {
-      drawTreePickerObjects();
-    }
-    if (treeState.selectedTab === "troubleshooting") {
-      requestTroubleshootingSummary(treeState);
-    }
-  }
-  function buildFieldIncludeElement(treeObjectState, fieldState) {
-    const includeElement = createButton("check", "treeFieldInclude");
-    const object = treeObjectState.object;
-    includeElement.setAttribute("role", "checkbox");
-    includeElement.addEventListener("click", function() {
-      if (includeElement.disabled) {
-        return;
-      }
-      const message = {
-        command: "setFieldIncluded",
-        treeKey: treeObjectState.tree.treeKey,
-        objectApiName: object.objectApiName,
-        fieldApiName: fieldState.field.fieldApiName,
-        included: !fieldState.isIncluded
-      };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      vscodeApi10.postMessage(message);
-    });
-    fieldState.includeElement = includeElement;
-    return includeElement;
-  }
-  function buildFormulaClampToggle(formulaNoteElement, fieldApiName) {
-    formulaNoteElement.classList.add("readOnlyFormulaNote");
-    formulaNoteElement.classList.add("readOnlyFormulaClamped");
-    const toggleElement = createButton("link", "readOnlyFormulaToggle", RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL);
-    toggleElement.setAttribute("aria-expanded", "false");
-    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL + " of " + fieldApiName);
-    toggleElement.addEventListener("click", () => {
-      const isExpanding = formulaNoteElement.classList.contains("readOnlyFormulaClamped");
-      if (isExpanding) {
-        formulaNoteElement.classList.remove("readOnlyFormulaClamped");
-      } else {
-        formulaNoteElement.classList.add("readOnlyFormulaClamped");
-      }
-      toggleElement.textContent = isExpanding ? RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL : RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL;
-      toggleElement.setAttribute("aria-label", toggleElement.textContent + " of " + fieldApiName);
-      toggleElement.setAttribute("aria-expanded", isExpanding ? "true" : "false");
-    });
-    return toggleElement;
-  }
-  function buildTreeFieldRow(treeObjectState, fieldState) {
-    const field = fieldState.field;
-    const fieldRowElement = createElement("div", "treeField");
-    const fieldHeaderElement = createElement("div", "treeFieldHeader");
-    if (treeObjectState.canSelectFields && field.lineNumber) {
-      fieldHeaderElement.appendChild(buildFieldIncludeElement(treeObjectState, fieldState));
-      fieldHeaderElement.appendChild(buildFieldFixedValueElement(treeObjectState, fieldState));
-      if (canOfferFakerPicker(treeObjectState, fieldState)) {
-        fieldHeaderElement.appendChild(buildFieldFakerPickerElement(treeObjectState, fieldState));
-      }
-    }
-    fieldHeaderElement.appendChild(createElement("span", "treeFieldName", field.fieldApiName));
-    const referencedOwnerState = findReferencedOwnerState(treeObjectState, fieldState);
-    if (referencedOwnerState) {
-      fieldHeaderElement.appendChild(buildNicknameBackLink(treeObjectState.treeState, referencedOwnerState, fieldHeaderElement));
-    }
-    if (field.fieldTypeWithSize || field.fieldType) {
-      fieldHeaderElement.appendChild(createElement("span", "fieldType", field.fieldTypeWithSize || field.fieldType));
-    }
-    const derivedField = StandardDerivedFields.resolveDerivedField(treeObjectState.object.objectApiName, field.fieldApiName);
-    if (derivedField) {
-      const derivedReason = RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName;
-      const derivedBadgeElement = createElement("span", "fixedValueBadge derivedFieldBadge", RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL);
-      derivedBadgeElement.setAttribute("title", "Salesforce sets " + field.fieldApiName + " from " + derivedField.throughFieldApiName + RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX);
-      fieldHeaderElement.appendChild(derivedBadgeElement);
-      const copiedNickname = referencedOwnerState ? readSourceFieldNickname(referencedOwnerState, derivedField.sourceFieldApiName) : null;
-      fieldHeaderElement.appendChild(createElement("span", "treeFieldNote derivedFieldNote muted", copiedNickname ? derivedReason + " → " + copiedNickname : derivedReason));
-    }
-    const readOnlyReason = derivedField ? void 0 : ReadOnlyFields.readReason(field.recipeValue);
-    if (readOnlyReason) {
-      const readOnlyBadgeElement = createElement("span", "fixedValueBadge derivedFieldBadge", RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL);
-      readOnlyBadgeElement.setAttribute("title", "Salesforce sets " + field.fieldApiName + " itself (" + readOnlyReason + ")" + RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX);
-      fieldHeaderElement.appendChild(readOnlyBadgeElement);
-      const readOnlyNote = readOnlyReason === "formula" && field.formula ? RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX + field.formula : readOnlyReason;
-      const readOnlyNoteElement = fieldHeaderElement.appendChild(createElement("span", "treeFieldNote readOnlyFieldNote muted", readOnlyNote));
-      if (readOnlyReason === "formula" && field.formula && field.formula.length > RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH) {
-        fieldHeaderElement.appendChild(buildFormulaClampToggle(readOnlyNoteElement, field.fieldApiName));
-      }
-    }
-    if (fieldState.recordTypeDeveloperNames) {
-      const recordTypeNamesText = fieldState.recordTypeDeveloperNames.join(", ");
-      const recordTypeChipElement = createElement("span", "recordTypeChip", recordTypeNamesText);
-      recordTypeChipElement.setAttribute("title", "Restricted by " + (fieldState.recordTypeDeveloperNames.length === 1 ? "record type " : "record types ") + recordTypeNamesText);
-      fieldHeaderElement.appendChild(recordTypeChipElement);
-    }
-    const lookupWiring = field.lineNumber ? findLookupWiring(treeObjectState.tree, treeObjectState.object, field.fieldApiName) : null;
-    if (lookupWiring) {
-      fieldHeaderElement.appendChild(buildWireLookupElement(treeObjectState.tree, lookupWiring));
-    }
-    const emptyLookup = field.lineNumber ? findEmptyLookup(treeObjectState.tree, treeObjectState.object, field.fieldApiName) : null;
-    if (emptyLookup) {
-      fieldHeaderElement.appendChild(buildLookupDecisionElement(treeObjectState, fieldState, emptyLookup));
-    }
-    if (field.controllingField) {
-      fieldHeaderElement.appendChild(createElement("span", "controllingField muted", "controlled by " + field.controllingField));
-    }
-    if (field.isOnlyInRecipeFile) {
-      fieldHeaderElement.appendChild(createElement("span", "recipeFileOnly muted", "read from the recipe file"));
-    }
-    fieldState.fixedValueBadgeElement = createElement("span", "fixedValueBadge hidden", RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL);
-    fieldHeaderElement.appendChild(fieldState.fixedValueBadgeElement);
-    fieldState.noteElement = createElement("span", "treeFieldNote muted hidden");
-    fieldHeaderElement.appendChild(fieldState.noteElement);
-    if (treeObjectState.canSelectFields && hasSwitchableValidationRules(field)) {
-      fieldHeaderElement.appendChild(buildFieldValidationRuleElement(treeObjectState, fieldState));
-    } else if (field.validationRules && Array.isArray(field.validationRules.notAppliedRules) && field.validationRules.notAppliedRules.length > 0 && !(Array.isArray(field.validationRules.appliedRuleNames) && field.validationRules.appliedRuleNames.length > 0)) {
-      fieldHeaderElement.appendChild(buildValidationRuleNotAppliedElement(field));
-    }
-    if (field.validationRules && Array.isArray(field.validationRules.sourceRuleNames)) {
-      field.validationRules.sourceRuleNames.forEach(function(ruleName) {
-        fieldHeaderElement.appendChild(buildValidationRuleSourceLink("treeFieldRuleSource", RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX + String(ruleName), treeObjectState.object.objectApiName, String(ruleName)));
-      });
-    }
-    let fakerValueExampleElement = null;
-    let fakerValueButtonElement = null;
-    if (field.recipeValue && canTestFakerValue(treeObjectState, fieldState)) {
-      const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
-      fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
-      fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
-      fakerValueExampleElement = fakerValueTestElements.exampleElement;
-      fakerValueButtonElement = fakerValueTestElements.buttonElement;
-    }
-    const trailingElement = buildFieldRowTrailing(
-      field,
-      fakerValueButtonElement,
-      treeObjectState.object.recipeFilePath && field.lineNumber ? buildSourceLink("treeFieldSource", "↗ yml", treeObjectState.object.recipeFilePath, field.lineNumber) : null
-    );
-    if (trailingElement) {
-      fieldHeaderElement.appendChild(trailingElement);
-    }
-    fieldRowElement.appendChild(fieldHeaderElement);
-    if (fieldState.todos.length > 0) {
-      fieldRowElement.appendChild(buildTodoListElement(treeObjectState.object.recipeFilePath, fieldState.todos));
-    }
-    let expressionRowElement = null;
-    if (field.recipeValue) {
-      expressionRowElement = createElement("div", "expressionRow");
-      fieldState.expressionElement = createElement("pre", "expression", field.recipeValue);
-      expressionRowElement.appendChild(fieldState.expressionElement);
-      fieldRowElement.appendChild(expressionRowElement);
-    }
-    fieldState.fixedValueElement = createElement("pre", "fixedValue hidden");
-    (expressionRowElement ?? fieldRowElement).appendChild(fieldState.fixedValueElement);
-    if (fakerValueExampleElement) {
-      fieldRowElement.appendChild(fakerValueExampleElement);
-    }
-    let setPicklistExpanded = null;
-    if (field.isPicklist) {
-      const picklistSectionElement = createElement("div", "picklistSection");
-      const picklistToggleElement = createButton("secondary", "picklistToggle", RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL);
-      const editorElement = createElement("div", "picklistValues picklistEditor hidden");
-      const fieldLabel = treeObjectState.object.objectApiName + "." + field.fieldApiName;
-      const closeButtonElement = createButton("icon", "picklistEditorClose", "×");
-      const editorBodyElement = createElement("div", "picklistEditorBody");
-      const editorHeaderElement = createElement("div", "picklistEditorHeader");
-      editorElement.setAttribute("role", "group");
-      editorElement.setAttribute("aria-label", "Edit values of " + fieldLabel);
-      closeButtonElement.setAttribute("aria-label", "Close the values of " + field.fieldApiName);
-      closeButtonElement.setAttribute("title", "Close without saving");
-      editorHeaderElement.appendChild(createElement("span", "fieldEditorHint muted", "Tick the values " + field.fieldApiName + " generates. Save writes them into the recipe file; " + RECIPE_COCKPIT_PICKLIST_RESET_LABEL + " puts back the lines the field had."));
-      editorHeaderElement.appendChild(closeButtonElement);
-      editorElement.appendChild(editorHeaderElement);
-      editorElement.appendChild(editorBodyElement);
-      const setExpanded = function(isExpanding, isAnimated) {
-        const wasExpanded = !editorElement.classList.contains("hidden");
-        editorBodyElement.textContent = "";
-        fieldState.picklistRefusalElement = null;
-        fieldState.endPicklistSave = null;
-        if (isExpanding) {
-          editorBodyElement.appendChild(createElement("div", "picklistLoading muted", "Loading values…"));
-          requestPicklistValues(treeObjectState.tree.treeKey, treeObjectState.object.objectApiName, treeObjectState.object.nickname, field.fieldApiName, function(picklistValuesMessage) {
-            if (editorElement.classList.contains("hidden")) {
-              return;
-            }
-            drawPicklistValueEditor(treeObjectState, fieldState, editorBodyElement, picklistValuesMessage, function() {
-              setExpanded(false, true);
-              savePanelPlace();
-            });
-          });
-        }
-        setShownWithMotion(editorElement, isExpanding, isAnimated === true);
-        fieldState.isPicklistExpanded = isExpanding;
-        picklistToggleElement.setAttribute("aria-expanded", isExpanding ? "true" : "false");
-        if (isExpanding) {
-          picklistToggleElement.classList.add("hidden");
-        } else {
-          picklistToggleElement.classList.remove("hidden");
-        }
-        if (isExpanding && isAnimated && typeof closeButtonElement.focus === "function") {
-          closeButtonElement.focus();
-        }
-        if (!isExpanding && wasExpanded && typeof picklistToggleElement.focus === "function") {
-          picklistToggleElement.focus();
-        }
-      };
-      setPicklistExpanded = setExpanded;
-      fieldState.setPicklistExpanded = setExpanded;
-      picklistToggleElement.setAttribute("aria-label", RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL + " of " + field.fieldApiName);
-      picklistToggleElement.setAttribute("aria-expanded", "false");
-      picklistToggleElement.addEventListener("click", function() {
-        if (!editorElement.classList.contains("hidden")) {
-          return;
-        }
-        setExpanded(true, true);
-        savePanelPlace();
-      });
-      closeButtonElement.addEventListener("click", function(event) {
-        event.stopPropagation();
-        setExpanded(false, true);
-        savePanelPlace();
-      });
-      editorElement.addEventListener("keydown", function(event) {
-        if (event.key !== "Escape") {
-          return;
-        }
-        event.stopPropagation();
-        setExpanded(false, true);
-        savePanelPlace();
-      });
-      picklistSectionElement.appendChild(picklistToggleElement);
-      picklistSectionElement.appendChild(editorElement);
-      fieldRowElement.appendChild(picklistSectionElement);
-      fieldState.picklistSectionElement = picklistSectionElement;
-    }
-    if (setPicklistExpanded && fieldState.isPicklistExpanded) {
-      setPicklistExpanded(true);
-    }
-    return fieldRowElement;
-  }
-  function applyTreeFieldVisibility(fieldState) {
-    if (!fieldState.rowElement) {
-      return;
-    }
-    if (fieldState.isMatch) {
-      fieldState.rowElement.classList.remove("hidden");
-    } else {
-      fieldState.rowElement.classList.add("hidden");
-    }
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/SelectionCascade.ts
-  var vscodeApi11 = vscodeApi;
-  function buildIncludeElement(treeObjectState, treeKey) {
-    const includeElement = createButton("icon", "treeObjectInclude");
-    const object = treeObjectState.object;
-    treeObjectState.glyphElement = buildTreeGlyph(treeObjectState);
-    treeObjectState.includeElement = includeElement;
-    includeElement.appendChild(treeObjectState.glyphElement);
-    includeElement.addEventListener("click", function() {
-      if (includeElement.disabled) {
-        return;
-      }
-      const message = { command: "setObjectIncluded", treeKey, objectApiName: object.objectApiName, included: !treeObjectState.isIncluded };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      vscodeApi11.postMessage(message);
-    });
-  }
-  var exclusionIndexesBySelection = /* @__PURE__ */ new WeakMap();
-  function indexObjectExclusions(tree) {
-    const objectSelection = tree.objectSelection;
-    if (!objectSelection || typeof objectSelection !== "object") {
-      return /* @__PURE__ */ Object.create(null);
-    }
-    const indexedExclusions = exclusionIndexesBySelection.get(objectSelection);
-    if (indexedExclusions) {
-      return indexedExclusions;
-    }
-    const exclusionsByObjectApiName = /* @__PURE__ */ Object.create(null);
-    const exclusions = Array.isArray(objectSelection.exclusions) ? objectSelection.exclusions : [];
-    exclusions.forEach(function(exclusion) {
-      exclusionsByObjectApiName[exclusion.objectApiName] = exclusion;
-    });
-    exclusionIndexesBySelection.set(objectSelection, exclusionsByObjectApiName);
-    return exclusionsByObjectApiName;
-  }
-  var impactIndexesBySelection = /* @__PURE__ */ new WeakMap();
-  function indexObjectImpacts(tree) {
-    const objectSelection = tree.objectSelection;
-    if (!objectSelection || typeof objectSelection !== "object") {
-      return /* @__PURE__ */ Object.create(null);
-    }
-    const indexedImpacts = impactIndexesBySelection.get(objectSelection);
-    if (indexedImpacts) {
-      return indexedImpacts;
-    }
-    const exclusionsByObjectApiName = indexObjectExclusions(tree);
-    const impactsByObjectApiName = /* @__PURE__ */ Object.create(null);
-    const drawnObjectApiNames = /* @__PURE__ */ Object.create(null);
-    (Array.isArray(tree.objects) ? tree.objects : []).forEach(function(treeObject) {
-      const objectApiName = treeObject && typeof treeObject === "object" ? treeObject.objectApiName : void 0;
-      if (typeof objectApiName === "string") {
-        drawnObjectApiNames[objectApiName] = true;
-      }
-    });
-    const disabledLookups = Array.isArray(objectSelection.disabledLookups) ? objectSelection.disabledLookups : [];
-    const compareNames = function(left, right) {
-      return left < right ? -1 : left > right ? 1 : 0;
-    };
-    disabledLookups.forEach(function(disabledLookup) {
-      if (!disabledLookup || typeof disabledLookup !== "object") {
-        return;
-      }
-      const { objectApiName, parentObjectApiName, fieldApiName } = disabledLookup;
-      if (typeof objectApiName !== "string" || typeof parentObjectApiName !== "string" || typeof fieldApiName !== "string") {
-        return;
-      }
-      if (objectApiName === parentObjectApiName || hasOwnKey(exclusionsByObjectApiName, objectApiName) || !hasOwnKey(drawnObjectApiNames, objectApiName)) {
-        return;
-      }
-      if (!hasOwnKey(impactsByObjectApiName, objectApiName)) {
-        impactsByObjectApiName[objectApiName] = { parentObjectApiNames: [], fieldApiNames: [] };
-      }
-      const impact = impactsByObjectApiName[objectApiName];
-      if (impact.parentObjectApiNames.indexOf(parentObjectApiName) === -1) {
-        impact.parentObjectApiNames.push(parentObjectApiName);
-      }
-      if (impact.fieldApiNames.indexOf(fieldApiName) === -1) {
-        impact.fieldApiNames.push(fieldApiName);
-      }
-    });
-    Object.keys(impactsByObjectApiName).forEach(function(objectApiName) {
-      impactsByObjectApiName[objectApiName].parentObjectApiNames.sort(compareNames);
-      impactsByObjectApiName[objectApiName].fieldApiNames.sort(compareNames);
-    });
-    impactIndexesBySelection.set(objectSelection, impactsByObjectApiName);
-    return impactsByObjectApiName;
-  }
-  function describeObjectImpact(impact) {
-    const parentText = impact.parentObjectApiNames.length === 1 ? "parent " + impact.parentObjectApiNames[0] : "parents " + impact.parentObjectApiNames.join(", ");
-    return parentText + " excluded";
-  }
-  function findObjectExclusion(tree, objectApiName) {
-    const exclusionsByObjectApiName = indexObjectExclusions(tree);
-    return Object.prototype.hasOwnProperty.call(exclusionsByObjectApiName, objectApiName) ? exclusionsByObjectApiName[objectApiName] : null;
-  }
-  function findFieldLockingExclusion(tree, objectApiName) {
-    const exclusion = findObjectExclusion(tree, objectApiName);
-    return exclusion && exclusion.kind !== "noFieldsSelected" && exclusion.removedLookupFieldApiName === void 0 ? exclusion : null;
-  }
-  function drawNoFieldsSelected(treeObjectState, isNoFieldsSelected) {
-    treeObjectState.headerDetailElements.forEach(function(detailElement) {
-      if (isNoFieldsSelected) {
-        detailElement.classList.add("noFieldsSelectedHidden");
-      } else {
-        detailElement.classList.remove("noFieldsSelectedHidden");
-      }
-    });
-    if (isNoFieldsSelected) {
-      treeObjectState.noFieldsSelectedElement.classList.remove("hidden");
-    } else {
-      treeObjectState.noFieldsSelectedElement.classList.add("hidden");
-    }
-    if (isNoFieldsSelected) {
-      treeObjectState.element.classList.add("noFieldsSelected");
-    } else {
-      treeObjectState.element.classList.remove("noFieldsSelected");
-    }
-  }
-  function formatTreeCount(treeState) {
-    const objectSelection = treeState.tree.objectSelection;
-    const objectText = objectSelection ? objectSelection.includedObjectCount + " of " + pluralize(objectSelection.objectCount, "object", "objects") : pluralize(treeState.countedObjectCount, "object", "objects");
-    const impactedObjectCount = Object.keys(indexObjectImpacts(treeState.tree)).length;
-    const impactedText = impactedObjectCount > 0 ? " · " + impactedObjectCount + " impacted" : "";
-    return objectText + impactedText + " · " + pluralize(treeState.countedFieldCount, "field", "fields");
-  }
-  function drawObjectSelection(treeState) {
-    const tree = treeState.tree;
-    const disabledLookups = tree.objectSelection && Array.isArray(tree.objectSelection.disabledLookups) ? tree.objectSelection.disabledLookups : [];
-    const exclusionsByObjectApiName = indexObjectExclusions(tree);
-    const impactsByObjectApiName = indexObjectImpacts(tree);
-    const disabledFieldApiNamesByObjectApiName = /* @__PURE__ */ Object.create(null);
-    disabledLookups.forEach(function(disabledLookup) {
-      if (!disabledLookup || typeof disabledLookup !== "object") {
-        return;
-      }
-      const { objectApiName, fieldApiName } = disabledLookup;
-      if (typeof objectApiName !== "string" || typeof fieldApiName !== "string") {
-        return;
-      }
-      if (!Object.prototype.hasOwnProperty.call(disabledFieldApiNamesByObjectApiName, objectApiName)) {
-        disabledFieldApiNamesByObjectApiName[objectApiName] = [];
-      }
-      disabledFieldApiNamesByObjectApiName[objectApiName].push(fieldApiName);
-    });
-    treeState.objectStates.forEach(function(treeObjectState) {
-      const objectApiName = treeObjectState.object.objectApiName;
-      const exclusion = Object.prototype.hasOwnProperty.call(exclusionsByObjectApiName, objectApiName) ? exclusionsByObjectApiName[objectApiName] : null;
-      const isAutoExcluded = !!exclusion && exclusion.kind === "autoExcluded";
-      const isNoFieldsSelected = !!exclusion && exclusion.kind === "noFieldsSelected";
-      const removedLookupText = exclusion && exclusion.removedLookupFieldApiName !== void 0 ? objectApiName + "." + exclusion.removedLookupFieldApiName : null;
-      const impact = !exclusion && hasOwnKey(impactsByObjectApiName, objectApiName) ? impactsByObjectApiName[objectApiName] : null;
-      const excludedParent = isAutoExcluded ? findObjectExclusion(tree, exclusion.excludedParentObjectApiName) : null;
-      const excludedParentState = excludedParent && excludedParent.kind === "noFieldsSelected" ? " has no fields selected" : " excluded";
-      if (exclusion && !isNoFieldsSelected) {
-        treeObjectState.element.classList.add("excluded");
-      } else {
-        treeObjectState.element.classList.remove("excluded");
-      }
-      treeObjectState.exclusionElement.textContent = impact ? describeObjectImpact(impact) : !exclusion ? "" : removedLookupText ? "cut off — " + removedLookupText + " removed" : isAutoExcluded ? "auto-excluded — parent " + exclusion.excludedParentObjectApiName + excludedParentState : isNoFieldsSelected ? "not generated — " + objectApiName + " has no fields selected" : "excluded";
-      if (exclusion || impact) {
-        treeObjectState.exclusionElement.classList.remove("hidden");
-      } else {
-        treeObjectState.exclusionElement.classList.add("hidden");
-      }
-      const disabledFieldApiNames = Object.prototype.hasOwnProperty.call(disabledFieldApiNamesByObjectApiName, objectApiName) ? disabledFieldApiNamesByObjectApiName[objectApiName] : [];
-      treeObjectState.lookupsElement.textContent = formatParentLookups(treeObjectState.treeObject, disabledFieldApiNames);
-      if (treeObjectState.lookupsElement.textContent) {
-        treeObjectState.lookupsElement.classList.remove("hidden");
-      } else {
-        treeObjectState.lookupsElement.classList.add("hidden");
-      }
-      if (treeObjectState.countButtonElement) {
-        drawRecordCount(treeObjectState, !!exclusion);
-      }
-      if (!treeObjectState.includeElement) {
-        return;
-      }
-      const includeElement = treeObjectState.includeElement;
-      const glyphKind = exclusion ? exclusion.kind : impact ? "impacted" : "included";
-      const isRefused = !!treeObjectState.object.hasIndistinctOccurrences;
-      treeObjectState.isIncluded = !exclusion;
-      treeObjectState.glyphElement.setAttribute("class", "treeGlyph " + glyphKind);
-      treeObjectState.glyphPathElement.setAttribute("d", exclusion ? RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH : impact ? RECIPE_COCKPIT_TREE_IMPACTED_GLYPH_PATH : RECIPE_COCKPIT_TREE_LINKED_GLYPH_PATH);
-      includeElement.setAttribute("aria-pressed", exclusion ? "false" : "true");
-      includeElement.disabled = isAutoExcluded || isNoFieldsSelected || isRefused;
-      const title = isRefused ? objectApiName + " is written more than once in its recipe with no nickname to tell them apart, so it cannot be excluded" : isNoFieldsSelected ? "No fields selected, so no records will be generated. Tick a field to include it" : removedLookupText ? "Cut off because " + removedLookupText + " was removed. Tick it to include " + objectApiName : isAutoExcluded ? "Excluded because parent " + exclusion.excludedParentObjectApiName + (excludedParent && excludedParent.kind === "noFieldsSelected" ? " has no fields selected" : " is excluded") : exclusion ? "Excluded — click to include" : impact ? "Included — " + describeObjectImpact(impact) + ", so " + impact.fieldApiNames.join(", ") + (impact.fieldApiNames.length === 1 ? " is" : " are") + " left out. Click to exclude" : "Included — click to exclude";
-      includeElement.setAttribute("title", title);
-      includeElement.setAttribute("aria-label", objectApiName + ": " + title);
-    });
-    if (treeState.countElement) {
-      treeState.countElement.textContent = formatTreeCount(treeState);
-    }
-    drawFieldSelection(treeState);
-    drawResetSelection(treeState);
-  }
-  var fieldSelectionIndexesBySelection = /* @__PURE__ */ new WeakMap();
-  function indexFieldSelection(tree) {
-    const fieldSelection = tree.fieldSelection;
-    if (!fieldSelection || typeof fieldSelection !== "object" || !Array.isArray(fieldSelection.objects)) {
-      return /* @__PURE__ */ Object.create(null);
-    }
-    const indexedSelections = fieldSelectionIndexesBySelection.get(fieldSelection);
-    if (indexedSelections) {
-      return indexedSelections;
-    }
-    const selectionsByObjectApiName = /* @__PURE__ */ Object.create(null);
-    fieldSelection.objects.forEach(function(objectFieldSelection) {
-      const excludedFieldApiNames = /* @__PURE__ */ Object.create(null);
-      const lockReasonsByFieldApiName = /* @__PURE__ */ Object.create(null);
-      (Array.isArray(objectFieldSelection.excludedFieldApiNames) ? objectFieldSelection.excludedFieldApiNames : []).forEach(function(fieldApiName) {
-        excludedFieldApiNames[fieldApiName] = true;
-      });
-      (Array.isArray(objectFieldSelection.lockedFields) ? objectFieldSelection.lockedFields : []).forEach(function(lockedField) {
-        lockReasonsByFieldApiName[lockedField.fieldApiName] = String(lockedField.reason);
-      });
-      selectionsByObjectApiName[objectFieldSelection.objectApiName + "\\n" + (objectFieldSelection.nickname || "")] = {
-        excludedFieldApiNames,
-        lockReasonsByFieldApiName,
-        excludedFieldCount: Object.keys(excludedFieldApiNames).length,
-        isEveryFieldExcluded: objectFieldSelection.isEveryFieldExcluded === true
-      };
-    });
-    fieldSelectionIndexesBySelection.set(fieldSelection, selectionsByObjectApiName);
-    return selectionsByObjectApiName;
-  }
-  function findObjectFieldSelection(tree, objectApiName, nickname) {
-    const selectionsByObjectApiName = indexFieldSelection(tree);
-    const selectionKey = objectApiName + "\\n" + (nickname || "");
-    return Object.prototype.hasOwnProperty.call(selectionsByObjectApiName, selectionKey) ? selectionsByObjectApiName[selectionKey] : null;
-  }
-  function occurrenceNicknameOf(object) {
-    return object.iteration || Array.isArray(object.iterations) && object.iterations.length > 0 ? object.nickname || "" : "";
-  }
-  function isSameOccurrence(candidate, objectApiName, nickname) {
-    return candidate.objectApiName === objectApiName && (candidate.nickname || "") === (nickname || "");
-  }
-  function isTreeFieldUnticked(objectFieldSelection, fieldApiName) {
-    if (!objectFieldSelection) {
-      return false;
-    }
-    const lockReason = hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
-    return lockReason === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON || hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName);
-  }
-  function drawFieldRowSelection(treeObjectState, fieldState) {
-    if (!fieldState.rowElement) {
-      return;
-    }
-    const tree = treeObjectState.tree;
-    const objectApiName = treeObjectState.object.objectApiName;
-    const fieldApiName = fieldState.field.fieldApiName;
-    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
-    const isObjectExcluded = !!findFieldLockingExclusion(tree, objectApiName);
-    const lockReason = objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
-    const isExcluded = isTreeFieldUnticked(objectFieldSelection, fieldApiName);
-    if (isExcluded) {
-      fieldState.rowElement.classList.add("fieldExcluded");
-    } else {
-      fieldState.rowElement.classList.remove("fieldExcluded");
-    }
-    if (fieldState.noteElement) {
-      fieldState.noteElement.textContent = lockReason;
-      if (fieldState.noteElement.textContent) {
-        fieldState.noteElement.classList.remove("hidden");
-      } else {
-        fieldState.noteElement.classList.add("hidden");
-      }
-    }
-    drawFieldRowFixedValue(treeObjectState, fieldState);
-    drawFieldRowValidationRule(treeObjectState, fieldState);
-    drawFieldRowLookupDecision(treeObjectState, fieldState);
-    const includeElement = fieldState.includeElement;
-    if (!includeElement) {
-      return;
-    }
-    fieldState.isIncluded = !isExcluded;
-    includeElement.textContent = isExcluded ? "" : "✓";
-    includeElement.setAttribute("aria-checked", isExcluded ? "false" : "true");
-    includeElement.disabled = isObjectExcluded || !!lockReason;
-    const title = isObjectExcluded ? describeExcludedObjectFields(objectApiName) : lockReason ? "Cannot be unticked: " + lockReason : isExcluded ? "Unticked — click to generate this field" : "Ticked — click to leave this field out";
-    includeElement.setAttribute("title", title);
-    includeElement.setAttribute("aria-label", fieldApiName + ": " + title);
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFixedValue.ts
-  function findFixedValue(tree, objectApiName, fieldApiName, nickname) {
-    const fixedValues = Array.isArray(tree.fixedValues) ? tree.fixedValues : [];
-    const fixedValue = fixedValues.find(function(candidate) {
-      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
-    });
-    return fixedValue ? String(fixedValue.value) : null;
-  }
-  var lookupFieldIndexesByTree = /* @__PURE__ */ new WeakMap();
-  function indexTreeLookupFields(tree) {
-    const indexedLookupFields = lookupFieldIndexesByTree.get(tree);
-    if (indexedLookupFields) {
-      return indexedLookupFields;
-    }
-    const lookupFieldKeys = /* @__PURE__ */ Object.create(null);
-    tree.objects.forEach(function(treeObject) {
-      treeObject.parentLookups.forEach(function(parentLookup) {
-        lookupFieldKeys[treeObject.objectApiName + "\\n" + parentLookup.fieldApiName] = true;
-      });
-    });
-    lookupFieldIndexesByTree.set(tree, lookupFieldKeys);
-    return lookupFieldKeys;
-  }
-  function isLookupField(tree, objectApiName, field) {
-    return RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.indexOf(field.fieldType) !== -1 || hasOwnKey(indexTreeLookupFields(tree), objectApiName + "\\n" + field.fieldApiName);
-  }
-  function findFixedValueLockReason(treeObjectState, fieldState) {
-    const tree = treeObjectState.tree;
-    const objectApiName = treeObjectState.object.objectApiName;
-    const field = fieldState.field;
-    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
-    if (findObjectExclusion(tree, objectApiName)) {
-      return RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON;
-    }
-    if (objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, field.fieldApiName)) {
-      return objectFieldSelection.lockReasonsByFieldApiName[field.fieldApiName];
-    }
-    if (objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, field.fieldApiName)) {
-      return RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON;
-    }
-    if (field.fieldApiName === "RecordTypeId") {
-      return RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON;
-    }
-    const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, field.fieldApiName);
-    if (derivedField) {
-      return RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName;
-    }
-    const readOnlyReason = ReadOnlyFields.readReason(field.recipeValue);
-    if (readOnlyReason) {
-      return RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX + readOnlyReason;
-    }
-    if (field.controllingField) {
-      return RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + field.controllingField;
-    }
-    return "";
-  }
-  function findFixedValueOrgRecord(tree, objectApiName, fieldApiName, nickname) {
-    const fixedValues = Array.isArray(tree.fixedValues) ? tree.fixedValues : [];
-    const fixedValue = fixedValues.find(function(candidate) {
-      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
-    });
-    return fixedValue && fixedValue.orgRecord ? fixedValue.orgRecord : null;
-  }
-  function isExpressionValue(value) {
-    return typeof value === "string" && value.indexOf(RECIPE_COCKPIT_EXPRESSION_OPENER) === 0;
-  }
-  function unquoteExpressionLine(valueLine) {
-    if (valueLine.length < 2 || valueLine.charAt(0) !== '"' || valueLine.charAt(valueLine.length - 1) !== '"') {
-      return valueLine;
-    }
-    try {
-      const unquoted = JSON.parse(valueLine);
-      return isExpressionValue(unquoted) ? unquoted : valueLine;
-    } catch (parseError) {
-      return valueLine;
-    }
-  }
-  function findEditorStartValue(tree, object, field) {
-    const fixedValue = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
-    if (fixedValue !== null) {
-      return fixedValue;
-    }
-    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
-      return unquoteExpressionLine(valueLine.trim());
-    });
-    const expressionLine = valueLines.find(function(valueLine) {
-      return isExpressionValue(valueLine);
-    });
-    if (expressionLine !== void 0) {
-      return expressionLine;
-    }
-    return valueLines.find(function(valueLine) {
-      return valueLine !== "" && valueLine !== "|";
-    }) || "";
-  }
-  function drawFieldRowFixedValue(treeObjectState, fieldState) {
-    const objectApiName = treeObjectState.object.objectApiName;
-    const fieldApiName = fieldState.field.fieldApiName;
-    const nickname = occurrenceNicknameOf(treeObjectState.object);
-    const fixedValue = findFixedValue(treeObjectState.tree, objectApiName, fieldApiName, nickname);
-    const isFixed = fixedValue !== null;
-    const orgRecord = isFixed ? findFixedValueOrgRecord(treeObjectState.tree, objectApiName, fieldApiName, nickname) : null;
-    if (fieldState.fixedValueElement) {
-      fieldState.fixedValueElement.textContent = isFixed ? fixedValue : "";
-      if (isFixed) {
-        fieldState.fixedValueElement.classList.remove("hidden");
-      } else {
-        fieldState.fixedValueElement.classList.add("hidden");
-      }
-    }
-    if (fieldState.fixedValueBadgeElement) {
-      fieldState.fixedValueBadgeElement.textContent = orgRecord ? RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX + orgRecord.orgLabel : isFixed && isExpressionValue(fixedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
-      if (orgRecord) {
-        fieldState.fixedValueBadgeElement.classList.add("orgRecordBadge");
-        fieldState.fixedValueBadgeElement.setAttribute("title", "An existing " + orgRecord.parentObjectApiName + " record of " + orgRecord.orgLabel + ", not generated data. The Id exists only in that org; the insert checks it exists in the org it inserts into.");
-      } else {
-        fieldState.fixedValueBadgeElement.classList.remove("orgRecordBadge");
-        fieldState.fixedValueBadgeElement.removeAttribute("title");
-      }
-      if (isFixed) {
-        fieldState.fixedValueBadgeElement.classList.remove("hidden");
-      } else {
-        fieldState.fixedValueBadgeElement.classList.add("hidden");
-      }
-    }
-    if (fieldState.expressionElement) {
-      if (isFixed) {
-        fieldState.expressionElement.classList.add("hidden");
-      } else {
-        fieldState.expressionElement.classList.remove("hidden");
-      }
-    }
-    drawFakerValueTestForEdit(treeObjectState, fieldState, fixedValue);
-    const buttonElement = fieldState.fixedValueButtonElement;
-    if (!buttonElement) {
-      return;
-    }
-    const lockReason = findFixedValueLockReason(treeObjectState, fieldState);
-    drawFakerPickerLock(fieldState.fakerPickerButtonElement, fieldApiName, lockReason);
-    buttonElement.disabled = !!lockReason;
-    buttonElement.setAttribute("aria-pressed", isFixed ? "true" : "false");
-    buttonElement.setAttribute("aria-expanded", fieldState.editorEdit === "fixedValue" ? "true" : "false");
-    if (buttonElement.disabled && fieldState.editorEdit === "fixedValue") {
-      closeFieldEditor(fieldState);
-    }
-    const title = lockReason ? "Cannot be edited: " + lockReason : orgRecord ? "Existing " + orgRecord.parentObjectApiName + " record of " + orgRecord.orgLabel + " — click to change or clear it" : isFixed ? (isExpressionValue(fixedValue) ? "Edited expression" : "Fixed value") + " — click to change or clear it" : isLookupField(treeObjectState.tree, treeObjectState.object.objectApiName, fieldState.field) ? "Give the lookup the Id of an existing record" : "Edit the faker expression, or give the field a fixed value";
-    buttonElement.setAttribute("title", title);
-    buttonElement.setAttribute("aria-label", fieldApiName + ": " + title);
-  }
-  function buildFieldFixedValueElement(treeObjectState, fieldState) {
-    const buttonElement = createPencilButton("treeFieldFixedValue");
-    buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled) {
-        return;
-      }
-      toggleFieldEditor(treeObjectState, fieldState, "fixedValue");
-    });
-    fieldState.fixedValueButtonElement = buttonElement;
-    return buttonElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/PicklistTiles.ts
-  var vscodeApi12 = vscodeApi;
-  var pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
-  function resetPicklistValueRequests() {
-    pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
-  }
-  function appendPicklistValueList(containerElement, picklistValues) {
-    if (!Array.isArray(picklistValues) || picklistValues.length === 0) {
-      containerElement.appendChild(createElement("div", "picklistEmpty muted", "no values"));
-      return;
-    }
-    picklistValues.forEach(function(picklistValue) {
-      containerElement.appendChild(createElement("div", "picklistValue", String(picklistValue)));
-    });
-  }
-  function buildPicklistKey(objectApiName, fieldApiName, treeKey, nickname) {
-    return String(objectApiName) + "\\n" + String(fieldApiName) + "\\n" + String(treeKey) + "\\n" + String(nickname || "");
-  }
-  function requestPicklistValues(treeKey, objectApiName, nickname, fieldApiName, onValues) {
-    const picklistKey = buildPicklistKey(objectApiName, fieldApiName, treeKey, nickname);
-    if (!Object.prototype.hasOwnProperty.call(pendingPicklistValueElements, picklistKey)) {
-      pendingPicklistValueElements[picklistKey] = [];
-    }
-    pendingPicklistValueElements[picklistKey].push(onValues);
-    const message = { command: "loadPicklistValues", objectApiName, fieldApiName, treeKey };
-    if (nickname) {
-      message.nickname = nickname;
-    }
-    vscodeApi12.postMessage(message);
-  }
-  function renderPicklistValues(picklistValuesMessage) {
-    if (picklistValuesMessage.renderSequence !== renderedSequence || typeof picklistValuesMessage.treeKey !== "string") {
-      return;
-    }
-    const picklistKey = buildPicklistKey(picklistValuesMessage.objectApiName, picklistValuesMessage.fieldApiName, picklistValuesMessage.treeKey, picklistValuesMessage.nickname);
-    if (!Object.prototype.hasOwnProperty.call(pendingPicklistValueElements, picklistKey)) {
-      return;
-    }
-    const onValuesCallbacks = pendingPicklistValueElements[picklistKey];
-    delete pendingPicklistValueElements[picklistKey];
-    onValuesCallbacks.forEach(function(onValues) {
-      onValues(picklistValuesMessage);
-    });
-  }
-  function findPicklistChoiceLockReason(treeObjectState, fieldState) {
-    if (!treeObjectState.canSelectFields || !fieldState.field.lineNumber) {
-      return "Values can be chosen only on a card with its own recipe file.";
-    }
-    const lockReason = findFixedValueLockReason(treeObjectState, fieldState);
-    return lockReason ? "Cannot be edited: " + lockReason : "";
-  }
-  function drawPicklistValueEditor(treeObjectState, fieldState, editorElement, picklistValuesMessage, closeEditor) {
-    const field = fieldState.field;
-    const object = treeObjectState.object;
-    const lockReason = findPicklistChoiceLockReason(treeObjectState, fieldState);
-    const picklistValues = Array.isArray(picklistValuesMessage.picklistValues) ? picklistValuesMessage.picklistValues : [];
-    const startValues = Array.isArray(picklistValuesMessage.chosenPicklistValues) ? picklistValuesMessage.chosenPicklistValues : picklistValues;
-    const tileStates = [];
-    editorElement.textContent = "";
-    if (picklistValues.length === 0) {
-      editorElement.appendChild(createElement("div", "picklistEmpty muted", "no values"));
-    }
-    if (picklistValuesMessage.isOtherEdit && !lockReason) {
-      editorElement.appendChild(createElement("div", "picklistEditorNote muted", RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE));
-    }
-    const reasonElement = createElement("div", "picklistEditorReason muted hidden");
-    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
-    refusalElement.setAttribute("role", "alert");
-    const saveElement = createButton("primary", "picklistEditorSave", "Save", "compact");
-    const cancelElement = createButton("secondary", "picklistEditorCancel", "Cancel", "compact");
-    const resetElement = picklistValuesMessage.isEdited ? createButton("secondary", "picklistEditorReset", RECIPE_COCKPIT_PICKLIST_RESET_LABEL, "compact") : null;
-    let isSaving = false;
-    const drawChoice = function() {
-      const chosenCount = tileStates.filter(function(tileState) {
-        return tileState.isChosen;
-      }).length;
-      const isChanged = !!picklistValuesMessage.isOtherEdit || tileStates.some(function(tileState) {
-        return tileState.isChosen !== tileState.isStartChosen;
-      });
-      const reason = lockReason || (picklistValues.length > 0 && chosenCount === 0 ? RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON : "");
-      saveElement.disabled = isSaving || !!reason || picklistValues.length === 0 || !isChanged;
-      if (resetElement) {
-        resetElement.disabled = isSaving || !!lockReason;
-      }
-      reasonElement.textContent = reason;
-      if (reason) {
-        reasonElement.classList.remove("hidden");
-      } else {
-        reasonElement.classList.add("hidden");
-      }
-    };
-    if (picklistValues.length > 0) {
-      const tilesElement = createElement("div", "picklistTiles");
-      tilesElement.setAttribute("role", "group");
-      tilesElement.setAttribute("aria-label", "Values of " + object.objectApiName + "." + field.fieldApiName);
-      picklistValues.forEach(function(picklistValue) {
-        const isStartChosen = startValues.indexOf(picklistValue) !== -1;
-        const tileElement = createElement("div", "picklistTile");
-        const checkElement = createButton("check", "picklistTileCheck");
-        const valueElement = createElement("span", "picklistValue", String(picklistValue));
-        const tileState = { value: picklistValue, isChosen: isStartChosen, isStartChosen, tileElement, checkElement };
-        checkElement.setAttribute("role", "checkbox");
-        checkElement.setAttribute("aria-label", String(picklistValue));
-        checkElement.disabled = !!lockReason;
-        tileElement.appendChild(checkElement);
-        tileElement.appendChild(valueElement);
-        tileElement.addEventListener("click", function() {
-          if (lockReason) {
-            return;
-          }
-          tileState.isChosen = !tileState.isChosen;
-          drawTile(tileState);
-          drawChoice();
-        });
-        drawTile(tileState);
-        tileStates.push(tileState);
-        tilesElement.appendChild(tileElement);
-      });
-      editorElement.appendChild(tilesElement);
-    }
-    const recordTypeSections = Array.isArray(picklistValuesMessage.recordTypePicklistValues) ? picklistValuesMessage.recordTypePicklistValues : [];
-    recordTypeSections.forEach(function(recordTypeSection) {
-      const { recordTypeDeveloperName, picklistValues: recordTypePicklistValues } = recordTypeSection;
-      editorElement.appendChild(createElement("div", "recordTypeHeading", "Record type: " + String(recordTypeDeveloperName)));
-      appendPicklistValueList(editorElement, recordTypePicklistValues);
-    });
-    saveElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      if (saveElement.disabled) {
-        return;
-      }
-      const message = {
-        command: "setPicklistValueChoice",
-        treeKey: treeObjectState.tree.treeKey,
-        objectApiName: object.objectApiName,
-        fieldApiName: field.fieldApiName,
-        picklistValues: tileStates.filter(function(tileState) {
-          return tileState.isChosen;
-        }).map(function(tileState) {
-          return tileState.value;
-        })
-      };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      refusalElement.textContent = "";
-      refusalElement.classList.add("hidden");
-      isSaving = true;
-      drawChoice();
-      fieldState.isPicklistExpanded = false;
-      savePanelPlace();
-      vscodeApi12.postMessage(message);
-    });
-    if (resetElement) {
-      resetElement.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
-      resetElement.addEventListener("click", function(event) {
-        event.stopPropagation();
-        if (resetElement.disabled) {
-          return;
-        }
-        const message = {
-          command: "resetPicklistValueChoice",
-          treeKey: treeObjectState.tree.treeKey,
-          objectApiName: object.objectApiName,
-          fieldApiName: field.fieldApiName
-        };
-        if (object.nickname) {
-          message.nickname = object.nickname;
-        }
-        refusalElement.textContent = "";
-        refusalElement.classList.add("hidden");
-        isSaving = true;
-        drawChoice();
-        fieldState.isPicklistExpanded = false;
-        savePanelPlace();
-        vscodeApi12.postMessage(message);
-      });
-    }
-    cancelElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      closeEditor();
-    });
-    const actionsElement = createElement("div", "fieldEditorActions");
-    actionsElement.appendChild(saveElement);
-    if (resetElement) {
-      actionsElement.appendChild(resetElement);
-    }
-    actionsElement.appendChild(cancelElement);
-    editorElement.appendChild(reasonElement);
-    editorElement.appendChild(refusalElement);
-    editorElement.appendChild(actionsElement);
-    fieldState.picklistRefusalElement = refusalElement;
-    fieldState.endPicklistSave = function() {
-      isSaving = false;
-      drawChoice();
-    };
-    drawChoice();
-  }
-  function drawTile(tileState) {
-    tileState.checkElement.setAttribute("aria-checked", tileState.isChosen ? "true" : "false");
-    tileState.checkElement.textContent = tileState.isChosen ? "✓" : "";
-    if (tileState.isChosen) {
-      tileState.tileElement.classList.add("chosen");
-    } else {
-      tileState.tileElement.classList.remove("chosen");
-    }
-  }
-  function renderPicklistChoiceResult(fieldEditResultMessage) {
-    const treeState = findTreeState(fieldEditResultMessage.treeKey);
-    if (!treeState) {
-      return;
-    }
-    treeState.objectStates.forEach(function(treeObjectState) {
-      if (treeObjectState.object.objectApiName !== fieldEditResultMessage.objectApiName) {
-        return;
-      }
-      treeObjectState.fieldStates.forEach(function(fieldState) {
-        if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || !fieldState.setPicklistExpanded || !fieldState.picklistRefusalElement) {
-          return;
-        }
-        if (typeof fieldEditResultMessage.refusal === "string") {
-          fieldState.picklistRefusalElement.textContent = fieldEditResultMessage.refusal;
-          fieldState.picklistRefusalElement.classList.remove("hidden");
-          if (fieldState.endPicklistSave) {
-            fieldState.endPicklistSave();
-          }
-          fieldState.isPicklistExpanded = true;
-          savePanelPlace();
-          return;
-        }
-        fieldState.setPicklistExpanded(false);
-      });
-    });
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldEditor.ts
-  var vscodeApi13 = vscodeApi;
-  function toggleFieldEditor(treeObjectState, fieldState, edit) {
-    const isSameEditOpen = fieldState.editorEdit === edit;
-    closeFieldEditor(fieldState);
-    if (!isSameEditOpen) {
-      openFieldEditor(treeObjectState, fieldState, edit);
-    }
-    drawFieldRowFixedValue(treeObjectState, fieldState);
-  }
-  function closeFieldEditor(fieldState) {
-    if (!fieldState.editorElement || !fieldState.editorEdit) {
-      return;
-    }
-    const openerElement = fieldState.fixedValueButtonElement;
-    fieldState.editorElement.textContent = "";
-    fieldState.editorElement.classList.add("hidden");
-    fieldState.editorEdit = "";
-    fieldState.editorRefusalElement = null;
-    if (openerElement) {
-      openerElement.setAttribute("aria-expanded", "false");
-      if (!openerElement.disabled && typeof openerElement.focus === "function") {
-        openerElement.focus();
-      }
-    }
-  }
-  function describeFixedValueForm(field) {
-    if (field.fieldType === "Checkbox") {
-      return "Type true or false.";
-    }
-    if (field.fieldType === "Date") {
-      return "Type a date as YYYY-MM-DD, such as 2026-01-31.";
-    }
-    if (field.fieldType === "DateTime") {
-      return "Type a date and time as ISO 8601 with a zone, such as 2026-01-31T09:30:00Z.";
-    }
-    if (RECIPE_COCKPIT_FIXED_VALUE_NUMBER_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) {
-      return "Type a plain number, such as 42, -7 or 3.25.";
-    }
-    const geolocationComponent = field.fieldType === "Text" ? Object.keys(RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES).find(function(componentKey) {
-      return field.fieldApiName.endsWith(RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES[componentKey].suffix);
-    }) : void 0;
-    if (geolocationComponent !== void 0) {
-      const limit = RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES[geolocationComponent].limit;
-      return "Type a " + geolocationComponent.toLowerCase() + " from -" + limit + " to " + limit + ".";
-    }
-    if (field.fieldType === "MultiselectPicklist") {
-      return "Type values this picklist declares, separated by ;.";
-    }
-    if (field.isPicklist) {
-      return "Type a value this picklist declares.";
-    }
-    return "Type the text every record gets.";
-  }
-  function buildFieldEditorInput(maxLength, value, ariaLabel, placeholder) {
-    const inputElement = createElement("input", "fieldEditorInput");
-    inputElement.setAttribute("type", "text");
-    inputElement.setAttribute("maxlength", String(maxLength));
-    inputElement.setAttribute("aria-label", ariaLabel);
-    if (placeholder) {
-      inputElement.setAttribute("placeholder", placeholder);
-    }
-    inputElement.value = value;
-    return inputElement;
-  }
-  function openFieldEditorWithValue(treeObjectState, fieldState, value) {
-    closeFieldEditor(fieldState);
-    openFieldEditor(treeObjectState, fieldState, "fixedValue", value);
-    drawFieldRowFixedValue(treeObjectState, fieldState);
-  }
-  function openFieldEditor(treeObjectState, fieldState, edit, startValue) {
-    if (!fieldState.rowElement) {
-      return;
-    }
-    const field = fieldState.field;
-    const tree = treeObjectState.tree;
-    const object = treeObjectState.object;
-    const fieldLabel = object.objectApiName + "." + field.fieldApiName;
-    if (!fieldState.editorElement) {
-      fieldState.editorElement = createElement("div", "fieldEditor hidden");
-      fieldState.editorElement.setAttribute("role", "group");
-      fieldState.rowElement.insertBefore(fieldState.editorElement, fieldState.picklistSectionElement);
-    }
-    const editorElement = fieldState.editorElement;
-    const inputsElement = createElement("div", "fieldEditorInputs");
-    const isLookup = isLookupField(tree, object.objectApiName, field);
-    editorElement.setAttribute("aria-label", "Edit " + fieldLabel);
-    const valueElement = isLookup ? buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) || "", "Record Id for " + fieldLabel, RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER) : buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findEditorStartValue(tree, object, field), "Value or faker expression for " + fieldLabel, "");
-    inputsElement.appendChild(valueElement);
-    const collectTypedValue = function(isClearing) {
-      const typedValue = String(valueElement.value);
-      return isClearing ? "" : isLookup || isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
-    };
-    const describeEdit = function() {
-      if (isLookup) {
-        return RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT;
-      }
-      return (isExpressionValue(String(valueElement.value).trim()) ? "Saved as a faker expression: one \${{ ... }} on one line. Change its arguments, or call another faker method." : "Saved as a fixed value. " + describeFixedValueForm(field) + " Start with \${{ to save a faker expression instead.") + " Save writes it into the recipe file; Clear puts back the lines the field had.";
-    };
-    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
-    valueElement.addEventListener("input", function() {
-      hintElement.textContent = describeEdit();
-    });
-    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
-    refusalElement.setAttribute("role", "alert");
-    const post = function(isClearing) {
-      const message = {
-        command: "setFieldFixedValue",
-        treeKey: tree.treeKey,
-        objectApiName: object.objectApiName,
-        fieldApiName: field.fieldApiName,
-        value: collectTypedValue(isClearing)
-      };
-      if (object.nickname) {
-        message.nickname = object.nickname;
-      }
-      refusalElement.textContent = "";
-      refusalElement.classList.add("hidden");
-      vscodeApi13.postMessage(message);
-    };
-    const actionsElement = createElement("div", "fieldEditorActions");
-    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
-    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
-    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
-    saveElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      post(false);
-    });
-    clearElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      post(true);
-    });
-    cancelElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      toggleFieldEditor(treeObjectState, fieldState, edit);
-    });
-    actionsElement.appendChild(saveElement);
-    actionsElement.appendChild(clearElement);
-    actionsElement.appendChild(cancelElement);
-    valueElement.addEventListener("keydown", function(event) {
-      if (event.isComposing) {
-        return;
-      }
-      if (event.key === "Enter") {
-        event.stopPropagation();
-        post(false);
-      }
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        toggleFieldEditor(treeObjectState, fieldState, edit);
-      }
-    });
-    editorElement.textContent = "";
-    editorElement.appendChild(inputsElement);
-    editorElement.appendChild(hintElement);
-    editorElement.appendChild(refusalElement);
-    editorElement.appendChild(actionsElement);
-    editorElement.classList.remove("hidden");
-    fieldState.editorEdit = edit;
-    fieldState.editorRefusalElement = refusalElement;
-    if (typeof valueElement.focus === "function") {
-      valueElement.focus();
-    }
-  }
-  function renderFieldEditResult(fieldEditResultMessage) {
-    if (renderedSequence === null || fieldEditResultMessage.renderSequence !== renderedSequence) {
-      return;
-    }
-    if (fieldEditResultMessage.edit === "picklistValues") {
-      renderPicklistChoiceResult(fieldEditResultMessage);
-      return;
-    }
-    const treeState = findTreeState(fieldEditResultMessage.treeKey);
-    if (!treeState) {
-      return;
-    }
-    treeState.objectStates.forEach(function(treeObjectState) {
-      if (treeObjectState.object.objectApiName !== fieldEditResultMessage.objectApiName) {
-        return;
-      }
-      treeObjectState.fieldStates.forEach(function(fieldState) {
-        if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || fieldState.editorEdit !== fieldEditResultMessage.edit) {
-          return;
-        }
-        if (typeof fieldEditResultMessage.refusal === "string" && fieldState.editorRefusalElement) {
-          fieldState.editorRefusalElement.textContent = fieldEditResultMessage.refusal;
-          fieldState.editorRefusalElement.classList.remove("hidden");
-          return;
-        }
-        toggleFieldEditor(treeObjectState, fieldState, fieldState.editorEdit);
-      });
-    });
-  }
-  function buildTreeFieldState(field) {
-    return {
-      field,
-      typeSearchText: String(field.fieldTypeWithSize || field.fieldType || "").toLowerCase(),
-      isMatch: true,
-      rowElement: null,
-      isPicklistExpanded: false,
-      includeElement: null,
-      noteElement: null,
-      isIncluded: true,
-      fixedValueButtonElement: null,
-      fixedValueBadgeElement: null,
-      fixedValueElement: null,
-      expressionElement: null,
-      fakerValueTestElement: null,
-      fakerValueExampleElement: null,
-      fakerPickerButtonElement: null,
-      picklistSectionElement: null,
-      validationRuleElement: null,
-      isValidationRuleApplied: true,
-      recordTypeDeveloperNames: null,
-      todos: Array.isArray(field.todos) ? field.todos : [],
-      editorElement: null,
-      editorEdit: "",
-      editorRefusalElement: null,
-      setPicklistExpanded: null,
-      picklistRefusalElement: null,
-      endPicklistSave: null
-    };
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldEditor.ts
-  function buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState) {
-    const buttonElement = createPencilButton("updaterFieldEdit");
-    buttonElement.setAttribute("aria-expanded", "false");
-    buttonElement.addEventListener("click", function() {
-      if (buttonElement.disabled) {
-        return;
-      }
-      if (fieldState.isEditorOpen) {
-        closeUpdaterFieldEditor(fieldState);
-      } else {
-        openUpdaterFieldEditor(treeState, updaterObjectState, fieldState);
-      }
-    });
-    fieldState.editButtonElement = buttonElement;
-    return buttonElement;
-  }
-  function findUpdaterRecipeStartValue(tree, object, field) {
-    const recipeFileEdit = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
-    if (recipeFileEdit !== null) {
-      return recipeFileEdit;
-    }
-    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
-      return unquoteExpressionLine(valueLine.trim());
-    });
-    const expressionLine = valueLines.find(function(valueLine) {
-      return isExpressionValue(valueLine);
-    });
-    return expressionLine !== void 0 ? expressionLine : "";
-  }
-  function findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) {
-    if (hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey)) {
-      return treeState.updaterEditedValues[fieldState.fieldKey];
-    }
-    return findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, fieldState.field);
-  }
-  function openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, value) {
-    closeUpdaterFieldEditor(fieldState);
-    openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, value);
-  }
-  function openUpdaterFieldEditor(treeState, updaterObjectState, fieldState, startValue) {
-    if (!fieldState.rowElement) {
-      return;
-    }
-    const field = fieldState.field;
-    const fieldLabel = updaterObjectState.object.objectApiName + "." + field.fieldApiName;
-    const recipeStartValue = findUpdaterRecipeStartValue(treeState.tree, updaterObjectState.object, field);
-    if (!fieldState.editorElement) {
-      fieldState.editorElement = createElement("div", "fieldEditor updaterFieldEditor hidden");
-      fieldState.editorElement.setAttribute("role", "group");
-      fieldState.rowElement.appendChild(fieldState.editorElement);
-    }
-    const editorElement = fieldState.editorElement;
-    const inputsElement = createElement("div", "fieldEditorInputs");
-    const valueElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findUpdaterEditStartValue(treeState, updaterObjectState, fieldState), "New value or faker expression for " + fieldLabel, "");
-    editorElement.setAttribute("aria-label", "New value for " + fieldLabel);
-    inputsElement.appendChild(valueElement);
-    const describeEdit = function() {
-      return (isExpressionValue(String(valueElement.value).trim()) ? "Generated from this faker expression for every new record." : "This fixed value for every new record. " + describeFixedValueForm(field) + " Start with \${{ to generate from a faker expression instead.") + " " + RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT;
-    };
-    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
-    valueElement.addEventListener("input", function() {
-      hintElement.textContent = describeEdit();
-    });
-    const save = function() {
-      const typedValue = String(valueElement.value);
-      const value = isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
-      if (value === "" || value === recipeStartValue) {
-        delete treeState.updaterEditedValues[fieldState.fieldKey];
-      } else {
-        treeState.updaterEditedValues[fieldState.fieldKey] = value;
-      }
-      closeUpdaterFieldEditor(fieldState);
-      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
-    };
-    const actionsElement = createElement("div", "fieldEditorActions");
-    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
-    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
-    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
-    saveElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      save();
-    });
-    clearElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      delete treeState.updaterEditedValues[fieldState.fieldKey];
-      closeUpdaterFieldEditor(fieldState);
-      drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
-    });
-    cancelElement.addEventListener("click", function(event) {
-      event.stopPropagation();
-      closeUpdaterFieldEditor(fieldState);
-    });
-    valueElement.addEventListener("keydown", function(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        save();
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeUpdaterFieldEditor(fieldState);
-      }
-    });
-    actionsElement.appendChild(saveElement);
-    actionsElement.appendChild(clearElement);
-    actionsElement.appendChild(cancelElement);
-    editorElement.appendChild(inputsElement);
-    editorElement.appendChild(hintElement);
-    editorElement.appendChild(actionsElement);
-    editorElement.classList.remove("hidden");
-    fieldState.isEditorOpen = true;
-    if (fieldState.editButtonElement) {
-      fieldState.editButtonElement.setAttribute("aria-expanded", "true");
-    }
-    if (typeof valueElement.focus === "function") {
-      valueElement.focus();
-    }
-  }
-  function closeUpdaterFieldEditor(fieldState) {
-    if (!fieldState.editorElement || !fieldState.isEditorOpen) {
-      return;
-    }
-    fieldState.editorElement.textContent = "";
-    fieldState.editorElement.classList.add("hidden");
-    fieldState.isEditorOpen = false;
-    if (fieldState.editButtonElement) {
-      fieldState.editButtonElement.setAttribute("aria-expanded", "false");
-      if (typeof fieldState.editButtonElement.focus === "function") {
-        fieldState.editButtonElement.focus();
-      }
-    }
-  }
-  function drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState) {
-    const isEdited = hasOwnKey(treeState.updaterEditedValues, fieldState.fieldKey);
-    const editedValue = isEdited ? treeState.updaterEditedValues[fieldState.fieldKey] : "";
-    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
-    const hasNoExpression = !isEdited && findUpdaterEditStartValue(treeState, updaterObjectState, fieldState) === "";
-    if (fieldState.editedValueElement) {
-      fieldState.editedValueElement.textContent = editedValue;
-      setShown(fieldState.editedValueElement, isEdited);
-    }
-    if (fieldState.expressionRowElement) {
-      setShown(fieldState.expressionRowElement, !isEdited);
-    }
-    if (fieldState.fakerValueTestElement) {
-      setShown(fieldState.fakerValueTestElement, !isEdited);
-    }
-    if (isEdited && fieldState.fakerValueExampleElement) {
-      setShown(fieldState.fakerValueExampleElement, false);
-    }
-    if (fieldState.editBadgeElement) {
-      fieldState.editBadgeElement.textContent = !isEdited ? "" : isExpressionValue(editedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
-      setShown(fieldState.editBadgeElement, isEdited);
-    }
-    if (fieldState.editButtonElement) {
-      const title = isEdited ? "New value: " + editedValue + " — click to change it" : hasNoExpression ? "Its recipe has no faker expression for it: click to type a value or an expression" : "Click to type a fixed value, or edit the faker expression, for this field’s new values";
-      fieldState.editButtonElement.setAttribute("aria-pressed", isEdited ? "true" : "false");
-      fieldState.editButtonElement.setAttribute("title", title);
-      fieldState.editButtonElement.setAttribute("aria-label", fieldName + ": " + title);
-    }
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFakerPicker.ts
-  function canOfferAdapterFakerPicker(tree, field) {
-    return !!tree.fakerService && !!field.fieldType && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
-  }
-  function buildAdapterFakerPickerButton(className, field, title) {
-    const buttonElement = createButton("secondary", className, RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
-    buttonElement.setAttribute("aria-expanded", "false");
-    buttonElement.setAttribute("title", title);
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.objectApiName + "." + field.fieldApiName + ": " + title);
-    return buttonElement;
-  }
-  function buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState) {
-    const field = fieldState.field;
-    const pickerField = { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || ""), fieldLabel: field.fieldLabel };
-    const buttonElement = buildAdapterFakerPickerButton("updaterFieldFakerPicker", pickerField, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_FIELD_TITLE);
-    buttonElement.addEventListener("click", function() {
-      const fakerService = treeState.tree.fakerService;
-      if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
-        return;
-      }
-      toggleFakerPicker(fieldState.rowElement, fieldState.editorElement, {
-        field: { treeKey: treeState.tree.treeKey, ...pickerField },
-        backend: fakerService,
-        openerElement: buttonElement,
-        exampleSurface: "adapter",
-        onPick: function(expression) {
-          openUpdaterFieldEditorWithValue(treeState, updaterObjectState, fieldState, expression);
-        }
-      });
-    });
-    return buttonElement;
-  }
-  function buildCellFakerPickerElement(tree, cellElement, field, rowName, onPick) {
-    const buttonElement = buildAdapterFakerPickerButton("updaterCellFakerPicker", field, RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
-    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_PICKER_LABEL + " " + field.fieldApiName + " of " + field.objectApiName + " " + rowName + ": " + RECIPE_COCKPIT_ADAPTER_FAKER_PICKER_CELL_TITLE);
-    buttonElement.addEventListener("click", function() {
-      const fakerService = tree.fakerService;
-      if (buttonElement.disabled || !fakerService) {
-        return;
-      }
-      toggleFakerPicker(cellElement, null, {
-        field: { treeKey: tree.treeKey, ...field },
-        backend: fakerService,
-        openerElement: buttonElement,
-        exampleSurface: "adapter",
-        onPick
-      });
-    });
-    return buttonElement;
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterTab.ts
-  function updaterFieldKeyOf(objectApiName, fieldApiName) {
-    return objectApiName + "\\n" + fieldApiName;
-  }
-  function findUpdaterFieldLockReason(tree, objectApiName, field) {
-    if (field.isOnlyInRecipeFile) {
-      return RECIPE_COCKPIT_UPDATER_RECIPE_ONLY_REASON;
-    }
-    if (field.fieldApiName === "RecordTypeId") {
-      return RECIPE_COCKPIT_UPDATER_RECORD_TYPE_REASON;
-    }
-    const isTreeLookup = hasOwnKey(indexTreeLookupFields(tree), objectApiName + "\\n" + field.fieldApiName);
-    if (isTreeLookup || RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) {
-      return RECIPE_COCKPIT_UPDATER_LOOKUP_REASON;
-    }
-    const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, field.fieldApiName);
-    if (derivedField) {
-      return RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName;
-    }
-    const readOnlyReason = ReadOnlyFields.readReason(field.recipeValue);
-    if (readOnlyReason) {
-      return RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX + readOnlyReason;
-    }
-    if (field.controllingField) {
-      return RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + field.controllingField;
-    }
-    if (RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) {
-      return RECIPE_COCKPIT_UPDATER_SYSTEM_VALUE_REASON;
-    }
-    return "";
-  }
-  function buildUpdaterTab(treeState, panelElement) {
-    treeState.updaterCardObjectApiNames = listUpdaterCardObjectApiNames(treeState);
-    if (treeState.updaterCardObjectApiNames.indexOf(treeState.updaterParentObjectApiName) === -1) {
-      treeState.updaterParentObjectApiName = "";
-      treeState.updaterStep = "parent";
-    }
-    treeState.updaterParentStepElement = buildUpdaterParentStep(treeState);
-    panelElement.appendChild(treeState.updaterParentStepElement);
-    const structureElement = createElement("div", "updaterStructureStep hidden");
-    treeState.updaterStructureHeadingElement = createElement("div", "updaterStepHeading updaterStructureHeading");
-    structureElement.appendChild(treeState.updaterStructureHeadingElement);
-    const parentRowElement = createElement("div", "updaterParentRow");
-    treeState.updaterParentChipElement = createElement("span", "updaterParentChip");
-    const changeParentElement = createButton("primary", "updaterChangeParent", RECIPE_COCKPIT_UPDATER_CHANGE_PARENT_LABEL, "compact");
-    treeState.updaterChangeParentElement = changeParentElement;
-    changeParentElement.addEventListener("click", function() {
-      requestUpdaterParentChange(treeState);
-    });
-    parentRowElement.appendChild(treeState.updaterParentChipElement);
-    parentRowElement.appendChild(changeParentElement);
-    structureElement.appendChild(parentRowElement);
-    const filterRowElement = createElement("div", "updaterFilterRow");
-    const updaterSearch = buildTabSearch(treeState, "updater", RECIPE_COCKPIT_UPDATER_SEARCH_PLACEHOLDER, applyUpdaterFilter);
-    treeState.updaterSearch = updaterSearch;
-    filterRowElement.appendChild(updaterSearch.element);
-    const retrieveMetadataElement = createButton("secondary", "updaterRetrieveMetadata", RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_LABEL);
-    treeState.updaterRetrieveMetadataElement = retrieveMetadataElement;
-    retrieveMetadataElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_RETRIEVE_METADATA_TITLE);
-    retrieveMetadataElement.addEventListener("click", function() {
-      requestAdapterMetadataRetrieve(treeState);
-    });
-    filterRowElement.appendChild(retrieveMetadataElement);
-    const orgChangesNoteElement = createElement("div", "updaterOrgChangesNote muted hidden");
-    treeState.updaterOrgChangesNoteElement = orgChangesNoteElement;
-    structureElement.appendChild(filterRowElement);
-    structureElement.appendChild(orgChangesNoteElement);
-    const applyRetrievedElement = createButton("secondary", "updaterApplyRetrieved hidden", RECIPE_COCKPIT_ADAPTER_APPLY_LABEL);
-    treeState.updaterApplyRetrievedElement = applyRetrievedElement;
-    applyRetrievedElement.addEventListener("click", function() {
-      requestAdapterRetrievedFilesApply(treeState);
-    });
-    structureElement.appendChild(applyRetrievedElement);
-    const orgHintsElement = createElement("div", "updaterOrgHints hidden");
-    treeState.updaterOrgHintsElement = orgHintsElement;
-    structureElement.appendChild(orgHintsElement);
-    structureElement.appendChild(createElement("div", "updaterIntro muted", RECIPE_COCKPIT_UPDATER_INTRO));
-    treeState.updaterSummaryElement = createElement("div", "updaterSummary");
-    structureElement.appendChild(treeState.updaterSummaryElement);
-    const loadRowElement = createElement("div", "updaterLoadRow");
-    const cardsElement = createElement("div", "updaterCards actionCards");
-    treeState.updaterLoadCard = buildActionCard("loadUpdaterRecords", "updaterLoad", RECIPE_COCKPIT_UPDATER_LOAD_LABEL);
-    const loadButtonElement = treeState.updaterLoadCard.buttonElement;
-    treeState.updaterLoadButtonElement = loadButtonElement;
-    loadButtonElement.addEventListener("click", function() {
-      requestUpdaterRecords(treeState);
-    });
-    treeState.updaterLoadNoteElement = createElement("span", "updaterLoadNote muted");
-    const updateCard = buildActionCard("updateUpdaterRecords", "updaterUpdate", RECIPE_COCKPIT_UPDATER_UPDATE_LABEL);
-    treeState.updaterUpdateCard = updateCard;
-    treeState.updaterUpdateButtonElement = updateCard.buttonElement;
-    treeState.updaterUpdateButtonElement.addEventListener("click", function() {
-      requestUpdaterUpdate(treeState);
-    });
-    cardsElement.appendChild(loadButtonElement);
-    cardsElement.appendChild(treeState.updaterUpdateButtonElement);
-    loadRowElement.appendChild(treeState.updaterLoadNoteElement);
-    structureElement.appendChild(cardsElement);
-    structureElement.appendChild(loadRowElement);
-    treeState.updaterObjectsElement = createElement("div", "updaterObjects");
-    structureElement.appendChild(treeState.updaterObjectsElement);
-    treeState.updaterNoObjectsMatchElement = createElement("div", "treeNoObjectsMatch muted hidden", RECIPE_COCKPIT_UPDATER_NO_OBJECTS_MATCH_NOTE);
-    treeState.updaterNoObjectsMatchElement.setAttribute("role", "status");
-    structureElement.appendChild(treeState.updaterNoObjectsMatchElement);
-    treeState.updaterStructureStepElement = structureElement;
-    panelElement.appendChild(structureElement);
-    const snapshotsElement = createElement("div", "updaterSnapshots");
-    snapshotsElement.appendChild(createElement("div", "updaterSnapshotsHeading", RECIPE_COCKPIT_UPDATER_SNAPSHOTS_HEADING));
-    const snapshotListElement = createElement("div", "updaterSnapshotList");
-    treeState.updaterSnapshotListElement = snapshotListElement;
-    snapshotListElement.appendChild(createElement("div", "updaterSnapshotsNote muted", "Reading the saved old values…"));
-    treeState.updaterSnapshotButtonElements = [];
-    snapshotsElement.appendChild(snapshotListElement);
-    panelElement.appendChild(snapshotsElement);
-    treeState.updaterObjectStates = [];
-    if (treeState.updaterStep === "structure") {
-      drawUpdaterStructure(treeState);
-    }
-    drawUpdaterStep(treeState);
-    drawUpdaterLoadButtons();
-  }
-  function listUpdaterCardObjectApiNames(treeState) {
-    const objectApiNames = [];
-    treeState.objectStates.forEach(function(treeObjectState) {
-      const objectApiName = treeObjectState.object.objectApiName;
-      if (treeObjectState.isIteration || objectApiNames.indexOf(objectApiName) !== -1) {
-        return;
-      }
-      objectApiNames.push(objectApiName);
-    });
-    return objectApiNames;
-  }
-  function indexUpdaterSubtree(treeState, parentObjectApiName) {
-    const tree = treeState.tree;
-    const drawableObjectApiNames = treeState.updaterCardObjectApiNames;
-    const subtreeObjectApiNames = /* @__PURE__ */ Object.create(null);
-    subtreeObjectApiNames[parentObjectApiName] = true;
-    let isGrowing = true;
-    while (isGrowing) {
-      isGrowing = false;
-      tree.objects.forEach(function(treeObject) {
-        if (hasOwnKey(subtreeObjectApiNames, treeObject.objectApiName) || drawableObjectApiNames.indexOf(treeObject.objectApiName) === -1) {
-          return;
-        }
-        const isUnderParent = treeObject.parentLookups.some(function(parentLookup) {
-          return parentLookup.parentObjectApiName !== treeObject.objectApiName && hasOwnKey(subtreeObjectApiNames, parentLookup.parentObjectApiName);
-        });
-        if (!isUnderParent) {
-          return;
-        }
-        subtreeObjectApiNames[treeObject.objectApiName] = true;
-        isGrowing = true;
-      });
-    }
-    return subtreeObjectApiNames;
-  }
-  function buildUpdaterParentStep(treeState) {
-    const stepElement = createElement("div", "updaterParentStep");
-    const fieldsElement = createElement("div", "updaterParentFields");
-    const selectId = "updaterParentSelect-" + treeState.tree.treeKey.replace(/[^A-Za-z0-9_-]/g, "_");
-    const labelElement = createElement("label", "updaterParentSelectLabel", RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL);
-    const selectElement = createElement("select", "updaterParentSelect");
-    const whereInputElement = createElement("input", "updaterParentWhereInput");
-    const nextElement = createButton("primary", "updaterNext", RECIPE_COCKPIT_UPDATER_NEXT_LABEL);
-    const objectApiNames = treeState.updaterCardObjectApiNames;
-    const chosenIndex = Math.max(0, objectApiNames.indexOf(treeState.updaterParentObjectApiName));
-    stepElement.appendChild(createElement("div", "updaterStepHeading", RECIPE_COCKPIT_UPDATER_PARENT_STEP_HEADING));
-    selectElement.setAttribute("id", selectId);
-    selectElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PARENT_SELECT_LABEL + " (" + displayTitleOf(treeState.tree) + ")");
-    labelElement.setAttribute("for", selectId);
-    objectApiNames.forEach(function(objectApiName, optionIndex) {
-      const optionElement = createElement("option", "", objectApiName);
-      optionElement.value = String(optionIndex);
-      optionElement.selected = optionIndex === chosenIndex;
-      selectElement.appendChild(optionElement);
-    });
-    selectElement.value = objectApiNames.length > 0 ? String(chosenIndex) : "";
-    selectElement.disabled = objectApiNames.length === 0;
-    whereInputElement.setAttribute("type", "text");
-    whereInputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER);
-    whereInputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
-    whereInputElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PARENT_WHERE_PLACEHOLDER);
-    whereInputElement.value = treeState.updaterParentWhereText;
-    whereInputElement.addEventListener("input", function() {
-      treeState.updaterParentWhereText = String(whereInputElement.value || "");
-      savePanelPlace();
-    });
-    nextElement.disabled = objectApiNames.length === 0;
-    nextElement.addEventListener("click", function() {
-      const optionIndex = /^[0-9]+$/.test(String(selectElement.value)) ? Number(selectElement.value) : -1;
-      const objectApiName = objectApiNames[optionIndex];
-      if (!objectApiName) {
-        return;
-      }
-      treeState.updaterParentObjectApiName = objectApiName;
-      treeState.updaterStep = "structure";
-      drawUpdaterStructure(treeState);
-      drawUpdaterStep(treeState);
-      savePanelPlace();
-    });
-    fieldsElement.appendChild(labelElement);
-    fieldsElement.appendChild(selectElement);
-    fieldsElement.appendChild(whereInputElement);
-    fieldsElement.appendChild(nextElement);
-    stepElement.appendChild(fieldsElement);
-    if (objectApiNames.length === 0) {
-      stepElement.appendChild(createElement("div", "treeEmpty muted", "This tree has no objects with a recipe."));
-    }
-    treeState.updaterParentSelectElement = selectElement;
-    treeState.updaterParentWhereInputElement = whereInputElement;
-    return stepElement;
-  }
-  function drawUpdaterStep(treeState) {
-    const isStructure = treeState.updaterStep === "structure";
-    setShown(treeState.updaterParentStepElement, !isStructure);
-    setShown(treeState.updaterStructureStepElement, isStructure);
-  }
-  function drawUpdaterStructure(treeState) {
-    const parentObjectApiName = treeState.updaterParentObjectApiName;
-    const subtreeObjectApiNames = indexUpdaterSubtree(treeState, parentObjectApiName);
-    const drawnObjectApiNames = /* @__PURE__ */ Object.create(null);
-    const updaterObjectStates = [];
-    treeState.updaterObjectsElement.textContent = "";
-    treeState.updaterObjectStates = updaterObjectStates;
-    treeState.objectStates.forEach(function(treeObjectState) {
-      const objectApiName = treeObjectState.object.objectApiName;
-      if (treeObjectState.isIteration || hasOwnKey(drawnObjectApiNames, objectApiName) || !hasOwnKey(subtreeObjectApiNames, objectApiName)) {
-        return;
-      }
-      drawnObjectApiNames[objectApiName] = true;
-      updaterObjectStates.push(buildUpdaterObjectState(treeState, treeObjectState));
-    });
-    const expandedObjectKeys = /* @__PURE__ */ Object.create(null);
-    updaterObjectStates.forEach(function(updaterObjectState) {
-      if (updaterObjectState.isExpandedByReader) {
-        expandedObjectKeys[updaterObjectState.object.objectApiName] = true;
-      }
-    });
-    treeState.updaterExpandedObjectKeys = expandedObjectKeys;
-    updaterObjectStates.forEach(function(updaterObjectState) {
-      treeState.updaterObjectsElement.appendChild(updaterObjectState.element);
-    });
-    treeState.updaterStructureHeadingElement.textContent = RECIPE_COCKPIT_UPDATER_STRUCTURE_STEP_HEADING_PREFIX + parentObjectApiName;
-    drawUpdaterParentChip(treeState);
-    drawUpdaterSummary(treeState);
-    applyUpdaterFilter(treeState);
-    drawUpdaterLoadButtons();
-    if (treeState.updaterRecordsMessage) {
-      applyUpdaterRecords(treeState, treeState.updaterRecordsMessage);
-    }
-    applyAdapterMetadataChanges(treeState);
-    if (treeState.adapterChildBlockMessage && !treeState.adapterChild) {
-      buildAdapterChildBlock(treeState);
-    }
-  }
-  function showUpdaterParentStep(treeState) {
-    treeState.updaterStep = "parent";
-    drawUpdaterStep(treeState);
-    if (typeof treeState.updaterParentSelectElement.focus === "function") {
-      treeState.updaterParentSelectElement.focus();
-    }
-    savePanelPlace();
-  }
-  function fillUpdaterParentStep(treeState, parentObjectApiName, whereText) {
-    if (treeState.updaterRecordsMessage || runLocks.updaterLoadRunningTreeKey !== null) {
-      return;
-    }
-    treeState.updaterParentWhereText = whereText.slice(0, RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH);
-    treeState.updaterStep = "parent";
-    if (!treeState.updaterParentStepElement) {
-      treeState.updaterParentObjectApiName = parentObjectApiName;
-      return;
-    }
-    const optionIndex = treeState.updaterCardObjectApiNames.indexOf(parentObjectApiName);
-    if (optionIndex !== -1) {
-      treeState.updaterParentObjectApiName = parentObjectApiName;
-      treeState.updaterParentSelectElement.value = String(optionIndex);
-    }
-    treeState.updaterParentWhereInputElement.value = treeState.updaterParentWhereText;
-    drawUpdaterStep(treeState);
-  }
-  function drawUpdaterParentChip(treeState) {
-    if (!treeState.updaterParentChipElement) {
-      return;
-    }
-    const parentObjectApiName = treeState.updaterParentObjectApiName;
-    const whereText = treeState.updaterParentWhereText.trim().replace(/^where\\s+/i, "").trim();
-    const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
-    const loadedParent = loadedObjects.find(function(loadedObject) {
-      return !!loadedObject && loadedObject.objectApiName === parentObjectApiName;
-    });
-    const chipParts = [
-      RECIPE_COCKPIT_UPDATER_PARENT_CHIP_PREFIX + parentObjectApiName,
-      whereText ? RECIPE_COCKPIT_UPDATER_PARENT_CHIP_WHERE_PREFIX + whereText : RECIPE_COCKPIT_UPDATER_PARENT_CHIP_EVERY_RECORD
-    ];
-    if (loadedParent && !loadedParent.failureMessage && !loadedParent.skippedReason) {
-      chipParts.push(pluralize(Number(loadedParent.recordCount) || 0, "record", "records"));
-    }
-    treeState.updaterParentChipElement.textContent = chipParts.join(RECIPE_COCKPIT_UPDATER_PARENT_CHIP_SEPARATOR);
-  }
-  function buildUpdaterObjectState(treeState, treeObjectState) {
-    const object = treeObjectState.object;
-    const objectElement = createElement("div", "updaterObject");
-    const headerElement = createElement("div", "updaterObjectHeader");
-    const toggleElement = buildToggleElement("updaterObjectToggle");
-    const updaterObjectState = {
-      object,
-      element: objectElement,
-      toggleElement,
-      bodyElement: createElement("div", "updaterObjectBody hidden"),
-      countElement: createElement("span", "updaterObjectCount muted"),
-      // WHAT THE LAST "Retrieve latest metadata" FOUND FOR THIS OBJECT (#445), ITS CHIP, AND ITS ORG-ONLY ROWS ONCE THE BODY IS BUILT
-      orgChanges: null,
-      orgChangesChipElement: createElement("span", "updaterOrgChangeChip hidden"),
-      orgOnlyFieldsElement: null,
-      orgOnlyFieldStates: [],
-      objectSearchText: object.objectApiName.toLowerCase(),
-      isBodyBuilt: false,
-      isExpanded: false,
-      isExpandedByReader: hasOwnKey(treeState.updaterExpandedObjectKeys, object.objectApiName),
-      matchingFieldCount: object.fields.length,
-      chosenFieldCount: 0,
-      countText: "",
-      // WHAT THE LAST LOAD READ FOR THIS OBJECT (#416), AND ITS SECTION ONCE THE BODY IS BUILT
-      loadedRecords: null,
-      loadedRecordsPageIndex: 0,
-      requestedRecordsPageIndex: null,
-      recordsElement: null,
-      fieldStates: object.fields.map(function(field) {
-        return {
-          field,
-          fieldKey: updaterFieldKeyOf(object.objectApiName, field.fieldApiName),
-          lockReason: findUpdaterFieldLockReason(treeState.tree, object.objectApiName, field),
-          orgChange: null,
-          orgChipElement: null,
-          orgSearchText: "",
-          // WHAT THE ROW DRAWS: NAME, LABEL, SIZED TYPE AND FAKER EXPRESSION
-          searchText: [field.fieldApiName, field.fieldLabel, field.fieldTypeWithSize || field.fieldType, field.recipeValue].join("\\n").toLowerCase(),
-          isMatch: true,
-          rowElement: null,
-          chooseElement: null,
-          editButtonElement: null,
-          editBadgeElement: null,
-          editedValueElement: null,
-          expressionRowElement: null,
-          editorElement: null,
-          isEditorOpen: false
-        };
-      })
-    };
-    toggleElement.setAttribute("aria-expanded", "false");
-    toggleElement.setAttribute("aria-label", "Show or hide the fields of " + object.objectApiName);
-    toggleElement.addEventListener("click", function() {
-      updaterObjectState.isExpandedByReader = !updaterObjectState.isExpanded;
-      if (updaterObjectState.isExpandedByReader) {
-        treeState.updaterExpandedObjectKeys[object.objectApiName] = true;
-      } else {
-        delete treeState.updaterExpandedObjectKeys[object.objectApiName];
-      }
-      setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, true);
-      savePanelPlace();
-    });
-    headerElement.appendChild(toggleElement);
-    headerElement.appendChild(buildSourceLink("updaterObjectName", object.objectApiName, object.recipeFilePath, object.lineNumber));
-    const parentLookupsText = formatParentLookups(treeObjectState.treeObject);
-    if (parentLookupsText) {
-      headerElement.appendChild(createElement("span", "treeLookups muted", parentLookupsText));
-    }
-    headerElement.appendChild(updaterObjectState.countElement);
-    headerElement.appendChild(updaterObjectState.orgChangesChipElement);
-    if (object.objectApiName !== treeState.updaterParentObjectApiName) {
-      const newRecordsButtonElement = createButton("secondary", "updaterObjectNewRecords", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL, "compact");
-      newRecordsButtonElement.setAttribute("aria-pressed", "false");
-      newRecordsButtonElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_LABEL + " of " + object.objectApiName);
-      newRecordsButtonElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_BUTTON_TITLE);
-      newRecordsButtonElement.addEventListener("click", function() {
-        toggleUpdaterNewRecordsView(treeState, updaterObjectState);
-      });
-      updaterObjectState.newRecordsButtonElement = newRecordsButtonElement;
-      headerElement.appendChild(newRecordsButtonElement);
-    }
-    objectElement.appendChild(headerElement);
-    objectElement.appendChild(updaterObjectState.bodyElement);
-    return updaterObjectState;
-  }
-  function toggleUpdaterNewRecordsView(treeState, updaterObjectState) {
-    if (!updaterObjectState.isExpanded) {
-      updaterObjectState.isExpandedByReader = true;
-      treeState.updaterExpandedObjectKeys[updaterObjectState.object.objectApiName] = true;
-      setUpdaterObjectExpanded(treeState, updaterObjectState, true, true);
-      savePanelPlace();
-      if (updaterObjectState.newRecords) {
-        selectUpdaterObjectView(updaterObjectState.newRecords, "new");
-      }
-      return;
-    }
-    if (updaterObjectState.newRecords) {
-      selectUpdaterObjectView(updaterObjectState.newRecords, updaterObjectState.newRecords.selectedView === "new" ? "edit" : "new");
-    }
-  }
-  function openUpdaterObject(treeState, objectApiName) {
-    treeState.updaterExpandedObjectKeys[objectApiName] = true;
-    const updaterObjectState = (treeState.updaterObjectStates || []).find(function(candidateObjectState) {
-      return candidateObjectState.object.objectApiName === objectApiName;
-    });
-    if (!updaterObjectState || updaterObjectState.isExpanded) {
-      return;
-    }
-    updaterObjectState.isExpandedByReader = true;
-    setUpdaterObjectExpanded(treeState, updaterObjectState, true, false);
-  }
-  function setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, isAnimated) {
-    if (isExpanded && !updaterObjectState.isBodyBuilt) {
-      if (updaterObjectState.object.objectApiName !== treeState.updaterParentObjectApiName) {
-        updaterObjectState.bodyElement.appendChild(buildUpdaterWhereElement(treeState, updaterObjectState));
-      }
-      updaterObjectState.recordsElement = createElement("div", "updaterRecords hidden");
-      const isParentObject = updaterObjectState.object.objectApiName === treeState.updaterParentObjectApiName;
-      const editViewElement = isParentObject ? updaterObjectState.bodyElement : createElement("div", "updaterObjectView updaterObjectView-edit");
-      editViewElement.appendChild(updaterObjectState.recordsElement);
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        const rowElement = buildUpdaterFieldRow(treeState, updaterObjectState, fieldState);
-        setShown(rowElement, fieldState.isMatch);
-        editViewElement.appendChild(rowElement);
-      });
-      updaterObjectState.orgOnlyFieldsElement = createElement("div", "updaterOrgOnlyFields");
-      editViewElement.appendChild(updaterObjectState.orgOnlyFieldsElement);
-      if (!isParentObject && updaterObjectState.newRecordsButtonElement) {
-        updaterObjectState.bodyElement.appendChild(editViewElement);
-        updaterObjectState.bodyElement.appendChild(buildUpdaterObjectViews(treeState, updaterObjectState, editViewElement, updaterObjectState.newRecordsButtonElement));
-      }
-      drawUpdaterObjectRecords(treeState, updaterObjectState);
-      updaterObjectState.isBodyBuilt = true;
-      drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
-    }
-    setShownWithMotion(updaterObjectState.bodyElement, isExpanded, isAnimated);
-    updaterObjectState.isExpanded = isExpanded;
-    drawToggle(updaterObjectState.toggleElement, isExpanded, isAnimated);
-  }
-  function buildUpdaterFieldRow(treeState, updaterObjectState, fieldState) {
-    const field = fieldState.field;
-    const isOrgOnlyField = !!fieldState.fieldChange;
-    const rowElement = createElement("div", isOrgOnlyField ? "updaterField updaterOrgOnlyField" : "updaterField");
-    const headerElement = createElement("div", "updaterFieldHeader");
-    const isFieldChoiceOffered = treeState.isFieldChoiceOffered;
-    const chooseElement = createButton("check", "updaterFieldChoose");
-    chooseElement.setAttribute("role", "checkbox");
-    chooseElement.addEventListener("click", function() {
-      if (chooseElement.disabled) {
-        return;
-      }
-      if (hasOwnKey(treeState.updaterChosenFieldKeys, fieldState.fieldKey)) {
-        delete treeState.updaterChosenFieldKeys[fieldState.fieldKey];
-        updaterObjectState.chosenFieldCount--;
-      } else {
-        treeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
-        updaterObjectState.chosenFieldCount++;
-      }
-      drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState);
-      drawUpdaterObjectCount(updaterObjectState);
-      drawUpdaterSummary(treeState);
-      drawUpdaterLoadButtons();
-      savePanelPlace();
-    });
-    if (isFieldChoiceOffered) {
-      fieldState.chooseElement = chooseElement;
-      headerElement.appendChild(chooseElement);
-      if (!fieldState.lockReason) {
-        headerElement.appendChild(buildUpdaterFieldEditElement(treeState, updaterObjectState, fieldState));
-      }
-      if (!fieldState.lockReason && canOfferAdapterFakerPicker(treeState.tree, { objectApiName: updaterObjectState.object.objectApiName, fieldApiName: field.fieldApiName, fieldType: String(field.fieldType || "") })) {
-        headerElement.appendChild(buildUpdaterFieldFakerPickerElement(treeState, updaterObjectState, fieldState));
-      }
-    }
-    headerElement.appendChild(createElement("span", "updaterFieldName", field.fieldApiName));
-    if (field.fieldLabel && field.fieldLabel !== field.fieldApiName) {
-      headerElement.appendChild(createElement("span", "updaterFieldLabel muted", field.fieldLabel));
-    }
-    const fieldTypeText = field.fieldTypeWithSize || field.fieldType;
-    if (fieldTypeText) {
-      headerElement.appendChild(createElement("span", "fieldType", fieldTypeText));
-    }
-    if (fieldState.lockReason) {
-      headerElement.appendChild(createElement("span", "updaterFieldNote muted", fieldState.lockReason));
-    }
-    fieldState.editBadgeElement = createElement("span", "fixedValueBadge hidden");
-    headerElement.appendChild(fieldState.editBadgeElement);
-    fieldState.orgChipElement = createElement("span", "updaterOrgChangeChip hidden");
-    headerElement.appendChild(fieldState.orgChipElement);
-    drawAdapterFieldOrgChip(fieldState);
-    if (isOrgOnlyField) {
-      headerElement.appendChild(createElement("span", "updaterFieldNote muted", RECIPE_COCKPIT_ADAPTER_ORG_ONLY_FIELD_NOTE));
-      if (fieldState.orgOnlyNote) {
-        headerElement.appendChild(createElement("span", "updaterFieldNote updaterOrgOnlyFixedNote muted", isFieldChoiceOffered ? fieldState.orgOnlyNote : RECIPE_COCKPIT_UPDATER_NO_EXPRESSION_NOTE));
-      }
-    }
-    rowElement.appendChild(headerElement);
-    if (field.recipeValue) {
-      fieldState.expressionRowElement = createElement("div", "expressionRow");
-      fieldState.expressionRowElement.appendChild(createElement("pre", "expression", field.recipeValue));
-      rowElement.appendChild(fieldState.expressionRowElement);
-    }
-    fieldState.editedValueElement = createElement("pre", "updaterEditedValue hidden");
-    rowElement.appendChild(fieldState.editedValueElement);
-    fieldState.rowElement = rowElement;
-    drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState);
-    drawUpdaterFieldEdit(treeState, updaterObjectState, fieldState);
-    return rowElement;
-  }
-  function drawUpdaterFieldChoice(treeState, updaterObjectState, fieldState) {
-    const chooseElement = fieldState.chooseElement;
-    if (!chooseElement) {
-      return;
-    }
-    const fieldName = updaterObjectState.object.objectApiName + "." + fieldState.field.fieldApiName;
-    const isChosen = hasOwnKey(treeState.updaterChosenFieldKeys, fieldState.fieldKey);
-    const title = fieldState.lockReason ? "Cannot be chosen: " + fieldState.lockReason : isChosen ? "Chosen — click to leave this field out of the new records" : "Click to choose this field to fill";
-    chooseElement.textContent = isChosen ? "✓" : "";
-    chooseElement.setAttribute("aria-checked", isChosen ? "true" : "false");
-    chooseElement.disabled = !!fieldState.lockReason;
-    chooseElement.setAttribute("title", title);
-    chooseElement.setAttribute("aria-label", fieldName + ": " + title);
-  }
-  function isChoosableOrgOnlyRow(orgOnlyRowState) {
-    return !!orgOnlyRowState.field;
-  }
-  function drawUpdaterObjectCount(updaterObjectState) {
-    const loadedRecords = updaterObjectState.loadedRecords;
-    updaterObjectState.countElement.textContent = updaterObjectState.countText + (updaterObjectState.chosenFieldCount > 0 ? " · " + updaterObjectState.chosenFieldCount + " chosen" : "") + (!loadedRecords ? "" : loadedRecords.failureMessage || loadedRecords.skippedReason ? " · not read" : " · " + pluralize(Number(loadedRecords.recordCount) || 0, "record", "records"));
-  }
-  function buildUpdaterWhereElement(treeState, updaterObjectState) {
-    const objectApiName = updaterObjectState.object.objectApiName;
-    const whereElement = createElement("div", "updaterWhere");
-    const inputElement = createElement("input", "updaterWhereInput");
-    inputElement.setAttribute("type", "text");
-    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_WHERE_PLACEHOLDER);
-    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
-    inputElement.setAttribute("aria-label", "WHERE for " + objectApiName + " records");
-    inputElement.value = hasOwnKey(treeState.updaterWhereTexts, objectApiName) ? treeState.updaterWhereTexts[objectApiName] : "";
-    inputElement.addEventListener("input", function() {
-      treeState.updaterWhereTexts[objectApiName] = String(inputElement.value || "");
-    });
-    whereElement.appendChild(inputElement);
-    updaterObjectState.whereInputElement = inputElement;
-    return whereElement;
-  }
-  function drawUpdaterSummary(treeState) {
-    if (!treeState.updaterSummaryElement || !treeState.updaterObjectStates) {
-      return;
-    }
-    if (!treeState.isFieldChoiceOffered) {
-      const editTotals = sumUpdaterEdits(treeState);
-      treeState.updaterSummaryElement.textContent = editTotals.markedRecordCount === 0 ? RECIPE_COCKPIT_UPDATER_NO_ROWS_MARKED : pluralize(editTotals.markedRecordCount, "row", "rows") + " marked · " + pluralize(editTotals.updatableRecordCount, "record", "records") + " to update";
-      return;
-    }
-    let chosenFieldCount = 0;
-    let chosenObjectCount = 0;
-    treeState.updaterObjectStates.forEach(function(updaterObjectState) {
-      chosenFieldCount += updaterObjectState.chosenFieldCount;
-      if (updaterObjectState.chosenFieldCount > 0) {
-        chosenObjectCount++;
-      }
-    });
-    treeState.updaterSummaryElement.textContent = chosenFieldCount === 0 ? RECIPE_COCKPIT_UPDATER_NO_FIELDS_CHOSEN : pluralize(chosenFieldCount, "field", "fields") + " chosen on " + pluralize(chosenObjectCount, "object", "objects");
-  }
-  function applyUpdaterFilter(treeState) {
-    const updaterSearch = treeState.updaterSearch;
-    const updaterObjectStates = treeState.updaterObjectStates;
-    if (!updaterSearch || !updaterObjectStates) {
-      return;
-    }
-    const searchQuery = treeState.searchQueries.updater;
-    let totalFieldCount = 0;
-    let matchingFieldCount = 0;
-    let shownObjectCount = 0;
-    updaterObjectStates.forEach(function(updaterObjectState) {
-      const isObjectNameMatch = !searchQuery || updaterObjectState.objectSearchText.indexOf(searchQuery) !== -1;
-      let objectMatchingFieldCount = 0;
-      let hasMatchingOrgOnlyField = false;
-      updaterObjectState.fieldStates.forEach(function(fieldState) {
-        fieldState.isMatch = isObjectNameMatch || fieldState.searchText.indexOf(searchQuery) !== -1 || fieldState.orgSearchText !== "" && fieldState.orgSearchText.indexOf(searchQuery) !== -1;
-        if (fieldState.isMatch) {
-          objectMatchingFieldCount++;
-        }
-        if (fieldState.rowElement) {
-          setShown(fieldState.rowElement, fieldState.isMatch);
-        }
-      });
-      updaterObjectState.orgOnlyFieldStates.forEach(function(orgOnlyFieldState) {
-        orgOnlyFieldState.isMatch = !searchQuery || isObjectNameMatch || orgOnlyFieldState.searchText.indexOf(searchQuery) !== -1;
-        if (orgOnlyFieldState.rowElement) {
-          setShown(orgOnlyFieldState.rowElement, orgOnlyFieldState.isMatch);
-        }
-        if (orgOnlyFieldState.isMatch) {
-          hasMatchingOrgOnlyField = true;
-        }
-      });
-      const isObjectShown = isObjectNameMatch || objectMatchingFieldCount > 0 || hasMatchingOrgOnlyField;
-      setShown(updaterObjectState.element, isObjectShown);
-      if (isObjectShown) {
-        shownObjectCount++;
-      }
-      const objectFieldCount = updaterObjectState.fieldStates.length;
-      updaterObjectState.matchingFieldCount = objectMatchingFieldCount;
-      totalFieldCount += objectFieldCount;
-      matchingFieldCount += objectMatchingFieldCount;
-      updaterObjectState.countText = !searchQuery || isObjectNameMatch ? pluralize(objectFieldCount, "field", "fields") : objectMatchingFieldCount > 0 ? objectMatchingFieldCount + " of " + pluralize(objectFieldCount, "field", "fields") : "no matching fields";
-      drawUpdaterObjectCount(updaterObjectState);
-    });
-    updaterSearch.matchCountElement.textContent = !searchQuery ? pluralize(totalFieldCount, "field", "fields") : matchingFieldCount > 0 ? matchingFieldCount + " of " + pluralize(totalFieldCount, "field", "fields") : "no matches";
-    setShown(treeState.updaterNoObjectsMatchElement, updaterObjectStates.length > 0 && shownObjectCount === 0);
-    if (!searchQuery) {
-      updaterObjectStates.forEach(function(updaterObjectState) {
-        setUpdaterObjectExpanded(treeState, updaterObjectState, updaterObjectState.isExpandedByReader, false);
-      });
-      return;
-    }
-    expandMatchesWithinBudget(
-      updaterObjectStates,
-      function(updaterObjectState) {
-        return updaterObjectState.matchingFieldCount;
-      },
-      function(updaterObjectState) {
-        return updaterObjectState.fieldStates.length;
-      },
-      function(updaterObjectState, isExpanded) {
-        setUpdaterObjectExpanded(treeState, updaterObjectState, isExpanded, false);
-      }
-    );
-  }
-
-  // src/treecipe/src/RecipeCockpitService/panel/shell/PinnedBars.ts
-  var PINNED_BAR_COMPACT_CLASS = "pinnedCompact";
-  var PINNED_BAR_NAMES = ["org", "picker", "header", "tabs"];
-  var PINNED_BAR_AT_PANEL_TOP = "org";
-  var PINNED_BAR_COMPACT_ENTER_PIXELS = 12;
-  var PINNED_BAR_COMPACT_EXIT_PIXELS = 2;
-  var PINNED_BAR_RELEASED_CLASS = "pinnedReleased";
-  var PINNED_BARS_MAX_PANEL_SHARE = 0.5;
-  var PINNED_BARS_MEASURING_CLASS = "pinnedMeasuring";
-  var PINNED_BARS_SCROLL_GAP_PIXELS = 8;
-  var readBarElement = null;
-  var isDrawScheduled = false;
-  var isRemeasureDue = false;
-  var drawnBarElements = [];
-  var barResizeObserver = null;
-  var observedBarElements = [];
-  var writtenStylesByElement = /* @__PURE__ */ new Map();
-  var stickyTopsByBarName = /* @__PURE__ */ Object.create(null);
-  var drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
-  var restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
-  function startPinnedBars(readElement) {
-    readBarElement = readElement;
-    window.addEventListener("scroll", schedulePinnedBarsDraw);
-    window.addEventListener("resize", typeof window.ResizeObserver === "function" ? schedulePinnedBarsDraw : schedulePinnedBarsRemeasure);
-  }
-  function schedulePinnedBarsDraw() {
-    if (typeof window.requestAnimationFrame !== "function") {
-      drawPinnedBars();
-      return;
-    }
-    if (isDrawScheduled) {
-      return;
-    }
-    isDrawScheduled = true;
-    window.requestAnimationFrame(function() {
-      isDrawScheduled = false;
-      drawPinnedBars();
-    });
-  }
-  function schedulePinnedBarsRemeasure() {
-    isRemeasureDue = true;
-    schedulePinnedBarsDraw();
-  }
-  function drawPinnedBars() {
-    if (!readBarElement) {
-      return;
-    }
-    const remeasuredBarElements = isRemeasureDue ? clearCompactBars() : [];
-    isRemeasureDue = false;
-    const barElements = [];
-    const releasedBarElements = [];
-    let stickyTop = 0;
-    let isStackFull = false;
-    PINNED_BAR_NAMES.forEach(function(barName) {
-      const barElement = readBarElement(barName);
-      if (!barElement || !isRendered(barElement)) {
-        return;
-      }
-      stickyTopsByBarName[barName] = stickyTop;
-      isStackFull = isStackFull || barName !== PINNED_BAR_AT_PANEL_TOP && stickyTop + readHeight(barElement) > window.innerHeight * PINNED_BARS_MAX_PANEL_SHARE;
-      if (isStackFull) {
-        barElement.classList.add(PINNED_BAR_RELEASED_CLASS);
-        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-        writeStyle(barElement, "top", null);
-        writeStyle(barElement, "margin-bottom", null);
-        releasedBarElements.push(barElement);
-        return;
-      }
-      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
-      if (barName !== PINNED_BAR_AT_PANEL_TOP) {
-        writeStyle(barElement, "top", stickyTop + "px");
-      }
-      const isDrawnCompact = barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
-      const isCompact = isDrawnCompact || remeasuredBarElements.indexOf(barElement) !== -1;
-      const distancePastRest = stickyTop - readRestingTop(barElement, stickyTop, isDrawnCompact);
-      const shouldBeCompact = distancePastRest > (isCompact ? PINNED_BAR_COMPACT_EXIT_PIXELS : PINNED_BAR_COMPACT_ENTER_PIXELS);
-      if (shouldBeCompact && !isDrawnCompact) {
-        const fullHeight = readHeight(barElement);
-        document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
-        barElement.classList.add(PINNED_BAR_COMPACT_CLASS);
-        writeSlack(barElement, fullHeight - readHeight(barElement));
-      }
-      if (!shouldBeCompact && isCompact) {
-        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-        writeStyle(barElement, "margin-bottom", null);
-      }
-      const barHeight = readHeight(barElement);
-      drawnHeightsByBarElement.set(barElement, barHeight);
-      barElements.push(barElement);
-      stickyTop += barHeight;
-    });
-    drawnBarElements.forEach(function(barElement) {
-      if (barElements.indexOf(barElement) === -1) {
-        barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-        writeStyle(barElement, "margin-bottom", null);
-      }
-      if (barElements.indexOf(barElement) === -1 && releasedBarElements.indexOf(barElement) === -1) {
-        barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
-      }
-    });
-    drawnBarElements = barElements.concat(releasedBarElements);
-    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
-    writeStyle(document.documentElement, "scroll-padding-top", barElements.length > 0 ? stickyTop + PINNED_BARS_SCROLL_GAP_PIXELS + "px" : null);
-    observeBarSizes(barElements);
-  }
-  function scrollPinnedBarToRest(barName) {
-    const barElement = readBarElement ? readBarElement(barName) : null;
-    if (!barElement || !isRendered(barElement) || !barElement.classList.contains(PINNED_BAR_COMPACT_CLASS)) {
-      return;
-    }
-    const distancePastRest = (stickyTopsByBarName[barName] || 0) - readRestingTop(barElement, stickyTopsByBarName[barName] || 0, true);
-    window.scrollTo(0, Math.max(0, window.scrollY - distancePastRest));
-    drawPinnedBars();
-  }
-  function resetPinnedBars() {
-    clearCompactBars();
-    drawnBarElements.forEach(function(barElement) {
-      barElement.classList.remove(PINNED_BAR_RELEASED_CLASS);
-    });
-    isRemeasureDue = false;
-    restingGapsByBarElement = /* @__PURE__ */ new WeakMap();
-    drawnHeightsByBarElement = /* @__PURE__ */ new WeakMap();
-    drawnBarElements = [];
-    if (barResizeObserver) {
-      barResizeObserver.disconnect();
-    }
-    observedBarElements = [];
-    Array.from(writtenStylesByElement.keys()).forEach(function(styledElement) {
-      Object.keys(writtenStylesByElement.get(styledElement) || {}).forEach(function(propertyName) {
-        writeStyle(styledElement, propertyName, null);
-      });
-    });
-    document.documentElement.classList.remove(PINNED_BARS_MEASURING_CLASS);
-  }
-  function clearCompactBars() {
-    const compactBarElements = drawnBarElements.filter(function(barElement) {
-      return barElement.classList.contains(PINNED_BAR_COMPACT_CLASS);
-    });
-    if (compactBarElements.length > 0) {
-      document.documentElement.classList.add(PINNED_BARS_MEASURING_CLASS);
-    }
-    compactBarElements.forEach(function(barElement) {
-      barElement.classList.remove(PINNED_BAR_COMPACT_CLASS);
-      writeStyle(barElement, "margin-bottom", null);
-    });
-    return compactBarElements;
-  }
-  function isRendered(element) {
-    return typeof element.getClientRects === "function" && element.getClientRects().length > 0;
-  }
-  function readHeight(barElement) {
-    return barElement.getBoundingClientRect().height;
-  }
-  function readRestingTop(barElement, stickyTop, isCompact) {
-    const referenceEdge = readRestingReferenceEdge(barElement);
-    const barTop = barElement.getBoundingClientRect().top;
-    if (!isCompact && barTop > stickyTop + 1) {
-      restingGapsByBarElement.set(barElement, barTop - referenceEdge);
-    }
-    return referenceEdge + (restingGapsByBarElement.get(barElement) || 0);
-  }
-  function readRestingReferenceEdge(barElement) {
-    for (let siblingElement = barElement.previousElementSibling; siblingElement; siblingElement = siblingElement.previousElementSibling) {
-      if (isRendered(siblingElement)) {
-        return siblingElement.getBoundingClientRect().bottom;
-      }
-    }
-    for (let holderElement = barElement.parentElement; holderElement; holderElement = holderElement.parentElement) {
-      if (isRendered(holderElement)) {
-        return holderElement.getBoundingClientRect().top;
-      }
-    }
-    return 0;
-  }
-  function writeSlack(barElement, slackPixels) {
-    if (!(slackPixels > 0)) {
-      writeStyle(barElement, "margin-bottom", null);
-      return;
-    }
-    writeStyle(barElement, "margin-bottom", slackPixels + readFollowingTopMargin(barElement) + "px");
-  }
-  function readFollowingTopMargin(barElement) {
-    if (typeof window.getComputedStyle !== "function") {
-      return 0;
-    }
-    for (let siblingElement = barElement.nextElementSibling; siblingElement; siblingElement = siblingElement.nextElementSibling) {
-      if (isRendered(siblingElement)) {
-        return parseFloat(window.getComputedStyle(siblingElement).marginTop) || 0;
-      }
-    }
-    return 0;
-  }
-  function writeStyle(styledElement, propertyName, propertyValue) {
-    const writtenStyles = writtenStylesByElement.get(styledElement) || /* @__PURE__ */ Object.create(null);
-    if ((writtenStyles[propertyName] || null) === propertyValue) {
-      return;
-    }
-    if (propertyValue === null) {
-      delete writtenStyles[propertyName];
-      styledElement.style.removeProperty(propertyName);
-    } else {
-      writtenStyles[propertyName] = propertyValue;
-      styledElement.style.setProperty(propertyName, propertyValue);
-    }
-    if (Object.keys(writtenStyles).length > 0) {
-      writtenStylesByElement.set(styledElement, writtenStyles);
-    } else {
-      writtenStylesByElement.delete(styledElement);
-    }
-  }
-  function observeBarSizes(barElements) {
-    if (typeof window.ResizeObserver !== "function") {
-      return;
-    }
-    barElements.forEach(function(barElement) {
-      if (observedBarElements.indexOf(barElement) !== -1) {
-        return;
-      }
-      observedBarElements.push(barElement);
-      barResizeObserver = barResizeObserver || new window.ResizeObserver(hearBarResizes);
-      barResizeObserver.observe(barElement);
-    });
-  }
-  function hearBarResizes(resizeEntries) {
-    const isEveryHeightAsDrawn = Array.isArray(resizeEntries) && resizeEntries.every(function(resizeEntry) {
-      const drawnHeight = drawnHeightsByBarElement.get(resizeEntry.target);
-      return drawnHeight !== void 0 && Math.abs(resizeEntry.target.getBoundingClientRect().height - drawnHeight) < 0.5;
-    });
-    if (!isEveryHeightAsDrawn) {
-      schedulePinnedBarsRemeasure();
-    }
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/treecipe/card/NameEditor.ts
@@ -11737,6 +11974,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterWhereTexts: /* @__PURE__ */ Object.create(null),
       updaterRecordsMessage: null,
       updaterNewRecordsMessages: /* @__PURE__ */ Object.create(null),
+      adapterLookupChoices: /* @__PURE__ */ Object.create(null),
+      adapterLookupSearches: /* @__PURE__ */ Object.create(null),
+      // STEP 1'S "Or start from one record" (#822), BUILT WITH THE ADAPTER TAB
+      adapterQuickStart: null,
       // WHAT THE LAST "Retrieve latest metadata" FOUND (#445), DRAWN ON STEP 2 WHENEVER IT IS BUILT
       adapterChangesMessage: null,
       // THE NEW CHILD OBJECT BEING ADDED UNDER THE LOADED RECORDS (#447), ITS BLOCK'S STATE AND ELEMENTS
@@ -12664,6 +12905,230 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     savePanelPlace();
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/troubleshooting/TroubleshootingValidationRules.ts
+  function buildTroubleshootingValidationRules(treeState, subTabState) {
+    subTabState.noun = ["rule", "rules"];
+    subTabState.ruleGroups = [];
+    treeState.validationRuleSubTabState = subTabState;
+    const validationRuleListElement = createElement("div", "validationRuleList troubleshootingGroupCards");
+    treeState.validationRuleListElement = validationRuleListElement;
+    validationRuleListElement.appendChild(createElement("div", "treeEmpty muted", RECIPE_COCKPIT_VALIDATION_RULES_LOADING_NOTE));
+    subTabState.listElement.appendChild(validationRuleListElement);
+  }
+  function requestTreeValidationRules(treeState) {
+    if (renderedSequence === null || treeState.isValidationRulesRequested || !treeState.validationRuleListElement) {
+      return;
+    }
+    treeState.isValidationRulesRequested = true;
+    vscodeApi.postMessage({ command: "loadValidationRules", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+  }
+  function buildValidationRuleSearchText(objectApiName, entry) {
+    const texts = [objectApiName, entry.ruleName, entry.statusLabel, entry.activeLabel, entry.messageText, entry.fieldsText].concat(entry.reasonTexts);
+    if (entry.isFormulaExpanded) {
+      texts.push(entry.rule.formula);
+    }
+    return texts.join("\\n").toLowerCase();
+  }
+  function renderTreeValidationRules(rulesMessage) {
+    if (renderedSequence === null || rulesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(rulesMessage.treeKey);
+    if (!treeState || !treeState.validationRuleListElement) {
+      return;
+    }
+    const listElement = treeState.validationRuleListElement;
+    const subTabState = treeState.validationRuleSubTabState;
+    const ruleGroups = [];
+    listElement.textContent = "";
+    subTabState.ruleGroups = ruleGroups;
+    if (rulesMessage.failureMessage) {
+      treeState.isValidationRulesRequested = false;
+      listElement.appendChild(createElement("div", "treeEmpty muted", String(rulesMessage.failureMessage)));
+      applyTroubleshootingFilter(treeState, "validationRules");
+      return;
+    }
+    const objects = Array.isArray(rulesMessage.objects) ? rulesMessage.objects : [];
+    const openableRuleKeys = /* @__PURE__ */ Object.create(null);
+    (Array.isArray(rulesMessage.openableRules) ? rulesMessage.openableRules : []).forEach(function(openableRule) {
+      openableRuleKeys[String(openableRule.objectApiName) + "\\n" + String(openableRule.ruleName)] = true;
+    });
+    const hasLocalRules = objects.some(function(object) {
+      return Array.isArray(object.rules) && object.rules.some(function(rule) {
+        return !rule.isFileMissing;
+      }) || object.unreadRuleCount > 0;
+    });
+    if (!hasLocalRules) {
+      listElement.appendChild(createElement("div", "validationRuleNoLocalRules muted", RECIPE_COCKPIT_NO_LOCAL_VALIDATION_RULES_NOTE));
+    }
+    objects.forEach(function(object) {
+      const rules = Array.isArray(object.rules) ? object.rules : [];
+      const objectApiName = String(object.objectApiName);
+      const groupState = {
+        objectApiName,
+        element: null,
+        toggleElement: null,
+        countElement: createElement("span", "validationRuleCount muted"),
+        bodyElement: createElement("div", "validationRuleRows hidden"),
+        entries: rules.map(function(rule) {
+          const entry = buildValidationRuleEntryState(objectApiName, rule);
+          entry.isSourceOpenable = !rule.isFileMissing && hasOwnKey(openableRuleKeys, objectApiName + "\\n" + entry.ruleName);
+          return entry;
+        }),
+        matchingCount: 0,
+        isBuilt: false,
+        isExpanded: false,
+        isShown: true
+      };
+      const groupCard = buildTroubleshootingGroupCard("validationRules", "validationRuleObject", "validationRuleToggle", objectApiName, "validationRuleObjectName", groupState.countElement, null, groupState.entries.length > 0);
+      const groupElement = groupCard.element;
+      groupState.element = groupElement;
+      const statusDetail = describeValidationRuleStatuses(groupState.entries);
+      if (statusDetail) {
+        groupCard.headerElement.appendChild(createElement("span", "validationRuleDetail muted", statusDetail));
+      }
+      if (groupState.entries.length > 0) {
+        groupState.toggleElement = groupCard.headerElement;
+        groupState.toggleElement.addEventListener("click", function() {
+          setValidationRuleGroupExpanded(treeState, groupState, !groupState.isExpanded, true);
+        });
+      }
+      if (groupState.entries.length === 0 && !(object.unreadRuleCount > 0)) {
+        groupElement.appendChild(createElement("div", "validationRuleEmpty muted", RECIPE_COCKPIT_OBJECT_NO_VALIDATION_RULES_NOTE));
+      }
+      groupElement.appendChild(groupState.bodyElement);
+      if (object.unreadRuleCount > 0) {
+        groupElement.appendChild(createElement("div", "validationRuleUnread muted", pluralize(object.unreadRuleCount, "more rule file was", "more rule files were") + " not read."));
+      }
+      listElement.appendChild(groupElement);
+      ruleGroups.push(groupState);
+    });
+    applyTroubleshootingFilter(treeState, "validationRules");
+    if (Object.keys(openableRuleKeys).length > 0) {
+      vscodeApi.postMessage({ command: "validationRulesRendered", treeKey: rulesMessage.treeKey, renderSequence: rulesMessage.renderSequence, listSequence: rulesMessage.listSequence });
+    }
+  }
+  function buildValidationRuleEntryState(objectApiName, rule) {
+    const fieldApiNames = Array.isArray(rule.fieldApiNames) ? rule.fieldApiNames : [];
+    const reasonTexts = (Array.isArray(rule.reasons) ? rule.reasons : []).map(function(reason) {
+      return "Why not applied: " + String(reason);
+    });
+    if (rule.status === "notInRun") {
+      reasonTexts.push(RECIPE_COCKPIT_VALIDATION_RULE_NOT_IN_RUN_NOTE);
+    }
+    if (rule.isFileMissing) {
+      reasonTexts.push(RECIPE_COCKPIT_VALIDATION_RULE_FILE_MISSING_NOTE);
+    }
+    const entry = {
+      rule,
+      ruleName: String(rule.ruleName),
+      statusLabel: hasOwnKey(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS, rule.status) ? RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS[rule.status] : String(rule.status),
+      activeLabel: rule.isActive === true ? "active" : rule.isActive === false ? "inactive" : "",
+      messageText: typeof rule.errorMessage === "string" && rule.errorMessage !== "" ? "Error message: " + rule.errorMessage : "",
+      fieldsText: fieldApiNames.length > 0 ? "Constrains: " + fieldApiNames.map(String).join(", ") : RECIPE_COCKPIT_VALIDATION_RULE_NO_FIELDS_NOTE,
+      reasonTexts,
+      hasFormula: typeof rule.formula === "string" && rule.formula !== "",
+      isFormulaExpanded: false,
+      formulaElement: null,
+      searchText: "",
+      isMatch: true,
+      isShown: true,
+      element: null
+    };
+    entry.searchText = buildValidationRuleSearchText(objectApiName, entry);
+    return entry;
+  }
+  function setValidationRuleGroupExpanded(treeState, groupState, isExpanded, isAnimated) {
+    if (!groupState.toggleElement) {
+      return;
+    }
+    if (isExpanded && !groupState.isBuilt) {
+      groupState.entries.forEach(function(entry) {
+        const ruleElement = buildValidationRuleRow(treeState, groupState, entry);
+        entry.element = ruleElement;
+        if (!entry.isMatch) {
+          ruleElement.classList.add("hidden");
+        }
+        entry.isShown = entry.isMatch;
+        groupState.bodyElement.appendChild(ruleElement);
+      });
+      groupState.isBuilt = true;
+    }
+    groupState.isExpanded = isExpanded;
+    setShownWithMotion(groupState.bodyElement, isExpanded, isAnimated);
+    drawTroubleshootingGroupExpanded(groupState, isExpanded);
+  }
+  function describeValidationRuleStatuses(entries) {
+    const countsByLabel = /* @__PURE__ */ Object.create(null);
+    const labels = [];
+    Object.keys(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS).forEach(function(status) {
+      labels.push(RECIPE_COCKPIT_VALIDATION_RULE_STATUS_LABELS[status]);
+    });
+    entries.forEach(function(entry) {
+      if (!hasOwnKey(countsByLabel, entry.statusLabel)) {
+        countsByLabel[entry.statusLabel] = 0;
+        if (labels.indexOf(entry.statusLabel) === -1) {
+          labels.push(entry.statusLabel);
+        }
+      }
+      countsByLabel[entry.statusLabel]++;
+    });
+    return labels.filter(function(label) {
+      return hasOwnKey(countsByLabel, label);
+    }).map(function(label) {
+      return countsByLabel[label] + " " + label.toLowerCase();
+    }).join(" · ");
+  }
+  function buildValidationRuleRow(treeState, groupState, entry) {
+    const rule = entry.rule;
+    const ruleElement = createElement("div", "validationRule validationRule-" + String(rule.status));
+    const headerElement = createElement("div", "validationRuleHeader");
+    headerElement.appendChild(createElement("span", "validationRuleName", entry.ruleName));
+    headerElement.appendChild(createElement("span", "validationRuleStatus", entry.statusLabel));
+    if (entry.activeLabel) {
+      headerElement.appendChild(createElement("span", "validationRuleActive muted", entry.activeLabel));
+    }
+    if (entry.isSourceOpenable) {
+      headerElement.appendChild(buildValidationRuleSourceLink("validationRuleSource", RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LIST_LINK_LABEL, groupState.objectApiName, entry.ruleName));
+    }
+    ruleElement.appendChild(headerElement);
+    if (entry.messageText) {
+      ruleElement.appendChild(createElement("div", "validationRuleMessage", entry.messageText));
+    }
+    ruleElement.appendChild(createElement("div", "validationRuleFields muted", entry.fieldsText));
+    entry.reasonTexts.forEach(function(reasonText) {
+      ruleElement.appendChild(createElement("div", "validationRuleReason muted", reasonText));
+    });
+    if (entry.hasFormula) {
+      const toggleElement = createButton("secondary", "validationRuleFormulaToggle", "Show formula", "compact");
+      toggleElement.setAttribute("aria-expanded", "false");
+      toggleElement.addEventListener("click", function() {
+        if (!entry.formulaElement) {
+          entry.formulaElement = createElement("div", "validationRuleFormula hidden", rule.formula);
+          ruleElement.appendChild(entry.formulaElement);
+        }
+        entry.isFormulaExpanded = !entry.isFormulaExpanded;
+        entry.searchText = buildValidationRuleSearchText(groupState.objectApiName, entry);
+        toggleElement.textContent = entry.isFormulaExpanded ? "Hide formula" : "Show formula";
+        toggleElement.setAttribute("aria-expanded", entry.isFormulaExpanded ? "true" : "false");
+        setShownWithMotion(entry.formulaElement, entry.isFormulaExpanded, true);
+        applyTroubleshootingFilter(treeState, "validationRules");
+      });
+      ruleElement.appendChild(toggleElement);
+    }
+    return ruleElement;
+  }
+  function buildValidationRuleSourceLink(className, labelText, objectApiName, ruleName) {
+    const sourceLinkElement = createButton("link", className + " sourceLink", labelText);
+    const description = RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_TITLE_PREFIX + " " + objectApiName + "." + ruleName;
+    sourceLinkElement.setAttribute("title", description);
+    sourceLinkElement.setAttribute("aria-label", description);
+    sourceLinkElement.addEventListener("click", function() {
+      vscodeApi.postMessage({ command: "openValidationRuleSource", objectApiName, ruleName });
+    });
+    return sourceLinkElement;
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/troubleshooting/TroubleshootingTab.ts
   function buildTroubleshootingTab(treeState, panelElement) {
     const tree = treeState.tree;
@@ -12972,6 +13437,2107 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return runLocks.insertRunningDatasetFolderName !== null ? RECIPE_COCKPIT_DATASET_INSERT_RUNNING_REASON : "A tree is being inserted.";
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/troubleshooting/TroubleshootingActions.ts
+  function buildDeployAction(treeState, deployKind) {
+    const actionCard = buildActionCard(RECIPE_COCKPIT_DEPLOY_ACTION_BY_KIND[deployKind], "troubleshootingDeploy troubleshootingDeploy-" + deployKind, RECIPE_COCKPIT_DEPLOY_ACTION_LABELS[deployKind]);
+    const buttonElement = actionCard.buttonElement;
+    actionCard.detailElement.classList.add("troubleshootingSummary");
+    setTextShown(actionCard.detailElement, "Reading this project…");
+    buttonElement.addEventListener("click", function() {
+      if (buttonElement.disabled || renderedSequence === null) {
+        return;
+      }
+      runLocks.isMetadataDeployRunning = true;
+      runLocks.metadataDeployRunningKey = treeState.tree.treeKey + "\\n" + deployKind;
+      drawTreeInserts();
+      drawDataOrgViews();
+      const deployMessage = { command: RECIPE_COCKPIT_DEPLOY_COMMAND_BY_KIND[deployKind], treeKey: treeState.tree.treeKey };
+      if (dataOrgPicker.dataOrgSelectedIndex !== null) {
+        deployMessage.orgIndex = dataOrgPicker.dataOrgSelectedIndex;
+      }
+      vscodeApi.postMessage(deployMessage);
+    });
+    treeState.deployCards[deployKind] = actionCard;
+    return actionCard;
+  }
+  function describeDeploySummary(summary, deployKind) {
+    if (!summary) {
+      return { text: "Reading this project…", emptyReason: "Reading this project…" };
+    }
+    if (summary.failureMessage) {
+      return { text: summary.failureMessage, emptyReason: summary.failureMessage };
+    }
+    if (deployKind === "permissionSet") {
+      return {
+        text: pluralize(summary.permissionSetCount, "permission set", "permission sets") + " in this project grant access to this tree.",
+        emptyReason: summary.permissionSetCount === 0 ? "No permission set in this project grants access to this tree. Generate permission set… writes one." : ""
+      };
+    }
+    if (deployKind === "fields") {
+      const notes = [];
+      if (summary.standardFieldCount > 0) {
+        notes.push(pluralize(summary.standardFieldCount, "standard field", "standard fields") + " never deployed");
+      }
+      if (summary.unreadableFieldCount > 0) {
+        notes.push(pluralize(summary.unreadableFieldCount, "custom field", "custom fields") + " with no readable source file");
+      }
+      const missingObjectCount = (summary.missingCustomObjectCount || 0) + (summary.unreadableCustomObjectCount || 0);
+      if (missingObjectCount > 0) {
+        notes.push(pluralize(missingObjectCount, "custom object", "custom objects") + " with no readable .object-meta.xml");
+      }
+      return {
+        text: pluralize(summary.customFieldCount, "CustomField", "CustomField") + (summary.customObjectCount > 0 ? " and " + pluralize(summary.customObjectCount, "CustomObject", "CustomObject") : "") + (notes.length > 0 ? "; " + notes.join("; ") : "") + ".",
+        emptyReason: summary.customFieldCount === 0 ? "This tree has no custom field whose source file this project holds." : ""
+      };
+    }
+    if (deployKind === "globalValueSets") {
+      return {
+        text: pluralize(summary.globalValueSetCount, "GlobalValueSet", "GlobalValueSet") + (summary.missingGlobalValueSetCount > 0 ? "; " + pluralize(summary.missingGlobalValueSetCount, "named value set", "named value sets") + " this project does not hold" : "") + ".",
+        emptyReason: summary.globalValueSetCount === 0 ? "No field of this tree names a global value set this project holds." : ""
+      };
+    }
+    return {
+      text: pluralize(summary.recordTypeCount, "RecordType", "RecordType") + ".",
+      emptyReason: summary.recordTypeCount === 0 ? "No object of this tree has a record type in this project." : ""
+    };
+  }
+  function buildRetrieveAction(treeState, retrieveKind) {
+    const className = retrieveKind === "validationRules" ? "treeRetrieveValidationRules" : "troubleshootingRetrieve troubleshootingRetrieve-" + retrieveKind;
+    const actionCard = buildActionCard(RECIPE_COCKPIT_RETRIEVE_ACTION_BY_KIND[retrieveKind], className, RECIPE_COCKPIT_RETRIEVE_ACTION_LABELS[retrieveKind]);
+    const retrieveButtonElement = actionCard.buttonElement;
+    retrieveButtonElement.addEventListener("click", function() {
+      if (retrieveButtonElement.disabled || renderedSequence === null) {
+        return;
+      }
+      runLocks.isMetadataRetrieveRunning = true;
+      runLocks.metadataRetrieveRunningKey = treeState.tree.treeKey + "\\n" + retrieveKind;
+      drawTreeInserts();
+      drawDataOrgViews();
+      vscodeApi.postMessage({ command: RECIPE_COCKPIT_RETRIEVE_COMMAND_BY_KIND[retrieveKind], treeKey: treeState.tree.treeKey });
+    });
+    treeState.retrieveCards[retrieveKind] = actionCard;
+    return actionCard;
+  }
+  function describeRetrieveSummary(treeState, retrieveKind) {
+    const summary = treeState.troubleshootingSummary;
+    if (retrieveKind === "validationRules") {
+      return { text: "", emptyReason: "" };
+    }
+    if (retrieveKind === "recordTypes") {
+      return {
+        text: pluralize(treeState.tree.objects.length, "object", "objects") + ", each asked for every record type the org holds.",
+        emptyReason: treeState.tree.objects.length === 0 ? "This tree has no object." : ""
+      };
+    }
+    if (!summary) {
+      return { text: "Reading this project…", emptyReason: "Reading this project…" };
+    }
+    if (summary.failureMessage) {
+      const retrieveFailureMessage = summary.failureMessage.replace(/^Nothing can be deployed: /, "Nothing can be retrieved: ");
+      return { text: retrieveFailureMessage, emptyReason: retrieveFailureMessage };
+    }
+    if (retrieveKind === "fields") {
+      const fieldCount = summary.customFieldCount + summary.unreadableFieldCount;
+      return {
+        text: pluralize(fieldCount, "custom field", "custom fields") + "; " + summary.customFieldCount + " with a source file here.",
+        emptyReason: fieldCount === 0 ? "This tree has no custom field to retrieve." : ""
+      };
+    }
+    const valueSetCount = summary.globalValueSetCount + summary.missingGlobalValueSetCount;
+    return {
+      text: pluralize(valueSetCount, "named value set", "named value sets") + "; " + summary.globalValueSetCount + " held here.",
+      emptyReason: valueSetCount === 0 ? "No field of this tree names a global value set." : ""
+    };
+  }
+  function buildAssignPermissionSetCard(treeState) {
+    const actionCard = buildActionCard("assignPermissionSets", "treePermissionSets", RECIPE_COCKPIT_PERMISSION_SET_ACTION_LABEL);
+    const buttonElement = actionCard.buttonElement;
+    buttonElement.setAttribute("title", RECIPE_COCKPIT_ASSIGN_PERMISSION_SETS_TITLE);
+    buttonElement.addEventListener("click", function() {
+      if (runLocks.isPermissionSetAssignRunning || runLocks.isMetadataDeployRunning || runLocks.insertRunningTreeKey !== null || runLocks.isScratchOrgRunning || renderedSequence === null) {
+        return;
+      }
+      runLocks.isPermissionSetAssignRunning = true;
+      drawTreeInserts();
+      drawDataOrgViews();
+      const permissionSetMessage = { command: "assignTreePermissionSets", treeKey: treeState.tree.treeKey };
+      if (dataOrgPicker.dataOrgSelectedIndex !== null) {
+        permissionSetMessage.orgIndex = dataOrgPicker.dataOrgSelectedIndex;
+      }
+      vscodeApi.postMessage(permissionSetMessage);
+    });
+    treeState.permissionSetCard = actionCard;
+    return actionCard;
+  }
+  function buildGeneratePermissionSetCard(treeState) {
+    const actionCard = buildActionCard("generatePermissionSet", "treeGeneratePermissionSet", RECIPE_COCKPIT_GENERATE_PERMISSION_SET_ACTION_LABEL);
+    const generateButtonElement = actionCard.buttonElement;
+    generateButtonElement.addEventListener("click", function() {
+      if (generateButtonElement.disabled || renderedSequence === null) {
+        return;
+      }
+      vscodeApi.postMessage({ command: "generateTreePermissionSet", treeKey: treeState.tree.treeKey });
+    });
+    treeState.generatePermissionSetCard = actionCard;
+    return actionCard;
+  }
+  function drawTreePermissionSet(treeState) {
+    const permissionSetCard = treeState.permissionSetCard;
+    if (permissionSetCard) {
+      const assignReason = runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isScratchOrgRunning ? "A scratch org is being set up." : "";
+      drawActionCardState(permissionSetCard, assignReason, RECIPE_COCKPIT_ASSIGN_PERMISSION_SETS_TITLE);
+    }
+    const generateCard = treeState.generatePermissionSetCard;
+    if (generateCard) {
+      const generateReason = listTreeInsertObjectApiNames(treeState).length === 0 ? "Every object of this tree is excluded, so there is nothing to grant." : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : "";
+      drawActionCardState(generateCard, generateReason, "Write a permission set granting Create and Read on this tree's objects and access to its fields into this project's permissionsets/SDT_Treecipe folder, after a confirmation. Nothing is deployed.");
+    }
+    const retrieveCards = treeState.retrieveCards || {};
+    Object.keys(retrieveCards).forEach(function(retrieveKind) {
+      const retrieveCard = retrieveCards[retrieveKind];
+      const described = describeRetrieveSummary(treeState, retrieveKind);
+      const busyReason = runLocks.isMetadataRetrieveRunning ? "Metadata is being retrieved." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : "";
+      const title = runLocks.metadataRetrieveRunningKey === treeState.tree.treeKey + "\\n" + retrieveKind ? "Retrieving…" : RECIPE_COCKPIT_RETRIEVE_ACTION_LABELS[retrieveKind];
+      setTextShown(retrieveCard.detailElement, described.text);
+      if (retrieveCard.titleElement.textContent !== title) {
+        retrieveCard.titleElement.textContent = title;
+      }
+      drawActionCardState(retrieveCard, described.emptyReason || busyReason, retrieveKind === "validationRules" ? "Retrieve the validation rules of this tree's objects from an org you choose in the command palette into this project, after a confirmation. Nothing is deployed; Generate Treecipe then applies them." : "Retrieve these components of this tree from an org you choose in the command palette into this project, after a confirmation. Nothing is deployed; run Generate Treecipe afterwards.");
+    });
+    const deployCards = treeState.deployCards || {};
+    Object.keys(deployCards).forEach(function(deployKind) {
+      const deployCard = deployCards[deployKind];
+      const described = describeDeploySummary(treeState.troubleshootingSummary, deployKind);
+      const busyReason = runLocks.isMetadataDeployRunning ? "Metadata is being deployed." : runLocks.insertRunningTreeKey !== null ? describeRunningInsert() : runLocks.isScratchOrgRunning ? "A scratch org is being set up." : runLocks.isPermissionSetAssignRunning ? "Permission sets are being assigned." : runLocks.isMetadataRetrieveRunning ? "Metadata is being retrieved." : "";
+      const deployReason = described.emptyReason || busyReason;
+      const title = runLocks.metadataDeployRunningKey === treeState.tree.treeKey + "\\n" + deployKind ? "Deploying…" : RECIPE_COCKPIT_DEPLOY_ACTION_LABELS[deployKind];
+      setTextShown(deployCard.detailElement, described.text);
+      if (deployCard.titleElement.textContent !== title) {
+        deployCard.titleElement.textContent = title;
+      }
+      drawActionCardState(deployCard, deployReason, "Deploy these components of this tree, through a generated package.xml, to the sandbox or scratch org selected above, or one you choose, after a confirmation.");
+    });
+    if (treeState.troubleshootingSubTabStates) {
+      applyTroubleshootingFilter(treeState, "actions");
+    }
+  }
+  function renderPermissionSetAssignState(hostMessage) {
+    runLocks.isPermissionSetAssignRunning = !!hostMessage.isRunning;
+    drawDataOrgViews();
+    drawTreeInserts();
+  }
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFakerValueExample.ts
+  var RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH = 500;
+  var _RecipeCockpitFakerValueExample = class _RecipeCockpitFakerValueExample {
+    // THE VALUE THE ROW SHOWS AND A CLICK RUNS: THE SAVED EDIT WHEN THERE IS ONE, ELSE THE RECIPE'S
+    static readShownValue(field) {
+      return field.savedEditValue ?? field.recipeValue;
+    }
+    static findNoExampleReason(field) {
+      return this.rules.find((rule) => !rule.isMet(field))?.reason;
+    }
+    /*
+        The same test as RecipeCockpitRecipeWriter.findFirstExpressionLine, which the host runs to
+        take the expression out: a line that is, or double-quotes, one "\${{ ... }}" with no line
+        break either YAML reader sees. The writer is too large to bundle into the panel, so a test
+        holds the two to the same answer on every value the golden recipes write.
+    */
+    static hasExpressionLine(recipeValue) {
+      return String(recipeValue ?? "").split("\\n").some((valueLine) => {
+        const trimmedLine = valueLine.trim();
+        let candidate = trimmedLine;
+        if (trimmedLine.length >= 2 && trimmedLine.startsWith('"') && trimmedLine.endsWith('"')) {
+          try {
+            candidate = JSON.parse(trimmedLine);
+          } catch {
+            candidate = trimmedLine;
+          }
+        }
+        return typeof candidate === "string" && candidate.startsWith("\${{") && !/[\\r\\n\\u0085\\u2028\\u2029]/.test(candidate);
+      });
+    }
+    // A GENERATED VALUE AS ONE LINE OF TEXT: A STRING AS IT IS, ANYTHING ELSE AS JSON, CUT TO THE LIMIT
+    static toExampleText(generatedValue) {
+      const exampleText = typeof generatedValue === "string" ? generatedValue : JSON.stringify(generatedValue) ?? String(generatedValue);
+      return exampleText.length > RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH ? exampleText.slice(0, RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_MAX_LENGTH) + "…" : exampleText;
+    }
+  };
+  _RecipeCockpitFakerValueExample.rules = [
+    // BEFORE hasExpression, WHICH ALSO FAILS A LITERAL EDIT: A FIXED VALUE IS REFUSED FOR WHAT IT IS, NOT FOR LACKING AN EXPRESSION
+    {
+      ruleName: "isNotFixedLiteral",
+      isMet: (field) => field.savedEditValue === void 0 || _RecipeCockpitFakerValueExample.hasExpressionLine(field.savedEditValue),
+      reason: "has a fixed value in place of its faker expression"
+    },
+    {
+      ruleName: "hasExpression",
+      isMet: (field) => _RecipeCockpitFakerValueExample.hasExpressionLine(_RecipeCockpitFakerValueExample.readShownValue(field)),
+      reason: 'has no "\${{ ... }}" faker expression to run'
+    },
+    {
+      ruleName: "isNotReadOnly",
+      isMet: (field) => ReadOnlyFields.readReason(field.recipeValue) === void 0,
+      reason: "is set by Salesforce, not generated"
+    },
+    {
+      ruleName: "isNotDerived",
+      isMet: (field) => StandardDerivedFields.resolveDerivedField(field.objectApiName, field.fieldApiName) === void 0,
+      reason: "is set by Salesforce from another lookup"
+    },
+    {
+      ruleName: "isNotDependentPicklist",
+      isMet: (field) => !field.controllingField,
+      reason: "takes its value from its controlling field, so one field alone cannot be run"
+    }
+  ];
+  var RecipeCockpitFakerValueExample = _RecipeCockpitFakerValueExample;
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFakerValueTest.ts
+  var vscodeApi10 = vscodeApi;
+  var shownEditByButton = /* @__PURE__ */ new WeakMap();
+  var pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
+  function buildExampleKey(treeKey, objectApiName, nickname, fieldApiName) {
+    return JSON.stringify([treeKey, objectApiName, nickname || "", fieldApiName]);
+  }
+  function canTestFakerValue(treeObjectState, fieldState, savedEditValue) {
+    const field = fieldState.field;
+    return !!treeObjectState.canSelectFields && !!field.lineNumber && typeof field.recipeValue === "string" && RecipeCockpitFakerValueExample.findNoExampleReason({
+      objectApiName: treeObjectState.object.objectApiName,
+      fieldApiName: field.fieldApiName,
+      recipeValue: field.recipeValue,
+      controllingField: field.controllingField,
+      savedEditValue
+    }) === void 0;
+  }
+  function buildFakerValueTestElements(treeObjectState, fieldState) {
+    const tree = treeObjectState.tree;
+    const object = treeObjectState.object;
+    const field = fieldState.field;
+    const buttonElement = createFakerSampleButton("fakerValueTest");
+    const exampleElement = createElement("div", "fakerValueExample muted hidden");
+    buttonElement.setAttribute("aria-label", RECIPE_COCKPIT_FAKER_VALUE_TEST_LABEL_PREFIX + object.objectApiName + "." + field.fieldApiName);
+    buttonElement.setAttribute("title", RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE);
+    exampleElement.setAttribute("aria-live", "polite");
+    const setBusy = function(isBusy) {
+      buttonElement.disabled = isBusy;
+      buttonElement.setAttribute("aria-busy", isBusy ? "true" : "false");
+      buttonElement.setAttribute("title", isBusy ? RECIPE_COCKPIT_FAKER_VALUE_TEST_BUSY_TITLE : RECIPE_COCKPIT_FAKER_VALUE_TEST_TITLE);
+    };
+    buttonElement.addEventListener("click", function() {
+      if (buttonElement.disabled) {
+        return;
+      }
+      const askedEdit = shownEditByButton.get(buttonElement) ?? null;
+      const exampleKey = buildExampleKey(tree.treeKey, object.objectApiName, object.nickname, field.fieldApiName);
+      const isAlreadyAsked = hasOwnKey(pendingExampleRowsByKey, exampleKey);
+      if (!isAlreadyAsked) {
+        pendingExampleRowsByKey[exampleKey] = [];
+      }
+      pendingExampleRowsByKey[exampleKey].push(function(exampleText) {
+        setBusy(false);
+        if (exampleText === void 0 || (shownEditByButton.get(buttonElement) ?? null) !== askedEdit) {
+          return;
+        }
+        exampleElement.textContent = RECIPE_COCKPIT_FAKER_VALUE_EXAMPLE_PREFIX + exampleText;
+        setShown(exampleElement, true);
+      });
+      setBusy(true);
+      if (isAlreadyAsked) {
+        return;
+      }
+      const message = { command: "testFakerValue", treeKey: tree.treeKey, objectApiName: object.objectApiName, fieldApiName: field.fieldApiName };
+      if (object.nickname) {
+        message.nickname = object.nickname;
+      }
+      vscodeApi10.postMessage(message);
+    });
+    return { buttonElement, exampleElement };
+  }
+  function drawFakerValueTestForEdit(treeObjectState, fieldState, savedEditValue) {
+    const buttonElement = fieldState.fakerValueTestElement;
+    if (!buttonElement) {
+      return;
+    }
+    setShown(buttonElement, canTestFakerValue(treeObjectState, fieldState, savedEditValue ?? void 0));
+    if ((shownEditByButton.get(buttonElement) ?? null) !== savedEditValue && fieldState.fakerValueExampleElement) {
+      fieldState.fakerValueExampleElement.textContent = "";
+      setShown(fieldState.fakerValueExampleElement, false);
+    }
+    shownEditByButton.set(buttonElement, savedEditValue);
+  }
+  function resetFakerValueExampleRequests() {
+    pendingExampleRowsByKey = /* @__PURE__ */ Object.create(null);
+  }
+  function renderFakerValueExample(exampleMessage) {
+    if (exampleMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const exampleKey = buildExampleKey(exampleMessage.treeKey, exampleMessage.objectApiName, exampleMessage.nickname, exampleMessage.fieldApiName);
+    if (!hasOwnKey(pendingExampleRowsByKey, exampleKey)) {
+      return;
+    }
+    const answerRows = pendingExampleRowsByKey[exampleKey];
+    delete pendingExampleRowsByKey[exampleKey];
+    const exampleText = typeof exampleMessage.exampleText === "string" ? exampleMessage.exampleText : void 0;
+    answerRows.forEach(function(answerRow) {
+      answerRow(exampleText);
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fakerPicker/TreecipeFakerPicker.ts
+  function canOfferFakerPicker(treeObjectState, fieldState) {
+    const field = fieldState.field;
+    return !!treeObjectState.canSelectFields && !!field.lineNumber && !!treeObjectState.tree.fakerService && !isLookupField(treeObjectState.tree, treeObjectState.object.objectApiName, field) && RecipeFakerCatalog.listEntriesForField({ fieldType: field.fieldType, fieldApiName: field.fieldApiName }).length > 0;
+  }
+  function buildFieldFakerPickerElement(treeObjectState, fieldState) {
+    const buttonElement = createButton("secondary", "treeFieldFakerPicker", RECIPE_COCKPIT_FAKER_PICKER_LABEL, "compact");
+    buttonElement.setAttribute("aria-expanded", "false");
+    buttonElement.addEventListener("click", function() {
+      const fakerService = treeObjectState.tree.fakerService;
+      if (buttonElement.disabled || !fieldState.rowElement || !fakerService) {
+        return;
+      }
+      const object = treeObjectState.object;
+      const field = fieldState.field;
+      toggleFakerPicker(fieldState.rowElement, fieldState.picklistSectionElement, {
+        field: { treeKey: treeObjectState.tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel },
+        backend: fakerService,
+        openerElement: buttonElement,
+        onPick: function(expression) {
+          openFieldEditorWithValue(treeObjectState, fieldState, expression);
+        }
+      });
+    });
+    fieldState.fakerPickerButtonElement = buttonElement;
+    return buttonElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRow.ts
+  var vscodeApi11 = vscodeApi;
+  var fieldSearchTexts = /* @__PURE__ */ new Map();
+  function resetFieldSearchTexts() {
+    fieldSearchTexts = /* @__PURE__ */ new Map();
+  }
+  function searchTextsOf(field) {
+    let searchTexts = fieldSearchTexts.get(field);
+    if (searchTexts === void 0) {
+      searchTexts = {
+        fieldText: [field.fieldApiName, field.fieldLabel, field.controllingField].join("\\n").toLowerCase(),
+        fakerText: String(field.recipeValue === void 0 || field.recipeValue === null ? "" : field.recipeValue).toLowerCase()
+      };
+      fieldSearchTexts.set(field, searchTexts);
+    }
+    return searchTexts;
+  }
+  function isFieldTextMatch(fieldState, searchQuery, searchScopes) {
+    const searchTexts = searchTextsOf(fieldState.field);
+    return searchScopes.isFieldOn && (searchTexts.fieldText.indexOf(searchQuery) !== -1 || fieldState.typeSearchText.indexOf(searchQuery) !== -1) || searchScopes.isFakerOn && searchTexts.fakerText.indexOf(searchQuery) !== -1;
+  }
+  function formatParentLookups(treeObject, disabledFieldApiNames) {
+    if (!treeObject.parentLookups || treeObject.parentLookups.length === 0) {
+      return "";
+    }
+    return "(" + treeObject.parentLookups.map(function(parentLookup) {
+      if (parentLookup.parentObjectApiName === treeObject.objectApiName) {
+        return parentLookup.fieldApiName;
+      }
+      const lookupText = parentLookup.fieldApiName + " → " + parentLookup.parentObjectApiName;
+      return disabledFieldApiNames && disabledFieldApiNames.indexOf(parentLookup.fieldApiName) !== -1 ? lookupText + " · parent excluded" : lookupText;
+    }).join(", ") + ")";
+  }
+  function drawFieldSelection(treeState) {
+    let isAnyObjectRefiltered = false;
+    treeState.objectStates.forEach(function(treeObjectState) {
+      if (drawObjectFieldSelection(treeObjectState)) {
+        isAnyObjectRefiltered = true;
+      }
+    });
+    if (isAnyObjectRefiltered) {
+      drawStructureMatchCount(treeState);
+    }
+  }
+  function hasTreeSelection(tree) {
+    return !!tree.objectSelection || Array.isArray(tree.objectCounts) && tree.objectCounts.length > 0 || Array.isArray(tree.validationRulesOff) && tree.validationRulesOff.length > 0 || !!tree.fieldSelection && Array.isArray(tree.fieldSelection.objects) && tree.fieldSelection.objects.some(function(objectFieldSelection) {
+      return Array.isArray(objectFieldSelection.excludedFieldApiNames) && objectFieldSelection.excludedFieldApiNames.length > 0;
+    });
+  }
+  function drawResetSelection(treeState) {
+    if (!treeState.resetSelectionElement) {
+      return;
+    }
+    if (hasTreeSelection(treeState.tree)) {
+      treeState.resetSelectionElement.classList.remove("hidden");
+    } else {
+      treeState.resetSelectionElement.classList.add("hidden");
+    }
+  }
+  function renderObjectSelection(objectSelectionMessage) {
+    if (renderedSequence === null || objectSelectionMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(objectSelectionMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    treeState.tree.objectSelection = objectSelectionMessage.objectSelection || void 0;
+    treeState.tree.fieldSelection = objectSelectionMessage.fieldSelection || void 0;
+    treeState.tree.objectCounts = objectSelectionMessage.objectCounts || void 0;
+    treeState.tree.fixedValues = objectSelectionMessage.fixedValues || void 0;
+    treeState.tree.validationRulesOff = objectSelectionMessage.validationRulesOff || void 0;
+    drawObjectSelection(treeState);
+    drawTreeInsert(treeState);
+    drawTreePermissionSet(treeState);
+    drawHelpSummary();
+    if (treeState === navigationState.treePickerShownTreeState) {
+      drawTreePickerObjects();
+    }
+    if (treeState.selectedTab === "troubleshooting") {
+      requestTroubleshootingSummary(treeState);
+    }
+  }
+  function buildFieldIncludeElement(treeObjectState, fieldState) {
+    const includeElement = createButton("check", "treeFieldInclude");
+    const object = treeObjectState.object;
+    includeElement.setAttribute("role", "checkbox");
+    includeElement.addEventListener("click", function() {
+      if (includeElement.disabled) {
+        return;
+      }
+      const message = {
+        command: "setFieldIncluded",
+        treeKey: treeObjectState.tree.treeKey,
+        objectApiName: object.objectApiName,
+        fieldApiName: fieldState.field.fieldApiName,
+        included: !fieldState.isIncluded
+      };
+      if (object.nickname) {
+        message.nickname = object.nickname;
+      }
+      vscodeApi11.postMessage(message);
+    });
+    fieldState.includeElement = includeElement;
+    return includeElement;
+  }
+  function buildFormulaClampToggle(formulaNoteElement, fieldApiName) {
+    formulaNoteElement.classList.add("readOnlyFormulaNote");
+    formulaNoteElement.classList.add("readOnlyFormulaClamped");
+    const toggleElement = createButton("link", "readOnlyFormulaToggle", RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL);
+    toggleElement.setAttribute("aria-expanded", "false");
+    toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL + " of " + fieldApiName);
+    toggleElement.addEventListener("click", () => {
+      const isExpanding = formulaNoteElement.classList.contains("readOnlyFormulaClamped");
+      if (isExpanding) {
+        formulaNoteElement.classList.remove("readOnlyFormulaClamped");
+      } else {
+        formulaNoteElement.classList.add("readOnlyFormulaClamped");
+      }
+      toggleElement.textContent = isExpanding ? RECIPE_COCKPIT_READ_ONLY_FORMULA_HIDE_LABEL : RECIPE_COCKPIT_READ_ONLY_FORMULA_SHOW_LABEL;
+      toggleElement.setAttribute("aria-label", toggleElement.textContent + " of " + fieldApiName);
+      toggleElement.setAttribute("aria-expanded", isExpanding ? "true" : "false");
+    });
+    return toggleElement;
+  }
+  function buildTreeFieldRow(treeObjectState, fieldState) {
+    const field = fieldState.field;
+    const fieldRowElement = createElement("div", "treeField");
+    const fieldHeaderElement = createElement("div", "treeFieldHeader");
+    if (treeObjectState.canSelectFields && field.lineNumber) {
+      fieldHeaderElement.appendChild(buildFieldIncludeElement(treeObjectState, fieldState));
+      fieldHeaderElement.appendChild(buildFieldFixedValueElement(treeObjectState, fieldState));
+      if (canOfferFakerPicker(treeObjectState, fieldState)) {
+        fieldHeaderElement.appendChild(buildFieldFakerPickerElement(treeObjectState, fieldState));
+      }
+    }
+    fieldHeaderElement.appendChild(createElement("span", "treeFieldName", field.fieldApiName));
+    const referencedOwnerState = findReferencedOwnerState(treeObjectState, fieldState);
+    if (referencedOwnerState) {
+      fieldHeaderElement.appendChild(buildNicknameBackLink(treeObjectState.treeState, referencedOwnerState, fieldHeaderElement));
+    }
+    if (field.fieldTypeWithSize || field.fieldType) {
+      fieldHeaderElement.appendChild(createElement("span", "fieldType", field.fieldTypeWithSize || field.fieldType));
+    }
+    const derivedField = StandardDerivedFields.resolveDerivedField(treeObjectState.object.objectApiName, field.fieldApiName);
+    if (derivedField) {
+      const derivedReason = RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName;
+      const derivedBadgeElement = createElement("span", "fixedValueBadge derivedFieldBadge", RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL);
+      derivedBadgeElement.setAttribute("title", "Salesforce sets " + field.fieldApiName + " from " + derivedField.throughFieldApiName + RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX);
+      fieldHeaderElement.appendChild(derivedBadgeElement);
+      const copiedNickname = referencedOwnerState ? readSourceFieldNickname(referencedOwnerState, derivedField.sourceFieldApiName) : null;
+      fieldHeaderElement.appendChild(createElement("span", "treeFieldNote derivedFieldNote muted", copiedNickname ? derivedReason + " → " + copiedNickname : derivedReason));
+    }
+    const readOnlyReason = derivedField ? void 0 : ReadOnlyFields.readReason(field.recipeValue);
+    if (readOnlyReason) {
+      const readOnlyBadgeElement = createElement("span", "fixedValueBadge derivedFieldBadge", RECIPE_COCKPIT_DERIVED_FIELD_BADGE_LABEL);
+      readOnlyBadgeElement.setAttribute("title", "Salesforce sets " + field.fieldApiName + " itself (" + readOnlyReason + ")" + RECIPE_COCKPIT_DERIVED_FIELD_NOT_INSERTED_SUFFIX);
+      fieldHeaderElement.appendChild(readOnlyBadgeElement);
+      const readOnlyNote = readOnlyReason === "formula" && field.formula ? RECIPE_COCKPIT_READ_ONLY_FORMULA_PREFIX + field.formula : readOnlyReason;
+      const readOnlyNoteElement = fieldHeaderElement.appendChild(createElement("span", "treeFieldNote readOnlyFieldNote muted", readOnlyNote));
+      if (readOnlyReason === "formula" && field.formula && field.formula.length > RECIPE_COCKPIT_READ_ONLY_FORMULA_CLAMP_LENGTH) {
+        fieldHeaderElement.appendChild(buildFormulaClampToggle(readOnlyNoteElement, field.fieldApiName));
+      }
+    }
+    if (fieldState.recordTypeDeveloperNames) {
+      const recordTypeNamesText = fieldState.recordTypeDeveloperNames.join(", ");
+      const recordTypeChipElement = createElement("span", "recordTypeChip", recordTypeNamesText);
+      recordTypeChipElement.setAttribute("title", "Restricted by " + (fieldState.recordTypeDeveloperNames.length === 1 ? "record type " : "record types ") + recordTypeNamesText);
+      fieldHeaderElement.appendChild(recordTypeChipElement);
+    }
+    const lookupWiring = field.lineNumber ? findLookupWiring(treeObjectState.tree, treeObjectState.object, field.fieldApiName) : null;
+    if (lookupWiring) {
+      fieldHeaderElement.appendChild(buildWireLookupElement(treeObjectState.tree, lookupWiring));
+    }
+    const emptyLookup = field.lineNumber ? findEmptyLookup(treeObjectState.tree, treeObjectState.object, field.fieldApiName) : null;
+    if (emptyLookup) {
+      fieldHeaderElement.appendChild(buildLookupDecisionElement(treeObjectState, fieldState, emptyLookup));
+    }
+    if (field.controllingField) {
+      fieldHeaderElement.appendChild(createElement("span", "controllingField muted", "controlled by " + field.controllingField));
+    }
+    if (field.isOnlyInRecipeFile) {
+      fieldHeaderElement.appendChild(createElement("span", "recipeFileOnly muted", "read from the recipe file"));
+    }
+    fieldState.fixedValueBadgeElement = createElement("span", "fixedValueBadge hidden", RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL);
+    fieldHeaderElement.appendChild(fieldState.fixedValueBadgeElement);
+    fieldState.noteElement = createElement("span", "treeFieldNote muted hidden");
+    fieldHeaderElement.appendChild(fieldState.noteElement);
+    if (treeObjectState.canSelectFields && hasSwitchableValidationRules(field)) {
+      fieldHeaderElement.appendChild(buildFieldValidationRuleElement(treeObjectState, fieldState));
+    } else if (field.validationRules && Array.isArray(field.validationRules.notAppliedRules) && field.validationRules.notAppliedRules.length > 0 && !(Array.isArray(field.validationRules.appliedRuleNames) && field.validationRules.appliedRuleNames.length > 0)) {
+      fieldHeaderElement.appendChild(buildValidationRuleNotAppliedElement(field));
+    }
+    if (field.validationRules && Array.isArray(field.validationRules.sourceRuleNames)) {
+      field.validationRules.sourceRuleNames.forEach(function(ruleName) {
+        fieldHeaderElement.appendChild(buildValidationRuleSourceLink("treeFieldRuleSource", RECIPE_COCKPIT_VALIDATION_RULE_SOURCE_LINK_PREFIX + String(ruleName), treeObjectState.object.objectApiName, String(ruleName)));
+      });
+    }
+    let fakerValueExampleElement = null;
+    let fakerValueButtonElement = null;
+    if (field.recipeValue && canTestFakerValue(treeObjectState, fieldState)) {
+      const fakerValueTestElements = buildFakerValueTestElements(treeObjectState, fieldState);
+      fieldState.fakerValueTestElement = fakerValueTestElements.buttonElement;
+      fieldState.fakerValueExampleElement = fakerValueTestElements.exampleElement;
+      fakerValueExampleElement = fakerValueTestElements.exampleElement;
+      fakerValueButtonElement = fakerValueTestElements.buttonElement;
+    }
+    const trailingElement = buildFieldRowTrailing(
+      field,
+      fakerValueButtonElement,
+      treeObjectState.object.recipeFilePath && field.lineNumber ? buildSourceLink("treeFieldSource", "↗ yml", treeObjectState.object.recipeFilePath, field.lineNumber) : null
+    );
+    if (trailingElement) {
+      fieldHeaderElement.appendChild(trailingElement);
+    }
+    fieldRowElement.appendChild(fieldHeaderElement);
+    if (fieldState.todos.length > 0) {
+      fieldRowElement.appendChild(buildTodoListElement(treeObjectState.object.recipeFilePath, fieldState.todos));
+    }
+    let expressionRowElement = null;
+    if (field.recipeValue) {
+      expressionRowElement = createElement("div", "expressionRow");
+      fieldState.expressionElement = createElement("pre", "expression", field.recipeValue);
+      expressionRowElement.appendChild(fieldState.expressionElement);
+      fieldRowElement.appendChild(expressionRowElement);
+    }
+    fieldState.fixedValueElement = createElement("pre", "fixedValue hidden");
+    (expressionRowElement ?? fieldRowElement).appendChild(fieldState.fixedValueElement);
+    if (fakerValueExampleElement) {
+      fieldRowElement.appendChild(fakerValueExampleElement);
+    }
+    let setPicklistExpanded = null;
+    if (field.isPicklist) {
+      const picklistSectionElement = createElement("div", "picklistSection");
+      const picklistToggleElement = createButton("secondary", "picklistToggle", RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL);
+      const editorElement = createElement("div", "picklistValues picklistEditor hidden");
+      const fieldLabel = treeObjectState.object.objectApiName + "." + field.fieldApiName;
+      const closeButtonElement = createButton("icon", "picklistEditorClose", "×");
+      const editorBodyElement = createElement("div", "picklistEditorBody");
+      const editorHeaderElement = createElement("div", "picklistEditorHeader");
+      editorElement.setAttribute("role", "group");
+      editorElement.setAttribute("aria-label", "Edit values of " + fieldLabel);
+      closeButtonElement.setAttribute("aria-label", "Close the values of " + field.fieldApiName);
+      closeButtonElement.setAttribute("title", "Close without saving");
+      editorHeaderElement.appendChild(createElement("span", "fieldEditorHint muted", "Tick the values " + field.fieldApiName + " generates. Save writes them into the recipe file; " + RECIPE_COCKPIT_PICKLIST_RESET_LABEL + " puts back the lines the field had."));
+      editorHeaderElement.appendChild(closeButtonElement);
+      editorElement.appendChild(editorHeaderElement);
+      editorElement.appendChild(editorBodyElement);
+      const setExpanded = function(isExpanding, isAnimated) {
+        const wasExpanded = !editorElement.classList.contains("hidden");
+        editorBodyElement.textContent = "";
+        fieldState.picklistRefusalElement = null;
+        fieldState.endPicklistSave = null;
+        if (isExpanding) {
+          editorBodyElement.appendChild(createElement("div", "picklistLoading muted", "Loading values…"));
+          requestPicklistValues(treeObjectState.tree.treeKey, treeObjectState.object.objectApiName, treeObjectState.object.nickname, field.fieldApiName, function(picklistValuesMessage) {
+            if (editorElement.classList.contains("hidden")) {
+              return;
+            }
+            drawPicklistValueEditor(treeObjectState, fieldState, editorBodyElement, picklistValuesMessage, function() {
+              setExpanded(false, true);
+              savePanelPlace();
+            });
+          });
+        }
+        setShownWithMotion(editorElement, isExpanding, isAnimated === true);
+        fieldState.isPicklistExpanded = isExpanding;
+        picklistToggleElement.setAttribute("aria-expanded", isExpanding ? "true" : "false");
+        if (isExpanding) {
+          picklistToggleElement.classList.add("hidden");
+        } else {
+          picklistToggleElement.classList.remove("hidden");
+        }
+        if (isExpanding && isAnimated && typeof closeButtonElement.focus === "function") {
+          closeButtonElement.focus();
+        }
+        if (!isExpanding && wasExpanded && typeof picklistToggleElement.focus === "function") {
+          picklistToggleElement.focus();
+        }
+      };
+      setPicklistExpanded = setExpanded;
+      fieldState.setPicklistExpanded = setExpanded;
+      picklistToggleElement.setAttribute("aria-label", RECIPE_COCKPIT_PICKLIST_EDIT_VALUES_LABEL + " of " + field.fieldApiName);
+      picklistToggleElement.setAttribute("aria-expanded", "false");
+      picklistToggleElement.addEventListener("click", function() {
+        if (!editorElement.classList.contains("hidden")) {
+          return;
+        }
+        setExpanded(true, true);
+        savePanelPlace();
+      });
+      closeButtonElement.addEventListener("click", function(event) {
+        event.stopPropagation();
+        setExpanded(false, true);
+        savePanelPlace();
+      });
+      editorElement.addEventListener("keydown", function(event) {
+        if (event.key !== "Escape") {
+          return;
+        }
+        event.stopPropagation();
+        setExpanded(false, true);
+        savePanelPlace();
+      });
+      picklistSectionElement.appendChild(picklistToggleElement);
+      picklistSectionElement.appendChild(editorElement);
+      fieldRowElement.appendChild(picklistSectionElement);
+      fieldState.picklistSectionElement = picklistSectionElement;
+    }
+    if (setPicklistExpanded && fieldState.isPicklistExpanded) {
+      setPicklistExpanded(true);
+    }
+    return fieldRowElement;
+  }
+  function applyTreeFieldVisibility(fieldState) {
+    if (!fieldState.rowElement) {
+      return;
+    }
+    if (fieldState.isMatch) {
+      fieldState.rowElement.classList.remove("hidden");
+    } else {
+      fieldState.rowElement.classList.add("hidden");
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/SelectionCascade.ts
+  var vscodeApi12 = vscodeApi;
+  function buildIncludeElement(treeObjectState, treeKey) {
+    const includeElement = createButton("icon", "treeObjectInclude");
+    const object = treeObjectState.object;
+    treeObjectState.glyphElement = buildTreeGlyph(treeObjectState);
+    treeObjectState.includeElement = includeElement;
+    includeElement.appendChild(treeObjectState.glyphElement);
+    includeElement.addEventListener("click", function() {
+      if (includeElement.disabled) {
+        return;
+      }
+      const message = { command: "setObjectIncluded", treeKey, objectApiName: object.objectApiName, included: !treeObjectState.isIncluded };
+      if (object.nickname) {
+        message.nickname = object.nickname;
+      }
+      vscodeApi12.postMessage(message);
+    });
+  }
+  var exclusionIndexesBySelection = /* @__PURE__ */ new WeakMap();
+  function indexObjectExclusions(tree) {
+    const objectSelection = tree.objectSelection;
+    if (!objectSelection || typeof objectSelection !== "object") {
+      return /* @__PURE__ */ Object.create(null);
+    }
+    const indexedExclusions = exclusionIndexesBySelection.get(objectSelection);
+    if (indexedExclusions) {
+      return indexedExclusions;
+    }
+    const exclusionsByObjectApiName = /* @__PURE__ */ Object.create(null);
+    const exclusions = Array.isArray(objectSelection.exclusions) ? objectSelection.exclusions : [];
+    exclusions.forEach(function(exclusion) {
+      exclusionsByObjectApiName[exclusion.objectApiName] = exclusion;
+    });
+    exclusionIndexesBySelection.set(objectSelection, exclusionsByObjectApiName);
+    return exclusionsByObjectApiName;
+  }
+  var impactIndexesBySelection = /* @__PURE__ */ new WeakMap();
+  function indexObjectImpacts(tree) {
+    const objectSelection = tree.objectSelection;
+    if (!objectSelection || typeof objectSelection !== "object") {
+      return /* @__PURE__ */ Object.create(null);
+    }
+    const indexedImpacts = impactIndexesBySelection.get(objectSelection);
+    if (indexedImpacts) {
+      return indexedImpacts;
+    }
+    const exclusionsByObjectApiName = indexObjectExclusions(tree);
+    const impactsByObjectApiName = /* @__PURE__ */ Object.create(null);
+    const drawnObjectApiNames = /* @__PURE__ */ Object.create(null);
+    (Array.isArray(tree.objects) ? tree.objects : []).forEach(function(treeObject) {
+      const objectApiName = treeObject && typeof treeObject === "object" ? treeObject.objectApiName : void 0;
+      if (typeof objectApiName === "string") {
+        drawnObjectApiNames[objectApiName] = true;
+      }
+    });
+    const disabledLookups = Array.isArray(objectSelection.disabledLookups) ? objectSelection.disabledLookups : [];
+    const compareNames = function(left, right) {
+      return left < right ? -1 : left > right ? 1 : 0;
+    };
+    disabledLookups.forEach(function(disabledLookup) {
+      if (!disabledLookup || typeof disabledLookup !== "object") {
+        return;
+      }
+      const { objectApiName, parentObjectApiName, fieldApiName } = disabledLookup;
+      if (typeof objectApiName !== "string" || typeof parentObjectApiName !== "string" || typeof fieldApiName !== "string") {
+        return;
+      }
+      if (objectApiName === parentObjectApiName || hasOwnKey(exclusionsByObjectApiName, objectApiName) || !hasOwnKey(drawnObjectApiNames, objectApiName)) {
+        return;
+      }
+      if (!hasOwnKey(impactsByObjectApiName, objectApiName)) {
+        impactsByObjectApiName[objectApiName] = { parentObjectApiNames: [], fieldApiNames: [] };
+      }
+      const impact = impactsByObjectApiName[objectApiName];
+      if (impact.parentObjectApiNames.indexOf(parentObjectApiName) === -1) {
+        impact.parentObjectApiNames.push(parentObjectApiName);
+      }
+      if (impact.fieldApiNames.indexOf(fieldApiName) === -1) {
+        impact.fieldApiNames.push(fieldApiName);
+      }
+    });
+    Object.keys(impactsByObjectApiName).forEach(function(objectApiName) {
+      impactsByObjectApiName[objectApiName].parentObjectApiNames.sort(compareNames);
+      impactsByObjectApiName[objectApiName].fieldApiNames.sort(compareNames);
+    });
+    impactIndexesBySelection.set(objectSelection, impactsByObjectApiName);
+    return impactsByObjectApiName;
+  }
+  function describeObjectImpact(impact) {
+    const parentText = impact.parentObjectApiNames.length === 1 ? "parent " + impact.parentObjectApiNames[0] : "parents " + impact.parentObjectApiNames.join(", ");
+    return parentText + " excluded";
+  }
+  function findObjectExclusion(tree, objectApiName) {
+    const exclusionsByObjectApiName = indexObjectExclusions(tree);
+    return Object.prototype.hasOwnProperty.call(exclusionsByObjectApiName, objectApiName) ? exclusionsByObjectApiName[objectApiName] : null;
+  }
+  function findFieldLockingExclusion(tree, objectApiName) {
+    const exclusion = findObjectExclusion(tree, objectApiName);
+    return exclusion && exclusion.kind !== "noFieldsSelected" && exclusion.removedLookupFieldApiName === void 0 ? exclusion : null;
+  }
+  function drawNoFieldsSelected(treeObjectState, isNoFieldsSelected) {
+    treeObjectState.headerDetailElements.forEach(function(detailElement) {
+      if (isNoFieldsSelected) {
+        detailElement.classList.add("noFieldsSelectedHidden");
+      } else {
+        detailElement.classList.remove("noFieldsSelectedHidden");
+      }
+    });
+    if (isNoFieldsSelected) {
+      treeObjectState.noFieldsSelectedElement.classList.remove("hidden");
+    } else {
+      treeObjectState.noFieldsSelectedElement.classList.add("hidden");
+    }
+    if (isNoFieldsSelected) {
+      treeObjectState.element.classList.add("noFieldsSelected");
+    } else {
+      treeObjectState.element.classList.remove("noFieldsSelected");
+    }
+  }
+  function formatTreeCount(treeState) {
+    const objectSelection = treeState.tree.objectSelection;
+    const objectText = objectSelection ? objectSelection.includedObjectCount + " of " + pluralize(objectSelection.objectCount, "object", "objects") : pluralize(treeState.countedObjectCount, "object", "objects");
+    const impactedObjectCount = Object.keys(indexObjectImpacts(treeState.tree)).length;
+    const impactedText = impactedObjectCount > 0 ? " · " + impactedObjectCount + " impacted" : "";
+    return objectText + impactedText + " · " + pluralize(treeState.countedFieldCount, "field", "fields");
+  }
+  function drawObjectSelection(treeState) {
+    const tree = treeState.tree;
+    const disabledLookups = tree.objectSelection && Array.isArray(tree.objectSelection.disabledLookups) ? tree.objectSelection.disabledLookups : [];
+    const exclusionsByObjectApiName = indexObjectExclusions(tree);
+    const impactsByObjectApiName = indexObjectImpacts(tree);
+    const disabledFieldApiNamesByObjectApiName = /* @__PURE__ */ Object.create(null);
+    disabledLookups.forEach(function(disabledLookup) {
+      if (!disabledLookup || typeof disabledLookup !== "object") {
+        return;
+      }
+      const { objectApiName, fieldApiName } = disabledLookup;
+      if (typeof objectApiName !== "string" || typeof fieldApiName !== "string") {
+        return;
+      }
+      if (!Object.prototype.hasOwnProperty.call(disabledFieldApiNamesByObjectApiName, objectApiName)) {
+        disabledFieldApiNamesByObjectApiName[objectApiName] = [];
+      }
+      disabledFieldApiNamesByObjectApiName[objectApiName].push(fieldApiName);
+    });
+    treeState.objectStates.forEach(function(treeObjectState) {
+      const objectApiName = treeObjectState.object.objectApiName;
+      const exclusion = Object.prototype.hasOwnProperty.call(exclusionsByObjectApiName, objectApiName) ? exclusionsByObjectApiName[objectApiName] : null;
+      const isAutoExcluded = !!exclusion && exclusion.kind === "autoExcluded";
+      const isNoFieldsSelected = !!exclusion && exclusion.kind === "noFieldsSelected";
+      const removedLookupText = exclusion && exclusion.removedLookupFieldApiName !== void 0 ? objectApiName + "." + exclusion.removedLookupFieldApiName : null;
+      const impact = !exclusion && hasOwnKey(impactsByObjectApiName, objectApiName) ? impactsByObjectApiName[objectApiName] : null;
+      const excludedParent = isAutoExcluded ? findObjectExclusion(tree, exclusion.excludedParentObjectApiName) : null;
+      const excludedParentState = excludedParent && excludedParent.kind === "noFieldsSelected" ? " has no fields selected" : " excluded";
+      if (exclusion && !isNoFieldsSelected) {
+        treeObjectState.element.classList.add("excluded");
+      } else {
+        treeObjectState.element.classList.remove("excluded");
+      }
+      treeObjectState.exclusionElement.textContent = impact ? describeObjectImpact(impact) : !exclusion ? "" : removedLookupText ? "cut off — " + removedLookupText + " removed" : isAutoExcluded ? "auto-excluded — parent " + exclusion.excludedParentObjectApiName + excludedParentState : isNoFieldsSelected ? "not generated — " + objectApiName + " has no fields selected" : "excluded";
+      if (exclusion || impact) {
+        treeObjectState.exclusionElement.classList.remove("hidden");
+      } else {
+        treeObjectState.exclusionElement.classList.add("hidden");
+      }
+      const disabledFieldApiNames = Object.prototype.hasOwnProperty.call(disabledFieldApiNamesByObjectApiName, objectApiName) ? disabledFieldApiNamesByObjectApiName[objectApiName] : [];
+      treeObjectState.lookupsElement.textContent = formatParentLookups(treeObjectState.treeObject, disabledFieldApiNames);
+      if (treeObjectState.lookupsElement.textContent) {
+        treeObjectState.lookupsElement.classList.remove("hidden");
+      } else {
+        treeObjectState.lookupsElement.classList.add("hidden");
+      }
+      if (treeObjectState.countButtonElement) {
+        drawRecordCount(treeObjectState, !!exclusion);
+      }
+      if (!treeObjectState.includeElement) {
+        return;
+      }
+      const includeElement = treeObjectState.includeElement;
+      const glyphKind = exclusion ? exclusion.kind : impact ? "impacted" : "included";
+      const isRefused = !!treeObjectState.object.hasIndistinctOccurrences;
+      treeObjectState.isIncluded = !exclusion;
+      treeObjectState.glyphElement.setAttribute("class", "treeGlyph " + glyphKind);
+      treeObjectState.glyphPathElement.setAttribute("d", exclusion ? RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH : impact ? RECIPE_COCKPIT_TREE_IMPACTED_GLYPH_PATH : RECIPE_COCKPIT_TREE_LINKED_GLYPH_PATH);
+      includeElement.setAttribute("aria-pressed", exclusion ? "false" : "true");
+      includeElement.disabled = isAutoExcluded || isNoFieldsSelected || isRefused;
+      const title = isRefused ? objectApiName + " is written more than once in its recipe with no nickname to tell them apart, so it cannot be excluded" : isNoFieldsSelected ? "No fields selected, so no records will be generated. Tick a field to include it" : removedLookupText ? "Cut off because " + removedLookupText + " was removed. Tick it to include " + objectApiName : isAutoExcluded ? "Excluded because parent " + exclusion.excludedParentObjectApiName + (excludedParent && excludedParent.kind === "noFieldsSelected" ? " has no fields selected" : " is excluded") : exclusion ? "Excluded — click to include" : impact ? "Included — " + describeObjectImpact(impact) + ", so " + impact.fieldApiNames.join(", ") + (impact.fieldApiNames.length === 1 ? " is" : " are") + " left out. Click to exclude" : "Included — click to exclude";
+      includeElement.setAttribute("title", title);
+      includeElement.setAttribute("aria-label", objectApiName + ": " + title);
+    });
+    if (treeState.countElement) {
+      treeState.countElement.textContent = formatTreeCount(treeState);
+    }
+    drawFieldSelection(treeState);
+    drawResetSelection(treeState);
+  }
+  var fieldSelectionIndexesBySelection = /* @__PURE__ */ new WeakMap();
+  function indexFieldSelection(tree) {
+    const fieldSelection = tree.fieldSelection;
+    if (!fieldSelection || typeof fieldSelection !== "object" || !Array.isArray(fieldSelection.objects)) {
+      return /* @__PURE__ */ Object.create(null);
+    }
+    const indexedSelections = fieldSelectionIndexesBySelection.get(fieldSelection);
+    if (indexedSelections) {
+      return indexedSelections;
+    }
+    const selectionsByObjectApiName = /* @__PURE__ */ Object.create(null);
+    fieldSelection.objects.forEach(function(objectFieldSelection) {
+      const excludedFieldApiNames = /* @__PURE__ */ Object.create(null);
+      const lockReasonsByFieldApiName = /* @__PURE__ */ Object.create(null);
+      (Array.isArray(objectFieldSelection.excludedFieldApiNames) ? objectFieldSelection.excludedFieldApiNames : []).forEach(function(fieldApiName) {
+        excludedFieldApiNames[fieldApiName] = true;
+      });
+      (Array.isArray(objectFieldSelection.lockedFields) ? objectFieldSelection.lockedFields : []).forEach(function(lockedField) {
+        lockReasonsByFieldApiName[lockedField.fieldApiName] = String(lockedField.reason);
+      });
+      selectionsByObjectApiName[objectFieldSelection.objectApiName + "\\n" + (objectFieldSelection.nickname || "")] = {
+        excludedFieldApiNames,
+        lockReasonsByFieldApiName,
+        excludedFieldCount: Object.keys(excludedFieldApiNames).length,
+        isEveryFieldExcluded: objectFieldSelection.isEveryFieldExcluded === true
+      };
+    });
+    fieldSelectionIndexesBySelection.set(fieldSelection, selectionsByObjectApiName);
+    return selectionsByObjectApiName;
+  }
+  function findObjectFieldSelection(tree, objectApiName, nickname) {
+    const selectionsByObjectApiName = indexFieldSelection(tree);
+    const selectionKey = objectApiName + "\\n" + (nickname || "");
+    return Object.prototype.hasOwnProperty.call(selectionsByObjectApiName, selectionKey) ? selectionsByObjectApiName[selectionKey] : null;
+  }
+  function occurrenceNicknameOf(object) {
+    return object.iteration || Array.isArray(object.iterations) && object.iterations.length > 0 ? object.nickname || "" : "";
+  }
+  function isSameOccurrence(candidate, objectApiName, nickname) {
+    return candidate.objectApiName === objectApiName && (candidate.nickname || "") === (nickname || "");
+  }
+  function isTreeFieldUnticked(objectFieldSelection, fieldApiName) {
+    if (!objectFieldSelection) {
+      return false;
+    }
+    const lockReason = hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
+    return lockReason === RECIPE_COCKPIT_FIELD_PARENT_EXCLUDED_REASON || hasOwnKey(objectFieldSelection.excludedFieldApiNames, fieldApiName);
+  }
+  function drawFieldRowSelection(treeObjectState, fieldState) {
+    if (!fieldState.rowElement) {
+      return;
+    }
+    const tree = treeObjectState.tree;
+    const objectApiName = treeObjectState.object.objectApiName;
+    const fieldApiName = fieldState.field.fieldApiName;
+    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
+    const isObjectExcluded = !!findFieldLockingExclusion(tree, objectApiName);
+    const lockReason = objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, fieldApiName) ? objectFieldSelection.lockReasonsByFieldApiName[fieldApiName] : "";
+    const isExcluded = isTreeFieldUnticked(objectFieldSelection, fieldApiName);
+    if (isExcluded) {
+      fieldState.rowElement.classList.add("fieldExcluded");
+    } else {
+      fieldState.rowElement.classList.remove("fieldExcluded");
+    }
+    if (fieldState.noteElement) {
+      fieldState.noteElement.textContent = lockReason;
+      if (fieldState.noteElement.textContent) {
+        fieldState.noteElement.classList.remove("hidden");
+      } else {
+        fieldState.noteElement.classList.add("hidden");
+      }
+    }
+    drawFieldRowFixedValue(treeObjectState, fieldState);
+    drawFieldRowValidationRule(treeObjectState, fieldState);
+    drawFieldRowLookupDecision(treeObjectState, fieldState);
+    const includeElement = fieldState.includeElement;
+    if (!includeElement) {
+      return;
+    }
+    fieldState.isIncluded = !isExcluded;
+    includeElement.textContent = isExcluded ? "" : "✓";
+    includeElement.setAttribute("aria-checked", isExcluded ? "false" : "true");
+    includeElement.disabled = isObjectExcluded || !!lockReason;
+    const title = isObjectExcluded ? describeExcludedObjectFields(objectApiName) : lockReason ? "Cannot be unticked: " + lockReason : isExcluded ? "Unticked — click to generate this field" : "Ticked — click to leave this field out";
+    includeElement.setAttribute("title", title);
+    includeElement.setAttribute("aria-label", fieldApiName + ": " + title);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldRows/FieldRowFixedValue.ts
+  function findFixedValue(tree, objectApiName, fieldApiName, nickname) {
+    const fixedValues = Array.isArray(tree.fixedValues) ? tree.fixedValues : [];
+    const fixedValue = fixedValues.find(function(candidate) {
+      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
+    });
+    return fixedValue ? String(fixedValue.value) : null;
+  }
+  var lookupFieldIndexesByTree = /* @__PURE__ */ new WeakMap();
+  function indexTreeLookupFields(tree) {
+    const indexedLookupFields = lookupFieldIndexesByTree.get(tree);
+    if (indexedLookupFields) {
+      return indexedLookupFields;
+    }
+    const lookupFieldKeys = /* @__PURE__ */ Object.create(null);
+    tree.objects.forEach(function(treeObject) {
+      treeObject.parentLookups.forEach(function(parentLookup) {
+        lookupFieldKeys[treeObject.objectApiName + "\\n" + parentLookup.fieldApiName] = true;
+      });
+    });
+    lookupFieldIndexesByTree.set(tree, lookupFieldKeys);
+    return lookupFieldKeys;
+  }
+  function isLookupField(tree, objectApiName, field) {
+    return RECIPE_COCKPIT_FIXED_VALUE_LOOKUP_FIELD_TYPES.indexOf(field.fieldType) !== -1 || hasOwnKey(indexTreeLookupFields(tree), objectApiName + "\\n" + field.fieldApiName);
+  }
+  function findFixedValueLockReason(treeObjectState, fieldState) {
+    const tree = treeObjectState.tree;
+    const objectApiName = treeObjectState.object.objectApiName;
+    const field = fieldState.field;
+    const objectFieldSelection = findObjectFieldSelection(tree, objectApiName, occurrenceNicknameOf(treeObjectState.object));
+    if (findObjectExclusion(tree, objectApiName)) {
+      return RECIPE_COCKPIT_FIXED_VALUE_OBJECT_EXCLUDED_REASON;
+    }
+    if (objectFieldSelection && hasOwnKey(objectFieldSelection.lockReasonsByFieldApiName, field.fieldApiName)) {
+      return objectFieldSelection.lockReasonsByFieldApiName[field.fieldApiName];
+    }
+    if (objectFieldSelection && hasOwnKey(objectFieldSelection.excludedFieldApiNames, field.fieldApiName)) {
+      return RECIPE_COCKPIT_FIXED_VALUE_UNTICKED_REASON;
+    }
+    if (field.fieldApiName === "RecordTypeId") {
+      return RECIPE_COCKPIT_FIXED_VALUE_RECORD_TYPE_REASON;
+    }
+    const derivedField = StandardDerivedFields.resolveDerivedField(objectApiName, field.fieldApiName);
+    if (derivedField) {
+      return RECIPE_COCKPIT_DERIVED_FIELD_REASON_PREFIX + derivedField.throughFieldApiName;
+    }
+    const readOnlyReason = ReadOnlyFields.readReason(field.recipeValue);
+    if (readOnlyReason) {
+      return RECIPE_COCKPIT_READ_ONLY_REASON_PREFIX + readOnlyReason;
+    }
+    if (field.controllingField) {
+      return RECIPE_COCKPIT_FIXED_VALUE_DEPENDENT_REASON_PREFIX + field.controllingField;
+    }
+    return "";
+  }
+  function findFixedValueOrgRecord(tree, objectApiName, fieldApiName, nickname) {
+    const fixedValues = Array.isArray(tree.fixedValues) ? tree.fixedValues : [];
+    const fixedValue = fixedValues.find(function(candidate) {
+      return isSameOccurrence(candidate, objectApiName, nickname) && candidate.fieldApiName === fieldApiName;
+    });
+    return fixedValue && fixedValue.orgRecord ? fixedValue.orgRecord : null;
+  }
+  function isExpressionValue(value) {
+    return typeof value === "string" && value.indexOf(RECIPE_COCKPIT_EXPRESSION_OPENER) === 0;
+  }
+  function unquoteExpressionLine(valueLine) {
+    if (valueLine.length < 2 || valueLine.charAt(0) !== '"' || valueLine.charAt(valueLine.length - 1) !== '"') {
+      return valueLine;
+    }
+    try {
+      const unquoted = JSON.parse(valueLine);
+      return isExpressionValue(unquoted) ? unquoted : valueLine;
+    } catch (parseError) {
+      return valueLine;
+    }
+  }
+  function findEditorStartValue(tree, object, field) {
+    const fixedValue = findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object));
+    if (fixedValue !== null) {
+      return fixedValue;
+    }
+    const valueLines = String(field.recipeValue || "").split("\\n").map(function(valueLine) {
+      return unquoteExpressionLine(valueLine.trim());
+    });
+    const expressionLine = valueLines.find(function(valueLine) {
+      return isExpressionValue(valueLine);
+    });
+    if (expressionLine !== void 0) {
+      return expressionLine;
+    }
+    return valueLines.find(function(valueLine) {
+      return valueLine !== "" && valueLine !== "|";
+    }) || "";
+  }
+  function drawFieldRowFixedValue(treeObjectState, fieldState) {
+    const objectApiName = treeObjectState.object.objectApiName;
+    const fieldApiName = fieldState.field.fieldApiName;
+    const nickname = occurrenceNicknameOf(treeObjectState.object);
+    const fixedValue = findFixedValue(treeObjectState.tree, objectApiName, fieldApiName, nickname);
+    const isFixed = fixedValue !== null;
+    const orgRecord = isFixed ? findFixedValueOrgRecord(treeObjectState.tree, objectApiName, fieldApiName, nickname) : null;
+    if (fieldState.fixedValueElement) {
+      fieldState.fixedValueElement.textContent = isFixed ? fixedValue : "";
+      if (isFixed) {
+        fieldState.fixedValueElement.classList.remove("hidden");
+      } else {
+        fieldState.fixedValueElement.classList.add("hidden");
+      }
+    }
+    if (fieldState.fixedValueBadgeElement) {
+      fieldState.fixedValueBadgeElement.textContent = orgRecord ? RECIPE_COCKPIT_ORG_RECORD_BADGE_PREFIX + orgRecord.orgLabel : isFixed && isExpressionValue(fixedValue) ? RECIPE_COCKPIT_EDITED_EXPRESSION_BADGE_LABEL : RECIPE_COCKPIT_FIXED_VALUE_BADGE_LABEL;
+      if (orgRecord) {
+        fieldState.fixedValueBadgeElement.classList.add("orgRecordBadge");
+        fieldState.fixedValueBadgeElement.setAttribute("title", "An existing " + orgRecord.parentObjectApiName + " record of " + orgRecord.orgLabel + ", not generated data. The Id exists only in that org; the insert checks it exists in the org it inserts into.");
+      } else {
+        fieldState.fixedValueBadgeElement.classList.remove("orgRecordBadge");
+        fieldState.fixedValueBadgeElement.removeAttribute("title");
+      }
+      if (isFixed) {
+        fieldState.fixedValueBadgeElement.classList.remove("hidden");
+      } else {
+        fieldState.fixedValueBadgeElement.classList.add("hidden");
+      }
+    }
+    if (fieldState.expressionElement) {
+      if (isFixed) {
+        fieldState.expressionElement.classList.add("hidden");
+      } else {
+        fieldState.expressionElement.classList.remove("hidden");
+      }
+    }
+    drawFakerValueTestForEdit(treeObjectState, fieldState, fixedValue);
+    const buttonElement = fieldState.fixedValueButtonElement;
+    if (!buttonElement) {
+      return;
+    }
+    const lockReason = findFixedValueLockReason(treeObjectState, fieldState);
+    drawFakerPickerLock(fieldState.fakerPickerButtonElement, fieldApiName, lockReason);
+    buttonElement.disabled = !!lockReason;
+    buttonElement.setAttribute("aria-pressed", isFixed ? "true" : "false");
+    buttonElement.setAttribute("aria-expanded", fieldState.editorEdit === "fixedValue" ? "true" : "false");
+    if (buttonElement.disabled && fieldState.editorEdit === "fixedValue") {
+      closeFieldEditor(fieldState);
+    }
+    const title = lockReason ? "Cannot be edited: " + lockReason : orgRecord ? "Existing " + orgRecord.parentObjectApiName + " record of " + orgRecord.orgLabel + " — click to change or clear it" : isFixed ? (isExpressionValue(fixedValue) ? "Edited expression" : "Fixed value") + " — click to change or clear it" : isLookupField(treeObjectState.tree, treeObjectState.object.objectApiName, fieldState.field) ? "Give the lookup the Id of an existing record" : "Edit the faker expression, or give the field a fixed value";
+    buttonElement.setAttribute("title", title);
+    buttonElement.setAttribute("aria-label", fieldApiName + ": " + title);
+  }
+  function buildFieldFixedValueElement(treeObjectState, fieldState) {
+    const buttonElement = createPencilButton("treeFieldFixedValue");
+    buttonElement.addEventListener("click", function() {
+      if (buttonElement.disabled) {
+        return;
+      }
+      toggleFieldEditor(treeObjectState, fieldState, "fixedValue");
+    });
+    fieldState.fixedValueButtonElement = buttonElement;
+    return buttonElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/PicklistTiles.ts
+  var vscodeApi13 = vscodeApi;
+  var pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
+  function resetPicklistValueRequests() {
+    pendingPicklistValueElements = /* @__PURE__ */ Object.create(null);
+  }
+  function appendPicklistValueList(containerElement, picklistValues) {
+    if (!Array.isArray(picklistValues) || picklistValues.length === 0) {
+      containerElement.appendChild(createElement("div", "picklistEmpty muted", "no values"));
+      return;
+    }
+    picklistValues.forEach(function(picklistValue) {
+      containerElement.appendChild(createElement("div", "picklistValue", String(picklistValue)));
+    });
+  }
+  function buildPicklistKey(objectApiName, fieldApiName, treeKey, nickname) {
+    return String(objectApiName) + "\\n" + String(fieldApiName) + "\\n" + String(treeKey) + "\\n" + String(nickname || "");
+  }
+  function requestPicklistValues(treeKey, objectApiName, nickname, fieldApiName, onValues) {
+    const picklistKey = buildPicklistKey(objectApiName, fieldApiName, treeKey, nickname);
+    if (!Object.prototype.hasOwnProperty.call(pendingPicklistValueElements, picklistKey)) {
+      pendingPicklistValueElements[picklistKey] = [];
+    }
+    pendingPicklistValueElements[picklistKey].push(onValues);
+    const message = { command: "loadPicklistValues", objectApiName, fieldApiName, treeKey };
+    if (nickname) {
+      message.nickname = nickname;
+    }
+    vscodeApi13.postMessage(message);
+  }
+  function renderPicklistValues(picklistValuesMessage) {
+    if (picklistValuesMessage.renderSequence !== renderedSequence || typeof picklistValuesMessage.treeKey !== "string") {
+      return;
+    }
+    const picklistKey = buildPicklistKey(picklistValuesMessage.objectApiName, picklistValuesMessage.fieldApiName, picklistValuesMessage.treeKey, picklistValuesMessage.nickname);
+    if (!Object.prototype.hasOwnProperty.call(pendingPicklistValueElements, picklistKey)) {
+      return;
+    }
+    const onValuesCallbacks = pendingPicklistValueElements[picklistKey];
+    delete pendingPicklistValueElements[picklistKey];
+    onValuesCallbacks.forEach(function(onValues) {
+      onValues(picklistValuesMessage);
+    });
+  }
+  function findPicklistChoiceLockReason(treeObjectState, fieldState) {
+    if (!treeObjectState.canSelectFields || !fieldState.field.lineNumber) {
+      return "Values can be chosen only on a card with its own recipe file.";
+    }
+    const lockReason = findFixedValueLockReason(treeObjectState, fieldState);
+    return lockReason ? "Cannot be edited: " + lockReason : "";
+  }
+  function drawPicklistValueEditor(treeObjectState, fieldState, editorElement, picklistValuesMessage, closeEditor) {
+    const field = fieldState.field;
+    const object = treeObjectState.object;
+    const lockReason = findPicklistChoiceLockReason(treeObjectState, fieldState);
+    const picklistValues = Array.isArray(picklistValuesMessage.picklistValues) ? picklistValuesMessage.picklistValues : [];
+    const startValues = Array.isArray(picklistValuesMessage.chosenPicklistValues) ? picklistValuesMessage.chosenPicklistValues : picklistValues;
+    const tileStates = [];
+    editorElement.textContent = "";
+    if (picklistValues.length === 0) {
+      editorElement.appendChild(createElement("div", "picklistEmpty muted", "no values"));
+    }
+    if (picklistValuesMessage.isOtherEdit && !lockReason) {
+      editorElement.appendChild(createElement("div", "picklistEditorNote muted", RECIPE_COCKPIT_PICKLIST_OTHER_EDIT_NOTE));
+    }
+    const reasonElement = createElement("div", "picklistEditorReason muted hidden");
+    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
+    refusalElement.setAttribute("role", "alert");
+    const saveElement = createButton("primary", "picklistEditorSave", "Save", "compact");
+    const cancelElement = createButton("secondary", "picklistEditorCancel", "Cancel", "compact");
+    const resetElement = picklistValuesMessage.isEdited ? createButton("secondary", "picklistEditorReset", RECIPE_COCKPIT_PICKLIST_RESET_LABEL, "compact") : null;
+    let isSaving = false;
+    const drawChoice = function() {
+      const chosenCount = tileStates.filter(function(tileState) {
+        return tileState.isChosen;
+      }).length;
+      const isChanged = !!picklistValuesMessage.isOtherEdit || tileStates.some(function(tileState) {
+        return tileState.isChosen !== tileState.isStartChosen;
+      });
+      const reason = lockReason || (picklistValues.length > 0 && chosenCount === 0 ? RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON : "");
+      saveElement.disabled = isSaving || !!reason || picklistValues.length === 0 || !isChanged;
+      if (resetElement) {
+        resetElement.disabled = isSaving || !!lockReason;
+      }
+      reasonElement.textContent = reason;
+      if (reason) {
+        reasonElement.classList.remove("hidden");
+      } else {
+        reasonElement.classList.add("hidden");
+      }
+    };
+    if (picklistValues.length > 0) {
+      const tilesElement = createElement("div", "picklistTiles");
+      tilesElement.setAttribute("role", "group");
+      tilesElement.setAttribute("aria-label", "Values of " + object.objectApiName + "." + field.fieldApiName);
+      picklistValues.forEach(function(picklistValue) {
+        const isStartChosen = startValues.indexOf(picklistValue) !== -1;
+        const tileElement = createElement("div", "picklistTile");
+        const checkElement = createButton("check", "picklistTileCheck");
+        const valueElement = createElement("span", "picklistValue", String(picklistValue));
+        const tileState = { value: picklistValue, isChosen: isStartChosen, isStartChosen, tileElement, checkElement };
+        checkElement.setAttribute("role", "checkbox");
+        checkElement.setAttribute("aria-label", String(picklistValue));
+        checkElement.disabled = !!lockReason;
+        tileElement.appendChild(checkElement);
+        tileElement.appendChild(valueElement);
+        tileElement.addEventListener("click", function() {
+          if (lockReason) {
+            return;
+          }
+          tileState.isChosen = !tileState.isChosen;
+          drawTile(tileState);
+          drawChoice();
+        });
+        drawTile(tileState);
+        tileStates.push(tileState);
+        tilesElement.appendChild(tileElement);
+      });
+      editorElement.appendChild(tilesElement);
+    }
+    const recordTypeSections = Array.isArray(picklistValuesMessage.recordTypePicklistValues) ? picklistValuesMessage.recordTypePicklistValues : [];
+    recordTypeSections.forEach(function(recordTypeSection) {
+      const { recordTypeDeveloperName, picklistValues: recordTypePicklistValues } = recordTypeSection;
+      editorElement.appendChild(createElement("div", "recordTypeHeading", "Record type: " + String(recordTypeDeveloperName)));
+      appendPicklistValueList(editorElement, recordTypePicklistValues);
+    });
+    saveElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      if (saveElement.disabled) {
+        return;
+      }
+      const message = {
+        command: "setPicklistValueChoice",
+        treeKey: treeObjectState.tree.treeKey,
+        objectApiName: object.objectApiName,
+        fieldApiName: field.fieldApiName,
+        picklistValues: tileStates.filter(function(tileState) {
+          return tileState.isChosen;
+        }).map(function(tileState) {
+          return tileState.value;
+        })
+      };
+      if (object.nickname) {
+        message.nickname = object.nickname;
+      }
+      refusalElement.textContent = "";
+      refusalElement.classList.add("hidden");
+      isSaving = true;
+      drawChoice();
+      fieldState.isPicklistExpanded = false;
+      savePanelPlace();
+      vscodeApi13.postMessage(message);
+    });
+    if (resetElement) {
+      resetElement.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
+      resetElement.addEventListener("click", function(event) {
+        event.stopPropagation();
+        if (resetElement.disabled) {
+          return;
+        }
+        const message = {
+          command: "resetPicklistValueChoice",
+          treeKey: treeObjectState.tree.treeKey,
+          objectApiName: object.objectApiName,
+          fieldApiName: field.fieldApiName
+        };
+        if (object.nickname) {
+          message.nickname = object.nickname;
+        }
+        refusalElement.textContent = "";
+        refusalElement.classList.add("hidden");
+        isSaving = true;
+        drawChoice();
+        fieldState.isPicklistExpanded = false;
+        savePanelPlace();
+        vscodeApi13.postMessage(message);
+      });
+    }
+    cancelElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      closeEditor();
+    });
+    const actionsElement = createElement("div", "fieldEditorActions");
+    actionsElement.appendChild(saveElement);
+    if (resetElement) {
+      actionsElement.appendChild(resetElement);
+    }
+    actionsElement.appendChild(cancelElement);
+    editorElement.appendChild(reasonElement);
+    editorElement.appendChild(refusalElement);
+    editorElement.appendChild(actionsElement);
+    fieldState.picklistRefusalElement = refusalElement;
+    fieldState.endPicklistSave = function() {
+      isSaving = false;
+      drawChoice();
+    };
+    drawChoice();
+  }
+  function drawTile(tileState) {
+    tileState.checkElement.setAttribute("aria-checked", tileState.isChosen ? "true" : "false");
+    tileState.checkElement.textContent = tileState.isChosen ? "✓" : "";
+    if (tileState.isChosen) {
+      tileState.tileElement.classList.add("chosen");
+    } else {
+      tileState.tileElement.classList.remove("chosen");
+    }
+  }
+  function renderPicklistChoiceResult(fieldEditResultMessage) {
+    const treeState = findTreeState(fieldEditResultMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    treeState.objectStates.forEach(function(treeObjectState) {
+      if (treeObjectState.object.objectApiName !== fieldEditResultMessage.objectApiName) {
+        return;
+      }
+      treeObjectState.fieldStates.forEach(function(fieldState) {
+        if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || !fieldState.setPicklistExpanded || !fieldState.picklistRefusalElement) {
+          return;
+        }
+        if (typeof fieldEditResultMessage.refusal === "string") {
+          fieldState.picklistRefusalElement.textContent = fieldEditResultMessage.refusal;
+          fieldState.picklistRefusalElement.classList.remove("hidden");
+          if (fieldState.endPicklistSave) {
+            fieldState.endPicklistSave();
+          }
+          fieldState.isPicklistExpanded = true;
+          savePanelPlace();
+          return;
+        }
+        fieldState.setPicklistExpanded(false);
+      });
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/fieldEditor/FieldEditor.ts
+  var vscodeApi14 = vscodeApi;
+  function toggleFieldEditor(treeObjectState, fieldState, edit) {
+    const isSameEditOpen = fieldState.editorEdit === edit;
+    closeFieldEditor(fieldState);
+    if (!isSameEditOpen) {
+      openFieldEditor(treeObjectState, fieldState, edit);
+    }
+    drawFieldRowFixedValue(treeObjectState, fieldState);
+  }
+  function closeFieldEditor(fieldState) {
+    if (!fieldState.editorElement || !fieldState.editorEdit) {
+      return;
+    }
+    const openerElement = fieldState.fixedValueButtonElement;
+    if (fieldState.editorValueSourceChoice) {
+      fieldState.editorValueSourceChoice.close();
+    }
+    fieldState.editorValueSourceChoice = null;
+    fieldState.editorElement.textContent = "";
+    fieldState.editorElement.classList.add("hidden");
+    fieldState.editorEdit = "";
+    fieldState.editorRefusalElement = null;
+    if (openerElement) {
+      openerElement.setAttribute("aria-expanded", "false");
+      if (!openerElement.disabled && typeof openerElement.focus === "function") {
+        openerElement.focus();
+      }
+    }
+  }
+  function describeFixedValueForm(field) {
+    if (field.fieldType === "Checkbox") {
+      return "Type true or false.";
+    }
+    if (field.fieldType === "Date") {
+      return "Type a date as YYYY-MM-DD, such as 2026-01-31.";
+    }
+    if (field.fieldType === "DateTime") {
+      return "Type a date and time as ISO 8601 with a zone, such as 2026-01-31T09:30:00Z.";
+    }
+    if (RECIPE_COCKPIT_FIXED_VALUE_NUMBER_FIELD_TYPES.indexOf(String(field.fieldType)) !== -1) {
+      return "Type a plain number, such as 42, -7 or 3.25.";
+    }
+    const geolocationComponent = field.fieldType === "Text" ? Object.keys(RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES).find(function(componentKey) {
+      return field.fieldApiName.endsWith(RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES[componentKey].suffix);
+    }) : void 0;
+    if (geolocationComponent !== void 0) {
+      const limit = RECIPE_COCKPIT_GEOLOCATION_COMPONENT_RANGES[geolocationComponent].limit;
+      return "Type a " + geolocationComponent.toLowerCase() + " from -" + limit + " to " + limit + ".";
+    }
+    if (field.fieldType === "MultiselectPicklist") {
+      return "Type values this picklist declares, separated by ;.";
+    }
+    if (field.isPicklist) {
+      return "Type a value this picklist declares.";
+    }
+    return "Type the text every record gets.";
+  }
+  function buildFieldEditorInput(maxLength, value, ariaLabel, placeholder) {
+    const inputElement = createElement("input", "fieldEditorInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(maxLength));
+    inputElement.setAttribute("aria-label", ariaLabel);
+    if (placeholder) {
+      inputElement.setAttribute("placeholder", placeholder);
+    }
+    inputElement.value = value;
+    return inputElement;
+  }
+  function openFieldEditorWithValue(treeObjectState, fieldState, value) {
+    closeFieldEditor(fieldState);
+    openFieldEditor(treeObjectState, fieldState, "fixedValue", value);
+    drawFieldRowFixedValue(treeObjectState, fieldState);
+  }
+  function openFieldEditor(treeObjectState, fieldState, edit, startValue) {
+    if (!fieldState.rowElement) {
+      return;
+    }
+    const field = fieldState.field;
+    const tree = treeObjectState.tree;
+    const object = treeObjectState.object;
+    const fieldLabel = object.objectApiName + "." + field.fieldApiName;
+    if (!fieldState.editorElement) {
+      fieldState.editorElement = createElement("div", "fieldEditor hidden");
+      fieldState.editorElement.setAttribute("role", "group");
+      fieldState.rowElement.insertBefore(fieldState.editorElement, fieldState.picklistSectionElement);
+    }
+    const editorElement = fieldState.editorElement;
+    const inputsElement = createElement("div", "fieldEditorInputs");
+    const isLookup = isLookupField(tree, object.objectApiName, field);
+    editorElement.setAttribute("aria-label", "Edit " + fieldLabel);
+    const valueElement = isLookup ? buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) || "", "Record Id for " + fieldLabel, RECIPE_COCKPIT_LOOKUP_ID_PLACEHOLDER) : buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startValue !== void 0 ? startValue : findEditorStartValue(tree, object, field), "Value or faker expression for " + fieldLabel, "");
+    inputsElement.appendChild(valueElement);
+    const collectTypedValue = function(isClearing) {
+      const typedValue = String(valueElement.value);
+      return isClearing ? "" : isLookup || isExpressionValue(typedValue.trim()) ? typedValue.trim() : typedValue;
+    };
+    let valueSourceChoice = null;
+    const describeEdit = function() {
+      if (isLookup) {
+        return RECIPE_COCKPIT_LOOKUP_ID_EDIT_HINT;
+      }
+      if (valueSourceChoice && valueSourceChoice.readSource() === "faker" && String(valueElement.value).trim() === "") {
+        return RECIPE_COCKPIT_VALUE_SOURCE_FAKER_EMPTY_HINT;
+      }
+      return (isExpressionValue(String(valueElement.value).trim()) ? "Saved as a faker expression: one \${{ ... }} on one line. Change its arguments, or call another faker method." : "Saved as a fixed value. " + describeFixedValueForm(field) + " Start with \${{ to save a faker expression instead.") + " Save writes it into the recipe file; Clear puts back the lines the field had.";
+    };
+    const hintElement = createElement("div", "fieldEditorHint muted", describeEdit());
+    valueElement.addEventListener("input", function() {
+      hintElement.textContent = describeEdit();
+    });
+    const fakerService = tree.fakerService;
+    valueSourceChoice = isLookup ? null : buildFieldValueSourceChoice({
+      fieldDisplayName: fieldLabel,
+      fieldType: String(field.fieldType || ""),
+      fakerList: fakerService && canOfferFakerPicker(treeObjectState, fieldState) ? { pickerField: { treeKey: tree.treeKey, objectApiName: object.objectApiName, nickname: object.nickname, fieldApiName: field.fieldApiName, fieldType: field.fieldType, fieldLabel: field.fieldLabel }, backend: fakerService } : null,
+      valueElement,
+      isStartTextHeld: startValue !== void 0 || findFixedValue(tree, object.objectApiName, field.fieldApiName, occurrenceNicknameOf(object)) !== null,
+      onSourceChange: function() {
+        hintElement.textContent = describeEdit();
+      }
+    });
+    hintElement.textContent = describeEdit();
+    const refusalElement = createElement("div", "fieldEditorRefusal hidden");
+    refusalElement.setAttribute("role", "alert");
+    const post = function(isClearing) {
+      const message = {
+        command: "setFieldFixedValue",
+        treeKey: tree.treeKey,
+        objectApiName: object.objectApiName,
+        fieldApiName: field.fieldApiName,
+        value: collectTypedValue(isClearing)
+      };
+      if (object.nickname) {
+        message.nickname = object.nickname;
+      }
+      refusalElement.textContent = "";
+      refusalElement.classList.add("hidden");
+      vscodeApi14.postMessage(message);
+    };
+    const actionsElement = createElement("div", "fieldEditorActions");
+    const saveElement = createButton("primary", "fieldEditorSave", "Save", "compact");
+    const clearElement = createButton("secondary", "fieldEditorClear", "Clear", "compact");
+    const cancelElement = createButton("secondary", "fieldEditorCancel", "Cancel", "compact");
+    saveElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      post(false);
+    });
+    clearElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      post(true);
+    });
+    cancelElement.addEventListener("click", function(event) {
+      event.stopPropagation();
+      toggleFieldEditor(treeObjectState, fieldState, edit);
+    });
+    actionsElement.appendChild(saveElement);
+    actionsElement.appendChild(clearElement);
+    actionsElement.appendChild(cancelElement);
+    valueElement.addEventListener("keydown", function(event) {
+      if (event.isComposing) {
+        return;
+      }
+      if (event.key === "Enter") {
+        event.stopPropagation();
+        post(false);
+      }
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        toggleFieldEditor(treeObjectState, fieldState, edit);
+      }
+    });
+    editorElement.textContent = "";
+    if (valueSourceChoice) {
+      editorElement.appendChild(valueSourceChoice.element);
+    }
+    editorElement.appendChild(inputsElement);
+    editorElement.appendChild(hintElement);
+    editorElement.appendChild(refusalElement);
+    editorElement.appendChild(actionsElement);
+    editorElement.classList.remove("hidden");
+    fieldState.editorEdit = edit;
+    fieldState.editorRefusalElement = refusalElement;
+    fieldState.editorValueSourceChoice = valueSourceChoice;
+    if (valueSourceChoice) {
+      valueSourceChoice.start();
+    } else if (typeof valueElement.focus === "function") {
+      valueElement.focus();
+    }
+  }
+  var fieldEditorsOutsideCardByTreeKey = /* @__PURE__ */ new Map();
+  function setFieldEditorsOutsideCard(treeKey, fieldEditors) {
+    fieldEditorsOutsideCardByTreeKey.set(treeKey, fieldEditors);
+  }
+  function renderFieldEditResult(fieldEditResultMessage) {
+    if (renderedSequence === null || fieldEditResultMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    if (fieldEditResultMessage.edit === "picklistValues") {
+      renderPicklistChoiceResult(fieldEditResultMessage);
+      return;
+    }
+    const treeState = findTreeState(fieldEditResultMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    const fieldEditors = treeState.objectStates.flatMap(function(treeObjectState) {
+      return treeObjectState.fieldStates.map(function(fieldState) {
+        return { treeObjectState, fieldState };
+      });
+    }).concat(fieldEditorsOutsideCardByTreeKey.get(treeState.tree.treeKey) || []);
+    fieldEditors.forEach(function({ treeObjectState, fieldState }) {
+      if (treeObjectState.object.objectApiName !== fieldEditResultMessage.objectApiName) {
+        return;
+      }
+      if (fieldState.field.fieldApiName !== fieldEditResultMessage.fieldApiName || fieldState.editorEdit !== fieldEditResultMessage.edit) {
+        return;
+      }
+      if (typeof fieldEditResultMessage.refusal === "string" && fieldState.editorRefusalElement) {
+        fieldState.editorRefusalElement.textContent = fieldEditResultMessage.refusal;
+        fieldState.editorRefusalElement.classList.remove("hidden");
+        return;
+      }
+      toggleFieldEditor(treeObjectState, fieldState, fieldState.editorEdit);
+    });
+  }
+  function buildTreeFieldState(field) {
+    return {
+      field,
+      typeSearchText: String(field.fieldTypeWithSize || field.fieldType || "").toLowerCase(),
+      isMatch: true,
+      rowElement: null,
+      isPicklistExpanded: false,
+      includeElement: null,
+      noteElement: null,
+      isIncluded: true,
+      fixedValueButtonElement: null,
+      fixedValueBadgeElement: null,
+      fixedValueElement: null,
+      expressionElement: null,
+      fakerValueTestElement: null,
+      fakerValueExampleElement: null,
+      fakerPickerButtonElement: null,
+      picklistSectionElement: null,
+      validationRuleElement: null,
+      isValidationRuleApplied: true,
+      recordTypeDeveloperNames: null,
+      todos: Array.isArray(field.todos) ? field.todos : [],
+      editorElement: null,
+      editorEdit: "",
+      editorRefusalElement: null,
+      editorValueSourceChoice: null,
+      setPicklistExpanded: null,
+      picklistRefusalElement: null,
+      endPicklistSave: null
+    };
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchFieldEdit.ts
+  function buildBranchFieldEdit(treeKey) {
+    const cardTreeState = findTreeState(treeKey);
+    const objectStatesByApiName = /* @__PURE__ */ new Map();
+    const fieldStatesByObjectApiName = /* @__PURE__ */ new Map();
+    (cardTreeState ? cardTreeState.objectStates : []).forEach(function(treeObjectState) {
+      const objectApiName = treeObjectState.object.objectApiName;
+      if (objectStatesByApiName.has(objectApiName)) {
+        return;
+      }
+      objectStatesByApiName.set(objectApiName, treeObjectState);
+      fieldStatesByObjectApiName.set(objectApiName, new Map(treeObjectState.fieldStates.map(function(fieldState) {
+        return [fieldState.field.fieldApiName, fieldState];
+      })));
+    });
+    const fieldEditors = [];
+    setFieldEditorsOutsideCard(treeKey, fieldEditors);
+    return {
+      buildEditButtons: function(objectApiName, fieldApiName, rowElement) {
+        const treeObjectState = objectStatesByApiName.get(objectApiName);
+        const cardFieldState = fieldStatesByObjectApiName.get(objectApiName)?.get(fieldApiName);
+        if (!treeObjectState || !cardFieldState || !treeObjectState.canSelectFields || !cardFieldState.field.lineNumber) {
+          return [];
+        }
+        const fieldState = buildTreeFieldState(cardFieldState.field);
+        fieldState.rowElement = rowElement;
+        fieldEditors.push({ treeObjectState, fieldState });
+        const editButtons = [buildFieldFixedValueElement(treeObjectState, fieldState)];
+        if (canOfferFakerPicker(treeObjectState, fieldState)) {
+          editButtons.push(buildFieldFakerPickerElement(treeObjectState, fieldState));
+        }
+        drawFieldRowFixedValue(treeObjectState, fieldState);
+        return editButtons;
+      }
+    };
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchHeatControls.ts
+  function buildBranchHeatControls(countRecords) {
+    const controlsElement = createElement("div", "treeBranchHeatControls");
+    const whereInputElement = createElement("input", "treeBranchHeatWhere");
+    const countButton = createButton("secondary", "treeBranchHeatCount", RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL);
+    const sampleElement = createElement("div", "treeBranchHeatSample muted", RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE);
+    const rowElement = createElement("div", "treeBranchHeatRow");
+    controlsElement.setAttribute("role", "group");
+    controlsElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCH_HEAT_GROUP_LABEL);
+    whereInputElement.setAttribute("type", "text");
+    whereInputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_WHERE_MAX_LENGTH));
+    countButton.setAttribute("title", RECIPE_COCKPIT_BRANCH_HEAT_COUNT_TITLE);
+    countButton.addEventListener("click", function() {
+      countRecords(String(whereInputElement.value || ""));
+    });
+    rowElement.appendChild(whereInputElement);
+    rowElement.appendChild(countButton);
+    controlsElement.appendChild(rowElement);
+    controlsElement.appendChild(sampleElement);
+    return { controlsElement, whereInputElement, countButton, sampleElement };
+  }
+  function drawBranchHeatControls(heatControls, rootObjectApiName, orgPickerLabel, heat) {
+    const whereLabel = RECIPE_COCKPIT_BRANCH_HEAT_WHERE_LABEL + (rootObjectApiName || "");
+    heatControls.whereInputElement.setAttribute("placeholder", whereLabel);
+    heatControls.whereInputElement.setAttribute("aria-label", whereLabel);
+    heatControls.countButton.textContent = runLocks.isBranchHeatRunning ? RECIPE_COCKPIT_BRANCH_HEAT_COUNTING_LABEL : orgPickerLabel ? RECIPE_COCKPIT_BRANCH_HEAT_COUNT_IN_ORG_LABEL + orgPickerLabel : RECIPE_COCKPIT_BRANCH_HEAT_COUNT_NO_ORG_LABEL;
+    heatControls.countButton.disabled = runLocks.isBranchHeatRunning || runLocks.branchFieldHeatRunningTreeKey !== null || rootObjectApiName === void 0;
+    heatControls.sampleElement.textContent = heat ? describeBranchHeatSample(heat) : RECIPE_COCKPIT_BRANCH_HEAT_NOT_COUNTED_NOTE;
+  }
+  function describeBranchHeatSample(heat) {
+    if (heat.isEveryLinkedRecordCounted) {
+      return "Counted in " + heat.orgLabel + ": " + RECIPE_COCKPIT_BRANCH_HEAT_LINKED_PREFIX + heat.rootObjectApiName + "." + (heat.isRootSampled ? RECIPE_COCKPIT_BRANCH_HEAT_LINKED_SAMPLE_PREFIX + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + " newest " + heat.rootObjectApiName + " records." : "");
+    }
+    const rootCount = heat.countsByObjectApiName.get(heat.rootObjectApiName);
+    const rootRecordCount = rootCount && rootCount.status === "counted" ? rootCount.recordCount : 0;
+    const whereText = heat.whereClause.trim() ? " matching WHERE " + heat.whereClause.trim() : "";
+    const rootText = heat.isRootSampled ? "A sample: the " + RECIPE_COCKPIT_BRANCH_HEAT_SAMPLE_SIZE_TEXT + " newest " + heat.rootObjectApiName + " records" + whereText + ". The org holds more." : "Every " + heat.rootObjectApiName + " record" + whereText + ": " + formatRecordCount(rootRecordCount) + ".";
+    return "Counted in " + heat.orgLabel + ", under " + rootText.charAt(0).toLowerCase() + rootText.slice(1);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/SharedObjectsSection.ts
+  function buildSharedObjectsSection() {
+    const sectionElement = createElement("div", "treeBranchesShared");
+    sectionElement.setAttribute("role", "group");
+    sectionElement.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING);
+    return sectionElement;
+  }
+  function drawSharedObjects(sectionElement, treeBranches, heat, markObjectShared, countRootView, findPermissionSet) {
+    const markButtons = [];
+    sectionElement.textContent = "";
+    sectionElement.appendChild(createElement("div", "treeBranchesHeading", RECIPE_COCKPIT_BRANCHES_SHARED_HEADING + " (" + treeBranches.sharedObjects.length + ")"));
+    if (treeBranches.sharedObjects.length === 0) {
+      const noSharedObjectNote = treeBranches.turnedDownSuggestionCount > 0 ? RECIPE_COCKPIT_BRANCHES_NONE_SHARED_NOTE : treeBranches.branches.length > 1 ? RECIPE_COCKPIT_BRANCHES_ALREADY_APART_NOTE : RECIPE_COCKPIT_BRANCHES_NOTHING_SPLITS_NOTE;
+      sectionElement.appendChild(createElement("div", "treeBranchesNote muted", noSharedObjectNote));
+      return markButtons;
+    }
+    const sharedTable = buildRowTable({ className: "treeBranchesSharedTable", columns: RECIPE_COCKPIT_BRANCHES_SHARED_COLUMNS });
+    treeBranches.sharedObjects.forEach(function(sharedObject) {
+      const rowElement = createElement("tr", "");
+      const actionCellElement = createElement("td", "");
+      const markButton = createButton("secondary", "treeBranchesMark", RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL, "compact");
+      markButton.setAttribute("aria-label", RECIPE_COCKPIT_BRANCHES_MARK_NOT_SHARED_LABEL + ": " + sharedObject.objectApiName);
+      markButtons.push({ objectApiName: sharedObject.objectApiName, buttonElement: markButton });
+      markButton.addEventListener("click", function() {
+        markObjectShared(sharedObject.objectApiName, false);
+      });
+      actionCellElement.appendChild(markButton);
+      actionCellElement.appendChild(buildCountRootButton(sharedObject.objectApiName, countRootView));
+      rowElement.appendChild(createElement("td", "treeBranchesObject", sharedObject.objectApiName));
+      rowElement.appendChild(createElement("td", "", RECIPE_COCKPIT_BRANCHES_SHARED_REASON_LABELS[sharedObject.reason]));
+      rowElement.appendChild(createElement("td", "", String(sharedObject.branchCount)));
+      rowElement.appendChild(buildBranchHeatCell(heat, sharedObject.objectApiName, findPermissionSet));
+      rowElement.appendChild(actionCellElement);
+      sharedTable.bodyElement.appendChild(rowElement);
+    });
+    sectionElement.appendChild(sharedTable.wrapElement);
+    return markButtons;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/branches/BranchesTab.ts
+  var vscodeApi15 = vscodeApi;
+  function buildBranchesTab(treeState, panelElement) {
+    const sharedObjectsElement = buildSharedObjectsSection();
+    const branchListElement = buildBranchList();
+    const heatControls = buildBranchHeatControls(function(rootWhereClause) {
+      vscodeApi15.postMessage({ command: "countBranchRecords", treeKey: treeState.tree.treeKey, rootWhereClause });
+    });
+    panelElement.appendChild(createElement("div", "treeBranchesIntro muted", RECIPE_COCKPIT_BRANCHES_INTRO));
+    panelElement.appendChild(heatControls.controlsElement);
+    sharedObjectsElement.appendChild(createElement("div", "treeBranchesNote muted", RECIPE_COCKPIT_BRANCHES_READING_NOTE));
+    panelElement.appendChild(sharedObjectsElement);
+    panelElement.appendChild(branchListElement);
+    treeState.branchesTab = {
+      sharedObjectsElement,
+      branchListElement,
+      heatControls,
+      sharedChoices: null,
+      chosenCountRootObjectApiName: null,
+      countRootButtonsByObjectApiName: /* @__PURE__ */ new Map(),
+      treeBranches: null,
+      heat: null,
+      branchAffinities: [],
+      markedObjectApiName: null,
+      fieldHeat: null,
+      openFieldObjectApiNames: findOpenFieldObjectApiNames(treeState.tree.treeKey),
+      fieldToggleButtonsByObjectApiName: /* @__PURE__ */ new Map(),
+      fieldHeatCountButtons: []
+    };
+    drawBranchHeatControls(heatControls, void 0, findSelectedDataOrgLabel(), null);
+  }
+  function requestTreeBranchChoices(treeState) {
+    if (renderedSequence === null) {
+      treeState.isBranchChoicesWanted = true;
+      return;
+    }
+    treeState.isBranchChoicesWanted = false;
+    vscodeApi15.postMessage({ command: "loadTreeBranchChoices", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+  }
+  function renderTreeBranchChoices(choicesMessage) {
+    const treeState = findDrawnTreeState(choicesMessage);
+    const branchesTab = treeState ? treeState.branchesTab : void 0;
+    if (!treeState || !branchesTab) {
+      return;
+    }
+    const sharedChoices = {
+      markedSharedObjectApiNames: readObjectApiNames(choicesMessage.markedSharedObjectApiNames),
+      markedNotSharedObjectApiNames: readObjectApiNames(choicesMessage.markedNotSharedObjectApiNames)
+    };
+    const markedObjectApiName = branchesTab.markedObjectApiName;
+    const countRootBefore = findCountRootObjectApiName(branchesTab);
+    branchesTab.sharedChoices = sharedChoices;
+    branchesTab.chosenCountRootObjectApiName = typeof choicesMessage.chosenCountRootObjectApiName === "string" ? choicesMessage.chosenCountRootObjectApiName : null;
+    branchesTab.treeBranches = RecipeCockpitTreeBranches.findBranches(treeState.tree.objects, sharedChoices);
+    branchesTab.markedObjectApiName = null;
+    if (countRootBefore !== void 0 && countRootBefore !== findCountRootObjectApiName(branchesTab)) {
+      branchesTab.heatControls.whereInputElement.value = "";
+    }
+    if (branchesTab.heat && branchesTab.heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+      branchesTab.heat = null;
+      branchesTab.fieldHeat = null;
+    }
+    deriveBranchAffinities(branchesTab);
+    drawBranchesTab(treeState, branchesTab).filter(function(markButton) {
+      return markButton.objectApiName === markedObjectApiName;
+    }).forEach(function(markButton) {
+      focusElement(markButton.buttonElement);
+    });
+  }
+  function renderTreeBranchHeat(heatMessage) {
+    const treeState = findDrawnTreeState(heatMessage);
+    const branchesTab = treeState ? treeState.branchesTab : void 0;
+    if (!treeState || !branchesTab) {
+      return;
+    }
+    const heat = readBranchHeat(heatMessage, findSelectedDataOrgLabel());
+    if (branchesTab.treeBranches && heat.rootObjectApiName !== findCountRootObjectApiName(branchesTab)) {
+      return;
+    }
+    branchesTab.heat = heat;
+    branchesTab.fieldHeat = null;
+    deriveBranchAffinities(branchesTab);
+    drawBranchesTab(treeState, branchesTab);
+  }
+  function renderTreeBranchFieldHeat(fieldHeatMessage) {
+    const treeState = findDrawnTreeState(fieldHeatMessage);
+    const branchesTab = treeState ? treeState.branchesTab : void 0;
+    if (!treeState || !branchesTab || !branchesTab.heat) {
+      return;
+    }
+    const fieldHeat = readBranchFieldHeat(fieldHeatMessage);
+    if (fieldHeat.orgLabel !== branchesTab.heat.orgLabel) {
+      return;
+    }
+    branchesTab.fieldHeat = fieldHeat;
+    drawBranchesTab(treeState, branchesTab);
+  }
+  function drawBranchFieldHeatState() {
+    drawBranchHeat();
+  }
+  function drawBranchHeat() {
+    const orgPickerLabel = findSelectedDataOrgLabel();
+    treeStates.forEach(function(treeState) {
+      const branchesTab = treeState.branchesTab;
+      if (!branchesTab) {
+        return;
+      }
+      if (branchesTab.heat && orgPickerLabel && branchesTab.heat.countedOrgPickerLabel && orgPickerLabel !== branchesTab.heat.countedOrgPickerLabel) {
+        branchesTab.heat = null;
+        branchesTab.fieldHeat = null;
+        deriveBranchAffinities(branchesTab);
+        drawBranchesTab(treeState, branchesTab);
+        return;
+      }
+      drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), orgPickerLabel, branchesTab.heat);
+      drawFieldHeatCountButtons(treeState, branchesTab);
+      branchesTab.countRootButtonsByObjectApiName.forEach(drawCountRootButton);
+    });
+  }
+  function drawFieldHeatCountButtons(treeState, branchesTab) {
+    branchesTab.fieldHeatCountButtons.forEach(function(countButton) {
+      drawBranchFieldHeatButton(countButton, treeState.tree.treeKey, branchesTab.heat !== null);
+    });
+  }
+  function drawBranchesTab(treeState, branchesTab) {
+    const treeKey = treeState.tree.treeKey;
+    const markObjectShared = function(objectApiName, isShared) {
+      branchesTab.markedObjectApiName = objectApiName;
+      vscodeApi15.postMessage({ command: "setBranchObjectShared", treeKey, objectApiName, shared: isShared });
+    };
+    const findPermissionSet = function(objectApiName) {
+      vscodeApi15.postMessage({ command: "findBranchPermissionSet", treeKey, objectApiName });
+    };
+    const useParentQuery = function(valueFieldIndex, valueIndex) {
+      vscodeApi15.postMessage({ command: "useBranchParentQuery", treeKey, valueFieldIndex, valueIndex });
+    };
+    const cardTreeState = treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === treeKey;
+    });
+    const customizeFromBranch = cardTreeState && canCustomizeTree(cardTreeState.tree) ? function(branchIndex, openerElement) {
+      if (branchesTab.markedObjectApiName !== null) {
+        return;
+      }
+      openCustomTreecipeDialog(cardTreeState, openerElement, branchIndex);
+    } : null;
+    const focusedCountRootObjectApiName = [...branchesTab.countRootButtonsByObjectApiName].filter(function([, countButton]) {
+      return countButton === document.activeElement;
+    }).map(function([objectApiName]) {
+      return objectApiName;
+    })[0];
+    const countRootView = {
+      countFromHere: function(objectApiName) {
+        vscodeApi15.postMessage({ command: "countBranchRecordsFrom", treeKey, objectApiName });
+      },
+      buttonsByObjectApiName: /* @__PURE__ */ new Map()
+    };
+    branchesTab.countRootButtonsByObjectApiName = countRootView.buttonsByObjectApiName;
+    const fieldHeatView = {
+      fieldHeat: branchesTab.fieldHeat,
+      listFields: function(objectApiName) {
+        return listCardFields(treeState, objectApiName);
+      },
+      buildFieldEditButtons: buildBranchFieldEdit(treeKey).buildEditButtons,
+      openObjectApiNames: branchesTab.openFieldObjectApiNames,
+      toggleButtonsByObjectApiName: /* @__PURE__ */ new Map(),
+      countButtons: [],
+      countFieldValues: branchesTab.heat ? function(branchIndex) {
+        if (branchesTab.markedObjectApiName !== null) {
+          return;
+        }
+        vscodeApi15.postMessage({ command: "countBranchFieldValues", treeKey, branchIndex });
+      } : null
+    };
+    const redraw = function(toggledObjectApiName) {
+      drawBranchesTab(treeState, branchesTab);
+      focusElement(branchesTab.fieldToggleButtonsByObjectApiName.get(toggledObjectApiName) || null);
+    };
+    branchesTab.fieldToggleButtonsByObjectApiName = fieldHeatView.toggleButtonsByObjectApiName;
+    branchesTab.fieldHeatCountButtons = fieldHeatView.countButtons;
+    drawBranchHeatControls(branchesTab.heatControls, findCountRootObjectApiName(branchesTab), findSelectedDataOrgLabel(), branchesTab.heat);
+    if (!branchesTab.treeBranches) {
+      return [];
+    }
+    const markButtons = drawSharedObjects(branchesTab.sharedObjectsElement, branchesTab.treeBranches, branchesTab.heat, markObjectShared, countRootView, findPermissionSet).concat(drawBranchList(
+      branchesTab.branchListElement,
+      treeKey,
+      branchesTab.treeBranches,
+      branchesTab.heat,
+      branchesTab.branchAffinities,
+      markObjectShared,
+      useParentQuery,
+      customizeFromBranch,
+      fieldHeatView,
+      redraw,
+      countRootView,
+      findPermissionSet
+    ));
+    if (focusedCountRootObjectApiName !== void 0) {
+      focusElement(countRootView.buttonsByObjectApiName.get(focusedCountRootObjectApiName) || null);
+    }
+    return markButtons;
+  }
+  function deriveBranchAffinities(branchesTab) {
+    branchesTab.branchAffinities = branchesTab.heat && branchesTab.treeBranches ? RecipeCockpitBranchAffinity.describeTreeBranches(branchesTab.treeBranches, branchesTab.heat.affinityCount) : [];
+  }
+  function findCountRootObjectApiName(branchesTab) {
+    return branchesTab.treeBranches ? RecipeCockpitTreeBranches.findCountRootOfBranches(branchesTab.treeBranches, branchesTab.chosenCountRootObjectApiName ?? void 0) : void 0;
+  }
+  function findDrawnTreeState(hostMessage) {
+    if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {
+      return void 0;
+    }
+    return treeStates.find(function(candidateTreeState) {
+      return candidateTreeState.tree.treeKey === hostMessage.treeKey;
+    });
+  }
+  var openFieldObjectApiNamesByTreeKey = /* @__PURE__ */ new Map();
+  function findOpenFieldObjectApiNames(treeKey) {
+    const openFieldObjectApiNames = openFieldObjectApiNamesByTreeKey.get(treeKey) || /* @__PURE__ */ new Set();
+    openFieldObjectApiNamesByTreeKey.set(treeKey, openFieldObjectApiNames);
+    return openFieldObjectApiNames;
+  }
+  function listCardFields(treeState, objectApiName) {
+    const objectState = (treeState.objectStates || []).find(function(candidateState) {
+      return candidateState.object.objectApiName === objectApiName;
+    });
+    return objectState ? objectState.object.fields : [];
+  }
+  function readObjectApiNames(postedNames) {
+    return Array.isArray(postedNames) ? postedNames.filter(function(postedName) {
+      return typeof postedName === "string";
+    }) : [];
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/treecipe/unlinkChildren/UnlinkChildrenDialog.ts
+  var vscodeApi16 = vscodeApi;
+  var unlinkOverlayElement = null;
+  var unlinkOpenerElement = null;
+  function renderUnlinkChildren(hostMessage) {
+    if (renderedSequence === null || hostMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(hostMessage.treeKey);
+    const objectState = treeState ? treeState.objectStates.filter(function(candidateState) {
+      return candidateState.object.objectApiName === hostMessage.objectApiName && !!candidateState.includeElement;
+    })[0] : void 0;
+    const candidates = readUnlinkCandidates(hostMessage.candidates);
+    if (!treeState || !objectState || candidates.length === 0) {
+      return;
+    }
+    unlinkOpenerElement = objectState.includeElement || null;
+    openUnlinkChildrenDialog(treeState.tree.treeKey, objectState.object.objectApiName, objectState.object.nickname, candidates);
+  }
+  function openUnlinkChildrenDialog(treeKey, unlinkedObjectApiName, nickname, candidates) {
+    closeUnlinkChildrenDialog(false);
+    const overlayElement = createElement("div", "confirmOverlay unlinkChildrenOverlay");
+    const dialogElement = createElement("div", "confirmDialog unlinkChildrenDialog");
+    const titleElement = createElement("h2", "confirmTitle", RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX + unlinkedObjectApiName);
+    const bodyElement = createElement("div", "confirmBody");
+    const actionsElement = createElement("div", "confirmActions");
+    const choice = buildUnlinkChildrenChoice(candidates, unlinkedObjectApiName, RECIPE_COCKPIT_UNLINK_CHILDREN_LIST_LABEL_PREFIX + unlinkedObjectApiName, function(checkIndex) {
+      focusElement(choice.listCheckElements()[checkIndex]);
+    });
+    const listElement = choice.listElement;
+    titleElement.setAttribute("id", "unlinkChildrenTitle");
+    bodyElement.setAttribute("tabindex", "0");
+    dialogElement.setAttribute("role", "dialog");
+    dialogElement.setAttribute("aria-modal", "true");
+    dialogElement.setAttribute("aria-labelledby", "unlinkChildrenTitle");
+    const confirmElement = createButton("primary", "unlinkChildrenConfirm", RECIPE_COCKPIT_UNLINK_CHILDREN_CONFIRM_LABEL);
+    const cancelElement = createButton("secondary", "unlinkChildrenCancel", RECIPE_COCKPIT_UNLINK_CHILDREN_CANCEL_LABEL);
+    confirmElement.addEventListener("click", function() {
+      const unlinkMessage = { command: "setObjectIncluded", treeKey, objectApiName: unlinkedObjectApiName, included: false, alsoUnlinked: choice.listTickedObjectApiNames() };
+      if (nickname) {
+        unlinkMessage.nickname = nickname;
+      }
+      closeUnlinkChildrenDialog(true);
+      vscodeApi16.postMessage(unlinkMessage);
+    });
+    cancelElement.addEventListener("click", function() {
+      closeUnlinkChildrenDialog(true);
+    });
+    bodyElement.appendChild(createElement("div", "unlinkChildrenNote muted", RECIPE_COCKPIT_UNLINK_CHILDREN_NOTE));
+    bodyElement.appendChild(listElement);
+    actionsElement.appendChild(confirmElement);
+    actionsElement.appendChild(cancelElement);
+    dialogElement.appendChild(titleElement);
+    dialogElement.appendChild(bodyElement);
+    dialogElement.appendChild(actionsElement);
+    overlayElement.appendChild(dialogElement);
+    dialogElement.addEventListener("keydown", function(event) {
+      if (event.key === "Escape") {
+        if (typeof event.preventDefault === "function") {
+          event.preventDefault();
+        }
+        closeUnlinkChildrenDialog(true);
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      const focusableElements = [bodyElement].concat(choice.listCheckElements(), [confirmElement, cancelElement]);
+      const currentIndex = focusableElements.indexOf(document.activeElement);
+      const nextIndex = event.shiftKey ? currentIndex <= 0 ? focusableElements.length - 1 : currentIndex - 1 : currentIndex === -1 || currentIndex === focusableElements.length - 1 ? 0 : currentIndex + 1;
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      focusElement(focusableElements[nextIndex]);
+    });
+    overlayElement.addEventListener("mousedown", function(event) {
+      if (event.target === overlayElement && typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+    });
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.setAttribute("inert", "");
+      }
+    });
+    if (!isMotionReduced()) {
+      dialogElement.classList.add("motionReveal");
+    }
+    cockpitDialogHostElement.appendChild(overlayElement);
+    unlinkOverlayElement = overlayElement;
+    focusElement(choice.listCheckElements()[0] || confirmElement);
+  }
+  function closeUnlinkChildrenDialog(isFocusReturned) {
+    if (!unlinkOverlayElement) {
+      return;
+    }
+    cockpitDialogHostElement.textContent = "";
+    unlinkOverlayElement = null;
+    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+      if (backgroundElement) {
+        backgroundElement.removeAttribute("inert");
+      }
+    });
+    if (isFocusReturned && unlinkOpenerElement && !unlinkOpenerElement.disabled) {
+      focusElement(unlinkOpenerElement);
+    }
+    if (isFocusReturned) {
+      unlinkOpenerElement = null;
+    }
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/shell/PanelRender.ts
   var renderedSequence = null;
   var renderedRunFolderName = "";
@@ -13018,6 +15584,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (runSelectElement) {
       runSelectElement.value = renderedRunPickerKey;
     }
+  }
+  function readRunPickerElement() {
+    return runSelectElement ? runSelectElement.parentNode : null;
   }
   function renderPanel(recipe) {
     resetPanelState();
@@ -13096,6 +15665,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     closeConfirmDialog(false);
     closeObjectRefreshDialog(false);
     closeSelfReferenceDialog(false);
+    closeUnlinkChildrenDialog(false);
     closeCustomTreecipeDialog(false);
     resetHelpState();
     resetPinnedBars();
@@ -13554,8 +16124,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     detailLineElement.appendChild(rowState.journeyToggleElement);
     detailLineElement.appendChild(createElement("span", "treeDatasetDate", dataset.generatedAtLabel));
     detailLineElement.appendChild(createElement("span", "treeDatasetBackend muted", dataset.fakerService));
-    if (dataset.isAdapted === true) {
-      detailLineElement.appendChild(createElement("span", "treeDatasetAdapted muted", RECIPE_COCKPIT_DATASET_ADAPTED_LABEL));
+    const sourceRule = RecipeCockpitDatasetOrigin.findRule(dataset.sourceKind);
+    if (sourceRule) {
+      const sourceElement = createElement("span", "treeDatasetSource muted", sourceRule.label);
+      sourceElement.setAttribute("title", sourceRule.reason);
+      detailLineElement.appendChild(sourceElement);
     }
     detailLineElement.appendChild(createElement("span", dataset.runFolderName === null ? "treeDatasetVersion unknownVersion" : "treeDatasetVersion", versionLabelOf(treeState, dataset.runFolderName)));
     detailLineElement.appendChild(createElement("span", "treeDatasetFolder muted", dataset.datasetFolderName));
@@ -13564,7 +16137,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     datasetElement.appendChild(datasetHeaderElement);
     datasetElement.appendChild(countsElement);
     datasetElement.appendChild(rowState.journeyElement);
-    if (dataset.recordCounts) {
+    if (dataset.hasNoRecords === true) {
+      countsElement.textContent = RECIPE_COCKPIT_DATASET_NO_RECORDS_NOTE;
+    } else if (dataset.recordCounts) {
       countsElement.textContent = formatRecordCounts(dataset.recordCounts);
     } else {
       const loadCountsElement = createButton("secondary", "historyAction treeDatasetCountsLoad", "Show record counts");
@@ -13585,6 +16160,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function drawDatasetInsert(rowState) {
     const insertElement = rowState.insertElement;
     if (!insertElement) {
+      return;
+    }
+    if (rowState.dataset.hasNoRecords === true) {
+      insertElement.disabled = true;
+      insertElement.setAttribute("title", RECIPE_COCKPIT_DATASET_NO_RECORDS_INSERT_REASON);
       return;
     }
     const orgLabel = dataOrgPicker.dataOrgLabels && dataOrgPicker.dataOrgSelectedIndex !== null && dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] ? dataOrgPicker.dataOrgLabels[dataOrgPicker.dataOrgSelectedIndex] : "";
@@ -13634,13 +16214,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (!lastInsert || !hasOwnKey(RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY, lastInsert.status)) {
       return null;
     }
-    const statusDisplay = RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[lastInsert.status];
+    const insertStatus = lastInsert.status;
+    const isAdapterUpdate = lastInsert.isAdapterUpdate === true;
+    const statusDisplay = isAdapterUpdate ? { emoji: RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[insertStatus].emoji, label: RECIPE_COCKPIT_DATASET_UPDATE_STATUS_LABELS[insertStatus] } : RECIPE_COCKPIT_DATASET_INSERT_STATUS_DISPLAY[insertStatus];
     const statusElement = createElement("span", "treeDatasetInsertStatus treeDatasetInsertStatus-" + lastInsert.status);
     const emojiElement = createElement("span", "treeDatasetInsertStatusEmoji", statusDisplay.emoji);
     emojiElement.setAttribute("aria-hidden", "true");
     statusElement.appendChild(emojiElement);
     statusElement.appendChild(createElement("span", "treeDatasetInsertStatusLabel", statusDisplay.label));
-    const detailParts = ["Last insert: " + lastInsert.attemptedAtLabel + (typeof lastInsert.orgLabel === "string" ? " into " + lastInsert.orgLabel : "")];
+    const detailParts = [(isAdapterUpdate ? "Last update: " : "Last insert: ") + lastInsert.attemptedAtLabel + (typeof lastInsert.orgLabel === "string" ? (isAdapterUpdate ? " in " : " into ") + lastInsert.orgLabel : "")];
     const notes = [];
     if (lastInsert.isInterrupted === true) {
       notes.push(RECIPE_COCKPIT_DATASET_INSERT_INTERRUPTED_NOTE);
@@ -13649,7 +16231,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       notes.push(RECIPE_COCKPIT_DATASET_INSERT_UNRECORDED_NOTE);
     }
     if (typeof lastInsert.savedRecordCount === "number") {
-      detailParts.push(lastInsert.savedRecordCount + (lastInsert.savedRecordCount === 1 ? " record saved" : " records saved"));
+      detailParts.push(lastInsert.savedRecordCount + (lastInsert.savedRecordCount === 1 ? " record " : " records ") + (isAdapterUpdate ? "updated" : "saved"));
     }
     if (typeof lastInsert.failedRecordCount === "number") {
       detailParts.push(lastInsert.failedRecordCount + (lastInsert.failedRecordCount === 1 ? " record failed" : " records failed"));
@@ -14632,7 +17214,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitRecordTable.ts
-  var vscodeApi14 = vscodeApi;
+  var vscodeApi17 = vscodeApi;
   function buildRecordTable(columns, rows, recordLinks, recordLinkSequence, objectApiName, tablePage) {
     const links = recordLinks;
     const linkColumnIndex = links && typeof recordLinkSequence === "number" && Number.isInteger(links.columnIndex) ? links.columnIndex : -1;
@@ -14693,7 +17275,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (position.columnIndex !== void 0) {
         openMessage.columnIndex = position.columnIndex;
       }
-      vscodeApi14.postMessage(openMessage);
+      vscodeApi17.postMessage(openMessage);
     });
     return recordLinkElement;
   }
@@ -14701,32 +17283,239 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (renderedSequence === null || previewMessage.renderSequence !== renderedSequence || typeof previewMessage.recordLinkSequence !== "number") {
       return;
     }
-    vscodeApi14.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
+    vscodeApi17.postMessage({ command: "recordLinksRendered", renderSequence: renderedSequence, recordLinkSequence: previewMessage.recordLinkSequence });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecordsStartingTicks.ts
+  function isTickedOnTreecipeTab(tree, object, fieldState) {
+    const field = fieldState.field;
+    const objectFieldSelection = findObjectFieldSelection(tree, object.objectApiName, occurrenceNicknameOf(object));
+    if (objectFieldSelection?.isEveryFieldExcluded || isTreeFieldUnticked(objectFieldSelection, field.fieldApiName)) {
+      return false;
+    }
+    const hasExpression = String(field.recipeValue || "").split("\\n").some(function(valueLine) {
+      return isExpressionValue(valueLine.trim());
+    });
+    return hasExpression || findFixedValue(tree, object.objectApiName, field.fieldApiName, void 0) !== null;
+  }
+  function buildResetTicksButton(newRecordsState, readTreecipeTick, redrawFieldTable) {
+    const resetElement = createButton("secondary", "updaterNewRecordsResetTicks", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL, "compact");
+    resetElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE);
+    resetElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL + " (" + newRecordsState.objectApiName + ")");
+    resetElement.addEventListener("click", function() {
+      const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
+      newRecordsState.fieldStates.forEach(function(fieldState) {
+        if (fieldState.lockReason) {
+          return;
+        }
+        const isTicked = readTreecipeTick(fieldState);
+        if (isTicked === hasOwnKey(chosenFieldKeys, fieldState.fieldKey)) {
+          return;
+        }
+        if (isTicked) {
+          chosenFieldKeys[fieldState.fieldKey] = true;
+          newRecordsState.fieldObjectState.chosenFieldCount++;
+        } else {
+          delete chosenFieldKeys[fieldState.fieldKey];
+          newRecordsState.fieldObjectState.chosenFieldCount--;
+        }
+        drawUpdaterFieldChoice(newRecordsState.fieldTreeState, newRecordsState.fieldObjectState, fieldState);
+      });
+      drawUpdaterObjectCount(newRecordsState.fieldObjectState);
+      redrawFieldTable();
+    });
+    return resetElement;
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldsToFill.ts
+  var otherFieldsSectionCount = 0;
+  function buildFieldsToFill(objectApiName, fieldsElement, onChange) {
+    const boxElement = createElement("div", "updaterFieldsToFill");
+    boxElement.setAttribute("role", "group");
+    boxElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_HEADING + " (" + objectApiName + ")");
+    const requiredElement = createElement("div", "updaterFieldsToFillRequired hidden");
+    const noneNoteElement = createElement("div", "updaterFieldsToFillNone muted hidden", RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_NONE_NOTE);
+    const filledRowsElement = createElement("div", "updaterFieldsToFillRows");
+    [createElement("div", "updaterFieldsToFillHeading", RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_HEADING), requiredElement, noneNoteElement, filledRowsElement].forEach(function(childElement) {
+      boxElement.appendChild(childElement);
+    });
+    otherFieldsSectionCount++;
+    const otherElement = createElement("div", "updaterOtherFields");
+    const otherToggleElement = createButton("link", "updaterOtherFieldsToggle");
+    const otherRowsElement = createElement("div", "updaterOtherFieldsRows hidden");
+    otherRowsElement.setAttribute("id", "updaterOtherFieldsRows" + otherFieldsSectionCount);
+    otherRowsElement.setAttribute("role", "group");
+    otherRowsElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HEADING + " (" + objectApiName + ")");
+    otherToggleElement.setAttribute("aria-controls", "updaterOtherFieldsRows" + otherFieldsSectionCount);
+    otherElement.appendChild(otherToggleElement);
+    otherElement.appendChild(otherRowsElement);
+    fieldsElement.appendChild(boxElement);
+    fieldsElement.appendChild(otherElement);
+    const fieldsToFill = {
+      requiredElement,
+      drawnRequiredKey: "",
+      noneNoteElement,
+      filledRowsElement,
+      otherToggleElement,
+      otherRowsElement,
+      isOtherFieldsOpen: false
+    };
+    otherToggleElement.addEventListener("click", function() {
+      if (otherToggleElement.disabled) {
+        return;
+      }
+      fieldsToFill.isOtherFieldsOpen = !fieldsToFill.isOtherFieldsOpen;
+      onChange();
+    });
+    return fieldsToFill;
+  }
+  function isWithin(element, ancestorElement) {
+    for (let currentNode = element; currentNode; currentNode = currentNode.parentNode) {
+      if (currentNode === ancestorElement) {
+        return true;
+      }
+    }
+    return false;
+  }
+  function drawFieldsToFill(newRecordsState, drawOptions) {
+    const fieldsToFill = newRecordsState.fieldsToFill;
+    const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
+    const fieldStates = newRecordsState.fieldStates;
+    const focusedElement = document.activeElement;
+    const requiredUnfilledStates = [];
+    let chosenFieldCount = 0;
+    let shownOtherFieldCount = 0;
+    let laterFilledRowElement = null;
+    let laterOtherRowElement = null;
+    let movedFocusedElement = null;
+    for (let fieldIndex = fieldStates.length - 1; fieldIndex >= 0; fieldIndex--) {
+      const fieldState = fieldStates[fieldIndex];
+      const rowElement = fieldState.rowElement;
+      const isChosen = hasOwnKey(chosenFieldKeys, fieldState.fieldKey);
+      const isFilled = isChosen || !!fieldState.lockReason && fieldState.field.fieldApiName === drawOptions.parentLookupFieldApiName;
+      const isShown = drawOptions.isRowShown(fieldState);
+      if (isChosen) {
+        chosenFieldCount++;
+      }
+      if (isShown && !isFilled) {
+        shownOtherFieldCount++;
+      }
+      if (!isChosen && !fieldState.lockReason && hasFieldMarker(fieldState.field, "required")) {
+        requiredUnfilledStates.push(fieldState);
+      }
+      if (!rowElement) {
+        continue;
+      }
+      const sectionElement = isFilled ? fieldsToFill.filledRowsElement : fieldsToFill.otherRowsElement;
+      if (rowElement.parentNode !== sectionElement) {
+        if (isWithin(focusedElement, rowElement)) {
+          movedFocusedElement = focusedElement;
+        }
+        sectionElement.insertBefore(rowElement, isFilled ? laterFilledRowElement : laterOtherRowElement);
+      }
+      if (isFilled) {
+        laterFilledRowElement = rowElement;
+      } else {
+        laterOtherRowElement = rowElement;
+      }
+      setShown(rowElement, isShown);
+    }
+    requiredUnfilledStates.reverse();
+    const isNarrowedByFilter = drawOptions.isNarrowedByFilter;
+    drawRequiredUnfilled(newRecordsState, isNarrowedByFilter ? [] : requiredUnfilledStates, drawOptions.tickField);
+    const isNoneChosen = chosenFieldCount === 0 && !isNarrowedByFilter;
+    setShown(fieldsToFill.noneNoteElement, isNoneChosen);
+    const heldOpenTitle = isNarrowedByFilter ? RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_FILTER_TITLE : isNoneChosen ? RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HELD_OPEN_BY_NONE_TITLE : "";
+    const isOtherFieldsShown = fieldsToFill.isOtherFieldsOpen || heldOpenTitle !== "";
+    const otherHeading = RECIPE_COCKPIT_UPDATER_OTHER_FIELDS_HEADING + " (" + shownOtherFieldCount + ")";
+    fieldsToFill.otherToggleElement.textContent = (isOtherFieldsShown ? "▾ " : "▸ ") + otherHeading;
+    fieldsToFill.otherToggleElement.setAttribute("aria-label", otherHeading + " of " + newRecordsState.objectApiName);
+    fieldsToFill.otherToggleElement.setAttribute("aria-expanded", isOtherFieldsShown ? "true" : "false");
+    fieldsToFill.otherToggleElement.setAttribute("title", heldOpenTitle);
+    fieldsToFill.otherToggleElement.disabled = heldOpenTitle !== "";
+    setShown(fieldsToFill.otherRowsElement, isOtherFieldsShown);
+    if (movedFocusedElement) {
+      focusOnScreen(fieldsToFill, movedFocusedElement);
+    }
+  }
+  function focusOnScreen(fieldsToFill, wantedElement) {
+    for (let currentNode = wantedElement; currentNode; currentNode = currentNode.parentNode) {
+      if (currentNode.classList && currentNode.classList.contains("hidden")) {
+        focusElement(fieldsToFill.otherToggleElement);
+        return;
+      }
+    }
+    focusElement(wantedElement);
+  }
+  function drawRequiredUnfilled(newRecordsState, requiredUnfilledStates, tickField) {
+    const fieldsToFill = newRecordsState.fieldsToFill;
+    const requiredElement = fieldsToFill.requiredElement;
+    const requiredKey = requiredUnfilledStates.map(function(fieldState) {
+      return fieldState.fieldKey;
+    }).join("\\n");
+    if (requiredKey === fieldsToFill.drawnRequiredKey) {
+      return;
+    }
+    fieldsToFill.drawnRequiredKey = requiredKey;
+    requiredElement.textContent = "";
+    setShown(requiredElement, requiredUnfilledStates.length > 0);
+    if (requiredUnfilledStates.length === 0) {
+      return;
+    }
+    requiredElement.appendChild(createElement("span", "updaterFieldsToFillRequiredText", RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_PREFIX));
+    requiredUnfilledStates.forEach(function(fieldState, requiredIndex) {
+      const fieldApiName = fieldState.field.fieldApiName;
+      const nameElement = createButton("link", "updaterFieldsToFillRequiredName", fieldApiName);
+      const title = RECIPE_COCKPIT_UPDATER_FIELDS_TO_FILL_REQUIRED_TITLE_PREFIX + newRecordsState.objectApiName + "." + fieldApiName;
+      nameElement.setAttribute("title", title);
+      nameElement.setAttribute("aria-label", title);
+      nameElement.addEventListener("click", function() {
+        tickField(fieldState);
+        focusOnScreen(newRecordsState.fieldsToFill, fieldState.chooseElement);
+      });
+      if (requiredIndex > 0) {
+        requiredElement.appendChild(createElement("span", "updaterFieldsToFillRequiredText", ", "));
+      }
+      requiredElement.appendChild(nameElement);
+    });
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitNewRecordPrerequisites.ts
   var PREREQUISITE_LOAD_STATES = ["read", "notRead", "notInLoad"];
+  var NEW_RECORD_LOOKUP_SOURCES = ["loaded", "createNew", "chosen"];
   var hasLoadedRecords = (object) => object !== void 0 && object.loadState === "read" && object.loadedRecordCount > 0;
+  var isUsingLoadedRecords = ({ parentObject, source }) => source !== "createNew" && hasLoadedRecords(parentObject);
   var PREREQUISITE_LOOKUP_RULES = [
     {
-      name: "parentInTree",
-      findReason: ({ object, lookup, parentObject }) => parentObject !== void 0 ? void 0 : \`\${object.objectApiName}.\${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. Retrieve that object's metadata and generate the Treecipe again.\`
+      // A CHOSEN RECORD EXISTS IN THE ORG (#822): IT STANDS IN FOR EVERY RULE BELOW, ONCE ONE IS CHOSEN
+      name: "chosenRecordsPicked",
+      isForChosenRecords: true,
+      findReason: ({ object, lookup, parentObject, source, chosenRecordCount }) => source === "chosen" && chosenRecordCount === 0 ? LookupSourceReason.describeNoChosenRecords(object.objectApiName, lookup.fieldApiName, parentObject?.objectApiName ?? lookup.referenceToObjectApiName ?? "parent") : void 0
     },
     {
+      name: "parentInTree",
+      findReason: ({ object, lookup, parentObject }) => parentObject !== void 0 ? void 0 : \`\${object.objectApiName}.\${lookup.fieldApiName} is a required lookup to an object that is not in this treecipe, so the Treecipe Adapter cannot create a record for it. \${lookup.referenceToObjectApiName === void 0 ? "Retrieve that object's metadata and generate the Treecipe again." : \`Choose existing \${lookup.referenceToObjectApiName} records for it under Parents, or retrieve that object's metadata and generate the Treecipe again.\`}\`
+    },
+    {
+      // A NEW RECORD THE READER ASKED FOR IS MADE WHATEVER THE ORG HOLDS, SO A PARENT THE LOAD COULD NOT READ STOPS ONLY THE DEFAULT
       name: "parentReadByLoad",
-      findReason: ({ object, parentObject }) => parentObject?.loadState === "notRead" ? NewRecordsReason.describeParentNotRead(object.objectApiName, parentObject.objectApiName) : void 0
+      findReason: ({ object, parentObject, source }) => parentObject?.loadState === "notRead" && source !== "createNew" ? NewRecordsReason.describeParentNotRead(object.objectApiName, parentObject.objectApiName) : void 0
     },
     {
       name: "loadParentHasRecords",
-      findReason: ({ object, parentObject, loadParentObjectApiName }) => parentObject?.objectApiName === loadParentObjectApiName && !hasLoadedRecords(parentObject) ? \`\${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again.\` : void 0
+      findReason: ({ object, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source !== "createNew" && !hasLoadedRecords(parentObject) ? \`\${NewRecordsReason.describeNoParents(object.objectApiName, loadParentObjectApiName)} Change the parent's WHERE in step 1 and load again, or choose existing \${loadParentObjectApiName} records under Parents.\` : void 0
+    },
+    {
+      name: "loadParentNotCreated",
+      findReason: ({ object, lookup, parentObject, loadParentObjectApiName, source }) => parentObject?.objectApiName === loadParentObjectApiName && source === "createNew" ? LookupSourceReason.describeLoadParentCreated(object.objectApiName, lookup.fieldApiName, loadParentObjectApiName) : void 0
     },
     {
       name: "parentNotExcluded",
-      findReason: ({ object, parentObject }) => parentObject?.isExcluded === true && !hasLoadedRecords(parentObject) ? \`\${object.objectApiName} needs \${parentObject.objectApiName} records, and \${parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.\` : void 0
+      findReason: (lookupCheck) => lookupCheck.parentObject?.isExcluded === true && !isUsingLoadedRecords(lookupCheck) ? \`\${lookupCheck.object.objectApiName} needs \${lookupCheck.parentObject.objectApiName} records, and \${lookupCheck.parentObject.objectApiName} is excluded on the Treecipe tab. Include it there, then load again.\` : void 0
     },
     {
       name: "noCycle",
-      findReason: ({ object, parentObject, objectApiNamesAbove }) => parentObject !== void 0 && !hasLoadedRecords(parentObject) && objectApiNamesAbove.includes(parentObject.objectApiName) ? \`\${object.objectApiName} and \${parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one \${parentObject.objectApiName} record in the org, then load again.\` : void 0
+      findReason: (lookupCheck) => lookupCheck.parentObject !== void 0 && !isUsingLoadedRecords(lookupCheck) && lookupCheck.objectApiNamesAbove.includes(lookupCheck.parentObject.objectApiName) ? \`\${lookupCheck.object.objectApiName} and \${lookupCheck.parentObject.objectApiName} each need a record of the other first, and the last load has neither. Create one \${lookupCheck.parentObject.objectApiName} record in the org, then load again.\` : void 0
     }
   ];
   var LOAD_STATE_LABELS = {
@@ -14749,60 +17538,193 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       const chain = { prerequisites: [], objectLookups: [], optionalLookups: [] };
       const placedObjectApiNames = /* @__PURE__ */ new Set();
       const objectApiNamesAbove = [];
-      const followLookups = (object, underLookupFieldApiName2) => {
+      const treeWiredLookups = [];
+      const isPickingSources = prerequisiteInput.lookupSources !== void 0;
+      const isPickingSteps = isPickingSources && prerequisiteInput.stepChoices !== void 0;
+      const readChoice = (object) => object === askedObject ? isPickingSources ? { lookupSources: prerequisiteInput.lookupSources ?? {}, ...prerequisiteInput.chosenRecordCounts ? { chosenRecordCounts: prerequisiteInput.chosenRecordCounts } : {} } : void 0 : isPickingSteps ? this.readOwnValue(prerequisiteInput.stepChoices, object.objectApiName) ?? { lookupSources: {} } : void 0;
+      const isPickedHere = (object) => object === askedObject ? isPickingSources : isPickingSteps;
+      const findUnderLookup = (object) => {
+        if (object === askedObject) {
+          return prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
+        }
+        const pickedUnder = readChoice(object)?.underLookupFieldApiName;
+        return pickedUnder !== void 0 && this.listLookupOffers(prerequisiteInput, object, objectsByApiName, void 0).some((lookupOffer) => lookupOffer.fieldApiName === pickedUnder) ? pickedUnder : object.narrowingLookupFieldApiName;
+      };
+      const lookupOffersByObjectApiName = /* @__PURE__ */ new Map();
+      const findLookupOffers = (object) => {
+        if (!isPickedHere(object)) {
+          return [];
+        }
+        if (!lookupOffersByObjectApiName.has(object.objectApiName)) {
+          lookupOffersByObjectApiName.set(object.objectApiName, this.listLookupOffers(prerequisiteInput, object, objectsByApiName, findUnderLookup(object)));
+        }
+        return lookupOffersByObjectApiName.get(object.objectApiName);
+      };
+      const findPickedSource = (object, fieldApiName) => {
+        const pickedSource = this.readOwnValue(readChoice(object)?.lookupSources, fieldApiName);
+        const lookupOffer = findLookupOffers(object).find((offer) => offer.fieldApiName === fieldApiName);
+        return pickedSource !== void 0 && lookupOffer?.sources.includes(pickedSource) ? pickedSource : void 0;
+      };
+      const resolveLookupOffers = (object) => findLookupOffers(object).map((lookupOffer) => {
+        const source = findPickedSource(object, lookupOffer.fieldApiName) ?? this.findDefaultSource(lookupOffer);
+        return source === void 0 ? lookupOffer : { ...lookupOffer, source };
+      });
+      const followLookups = (object) => {
         objectApiNamesAbove.push(object.objectApiName);
         const wiredLookups = [];
+        const underLookupFieldApiName2 = findUnderLookup(object);
         for (const lookup of object.lookups.filter((objectLookup) => objectLookup.parentObjectApiName !== object.objectApiName)) {
           const parentObject = lookup.parentObjectApiName === void 0 ? void 0 : objectsByApiName.get(lookup.parentObjectApiName);
-          const isTicked = tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
-          const isNeeded = lookup.fieldApiName === underLookupFieldApiName2 || lookup.isRequired || isTicked;
-          if (!lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName2 && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
+          const isPicked = isPickedHere(object);
+          const isTicked = !isPicked && tickedLookupKeys.has(this.buildLookupKey(object.objectApiName, lookup.fieldApiName));
+          const source = findPickedSource(object, lookup.fieldApiName);
+          const isNeeded = lookup.fieldApiName === underLookupFieldApiName2 || lookup.isRequired || isTicked || source !== void 0;
+          if (!isPicked && !lookup.isRequired && lookup.fieldApiName !== underLookupFieldApiName2 && parentObject && parentObject.loadState !== "notRead" && !parentObject.isExcluded && !hasLoadedRecords(parentObject) && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName) {
             chain.optionalLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObjectApiName: parentObject.objectApiName, isTicked });
           }
           if (!isNeeded) {
             continue;
           }
-          const lookupCheck = { object, lookup, parentObject, objectApiNamesAbove, loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName };
-          for (const lookupRule of PREREQUISITE_LOOKUP_RULES) {
+          const chosenRecordCount = this.readOwnValue(readChoice(object)?.chosenRecordCounts, lookup.fieldApiName) ?? 0;
+          const lookupCheck = {
+            object,
+            lookup,
+            parentObject,
+            objectApiNamesAbove,
+            loadParentObjectApiName: prerequisiteInput.loadParentObjectApiName,
+            ...source === void 0 ? {} : { source },
+            chosenRecordCount
+          };
+          const isChosen = source === "chosen";
+          for (const lookupRule of PREREQUISITE_LOOKUP_RULES.filter((candidateRule) => candidateRule.isForChosenRecords === true === isChosen)) {
             const reason = lookupRule.findReason(lookupCheck);
             if (reason !== void 0) {
-              chain.blocker = { ruleName: lookupRule.name, reason };
+              chain.blocker = { ruleName: lookupRule.name, reason, objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName };
               return void 0;
             }
           }
-          const neededParent = parentObject;
-          wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
-          if (hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName)) {
+          const chosenOffer = isChosen ? findLookupOffers(object).find((lookupOffer) => lookupOffer.fieldApiName === lookup.fieldApiName) : void 0;
+          if (chosenOffer) {
+            wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: chosenOffer.parentObjectApiName, isChosen: true, chosenRecordCount });
             continue;
           }
-          const parentWiredLookups = followLookups(neededParent, neededParent.narrowingLookupFieldApiName);
+          const neededParent = parentObject;
+          wiredLookups.push({ fieldApiName: lookup.fieldApiName, parentObjectApiName: neededParent.objectApiName });
+          treeWiredLookups.push({ objectApiName: object.objectApiName, fieldApiName: lookup.fieldApiName, parentObject: neededParent, isCreateNew: source === "createNew" });
+          if (source !== "createNew" && hasLoadedRecords(neededParent) || placedObjectApiNames.has(neededParent.objectApiName)) {
+            continue;
+          }
+          const parentWiredLookups = followLookups(neededParent);
           if (parentWiredLookups === void 0) {
             return void 0;
           }
           placedObjectApiNames.add(neededParent.objectApiName);
-          chain.prerequisites.push({
-            objectApiName: neededParent.objectApiName,
-            loadState: neededParent.loadState,
-            lookups: parentWiredLookups,
-            ...this.findPrimaryLookup(parentWiredLookups, neededParent.narrowingLookupFieldApiName)
-          });
+          chain.prerequisites.push(this.buildStep(neededParent, parentWiredLookups, findUnderLookup(neededParent), isPickingSteps ? resolveLookupOffers(neededParent) : void 0));
         }
         objectApiNamesAbove.pop();
         return wiredLookups;
       };
-      const underLookupFieldApiName = prerequisiteInput.chosenLookupFieldApiName ?? askedObject.narrowingLookupFieldApiName;
-      chain.objectLookups = followLookups(askedObject, underLookupFieldApiName) ?? [];
+      const underLookupFieldApiName = findUnderLookup(askedObject);
+      chain.objectLookups = followLookups(askedObject) ?? [];
+      if (!chain.blocker) {
+        const mixedSourceLookup = this.findMixedParentSource(treeWiredLookups);
+        if (mixedSourceLookup !== void 0) {
+          chain.blocker = { ruleName: "oneSourcePerParentObject", ...mixedSourceLookup };
+        }
+      }
       if (underLookupFieldApiName !== void 0 && chain.objectLookups.some((objectLookup) => objectLookup.fieldApiName === underLookupFieldApiName)) {
         chain.underLookupFieldApiName = underLookupFieldApiName;
       }
       if (chain.blocker) {
+        if (isPickingSteps) {
+          const reachedObjects = [...objectApiNamesAbove].reverse().flatMap((objectApiName) => objectApiName === askedObject.objectApiName || placedObjectApiNames.has(objectApiName) ? [] : [objectsByApiName.get(objectApiName)]);
+          chain.blockedSteps = [...chain.prerequisites, ...reachedObjects.map((reachedObject) => this.buildStep(reachedObject, [], findUnderLookup(reachedObject), resolveLookupOffers(reachedObject)))];
+        }
         chain.prerequisites = [];
         chain.optionalLookups = chain.optionalLookups.filter((optionalLookup) => optionalLookup.isTicked);
       }
+      if (isPickingSources) {
+        chain.lookupOffers = resolveLookupOffers(askedObject);
+      }
       return chain;
     }
-    static findPrimaryLookup(wiredLookups, narrowingLookupFieldApiName) {
-      const primaryLookup = wiredLookups.find((wiredLookup) => wiredLookup.fieldApiName === narrowingLookupFieldApiName) ?? wiredLookups[0];
+    /*
+        A run's records of one object are either the loaded ones or new ones, never both (#822): a
+        parent with loaded records that one lookup creates new is a step of the chain, and every
+        other lookup to it would then point at the new records too. So a lookup that creates new
+        records of a loaded object stops the run while another lookup to it takes the loaded ones.
+    */
+    static findMixedParentSource(treeWiredLookups) {
+      for (const createNewLookup of treeWiredLookups.filter((wiredLookup) => wiredLookup.isCreateNew && hasLoadedRecords(wiredLookup.parentObject))) {
+        const loadedLookup = treeWiredLookups.find((wiredLookup) => !wiredLookup.isCreateNew && wiredLookup.parentObject === createNewLookup.parentObject);
+        if (loadedLookup) {
+          return {
+            reason: LookupSourceReason.describeMixedParentSources(
+              createNewLookup.parentObject.objectApiName,
+              this.buildLookupKey(loadedLookup.objectApiName, loadedLookup.fieldApiName),
+              this.buildLookupKey(createNewLookup.objectApiName, createNewLookup.fieldApiName)
+            ),
+            objectApiName: createNewLookup.objectApiName,
+            fieldApiName: createNewLookup.fieldApiName
+          };
+        }
+      }
+      return void 0;
+    }
+    static buildStep(object, wiredLookups, underLookupFieldApiName, lookupOffers) {
+      return {
+        objectApiName: object.objectApiName,
+        loadState: object.loadState,
+        lookups: wiredLookups,
+        ...this.findPrimaryLookup(wiredLookups, underLookupFieldApiName),
+        ...lookupOffers === void 0 ? {} : { lookupOffers }
+      };
+    }
+    /*
+        Every lookup of an object that a source can be picked for (#822, #838), in the order
+        its metadata lists them: one with an object to point at, never a self-lookup. Loaded records
+        only where the load has some; Create new only for a tree object step 1 does not load by its
+        WHERE and the Treecipe tab includes; Choose existing records for any.
+    */
+    static listLookupOffers(prerequisiteInput, offeringObject, objectsByApiName, underLookupFieldApiName) {
+      return offeringObject.lookups.flatMap((lookup) => {
+        const parentObject = lookup.parentObjectApiName === void 0 ? void 0 : objectsByApiName.get(lookup.parentObjectApiName);
+        const parentObjectApiName = parentObject?.objectApiName ?? lookup.referenceToObjectApiName;
+        if (parentObjectApiName === void 0 || parentObjectApiName === offeringObject.objectApiName) {
+          return [];
+        }
+        const sources = NEW_RECORD_LOOKUP_SOURCES.filter((source) => source === "chosen" || source === "loaded" && hasLoadedRecords(parentObject) || source === "createNew" && parentObject !== void 0 && !parentObject.isExcluded && parentObject.objectApiName !== prerequisiteInput.loadParentObjectApiName);
+        return [{ fieldApiName: lookup.fieldApiName, parentObjectApiName, isRequired: lookup.isRequired, isUnder: lookup.fieldApiName === underLookupFieldApiName, sources }];
+      });
+    }
+    // WHAT A NEEDED LOOKUP USES WHEN NOTHING IS PICKED, AS BEFORE #822: THE LOADED RECORDS, ELSE NEW ONES CREATED FIRST. AN OPTIONAL ONE IS LEFT EMPTY
+    static findDefaultSource(lookupOffer) {
+      if (!lookupOffer.isRequired && !lookupOffer.isUnder) {
+        return void 0;
+      }
+      return lookupOffer.sources.includes("loaded") ? "loaded" : lookupOffer.sources.includes("createNew") ? "createNew" : void 0;
+    }
+    // A PICKED VALUE BY FIELD, OWN KEYS ONLY: THE PANEL'S MAPS ARE KEYED BY FIELD NAMES FROM A WORKSPACE FILE
+    static readOwnValue(valuesByFieldApiName, fieldApiName) {
+      return valuesByFieldApiName !== void 0 && Object.prototype.hasOwnProperty.call(valuesByFieldApiName, fieldApiName) ? valuesByFieldApiName[fieldApiName] : void 0;
+    }
+    /*
+        Whether Generate records runs the chain's own path (#751) rather than one lookup's: when it
+        creates parents first, when a lookup's parents were chosen from the org, or when an optional
+        lookup of the object asked about is filled (#822). The default fills only the Under lookup.
+    */
+    static isChainRun(chain) {
+      return chain.prerequisites.length > 0 || chain.objectLookups.some((objectLookup) => objectLookup.isChosen === true) || (chain.lookupOffers ?? []).some((lookupOffer) => lookupOffer.source !== void 0 && !lookupOffer.isRequired && !lookupOffer.isUnder);
+    }
+    // EVERY STEP CHOICE NAMES AN OBJECT OF THE CHAIN, AND ONLY AN Under AND SOURCES ITS STEP OFFERS (#838): A PANEL SENDS NOTHING ELSE, SO THE ROUTER REFUSES ANY OTHER
+    static isEveryStepChoiceOffered(steps, stepChoices) {
+      return Object.entries(stepChoices).every(([objectApiName, stepChoice]) => {
+        const lookupOffers = steps.find((step) => step.objectApiName === objectApiName)?.lookupOffers;
+        return lookupOffers !== void 0 && (stepChoice.underLookupFieldApiName === void 0 || lookupOffers.some((lookupOffer) => lookupOffer.fieldApiName === stepChoice.underLookupFieldApiName)) && Object.entries(stepChoice.lookupSources).every(([fieldApiName, source]) => lookupOffers.some((lookupOffer) => lookupOffer.fieldApiName === fieldApiName && lookupOffer.sources.includes(source)));
+      });
+    }
+    static findPrimaryLookup(wiredLookups, underLookupFieldApiName) {
+      const primaryLookup = wiredLookups.find((wiredLookup) => wiredLookup.fieldApiName === underLookupFieldApiName) ?? wiredLookups[0];
       return primaryLookup ? { primaryLookupFieldApiName: primaryLookup.fieldApiName } : {};
     }
     // THE CHAIN'S OBJECTS IN THE ORDER THEIR RECORDS ARE CREATED: EACH PREREQUISITE, THEN THE OBJECT ASKED ABOUT
@@ -14819,7 +17741,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         records planned for it. Undefined when a step has no count, or one that is not a whole
         number of one or more.
     */
-    static planRecordCounts(steps, objects, countsPerParentByObjectApiName) {
+    static planRecordCounts(steps, objects, countsPerParentByObjectApiName, chosenRecordCounts) {
       const recordCountsByObjectApiName = new Map(objects.map((object) => [object.objectApiName, object.loadedRecordCount]));
       const stepCounts = [];
       for (const step of steps) {
@@ -14827,8 +17749,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         if (countPerParent === void 0 || !Number.isSafeInteger(countPerParent) || countPerParent < 1) {
           return void 0;
         }
-        const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
-        const parentRecordCount = primaryParentObjectApiName === void 0 ? void 0 : recordCountsByObjectApiName.get(primaryParentObjectApiName) ?? 0;
+        const primaryLookup = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+        const primaryParentObjectApiName = primaryLookup?.parentObjectApiName;
+        const parentRecordCount = primaryLookup === void 0 ? void 0 : primaryLookup.isChosen ? primaryLookup.chosenRecordCount ?? this.readOwnValue(chosenRecordCounts, primaryLookup.fieldApiName) ?? 0 : recordCountsByObjectApiName.get(primaryLookup.parentObjectApiName) ?? 0;
         const recordCount = parentRecordCount === void 0 ? countPerParent : countPerParent * parentRecordCount;
         recordCountsByObjectApiName.set(step.objectApiName, recordCount);
         stepCounts.push({
@@ -14844,6 +17767,20 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     static describeStepCount(step) {
       const primaryParentObjectApiName = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName)?.parentObjectApiName;
       return primaryParentObjectApiName === void 0 ? \`\${step.objectApiName} records\` : \`\${step.objectApiName} records per \${primaryParentObjectApiName} record\`;
+    }
+    /*
+        "6 Project__c records, 3 per chosen Opportunity record under Opportunity__c": what a step's
+        row totals and the confirmation lists (#838), so the two say the same. The parent is new
+        when an earlier step of the run creates it, chosen when the reader picked it, else loaded.
+    */
+    static describeStepTotal(step, stepCount, newObjectApiNames) {
+      const records = \`\${stepCount.recordCount} \${step.objectApiName} \${stepCount.recordCount === 1 ? "record" : "records"}\`;
+      const primaryLookup = step.lookups.find((wiredLookup) => wiredLookup.fieldApiName === step.primaryLookupFieldApiName);
+      if (primaryLookup === void 0) {
+        return \`\${records} in all\`;
+      }
+      const parentKind = primaryLookup.isChosen ? "chosen" : newObjectApiNames.has(primaryLookup.parentObjectApiName) ? "new" : "loaded";
+      return \`\${records}, \${stepCount.countPerParent} per \${parentKind} \${primaryLookup.parentObjectApiName} record under \${primaryLookup.fieldApiName}\`;
     }
     // "0 loaded", "not read" OR "not in this load": THE ONE COPY THE REASON AND THE PANEL'S LIST BOTH SAY
     static describeLoadState(loadState) {
@@ -14862,6 +17799,46 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return chain.blocker.reason;
       }
       return chain && chain.prerequisites.length > 0 ? this.describeChain(prerequisiteInput.objectApiName, chain.prerequisites) : void 0;
+    }
+    /*
+        The sources a panel posted, by field (#822), read as untrusted: undefined for anything but an
+        object of known sources, so the router refuses it whole. A map with no prototype, since its
+        keys are field names from a workspace file.
+    */
+    static readLookupSources(candidateSources) {
+      if (!candidateSources || typeof candidateSources !== "object" || Array.isArray(candidateSources)) {
+        return void 0;
+      }
+      const lookupSources = /* @__PURE__ */ Object.create(null);
+      for (const [fieldApiName, candidateSource] of Object.entries(candidateSources)) {
+        const source = NEW_RECORD_LOOKUP_SOURCES.find((knownSource) => knownSource === candidateSource);
+        if (source === void 0) {
+          return void 0;
+        }
+        lookupSources[fieldApiName] = source;
+      }
+      return lookupSources;
+    }
+    /*
+        The choices a panel posted for each object to create first (#838), by object, read as
+        untrusted: undefined for anything but an object of { underLookupFieldApiName?, lookupSources },
+        so the router refuses it whole. No chosen counts are read: the host counts what it holds.
+    */
+    static readStepChoices(candidateChoices) {
+      if (!candidateChoices || typeof candidateChoices !== "object" || Array.isArray(candidateChoices)) {
+        return void 0;
+      }
+      const stepChoices = /* @__PURE__ */ Object.create(null);
+      for (const [objectApiName, candidateChoice] of Object.entries(candidateChoices)) {
+        const choiceRecord = candidateChoice && typeof candidateChoice === "object" && !Array.isArray(candidateChoice) ? candidateChoice : void 0;
+        const lookupSources = this.readLookupSources(choiceRecord?.lookupSources);
+        const underLookupFieldApiName = choiceRecord?.underLookupFieldApiName;
+        if (!lookupSources || underLookupFieldApiName !== void 0 && typeof underLookupFieldApiName !== "string") {
+          return void 0;
+        }
+        stepChoices[objectApiName] = { lookupSources, ...typeof underLookupFieldApiName === "string" ? { underLookupFieldApiName } : {} };
+      }
+      return stepChoices;
     }
     // THE GRAPH AS A PANEL READS IT FROM A MESSAGE, OR UNDEFINED FOR A MESSAGE WITHOUT ONE
     static readGraph(candidateGraph) {
@@ -14891,6 +17868,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
             return typeof lookupRecord.fieldApiName === "string" ? [{
               fieldApiName: lookupRecord.fieldApiName,
               ...typeof lookupRecord.parentObjectApiName === "string" ? { parentObjectApiName: lookupRecord.parentObjectApiName } : {},
+              ...typeof lookupRecord.referenceToObjectApiName === "string" ? { referenceToObjectApiName: lookupRecord.referenceToObjectApiName } : {},
               isRequired: lookupRecord.isRequired === true
             }] : [];
           })
@@ -14899,8 +17877,632 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
 
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterDescribedFields.ts
+  var describedFieldsByLoadedRecords = /* @__PURE__ */ new WeakMap();
+  function readDescribedRecipeFields(loadedRecords) {
+    const heldDescribedFields = describedFieldsByLoadedRecords.get(loadedRecords);
+    if (heldDescribedFields !== void 0) {
+      return heldDescribedFields;
+    }
+    const candidateFields = loadedRecords.describedRecipeFields;
+    let describedFields = null;
+    if (Array.isArray(candidateFields)) {
+      const readFields = /* @__PURE__ */ Object.create(null);
+      candidateFields.forEach(function(candidateField) {
+        const fieldRecord = candidateField && typeof candidateField === "object" ? candidateField : {};
+        if (typeof fieldRecord.fieldApiName !== "string") {
+          return;
+        }
+        readFields[fieldRecord.fieldApiName] = {
+          fieldLabel: typeof fieldRecord.fieldLabel === "string" ? fieldRecord.fieldLabel : "",
+          fieldType: typeof fieldRecord.fieldType === "string" ? fieldRecord.fieldType : "",
+          fieldTypeWithSize: typeof fieldRecord.fieldTypeWithSize === "string" ? fieldRecord.fieldTypeWithSize : "",
+          newRecordLockReason: typeof fieldRecord.newRecordLockReason === "string" ? fieldRecord.newRecordLockReason : ""
+        };
+      });
+      describedFields = readFields;
+    }
+    describedFieldsByLoadedRecords.set(loadedRecords, describedFields);
+    return describedFields;
+  }
+  function forgetRowElements(fieldState) {
+    const rowElement = fieldState.rowElement;
+    if (rowElement && rowElement.parentNode) {
+      rowElement.parentNode.removeChild(rowElement);
+    }
+    fieldState.rowElement = null;
+    fieldState.chooseElement = null;
+    fieldState.editButtonElement = null;
+    fieldState.editBadgeElement = null;
+    fieldState.editedValueElement = null;
+    fieldState.expressionRowElement = null;
+    fieldState.editorElement = null;
+    fieldState.editorValueSourceChoice = null;
+    fieldState.fakerValueTestElement = null;
+    fieldState.fakerValueExampleElement = null;
+    fieldState.isEditorOpen = false;
+  }
+  function applyDescribedRecipeFields(newRecordsState) {
+    const describedState = newRecordsState.describedFields;
+    const loadedRecords = describedState.readLoadedRecords();
+    if (describedState.drawnForLoadedRecords === loadedRecords) {
+      return;
+    }
+    describedState.drawnForLoadedRecords = loadedRecords;
+    const describedFields = loadedRecords ? readDescribedRecipeFields(loadedRecords) : null;
+    const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
+    const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
+    newRecordsState.fieldStates.forEach(function(fieldState, fieldIndex) {
+      const recipeField = describedState.recipeFields[fieldIndex];
+      if (!recipeField.isOnlyInRecipeFile) {
+        return;
+      }
+      const describedField = describedFields && hasOwnKey(describedFields, recipeField.fieldApiName) ? describedFields[recipeField.fieldApiName] : null;
+      const isUnread = unreadFieldApiNames.indexOf(recipeField.fieldApiName) !== -1;
+      const describedLockReason = describedField ? describedField.newRecordLockReason : "";
+      const baseLockReason = describedLockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : describedLockReason || describedState.recipeLockReasons[fieldIndex];
+      fieldState.field = describedField ? { ...recipeField, fieldLabel: describedField.fieldLabel, fieldType: describedField.fieldType, fieldTypeWithSize: describedField.fieldTypeWithSize } : recipeField;
+      fieldState.orgNote = loadedRecords && !describedField && !isUnread ? RECIPE_COCKPIT_UPDATER_UNCONFIRMED_FIELD_NOTE : "";
+      newRecordsState.baseLockReasons[fieldIndex] = baseLockReason;
+      fieldState.lockReason = isUnread ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON : baseLockReason;
+      if (fieldState.lockReason && hasOwnKey(chosenFieldKeys, fieldState.fieldKey)) {
+        delete chosenFieldKeys[fieldState.fieldKey];
+        newRecordsState.fieldObjectState.chosenFieldCount--;
+      }
+      forgetRowElements(fieldState);
+      describedState.rebuildFieldRow(fieldState);
+    });
+    drawUpdaterObjectCount(newRecordsState.fieldObjectState);
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordSearch.ts
+  var vscodeApi18 = vscodeApi;
+  var ONE_LOOKUP_SEARCH = { searchText: "", isSearching: false, hasAnswer: false, records: [], failureText: "", tickedIndexes: /* @__PURE__ */ Object.create(null) };
+  function readLookupSearch(treeState, objectApiName, fieldApiName) {
+    const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(objectApiName, fieldApiName);
+    if (!hasOwnKey(treeState.adapterLookupSearches, lookupKey)) {
+      treeState.adapterLookupSearches[lookupKey] = { ...ONE_LOOKUP_SEARCH, tickedIndexes: /* @__PURE__ */ Object.create(null) };
+    }
+    return treeState.adapterLookupSearches[lookupKey];
+  }
+  function readChosenRecords(treeState, objectApiName, fieldApiName) {
+    const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(objectApiName, fieldApiName);
+    return hasOwnKey(treeState.adapterLookupChoices, lookupKey) ? treeState.adapterLookupChoices[lookupKey] : [];
+  }
+  function buildRecordSearch(treeState, objectApiName, lookupOffer, controlElements) {
+    const fieldApiName = lookupOffer.fieldApiName;
+    const parentObjectApiName = lookupOffer.parentObjectApiName;
+    const lookupSearch = readLookupSearch(treeState, objectApiName, fieldApiName);
+    const searchElement = createElement("div", "updaterRecordSearch");
+    const searchRowElement = createElement("div", "updaterRecordSearchRow");
+    const inputElement = createElement("input", "updaterRecordSearchInput");
+    inputElement.setAttribute("type", "text");
+    inputElement.setAttribute("maxlength", String(RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH));
+    inputElement.setAttribute("placeholder", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_PLACEHOLDER);
+    inputElement.setAttribute("aria-label", "Search " + parentObjectApiName + " records for " + objectApiName + "." + fieldApiName);
+    inputElement.value = lookupSearch.searchText;
+    const searchButtonElement = createButton("secondary", "updaterRecordSearchButton", lookupSearch.isSearching ? RECIPE_COCKPIT_UPDATER_RECORD_SEARCHING_LABEL : RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_LABEL, "compact");
+    searchButtonElement.setAttribute("aria-label", "Search " + parentObjectApiName + " records");
+    const requestSearch = function() {
+      requestLookupSearch(treeState, objectApiName, fieldApiName);
+    };
+    inputElement.addEventListener("input", function() {
+      lookupSearch.searchText = inputElement.value;
+    });
+    inputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        requestSearch();
+      }
+    });
+    searchButtonElement.addEventListener("click", requestSearch);
+    searchRowElement.appendChild(inputElement);
+    searchRowElement.appendChild(searchButtonElement);
+    controlElements.push(inputElement, searchButtonElement);
+    searchElement.appendChild(searchRowElement);
+    searchElement.appendChild(createElement("div", "updaterRecordSearchNote muted", RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_NOTE));
+    const failureElement = createElement("div", "updaterRecordSearchFailure adapterChildRefusal", lookupSearch.failureText);
+    failureElement.setAttribute("role", "alert");
+    setShown(failureElement, lookupSearch.failureText !== "");
+    searchElement.appendChild(failureElement);
+    if (lookupSearch.hasAnswer && lookupSearch.failureText === "") {
+      if (lookupSearch.records.length === 0) {
+        searchElement.appendChild(createElement("div", "updaterRecordSearchEmpty muted", LookupSourceReason.describeNoSearchMatch(parentObjectApiName)));
+      } else {
+        const resultsElement = createElement("div", "treeFieldsBox updaterRecordSearchResults");
+        resultsElement.setAttribute("role", "group");
+        resultsElement.setAttribute("aria-label", parentObjectApiName + " records found");
+        lookupSearch.records.forEach(function(foundRecord, recordIndex) {
+          const rowElement = createElement("label", "treeField updaterRecordSearchResult");
+          const boxElement = createElement("input", "updaterRecordSearchBox");
+          boxElement.setAttribute("type", "checkbox");
+          boxElement.setAttribute("aria-label", foundRecord.name + " (" + foundRecord.recordId + ")");
+          boxElement.checked = hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
+          boxElement.addEventListener("click", function() {
+            const isTicked = !hasOwnKey(lookupSearch.tickedIndexes, String(recordIndex));
+            if (isTicked) {
+              lookupSearch.tickedIndexes[String(recordIndex)] = true;
+            } else {
+              delete lookupSearch.tickedIndexes[String(recordIndex)];
+            }
+            boxElement.checked = isTicked;
+          });
+          controlElements.push(boxElement);
+          rowElement.appendChild(boxElement);
+          rowElement.appendChild(createElement("span", "updaterRecordSearchName", foundRecord.name));
+          rowElement.appendChild(createElement("span", "updaterRecordSearchId muted", foundRecord.recordId));
+          resultsElement.appendChild(rowElement);
+        });
+        searchElement.appendChild(resultsElement);
+      }
+    }
+    const chooseRowElement = createElement("div", "updaterRecordChooseRow");
+    if (lookupSearch.hasAnswer && lookupSearch.records.length > 0) {
+      const chooseElement = createButton("secondary", "updaterRecordChoose", RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL, "compact");
+      chooseElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RECORD_CHOOSE_LABEL + " for " + objectApiName + "." + fieldApiName);
+      chooseElement.addEventListener("click", function() {
+        const recordIndexes = Object.keys(lookupSearch.tickedIndexes).map(Number).sort(function(left, right) {
+          return left - right;
+        }).slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT);
+        requestLookupChoice(treeState, objectApiName, fieldApiName, recordIndexes);
+      });
+      controlElements.push(chooseElement);
+      chooseRowElement.appendChild(chooseElement);
+    }
+    if (readChosenRecords(treeState, objectApiName, fieldApiName).length > 0) {
+      const clearElement = createButton("secondary", "updaterRecordClear", RECIPE_COCKPIT_UPDATER_RECORD_CLEAR_LABEL, "compact");
+      clearElement.setAttribute("aria-label", "Clear the " + parentObjectApiName + " records chosen for " + objectApiName + "." + fieldApiName);
+      clearElement.addEventListener("click", function() {
+        requestLookupChoice(treeState, objectApiName, fieldApiName, []);
+      });
+      controlElements.push(clearElement);
+      chooseRowElement.appendChild(clearElement);
+    }
+    if (chooseRowElement.children.length > 0) {
+      searchElement.appendChild(chooseRowElement);
+    }
+    return searchElement;
+  }
+  function requestLookupSearch(treeState, objectApiName, fieldApiName) {
+    const lookupSearch = readLookupSearch(treeState, objectApiName, fieldApiName);
+    if (renderedSequence === null || lookupSearch.isSearching || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    lookupSearch.isSearching = true;
+    drawUpdaterLoadButtons();
+    vscodeApi18.postMessage({
+      command: "searchAdapterLookupRecords",
+      treeKey: treeState.tree.treeKey,
+      renderSequence: renderedSequence,
+      objectApiName,
+      fieldApiName,
+      searchText: lookupSearch.searchText.slice(0, RECIPE_COCKPIT_UPDATER_RECORD_SEARCH_MAX_LENGTH)
+    });
+  }
+  function requestLookupChoice(treeState, objectApiName, fieldApiName, recordIndexes) {
+    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
+      return;
+    }
+    vscodeApi18.postMessage({ command: "chooseAdapterLookupRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, fieldApiName, recordIndexes });
+  }
+  function readFoundRecords2(candidateRecords) {
+    const candidates = Array.isArray(candidateRecords) ? candidateRecords.slice(0, RECIPE_COCKPIT_UPDATER_CHOSEN_RECORD_LIMIT) : [];
+    return candidates.flatMap(function(candidateRecord) {
+      const foundRecord = candidateRecord && typeof candidateRecord === "object" ? candidateRecord : {};
+      return typeof foundRecord.recordId === "string" && typeof foundRecord.name === "string" ? [{ recordId: foundRecord.recordId, name: foundRecord.name }] : [];
+    });
+  }
+  function renderAdapterLookupSearch(searchMessage) {
+    if (renderedSequence === null || searchMessage.renderSequence !== renderedSequence || typeof searchMessage.objectApiName !== "string" || typeof searchMessage.fieldApiName !== "string") {
+      return;
+    }
+    const treeState = findTreeState(searchMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    const lookupSearch = readLookupSearch(treeState, searchMessage.objectApiName, searchMessage.fieldApiName);
+    lookupSearch.isSearching = false;
+    lookupSearch.hasAnswer = true;
+    lookupSearch.records = readFoundRecords2(searchMessage.records);
+    lookupSearch.failureText = typeof searchMessage.failureText === "string" ? searchMessage.failureText : "";
+    lookupSearch.tickedIndexes = /* @__PURE__ */ Object.create(null);
+    drawUpdaterLoadButtons();
+  }
+  function renderAdapterLookupChoices(choicesMessage) {
+    if (renderedSequence === null || choicesMessage.renderSequence !== renderedSequence) {
+      return;
+    }
+    const treeState = findTreeState(choicesMessage.treeKey);
+    if (!treeState) {
+      return;
+    }
+    const adapterLookupChoices = /* @__PURE__ */ Object.create(null);
+    const candidateChoices = Array.isArray(choicesMessage.choices) ? choicesMessage.choices : [];
+    candidateChoices.forEach(function(candidateChoice) {
+      const lookupChoice = candidateChoice && typeof candidateChoice === "object" ? candidateChoice : {};
+      if (typeof lookupChoice.objectApiName !== "string" || typeof lookupChoice.fieldApiName !== "string") {
+        return;
+      }
+      const chosenRecords = readFoundRecords2(lookupChoice.records);
+      if (chosenRecords.length > 0) {
+        adapterLookupChoices[RecipeCockpitNewRecordPrerequisites.buildLookupKey(lookupChoice.objectApiName, lookupChoice.fieldApiName)] = chosenRecords;
+      }
+    });
+    treeState.adapterLookupChoices = adapterLookupChoices;
+    drawUpdaterLoadButtons();
+  }
+  function clearAdapterLookupRecords() {
+    treeStates.forEach(function(treeState) {
+      treeState.adapterLookupChoices = /* @__PURE__ */ Object.create(null);
+      treeState.adapterLookupSearches = /* @__PURE__ */ Object.create(null);
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLookupSources.ts
+  var LEAVE_EMPTY_VALUE = "";
+  function readLookupSourceInput(treeState, newRecordsState) {
+    return { lookupSources: newRecordsState.lookupSources, chosenRecordCounts: countChosenRecords(treeState, newRecordsState.objectApiName) };
+  }
+  function countChosenRecords(treeState, objectApiName) {
+    const chosenRecordCounts = /* @__PURE__ */ Object.create(null);
+    const lookupKeyPrefix = objectApiName + ".";
+    Object.keys(treeState.adapterLookupChoices).forEach(function(lookupKey) {
+      if (lookupKey.indexOf(lookupKeyPrefix) === 0) {
+        chosenRecordCounts[lookupKey.slice(lookupKeyPrefix.length)] = treeState.adapterLookupChoices[lookupKey].length;
+      }
+    });
+    return chosenRecordCounts;
+  }
+  function drawLookupSources(treeState, newRecordsState, chain) {
+    const lookupOffers = chain && chain.lookupOffers ? chain.lookupOffers : [];
+    const lookupSourcesElement = newRecordsState.lookupSourcesElement;
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    Object.keys(newRecordsState.lookupSources).forEach(function(fieldApiName) {
+      const lookupOffer = lookupOffers.find(function(candidateOffer) {
+        return candidateOffer.fieldApiName === fieldApiName;
+      });
+      if (!lookupOffer || lookupOffer.sources.indexOf(newRecordsState.lookupSources[fieldApiName]) === -1) {
+        delete newRecordsState.lookupSources[fieldApiName];
+      }
+    });
+    setShown(lookupSourcesElement, lookupOffers.length > 0);
+    const blockedReasons = listBlockedReasons(chain, newRecordsState.objectApiName);
+    const lookupSourcesKey = JSON.stringify([describeLookupOffersDrawn(treeState, newRecordsState.objectApiName, lookupOffers), blockedReasons]);
+    if (lookupSourcesKey !== newRecordsState.drawnLookupSourcesKey) {
+      newRecordsState.drawnLookupSourcesKey = lookupSourcesKey;
+      newRecordsState.lookupSourceControlElements = [];
+      lookupSourcesElement.textContent = "";
+      if (lookupOffers.length > 0) {
+        lookupSourcesElement.appendChild(createElement("div", "updaterLookupSourcesHeading", RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_HEADING));
+        lookupSourcesElement.appendChild(createElement("div", "updaterLookupSourcesNote muted", RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCES_NOTE));
+        const boxElement = createElement("div", "treeFieldsBox updaterLookupSourcesBox");
+        lookupOffers.forEach(function(lookupOffer) {
+          boxElement.appendChild(buildLookupSourceRow(
+            treeState,
+            newRecordsState.objectApiName,
+            lookupOffer,
+            newRecordsState.lookupSources,
+            newRecordsState.lookupSourceControlElements,
+            hasOwnKey(blockedReasons, lookupOffer.fieldApiName) ? blockedReasons[lookupOffer.fieldApiName] : ""
+          ));
+        });
+        lookupSourcesElement.appendChild(boxElement);
+      }
+    }
+    newRecordsState.lookupSourceControlElements.forEach(function(controlElement) {
+      controlElement.disabled = isHeld;
+    });
+  }
+  function describeLookupOffersDrawn(treeState, objectApiName, lookupOffers) {
+    return lookupOffers.map(function(lookupOffer) {
+      const lookupSearch = readLookupSearch(treeState, objectApiName, lookupOffer.fieldApiName);
+      return [lookupOffer, readChosenRecords(treeState, objectApiName, lookupOffer.fieldApiName), lookupSearch.isSearching, lookupSearch.hasAnswer, lookupSearch.records, lookupSearch.failureText];
+    });
+  }
+  function listBlockedReasons(chain, objectApiName) {
+    const blockedReasons = /* @__PURE__ */ Object.create(null);
+    if (chain && chain.blocker && chain.blocker.objectApiName === objectApiName) {
+      blockedReasons[chain.blocker.fieldApiName] = chain.blocker.reason;
+    }
+    return blockedReasons;
+  }
+  function buildLookupSourceRow(treeState, objectApiName, lookupOffer, lookupSources, controlElements, blockedReason) {
+    const rowElement = createElement("div", "treeField updaterLookupSource");
+    const lineElement = createElement("div", "updaterLookupSourceLine");
+    lineElement.appendChild(createElement("span", "updaterLookupSourceName", lookupOffer.fieldApiName + " → " + lookupOffer.parentObjectApiName));
+    if (lookupOffer.isUnder || lookupOffer.isRequired) {
+      lineElement.appendChild(createElement("span", "updaterLookupSourceTag muted", lookupOffer.isUnder ? RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_UNDER_TAG : RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_REQUIRED_TAG));
+    }
+    const selectElement = createElement("select", "updaterLookupSourceSelect");
+    selectElement.setAttribute("aria-label", "Parents of " + objectApiName + "." + lookupOffer.fieldApiName);
+    const options = lookupOffer.sources.map(function(source) {
+      return { value: source, label: RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS[source] };
+    });
+    if (!lookupOffer.isRequired && !lookupOffer.isUnder) {
+      options.push({ value: LEAVE_EMPTY_VALUE, label: RECIPE_COCKPIT_UPDATER_LOOKUP_SOURCE_LABELS.empty });
+    }
+    const sourceInUse = lookupOffer.source === void 0 ? LEAVE_EMPTY_VALUE : lookupOffer.source;
+    options.forEach(function(option) {
+      const optionElement = createElement("option", "", option.label);
+      optionElement.value = option.value;
+      optionElement.selected = option.value === sourceInUse;
+      selectElement.appendChild(optionElement);
+    });
+    selectElement.addEventListener("change", function() {
+      const pickedSource = lookupOffer.sources.find(function(source) {
+        return source === selectElement.value;
+      });
+      if (pickedSource) {
+        lookupSources[lookupOffer.fieldApiName] = pickedSource;
+      } else {
+        delete lookupSources[lookupOffer.fieldApiName];
+      }
+      drawUpdaterLoadButtons();
+    });
+    controlElements.push(selectElement);
+    lineElement.appendChild(selectElement);
+    rowElement.appendChild(lineElement);
+    if (lookupOffer.source === "chosen") {
+      const chosenRecords = readChosenRecords(treeState, objectApiName, lookupOffer.fieldApiName);
+      rowElement.appendChild(createElement(
+        "div",
+        "updaterLookupSourceChosen" + (chosenRecords.length === 0 ? " muted" : ""),
+        LookupSourceReason.describeChosenLine(lookupOffer.parentObjectApiName, chosenRecords.map(function(chosenRecord) {
+          return chosenRecord.name;
+        }))
+      ));
+      rowElement.appendChild(buildRecordSearch(treeState, objectApiName, lookupOffer, controlElements));
+    }
+    if (blockedReason !== "") {
+      const reasonElement = createElement("div", "updaterLookupSourceReason adapterChildRefusal", blockedReason);
+      reasonElement.setAttribute("role", "alert");
+      rowElement.appendChild(reasonElement);
+    }
+    return rowElement;
+  }
+  function findChosenUnderOffer(chain) {
+    const lookupOffers = chain && chain.lookupOffers ? chain.lookupOffers : [];
+    return lookupOffers.find(function(lookupOffer) {
+      return lookupOffer.isUnder && lookupOffer.source === "chosen";
+    });
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterPrerequisiteSteps.ts
+  var COUNT_TEXT_PATTERN = /^[1-9][0-9]*$/;
+  function buildPrerequisiteSteps(objectApiName) {
+    const element = createElement("div", "updaterPrerequisites hidden");
+    element.setAttribute("role", "group");
+    element.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ", before " + objectApiName);
+    return {
+      element,
+      totalElement: createElement("div", "updaterPrerequisitesTotal"),
+      controlElements: [],
+      stepChoices: /* @__PURE__ */ Object.create(null),
+      countTexts: /* @__PURE__ */ Object.create(null),
+      totalTextElements: /* @__PURE__ */ Object.create(null),
+      drawnKey: "",
+      redrawTotals: function() {
+      }
+    };
+  }
+  function readStepChoices(treeState, stepsState) {
+    const stepChoices = /* @__PURE__ */ Object.create(null);
+    Object.keys(stepsState.stepChoices).forEach(function(objectApiName) {
+      stepChoices[objectApiName] = { ...stepsState.stepChoices[objectApiName], chosenRecordCounts: countChosenRecords(treeState, objectApiName) };
+    });
+    return stepChoices;
+  }
+  function listPostedStepChoices(stepsState, prerequisites) {
+    const postedChoices = {};
+    prerequisites.forEach(function(prerequisite) {
+      if (!hasOwnKey(stepsState.stepChoices, prerequisite.objectApiName)) {
+        return;
+      }
+      const stepChoice = stepsState.stepChoices[prerequisite.objectApiName];
+      const lookupOffers = prerequisite.lookupOffers || [];
+      const lookupSources = {};
+      Object.keys(stepChoice.lookupSources).forEach(function(fieldApiName) {
+        const source = stepChoice.lookupSources[fieldApiName];
+        if (lookupOffers.some(function(lookupOffer) {
+          return lookupOffer.fieldApiName === fieldApiName && lookupOffer.sources.indexOf(source) !== -1;
+        })) {
+          lookupSources[fieldApiName] = source;
+        }
+      });
+      const underLookupFieldApiName = stepChoice.underLookupFieldApiName;
+      const isUnderOffered = underLookupFieldApiName !== void 0 && lookupOffers.some(function(lookupOffer) {
+        return lookupOffer.fieldApiName === underLookupFieldApiName;
+      });
+      postedChoices[prerequisite.objectApiName] = isUnderOffered ? { underLookupFieldApiName, lookupSources } : { lookupSources };
+    });
+    return postedChoices;
+  }
+  function readCountText(stepsState, objectApiName) {
+    return (hasOwnKey(stepsState.countTexts, objectApiName) ? stepsState.countTexts[objectApiName] : "1").trim();
+  }
+  function readCount(countText) {
+    const trimmedText = countText.trim();
+    return COUNT_TEXT_PATTERN.test(trimmedText) && Number.isSafeInteger(Number(trimmedText)) ? Number(trimmedText) : void 0;
+  }
+  function readPrerequisiteCounts(stepsState, prerequisites) {
+    const counts = [];
+    for (let prerequisiteIndex = 0; prerequisiteIndex < prerequisites.length; prerequisiteIndex++) {
+      const objectApiName = prerequisites[prerequisiteIndex].objectApiName;
+      const countPerParent = readCount(readCountText(stepsState, objectApiName));
+      if (countPerParent === void 0) {
+        return { counts: [], refusalText: "The count of " + objectApiName + " records to create first must be a whole number of one or more." };
+      }
+      counts.push({ objectApiName, countPerParent });
+    }
+    return { counts, refusalText: "" };
+  }
+  function drawPrerequisiteSteps(treeState, stepsState, chain, drawOptions) {
+    const steps = chain ? chain.blocker ? chain.blockedSteps || [] : chain.prerequisites : [];
+    const element = stepsState.element;
+    setShown(element, steps.length > 0);
+    const drawnKey = JSON.stringify([
+      steps,
+      chain && chain.blocker ? chain.blocker : null,
+      steps.map(function(step) {
+        return describeLookupOffersDrawn(treeState, step.objectApiName, step.lookupOffers || []);
+      })
+    ]);
+    if (drawnKey !== stepsState.drawnKey) {
+      stepsState.drawnKey = drawnKey;
+      stepsState.controlElements = [];
+      stepsState.totalTextElements = /* @__PURE__ */ Object.create(null);
+      element.textContent = "";
+      if (steps.length > 0) {
+        element.appendChild(createElement("div", "updaterPrerequisitesHeading", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING));
+        element.appendChild(createElement(
+          "div",
+          "updaterPrerequisitesNote muted",
+          RecipeCockpitNewRecordPrerequisites.describeChain(drawOptions.objectApiName, steps) + " " + RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE
+        ));
+        const boxElement = createElement("div", "treeFieldsBox updaterPrerequisitesBox");
+        steps.forEach(function(step) {
+          boxElement.appendChild(buildStepRow(treeState, stepsState, step, chain, drawOptions));
+        });
+        element.appendChild(boxElement);
+        element.appendChild(stepsState.totalElement);
+      }
+    }
+    stepsState.redrawTotals = function() {
+      drawStepTotals(stepsState, chain, drawOptions);
+    };
+    stepsState.redrawTotals();
+    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
+    stepsState.controlElements.forEach(function(controlElement) {
+      controlElement.disabled = isHeld;
+    });
+  }
+  function buildStepRow(treeState, stepsState, step, chain, drawOptions) {
+    const objectApiName = step.objectApiName;
+    if (!hasOwnKey(stepsState.stepChoices, objectApiName)) {
+      stepsState.stepChoices[objectApiName] = { lookupSources: /* @__PURE__ */ Object.create(null) };
+    }
+    const stepChoice = stepsState.stepChoices[objectApiName];
+    const lookupOffers = step.lookupOffers || [];
+    const rowElement = createElement("div", "treeField updaterPrerequisite");
+    const lineElement = createElement("div", "updaterPrerequisiteLine");
+    const countLabel = RecipeCockpitNewRecordPrerequisites.describeStepCount(step);
+    const countInputElement = createElement("input", "adapterChildCountInput updaterPrerequisiteCountInput");
+    countInputElement.setAttribute("type", "text");
+    countInputElement.setAttribute("inputmode", "numeric");
+    countInputElement.setAttribute("maxlength", "6");
+    countInputElement.setAttribute("aria-label", countLabel);
+    countInputElement.setAttribute("data-object-api-name", objectApiName);
+    countInputElement.value = hasOwnKey(stepsState.countTexts, objectApiName) ? stepsState.countTexts[objectApiName] : "1";
+    countInputElement.addEventListener("input", function() {
+      stepsState.countTexts[objectApiName] = countInputElement.value;
+      stepsState.redrawTotals();
+    });
+    countInputElement.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        drawOptions.requestGenerate();
+      }
+    });
+    stepsState.controlElements.push(countInputElement);
+    const totalTextElement = createElement("span", "updaterPrerequisiteTotal muted");
+    stepsState.totalTextElements[objectApiName] = totalTextElement;
+    lineElement.appendChild(createElement("span", "updaterPrerequisiteName", objectApiName));
+    lineElement.appendChild(createElement("span", "updaterPrerequisiteState muted", RecipeCockpitNewRecordPrerequisites.describeLoadState(step.loadState)));
+    lineElement.appendChild(createElement("span", "adapterChildCountText", "Create"));
+    lineElement.appendChild(countInputElement);
+    lineElement.appendChild(createElement("span", "adapterChildCountText", countLabel));
+    lineElement.appendChild(totalTextElement);
+    rowElement.appendChild(lineElement);
+    if (lookupOffers.length > 0) {
+      rowElement.appendChild(buildUnderLine(stepsState, step));
+      const parentsElement = createElement("div", "treeFieldsBox updaterLookupSourcesBox updaterPrerequisiteParents");
+      parentsElement.setAttribute("role", "group");
+      parentsElement.setAttribute("aria-label", "Parents of new " + objectApiName + " records");
+      const blockedReasons = listBlockedReasons(chain, objectApiName);
+      lookupOffers.forEach(function(lookupOffer) {
+        parentsElement.appendChild(buildLookupSourceRow(
+          treeState,
+          objectApiName,
+          lookupOffer,
+          stepChoice.lookupSources,
+          stepsState.controlElements,
+          hasOwnKey(blockedReasons, lookupOffer.fieldApiName) ? blockedReasons[lookupOffer.fieldApiName] : ""
+        ));
+      });
+      rowElement.appendChild(parentsElement);
+    }
+    const blocker = chain ? chain.blocker : void 0;
+    if (blocker && blocker.objectApiName === objectApiName && !lookupOffers.some(function(lookupOffer) {
+      return lookupOffer.fieldApiName === blocker.fieldApiName;
+    })) {
+      const reasonElement = createElement("div", "updaterPrerequisiteReason adapterChildRefusal", blocker.reason);
+      reasonElement.setAttribute("role", "alert");
+      rowElement.appendChild(reasonElement);
+    }
+    return rowElement;
+  }
+  function buildUnderLine(stepsState, step) {
+    const objectApiName = step.objectApiName;
+    const stepChoice = stepsState.stepChoices[objectApiName];
+    const lookupOffers = step.lookupOffers || [];
+    const pickedUnder = stepChoice.underLookupFieldApiName;
+    const selectedValue = pickedUnder !== void 0 && lookupOffers.some(function(lookupOffer) {
+      return lookupOffer.fieldApiName === pickedUnder;
+    }) ? pickedUnder : step.primaryLookupFieldApiName || "";
+    const underLineElement = createElement("div", "updaterPrerequisiteUnder");
+    const selectElement = createElement("select", "updaterLookupSourceSelect updaterPrerequisiteUnderSelect");
+    selectElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_LABEL + ": the lookup new " + objectApiName + " records are counted per record of");
+    const options = lookupOffers.map(function(lookupOffer) {
+      return { value: lookupOffer.fieldApiName, label: lookupOffer.fieldApiName + " → " + lookupOffer.parentObjectApiName };
+    });
+    if (selectedValue === "") {
+      options.unshift({ value: "", label: RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_NONE_LABEL });
+    }
+    options.forEach(function(option) {
+      const optionElement = createElement("option", "", option.label);
+      optionElement.value = option.value;
+      optionElement.selected = option.value === selectedValue;
+      selectElement.appendChild(optionElement);
+    });
+    selectElement.addEventListener("change", function() {
+      if (selectElement.value === "") {
+        delete stepChoice.underLookupFieldApiName;
+      } else {
+        stepChoice.underLookupFieldApiName = selectElement.value;
+      }
+      drawUpdaterLoadButtons();
+    });
+    stepsState.controlElements.push(selectElement);
+    underLineElement.appendChild(createElement("span", "adapterChildCountText", RECIPE_COCKPIT_UPDATER_PREREQUISITE_UNDER_LABEL));
+    underLineElement.appendChild(selectElement);
+    return underLineElement;
+  }
+  function drawStepTotals(stepsState, chain, drawOptions) {
+    const prerequisites = chain && !chain.blocker ? chain.prerequisites : [];
+    const countsByObjectApiName = /* @__PURE__ */ new Map();
+    prerequisites.forEach(function(prerequisite) {
+      const countPerParent = readCount(readCountText(stepsState, prerequisite.objectApiName));
+      if (countPerParent !== void 0) {
+        countsByObjectApiName.set(prerequisite.objectApiName, countPerParent);
+      }
+    });
+    const objectCount = readCount(drawOptions.readObjectCountText());
+    if (objectCount !== void 0) {
+      countsByObjectApiName.set(drawOptions.objectApiName, objectCount);
+    }
+    const stepCounts = chain && prerequisites.length > 0 ? RecipeCockpitNewRecordPrerequisites.planRecordCounts(RecipeCockpitNewRecordPrerequisites.listSteps(drawOptions.objectApiName, chain), drawOptions.objects, countsByObjectApiName) : void 0;
+    Object.keys(stepsState.totalTextElements).forEach(function(objectApiName) {
+      const stepCount = stepCounts ? stepCounts.find(function(candidateCount) {
+        return candidateCount.objectApiName === objectApiName;
+      }) : void 0;
+      stepsState.totalTextElements[objectApiName].textContent = stepCount ? PrerequisiteStepsText.describeStepTotal(stepCount.recordCount) : "";
+    });
+    stepsState.totalElement.textContent = stepCounts ? PrerequisiteStepsText.describeRunTotal(stepCounts) : prerequisites.length > 0 ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_COUNT_NOTE : "";
+    setShown(stepsState.totalElement, prerequisites.length > 0);
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterNewRecords.ts
-  var vscodeApi15 = vscodeApi;
+  var vscodeApi19 = vscodeApi;
   function readLoadedParents(updaterObjectState) {
     const loadedRecords = updaterObjectState.loadedRecords;
     const candidateParents = loadedRecords && Array.isArray(loadedRecords.newRecordsParents) ? loadedRecords.newRecordsParents : [];
@@ -14964,7 +18566,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           fieldKey: recipeFieldState.fieldKey,
           lockReason: recipeFieldState.lockReason === RECIPE_COCKPIT_UPDATER_LOOKUP_REASON ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_LOOKUP_REASON : recipeFieldState.lockReason,
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,
@@ -14975,11 +18576,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           editorElement: null,
           isEditorOpen: false
         };
-        const hasExpression = String(fieldState.field.recipeValue || "").split("\\n").some(function(valueLine) {
-          return isExpressionValue(valueLine.trim());
-        });
-        return { fieldState, isTicked: hasExpression || findFixedValue(treeState.tree, objectApiName, fieldState.field.fieldApiName, void 0) !== null };
+        return { fieldState, isTicked: isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState) };
       }),
+      readTreecipeTick: function(fieldState) {
+        return isTickedOnTreecipeTab(treeState.tree, updaterObjectState.object, fieldState);
+      },
       fixedValues: treeState.tree.fixedValues,
       recipeFilePath: updaterObjectState.object.recipeFilePath,
       // THE HOST RUNS A DIE ONLY FOR A FIELD IT OFFERS: NONE OF AN OBJECT WITH INDISTINCT OCCURRENCES, AS ON THE TREECIPE TAB (#757 review)
@@ -14990,6 +18591,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       readParents: function() {
         return readLoadedParents(updaterObjectState);
       },
+      readLoadedRecords: function() {
+        return updaterObjectState.loadedRecords;
+      },
       readUnreadFieldApiNames: function() {
         const loadedRecords = updaterObjectState.loadedRecords;
         return loadedRecords && Array.isArray(loadedRecords.unreadFieldApiNames) ? loadedRecords.unreadFieldApiNames.map(String) : [];
@@ -14998,6 +18602,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     newRecordsState.headerButtonElement = headerButtonElement;
     newRecordsState.viewElements = { edit: editViewElement, new: newViewElement };
     updaterObjectState.newRecords = newRecordsState;
+    narrowNewRecords(newRecordsState, updaterObjectState.narrowedToLowerFieldNames);
     selectUpdaterObjectView(newRecordsState, "edit");
     return newViewElement;
   }
@@ -15028,21 +18633,29 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     countRowElement.appendChild(countInputElement);
     countRowElement.appendChild(countLabelElement);
     countRowElement.appendChild(fieldObjectState.countElement);
+    const tagRowElement = createElement("label", "updaterNewRecordsTag");
+    const tagBoxElement = createElement("input", "updaterNewRecordsTagBox");
+    tagBoxElement.setAttribute("type", "checkbox");
+    tagRowElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_TITLE);
+    tagRowElement.appendChild(tagBoxElement);
+    tagRowElement.appendChild(createElement("span", "updaterNewRecordsTagText", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_TAG_LABEL));
     const fieldsElement = createElement("div", "updaterNewRecordsFields");
+    const buildFieldRow = function(fieldRow) {
+      const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldRow.fieldState);
+      rowElement.classList.remove("updaterField");
+      rowElement.classList.add("updaterNewRecordsField");
+      if (fieldRow.decorateRow) {
+        fieldRow.decorateRow(rowElement);
+      }
+      appendNewRecordsFieldTrailing(panelOptions, fieldRow.fieldState, rowElement);
+    };
     const fieldStates = panelOptions.fieldRows.map(function(fieldRow) {
       const fieldState = fieldRow.fieldState;
       if (!fieldState.lockReason && fieldRow.isTicked) {
         fieldTreeState.updaterChosenFieldKeys[fieldState.fieldKey] = true;
         fieldObjectState.chosenFieldCount++;
       }
-      const rowElement = buildUpdaterFieldRow(fieldTreeState, fieldObjectState, fieldState);
-      rowElement.classList.remove("updaterField");
-      rowElement.classList.add("updaterNewRecordsField");
-      if (fieldRow.decorateRow) {
-        fieldRow.decorateRow(rowElement);
-      }
-      appendNewRecordsFieldTrailing(panelOptions, fieldState, rowElement);
-      fieldsElement.appendChild(rowElement);
+      buildFieldRow(fieldRow);
       return fieldState;
     });
     drawUpdaterObjectCount(fieldObjectState);
@@ -15053,16 +18666,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const selectStandard = buildScopeCheckElement("updaterNewRecordsSelectStandard", "treeFieldSelectStandardLabel", RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, function() {
       chooseFieldScope(newRecordsState, "standard");
     });
-    const hideUnselected = buildScopeCheckElement("treeHideUnselectedToggle updaterNewRecordsHideUnselected", "treeHideUnselectedLabel", RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL, function() {
-      newRecordsState.isHidingUnselected = !newRecordsState.isHidingUnselected;
-      drawNewRecordsFieldTable(newRecordsState);
-    });
-    hideUnselected.toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL + " (" + objectApiName + ")");
-    hideUnselected.checkElement.classList.add("treeHideUnselectedCheck");
-    [selectAll.checkElement, selectStandard.checkElement, hideUnselected.checkElement].forEach(function(checkElement) {
+    [selectAll.checkElement, selectStandard.checkElement].forEach(function(checkElement) {
       controlsRowElement.appendChild(checkElement);
     });
-    const emptyNoteElement = createElement("div", "treeMarkerFilterEmptyNote muted hidden");
     const refusalElement = createElement("div", "adapterChildRefusal updaterNewRecordsRefusal hidden");
     refusalElement.setAttribute("role", "alert");
     const generateElement = createButton("primary", "updaterNewRecordsGenerate", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL, "compact");
@@ -15073,10 +18679,24 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     actionRowElement.appendChild(insertElement);
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement("div", "updaterNewRecordsPreview hidden");
-    const prerequisitesElement = createElement("div", "updaterPrerequisites hidden");
-    prerequisitesElement.setAttribute("role", "group");
-    prerequisitesElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING + ", before " + objectApiName);
-    [headingElement, underRowElement, prerequisitesElement, countRowElement, controlsRowElement, fieldsElement, emptyNoteElement, refusalElement, actionRowElement, createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+    const lookupSourcesElement = createElement("div", "updaterLookupSources hidden");
+    lookupSourcesElement.setAttribute("role", "group");
+    lookupSourcesElement.setAttribute("aria-label", "Parents of new " + objectApiName + " records");
+    const prerequisiteSteps = buildPrerequisiteSteps(objectApiName);
+    const actionsElement = createElement("div", "updaterNewRecordsActions");
+    [refusalElement, actionRowElement].forEach(function(childElement) {
+      actionsElement.appendChild(childElement);
+    });
+    holdUnderPinnedBars(actionsElement);
+    const setupElement = createElement("div", "updaterNewRecordsSetup");
+    [underRowElement, lookupSourcesElement, prerequisiteSteps.element, countRowElement, tagRowElement, controlsRowElement].forEach(function(childElement) {
+      setupElement.appendChild(childElement);
+    });
+    const runElement = createElement("div", "updaterNewRecordsRun");
+    [createElement("div", "adapterChildPreviewNote muted", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_PREVIEW_NOTE), previewElement].forEach(function(childElement) {
+      runElement.appendChild(childElement);
+    });
+    [actionsElement, headingElement, setupElement, fieldsElement, runElement].forEach(function(childElement) {
       panelOptions.containerElement.appendChild(childElement);
     });
     const newRecordsState = {
@@ -15086,12 +18706,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       chosenLookupFieldApiName: null,
       underRowElement,
       underSelectElement,
+      narrowedToLowerFieldNames: null,
+      actionsElement,
+      setupElement,
+      runElement,
+      tagBoxElement,
       drawnParentsKey: "",
-      prerequisitesElement,
-      prerequisiteControlElements: [],
-      prerequisiteCountTexts: /* @__PURE__ */ Object.create(null),
-      tickedOptionalLookupKeys: /* @__PURE__ */ Object.create(null),
-      drawnPrerequisitesKey: "",
+      prerequisiteSteps,
+      lookupSources: /* @__PURE__ */ Object.create(null),
+      lookupSourcesElement,
+      lookupSourceControlElements: [],
+      drawnLookupSourcesKey: "",
       selectedView: "edit",
       fieldTreeState,
       fieldStates,
@@ -15099,6 +18724,26 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       baseLockReasons: fieldStates.map(function(fieldState) {
         return fieldState.lockReason;
       }),
+      describedFields: {
+        recipeFields: fieldStates.map(function(fieldState) {
+          return fieldState.field;
+        }),
+        recipeLockReasons: fieldStates.map(function(fieldState) {
+          return fieldState.lockReason;
+        }),
+        drawnForLoadedRecords: null,
+        readLoadedRecords: panelOptions.readLoadedRecords || function() {
+          return null;
+        },
+        rebuildFieldRow: function(fieldState) {
+          const fieldRow = panelOptions.fieldRows.find(function(candidateRow) {
+            return candidateRow.fieldState === fieldState;
+          });
+          if (fieldRow) {
+            buildFieldRow(fieldRow);
+          }
+        }
+      },
       headingElement,
       countInputElement,
       countLabelElement,
@@ -15117,12 +18762,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       selectStandardCheckElement: selectStandard.checkElement,
       selectStandardElement: selectStandard.toggleElement,
       selectStandardCheckedState: null,
-      hideUnselectedCheckElement: hideUnselected.checkElement,
-      hideUnselectedElement: hideUnselected.toggleElement,
-      hideUnselectedLabelElement: hideUnselected.labelElement,
-      isHidingUnselected: false,
-      markerFilterKinds: [],
-      emptyNoteElement
+      fieldsToFill: buildFieldsToFill(objectApiName, fieldsElement, function() {
+        drawNewRecordsFieldTable(newRecordsState);
+      }),
+      markerFilterKinds: []
     };
     if (hasAnyFieldMarker(newRecordsState)) {
       buildFieldMarkerFilterChecks(newRecordsState, function() {
@@ -15130,6 +18773,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }).forEach(function(checkElement) {
         controlsRowElement.appendChild(checkElement);
       });
+    }
+    const readTreecipeTick = panelOptions.readTreecipeTick;
+    if (readTreecipeTick) {
+      controlsRowElement.appendChild(buildResetTicksButton(newRecordsState, readTreecipeTick, function() {
+        drawNewRecordsFieldTable(newRecordsState);
+      }));
     }
     generateElement.addEventListener("click", function() {
       requestNewRecords(treeState, newRecordsState);
@@ -15146,6 +18795,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
         requestNewRecords(treeState, newRecordsState);
       }
+    });
+    countInputElement.addEventListener("input", function() {
+      prerequisiteSteps.redrawTotals();
     });
     drawNewRecordsControls(treeState, newRecordsState);
     drawNewRecordsPreview(treeState, newRecordsState);
@@ -15166,7 +18818,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     if (chain && chain.blocker) {
       return chain.blocker.reason;
     }
-    if (chain && chain.prerequisites.length > 0) {
+    if (chain && RecipeCockpitNewRecordPrerequisites.isChainRun(chain)) {
       return "";
     }
     if (!chosenParent.isParentRead) {
@@ -15194,92 +18846,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       ...prerequisiteGraph,
       objectApiName: newRecordsState.objectApiName,
       chosenLookupFieldApiName: chosenParent.lookupFieldApiName,
-      tickedOptionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys)
-    });
-  }
-  function drawNewRecordsPrerequisites(treeState, newRecordsState, chain) {
-    const prerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    const optionalLookups = chain ? chain.optionalLookups : [];
-    const prerequisitesElement = newRecordsState.prerequisitesElement;
-    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
-    const prerequisitesKey = JSON.stringify([prerequisites, optionalLookups]);
-    setShown(prerequisitesElement, prerequisites.length > 0 || optionalLookups.length > 0);
-    if (prerequisitesKey !== newRecordsState.drawnPrerequisitesKey) {
-      newRecordsState.drawnPrerequisitesKey = prerequisitesKey;
-      newRecordsState.prerequisiteControlElements = [];
-      prerequisitesElement.textContent = "";
-      if (prerequisites.length > 0) {
-        prerequisitesElement.appendChild(createElement("div", "updaterPrerequisitesHeading", RECIPE_COCKPIT_UPDATER_PREREQUISITES_HEADING));
-        prerequisitesElement.appendChild(createElement(
-          "div",
-          "updaterPrerequisitesNote muted",
-          RecipeCockpitNewRecordPrerequisites.describeChain(newRecordsState.objectApiName, prerequisites) + " " + RECIPE_COCKPIT_UPDATER_PREREQUISITES_NOTE
-        ));
-        const boxElement = createElement("div", "treeFieldsBox updaterPrerequisitesBox");
-        prerequisites.forEach(function(prerequisite) {
-          const rowElement = createElement("div", "treeField updaterPrerequisite");
-          const countLabel = RecipeCockpitNewRecordPrerequisites.describeStepCount(prerequisite);
-          const countInputElement = createElement("input", "adapterChildCountInput updaterPrerequisiteCountInput");
-          countInputElement.setAttribute("type", "text");
-          countInputElement.setAttribute("inputmode", "numeric");
-          countInputElement.setAttribute("maxlength", "6");
-          countInputElement.setAttribute("aria-label", countLabel);
-          countInputElement.setAttribute("data-object-api-name", prerequisite.objectApiName);
-          countInputElement.value = hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisite.objectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] : "1";
-          countInputElement.addEventListener("input", function() {
-            newRecordsState.prerequisiteCountTexts[prerequisite.objectApiName] = countInputElement.value;
-          });
-          countInputElement.addEventListener("keydown", function(event) {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              requestNewRecords(treeState, newRecordsState);
-            }
-          });
-          newRecordsState.prerequisiteControlElements.push(countInputElement);
-          rowElement.appendChild(createElement("span", "updaterPrerequisiteName", prerequisite.objectApiName));
-          rowElement.appendChild(createElement("span", "updaterPrerequisiteState muted", RecipeCockpitNewRecordPrerequisites.describeLoadState(prerequisite.loadState)));
-          rowElement.appendChild(createElement("span", "adapterChildCountText", "Create"));
-          rowElement.appendChild(countInputElement);
-          rowElement.appendChild(createElement("span", "adapterChildCountText", countLabel));
-          boxElement.appendChild(rowElement);
-        });
-        prerequisitesElement.appendChild(boxElement);
-      }
-      if (optionalLookups.length > 0) {
-        const optionalElement = createElement("div", "updaterPrerequisitesOptional");
-        optionalElement.appendChild(createElement("span", "updaterPrerequisitesOptionalHeading", RECIPE_COCKPIT_UPDATER_PREREQUISITES_OPTIONAL_HEADING));
-        optionalLookups.forEach(function(optionalLookup) {
-          const lookupKey = RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName);
-          const labelElement = createElement("label", "updaterPrerequisitesOptionalLookup");
-          const boxElement = createElement("input", "updaterPrerequisitesOptionalBox");
-          boxElement.setAttribute("type", "checkbox");
-          boxElement.checked = optionalLookup.isTicked;
-          boxElement.addEventListener("change", function() {
-            if (boxElement.checked) {
-              newRecordsState.tickedOptionalLookupKeys[lookupKey] = true;
-            } else {
-              delete newRecordsState.tickedOptionalLookupKeys[lookupKey];
-            }
-            drawUpdaterLoadButtons();
-          });
-          newRecordsState.prerequisiteControlElements.push(boxElement);
-          labelElement.appendChild(boxElement);
-          labelElement.appendChild(createElement("span", "updaterPrerequisitesOptionalText", lookupKey + " → new " + optionalLookup.parentObjectApiName + " records"));
-          optionalElement.appendChild(labelElement);
-        });
-        prerequisitesElement.appendChild(optionalElement);
-      }
-    }
-    Object.keys(newRecordsState.tickedOptionalLookupKeys).forEach(function(lookupKey) {
-      const isOffered = optionalLookups.some(function(optionalLookup) {
-        return RecipeCockpitNewRecordPrerequisites.buildLookupKey(optionalLookup.objectApiName, optionalLookup.fieldApiName) === lookupKey;
-      });
-      if (!isOffered) {
-        delete newRecordsState.tickedOptionalLookupKeys[lookupKey];
-      }
-    });
-    newRecordsState.prerequisiteControlElements.forEach(function(controlElement) {
-      controlElement.disabled = isHeld;
+      // ALWAYS GIVEN (#822, #838), SO THE CHAIN OFFERS EVERY LOOKUP OF THE OBJECT, AND OF EACH ONE CREATED FIRST, ITS SOURCES UNDER Parents
+      ...readLookupSourceInput(treeState, newRecordsState),
+      stepChoices: readStepChoices(treeState, newRecordsState.prerequisiteSteps)
     });
   }
   function drawNewRecordsUnder(newRecordsState) {
@@ -15355,15 +18924,28 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const isParentCreatedFirst = hasPrerequisites && !!chain && chain.prerequisites.some(function(prerequisite) {
       return prerequisite.objectApiName === parentName;
     });
-    const countLabel = objectApiName + " records per " + (isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
+    const chosenUnderOffer = findChosenUnderOffer(chain);
+    const chosenUnderCount = chosenUnderOffer ? readChosenRecords(treeState, objectApiName, chosenUnderOffer.fieldApiName).length : 0;
+    const countLabel = objectApiName + " records per " + (chosenUnderOffer ? "chosen " : isParentCreatedFirst ? "new " : "loaded ") + parentName + " record";
     const generateLabel = hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_GENERATE_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATE_LABEL;
-    drawNewRecordsPrerequisites(treeState, newRecordsState, chain);
+    drawLookupSources(treeState, newRecordsState, chain);
+    const prerequisiteGraph = treeState.updaterRecordsMessage ? readPostedGraph(treeState.updaterRecordsMessage) : void 0;
+    drawPrerequisiteSteps(treeState, newRecordsState.prerequisiteSteps, chain, {
+      objectApiName,
+      objects: prerequisiteGraph ? prerequisiteGraph.objects : [],
+      readObjectCountText: function() {
+        return String(newRecordsState.countInputElement.value || "");
+      },
+      requestGenerate: function() {
+        requestNewRecords(treeState, newRecordsState);
+      }
+    });
     const reason = findNewRecordsReason(treeState, newRecordsState, chain || null);
     const isThisObjectRunning = runLocks.updaterLoadRunningTreeKey === treeState.tree.treeKey && runLocks.updaterNewRecordsObjectApiName === objectApiName;
     const isGenerating = runLocks.updaterRunKind === "generateNew" && isThisObjectRunning;
     const isInserting = runLocks.updaterRunKind === "insertNew" && isThisObjectRunning;
     const insertReason = findNewRecordsInsertReason(treeState, newRecordsState, chain || null);
-    newRecordsState.headingElement.textContent = isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
+    newRecordsState.headingElement.textContent = chosenUnderOffer ? "Add new " + objectApiName + " records under the " + pluralize(chosenUnderCount, parentName + " record", parentName + " records") + " chosen." : isParentCreatedFirst ? "Add new " + objectApiName + " records under new " + parentName + " records, created first." : newRecordsParent ? "Add new " + objectApiName + " records under the " + pluralize(newRecordsParent.parentRecordCount, parentName + " record", parentName + " records") + " loaded." : "Add new " + objectApiName + " records under the records a load read of the object above it.";
     newRecordsState.countLabelElement.textContent = countLabel;
     newRecordsState.countInputElement.setAttribute("aria-label", countLabel);
     newRecordsState.generateElement.textContent = isGenerating ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_GENERATING_LABEL : generateLabel;
@@ -15376,7 +18958,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     newRecordsState.insertElement.disabled = insertReason !== "";
     newRecordsState.insertElement.setAttribute("title", insertReason || (hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE));
     newRecordsState.underSelectElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
+    newRecordsState.tagBoxElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
     const unreadFieldApiNames = newRecordsState.readUnreadFieldApiNames();
+    applyDescribedRecipeFields(newRecordsState);
     newRecordsState.fieldStates.forEach(function(fieldState, fieldIndex) {
       const lockReason = unreadFieldApiNames.indexOf(fieldState.field.fieldApiName) !== -1 ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_UNREAD_FIELD_REASON : newRecordsState.baseLockReasons[fieldIndex];
       if (lockReason === fieldState.lockReason) {
@@ -15438,6 +19022,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     drawUpdaterObjectCount(newRecordsState.fieldObjectState);
     drawNewRecordsFieldTable(newRecordsState);
   }
+  function narrowNewRecords(newRecordsState, narrowedToLowerFieldNames) {
+    newRecordsState.narrowedToLowerFieldNames = narrowedToLowerFieldNames;
+    setShown(newRecordsState.actionsElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.setupElement, !narrowedToLowerFieldNames);
+    setShown(newRecordsState.runElement, !narrowedToLowerFieldNames);
+    drawNewRecordsFieldTable(newRecordsState);
+  }
   function drawNewRecordsFieldTable(newRecordsState) {
     const objectApiName = newRecordsState.objectApiName;
     const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
@@ -15460,31 +19051,28 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     newRecordsState.selectAllCheckedState = drawFieldScopeCheck(newRecordsState.selectAllElement, newRecordsState.selectAllCheckElement, counts.all, false, objectApiName, RECIPE_COCKPIT_SELECT_ALL_FIELDS_LABEL, "field", "fields");
     newRecordsState.selectStandardCheckedState = drawFieldScopeCheck(newRecordsState.selectStandardElement, newRecordsState.selectStandardCheckElement, counts.standard, false, objectApiName, RECIPE_COCKPIT_STANDARD_FIELDS_LABEL, "standard field", "standard fields");
-    const unselectedCount = counts.all.untickable - counts.all.ticked;
-    if (unselectedCount === 0) {
-      newRecordsState.isHidingUnselected = false;
-    }
-    drawHideUnselectedCheck(
-      { toggleElement: newRecordsState.hideUnselectedElement, labelElement: newRecordsState.hideUnselectedLabelElement, checkElement: newRecordsState.hideUnselectedCheckElement },
-      objectApiName,
-      { reason: unselectedCount === 0 ? RECIPE_COCKPIT_NO_UNSELECTED_FIELDS_NOTE : "", unselectedCount },
-      newRecordsState.isHidingUnselected
-    );
     drawFieldMarkerFilterChecks(newRecordsState);
     const activeFilterKinds = readActiveMarkerFilterKinds(newRecordsState);
-    let shownFieldCount = 0;
-    newRecordsState.fieldStates.forEach(function(fieldState) {
-      const isShown = isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field) && (!newRecordsState.isHidingUnselected || !!fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey));
-      if (fieldState.rowElement) {
-        setShown(fieldState.rowElement, isShown);
-      }
-      if (isShown) {
-        shownFieldCount++;
+    const narrowedToLowerFieldNames = newRecordsState.narrowedToLowerFieldNames;
+    const chosenParent = findChosenParent(newRecordsState);
+    drawFieldsToFill(newRecordsState, {
+      parentLookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : null,
+      // WHILE THE ADAPTER'S FILTER NARROWS THE VIEW, ITS OWN BOXES ARE HIDDEN AND DO NOT APPLY: A ROW THE FILTER FOUND IS NEVER HIDDEN BY A BOX THE READER CANNOT SEE
+      isRowShown: function(fieldState) {
+        return narrowedToLowerFieldNames ? hasOwnKey(narrowedToLowerFieldNames, fieldState.field.fieldApiName.toLowerCase()) : isFieldMarkerFilterMatch(activeFilterKinds, fieldState.field);
+      },
+      isNarrowedByFilter: !!narrowedToLowerFieldNames,
+      tickField: function(fieldState) {
+        if (fieldState.lockReason || hasOwnKey(chosenFieldKeys, fieldState.fieldKey)) {
+          return;
+        }
+        chosenFieldKeys[fieldState.fieldKey] = true;
+        newRecordsState.fieldObjectState.chosenFieldCount++;
+        drawUpdaterFieldChoice(newRecordsState.fieldTreeState, newRecordsState.fieldObjectState, fieldState);
+        drawUpdaterObjectCount(newRecordsState.fieldObjectState);
+        drawNewRecordsFieldTable(newRecordsState);
       }
     });
-    const isEmpty = activeFilterKinds.length > 0 && shownFieldCount === 0 && newRecordsState.fieldStates.length > 0;
-    newRecordsState.emptyNoteElement.textContent = isEmpty ? describeNoFilteredFields(newRecordsState, newRecordsState.isHidingUnselected ? [RECIPE_COCKPIT_HIDE_UNSELECTED_FIELDS_LABEL] : []) : "";
-    setShown(newRecordsState.emptyNoteElement, isEmpty);
   }
   function requestNewRecords(treeState, newRecordsState) {
     if (renderedSequence === null || findNewRecordsReason(treeState, newRecordsState) !== "") {
@@ -15502,16 +19090,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     setShown(newRecordsState.refusalElement, false);
     const chain = findPrerequisiteChain(treeState, newRecordsState);
     const chainPrerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    const prerequisites = [];
-    for (let prerequisiteIndex = 0; prerequisiteIndex < chainPrerequisites.length; prerequisiteIndex++) {
-      const prerequisiteObjectApiName = chainPrerequisites[prerequisiteIndex].objectApiName;
-      const prerequisiteCountText = (hasOwnKey(newRecordsState.prerequisiteCountTexts, prerequisiteObjectApiName) ? newRecordsState.prerequisiteCountTexts[prerequisiteObjectApiName] : "1").trim();
-      if (!/^[1-9][0-9]*$/.test(prerequisiteCountText) || !Number.isSafeInteger(Number(prerequisiteCountText))) {
-        newRecordsState.refusalElement.textContent = "The count of " + prerequisiteObjectApiName + " records to create first must be a whole number of one or more.";
-        setShown(newRecordsState.refusalElement, true);
-        return;
-      }
-      prerequisites.push({ objectApiName: prerequisiteObjectApiName, countPerParent: Number(prerequisiteCountText) });
+    const prerequisiteCounts = readPrerequisiteCounts(newRecordsState.prerequisiteSteps, chainPrerequisites);
+    if (prerequisiteCounts.refusalText !== "") {
+      newRecordsState.refusalElement.textContent = prerequisiteCounts.refusalText;
+      setShown(newRecordsState.refusalElement, true);
+      return;
     }
     const fields = [];
     newRecordsState.fieldStates.forEach(function(fieldState) {
@@ -15529,14 +19112,16 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
-    vscodeApi15.postMessage({
+    vscodeApi19.postMessage({
       command: "generateUpdaterNewRecords",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
       objectApiName,
       lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : void 0,
       countPerParent,
-      ...prerequisites.length > 0 ? { prerequisites, optionalLookupKeys: Object.keys(newRecordsState.tickedOptionalLookupKeys) } : {},
+      ...chain && !chain.blocker && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ? { prerequisites: prerequisiteCounts.counts, optionalLookupKeys: [] } : {},
+      ...chain && chain.lookupOffers ? { lookupSources: newRecordsState.lookupSources, stepChoices: listPostedStepChoices(newRecordsState.prerequisiteSteps, chainPrerequisites) } : {},
+      tagWithParentName: newRecordsState.tagBoxElement.checked === true,
       fields
     });
   }
@@ -15548,7 +19133,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "insertNew";
     runLocks.updaterNewRecordsObjectApiName = newRecordsState.objectApiName;
     drawUpdaterLoadButtons();
-    vscodeApi15.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
+    vscodeApi19.postMessage({ command: "insertUpdaterNewRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: newRecordsState.objectApiName });
   }
   function renderUpdaterNewRecords(newRecordsMessage) {
     if (renderedSequence === null || newRecordsMessage.renderSequence !== renderedSequence || typeof newRecordsMessage.objectApiName !== "string") {
@@ -15590,6 +19175,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     focusElement(pressedElement.disabled ? isMovingForward ? pagerElements.previousElement : pagerElements.nextElement : pressedElement);
   }
   function clearUpdaterNewRecords() {
+    clearAdapterLookupRecords();
     treeStates.forEach(function(treeState) {
       treeState.updaterNewRecordsMessages = /* @__PURE__ */ Object.create(null);
       listNewRecordsStates(treeState).forEach(function(newRecordsState) {
@@ -15658,7 +19244,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         }
         newRecordsState.isPageRequested = true;
         drawNewRecordsControls(treeState, newRecordsState);
-        vscodeApi15.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
+        vscodeApi19.postMessage({ command: "loadUpdaterNewRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName, pageIndex: requestedPageIndex });
       };
       previousElement.addEventListener("click", function() {
         requestPage(pageIndex - 1);
@@ -15678,335 +19264,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     drawNewRecordsControls(treeState, newRecordsState);
   }
 
-  // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterRecordEdit.ts
-  var vscodeApi16 = vscodeApi;
-  function readColumnEdits(candidateColumnEdits, columnCount) {
-    const columnEdits = Array.isArray(candidateColumnEdits) ? candidateColumnEdits : [];
-    return Array.from({ length: columnCount }, function(_unused, columnIndex) {
-      const columnEdit = columnEdits[columnIndex];
-      if (!columnEdit || typeof columnEdit !== "object") {
-        return { lockReason: " ", canGenerate: false, fieldType: "" };
-      }
-      return { lockReason: typeof columnEdit.lockReason === "string" ? columnEdit.lockReason : "", canGenerate: columnEdit.canGenerate === true, fieldType: typeof columnEdit.fieldType === "string" ? columnEdit.fieldType : "" };
-    });
-  }
-  function readEditSummary(candidateSummary) {
-    const summary = candidateSummary && typeof candidateSummary === "object" ? candidateSummary : {};
-    return {
-      markedRecordCount: Number(summary.markedRecordCount) || 0,
-      updatableRecordCount: Number(summary.updatableRecordCount) || 0,
-      changedFieldApiNames: Array.isArray(summary.changedFieldApiNames) ? summary.changedFieldApiNames.map(String) : [],
-      hasUnmarkedChanges: summary.hasUnmarkedChanges === true
-    };
-  }
-  function requestUpdaterEdit(treeState, updaterObjectState, editKind, position) {
-    if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
-      return;
-    }
-    updaterObjectState.pressedEditKey = [String(editKind === "unmarkRow" ? "markRow" : editKind)].concat(
-      position.rowIndex === void 0 ? [] : [String(position.rowIndex)],
-      position.columnIndex === void 0 ? [] : [String(position.columnIndex)]
-    ).join(":");
-    vscodeApi16.postMessage({
-      command: "editUpdaterRecords",
-      treeKey: treeState.tree.treeKey,
-      renderSequence: renderedSequence,
-      objectApiName: updaterObjectState.object.objectApiName,
-      pageIndex: updaterObjectState.loadedRecordsPageIndex,
-      editKind,
-      ...position
-    });
-  }
-  function drawUpdaterEditControls(updaterObjectState) {
-    const isHeld = runLocks.updaterLoadRunningTreeKey !== null;
-    (updaterObjectState.editButtonElements || []).forEach(function(editButton) {
-      editButton.element.disabled = isHeld || editButton.isDisabledByEdits;
-      if (editButton.element.disabled && isFakerPickerOpenFor(editButton.element)) {
-        closeFakerPicker();
-      }
-    });
-    const pagerElements = updaterObjectState.recordsPagerElements;
-    if (pagerElements) {
-      pagerElements.previousElement.disabled = isHeld || pagerElements.isPreviousAtEnd;
-      pagerElements.nextElement.disabled = isHeld || pagerElements.isNextAtEnd;
-    }
-  }
-  function focusEditButton(updaterObjectState, editKey) {
-    const [editKind, firstIndex] = editKey.split(":");
-    const candidateKeys = [editKey, editKey.replace(/^reset(Cell|Column)/, "generate$1"), editKey.replace(/^catalogCell/, "fakerCell")].concat(editKind.endsWith("Cell") ? ["markRow:" + firstIndex] : []);
-    const enabledButtons = (updaterObjectState.editButtonElements || []).filter(function(candidateButton) {
-      return !candidateButton.element.disabled;
-    });
-    const keyedButton = candidateKeys.map(function(candidateKey) {
-      return enabledButtons.find(function(candidateButton) {
-        return candidateButton.editKey === candidateKey;
-      });
-    }).find(function(candidateButton) {
-      return candidateButton !== void 0;
-    });
-    const editButton = keyedButton || enabledButtons[0];
-    if (editButton) {
-      focusElement(editButton.element);
-    }
-  }
-  function describeEditSummary(editSummary) {
-    if (editSummary.markedRecordCount === 0) {
-      return "No row marked. Mark the rows to change with the pencil at the start of each row." + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
-    }
-    const markedText = pluralize(editSummary.markedRecordCount, "row", "rows") + " marked";
-    return (editSummary.updatableRecordCount === 0 ? markedText + ", none changed yet. Change a cell with its sample die or its pencil." : markedText + " · " + pluralize(editSummary.updatableRecordCount, "record", "records") + " to update: " + editSummary.changedFieldApiNames.join(", ")) + (editSummary.hasUnmarkedChanges ? " The changes on rows that are not marked are not written." : "");
-  }
-  function openCellEditor(cellElement, openerElement, startText, placeholder, cellLabel, saveTypedValue, isStartTextSavable = false) {
-    const cellChildren = Array.from(cellElement.children);
-    const editorElement = createElement("div", "updaterCellEditor");
-    const inputElement = buildFieldEditorInput(RECIPE_COCKPIT_FIXED_VALUE_MAX_LENGTH, startText, "New value for " + cellLabel, placeholder);
-    const startValue = String(inputElement.value);
-    const saveElement = createButton("primary", "updaterCellSave", "Save", "compact");
-    const cancelElement = createButton("secondary", "updaterCellCancel", "Cancel", "compact");
-    const close = function() {
-      cellElement.removeChild(editorElement);
-      cellChildren.forEach(function(cellChild) {
-        cellChild.classList.remove("hidden");
-      });
-      focusElement(openerElement);
-    };
-    const save = function() {
-      if (runLocks.updaterLoadRunningTreeKey !== null) {
-        return;
-      }
-      const typedValue = String(inputElement.value);
-      close();
-      if (typedValue !== "" && (isStartTextSavable || typedValue !== startValue)) {
-        saveTypedValue(typedValue);
-      }
-    };
-    editorElement.setAttribute("role", "group");
-    editorElement.setAttribute("aria-label", "New value for " + cellLabel);
-    saveElement.addEventListener("click", save);
-    cancelElement.addEventListener("click", close);
-    inputElement.addEventListener("keydown", function(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        save();
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    });
-    cellChildren.forEach(function(cellChild) {
-      cellChild.classList.add("hidden");
-    });
-    editorElement.appendChild(inputElement);
-    editorElement.appendChild(saveElement);
-    editorElement.appendChild(cancelElement);
-    cellElement.appendChild(editorElement);
-    focusElement(inputElement);
-  }
-  function buildEditableRecordSection(treeState, updaterObjectState) {
-    const loadedRecords = updaterObjectState.loadedRecords || {};
-    const objectApiName = updaterObjectState.object.objectApiName;
-    const columns = Array.isArray(loadedRecords.columns) ? loadedRecords.columns.map(String) : [];
-    const rows = Array.isArray(loadedRecords.rows) ? loadedRecords.rows : [];
-    const columnEdits = readColumnEdits(loadedRecords.columnEdits, columns.length);
-    const editSummary = readEditSummary(loadedRecords.editSummary);
-    const pageIndex = updaterObjectState.loadedRecordsPageIndex;
-    const recordLinkSequence = updaterObjectState.loadedRecordsLinkSequence;
-    const markedRowIndexes = new Set(Array.isArray(loadedRecords.markedRowIndexes) ? loadedRecords.markedRowIndexes : []);
-    const changedCellKeys = new Set((Array.isArray(loadedRecords.changedCells) ? loadedRecords.changedCells : []).filter(function(changedCell) {
-      return Array.isArray(changedCell);
-    }).map(function(changedCell) {
-      return changedCell[0] + ":" + changedCell[1];
-    }));
-    const cutCellKeys = new Set((Array.isArray(loadedRecords.cutCells) ? loadedRecords.cutCells : []).filter(function(cutCell) {
-      return Array.isArray(cutCell);
-    }).map(function(cutCell) {
-      return cutCell[0] + ":" + cutCell[1];
-    }));
-    if ((updaterObjectState.editButtonElements || []).some(function(editButton2) {
-      return isFakerPickerOpenFor(editButton2.element);
-    })) {
-      closeFakerPicker();
-    }
-    const editButtonElements = [];
-    updaterObjectState.editButtonElements = editButtonElements;
-    const resetButton = function(className) {
-      return createButton("icon", className, RECIPE_COCKPIT_UPDATER_RESET_GLYPH, "compact");
-    };
-    const editButton = function(editKey, buttonElement, label, isDisabledByEdits, onClick) {
-      buttonElement.setAttribute("aria-label", label);
-      buttonElement.setAttribute("title", label);
-      buttonElement.addEventListener("click", onClick);
-      editButtonElements.push({ element: buttonElement, isDisabledByEdits, editKey });
-      return buttonElement;
-    };
-    const linkedRowIndexesByColumnIndex = /* @__PURE__ */ new Map();
-    if (typeof recordLinkSequence === "number") {
-      [loadedRecords.recordLinks].concat(Array.isArray(loadedRecords.lookupLinks) ? loadedRecords.lookupLinks : []).forEach(function(links) {
-        if (links && Number.isInteger(links.columnIndex) && Array.isArray(links.rowIndexes)) {
-          linkedRowIndexesByColumnIndex.set(links.columnIndex, new Set(links.rowIndexes));
-        }
-      });
-    }
-    const idColumnIndex = loadedRecords.recordLinks && Number.isInteger(loadedRecords.recordLinks.columnIndex) ? loadedRecords.recordLinks.columnIndex : 0;
-    const sectionElement = createElement("div", "updaterRecordEdit");
-    const toolbarElement = createElement("div", "updaterRecordEditToolbar");
-    toolbarElement.appendChild(createElement("span", "updaterRecordEditHeading", RECIPE_COCKPIT_UPDATER_EDIT_HEADING));
-    toolbarElement.appendChild(createElement("span", "updaterRecordEditSummary muted", describeEditSummary(editSummary)));
-    const hasChanges = editSummary.updatableRecordCount > 0 || editSummary.hasUnmarkedChanges;
-    const resetAllElement = createButton("secondary", "updaterResetAll", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL, "compact");
-    resetAllElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_RESET_ALL_LABEL + " changes of " + objectApiName);
-    resetAllElement.addEventListener("click", function() {
-      requestUpdaterEdit(treeState, updaterObjectState, "resetObject", {});
-    });
-    editButtonElements.push({ element: resetAllElement, isDisabledByEdits: !hasChanges, editKey: "resetObject" });
-    toolbarElement.appendChild(resetAllElement);
-    sectionElement.appendChild(toolbarElement);
-    const fakerPickerFields = columns.map(function(column, columnIndex) {
-      const pickerField = { objectApiName, fieldApiName: column, fieldType: columnEdits[columnIndex].fieldType };
-      return canOfferAdapterFakerPicker(treeState.tree, pickerField) ? pickerField : null;
-    });
-    const rowTable = buildRowTable({
-      className: "treeQueryTable",
-      hasPinnedColumns: true,
-      columns: [{ key: "mark", label: RECIPE_COCKPIT_UPDATER_MARK_COLUMN_LABEL }].concat(columns.map(function(column, columnIndex) {
-        return { key: String(columnIndex), label: column };
-      }))
-    });
-    const isIdPinned = idColumnIndex === 0 && columns[0] === "Id";
-    const pinnedMarkClassName = "updaterPinnedCell updaterPinnedMark" + (isIdPinned ? "" : " updaterPinnedLast");
-    const pinnedIdClassName = "updaterPinnedCell updaterPinnedId updaterPinnedLast";
-    rowTable.headerElements[0].className = (rowTable.headerElements[0].className + " " + pinnedMarkClassName).trim();
-    if (isIdPinned) {
-      rowTable.headerElements[1].className = (rowTable.headerElements[1].className + " " + pinnedIdClassName).trim();
-    }
-    columns.forEach(function(column, columnIndex) {
-      const headerElement = rowTable.headerElements[columnIndex + 1];
-      const columnEdit = columnEdits[columnIndex];
-      if (columnEdit.lockReason.trim()) {
-        const lockElement = createElement("span", "updaterColumnLock muted", RECIPE_COCKPIT_UPDATER_LOCKED_GLYPH);
-        lockElement.setAttribute("title", "Cannot be changed: " + columnEdit.lockReason);
-        lockElement.setAttribute("role", "img");
-        lockElement.setAttribute("aria-label", column + " cannot be changed: " + columnEdit.lockReason);
-        headerElement.appendChild(lockElement);
-        return;
-      }
-      if (columnEdit.lockReason) {
-        return;
-      }
-      if (columnEdit.canGenerate) {
-        headerElement.appendChild(editButton(
-          "generateColumn:" + columnIndex,
-          createFakerSampleButton("updaterColumnGenerate"),
-          "Generate " + column + " for every marked " + objectApiName + " row",
-          editSummary.markedRecordCount === 0,
-          function() {
-            requestUpdaterEdit(treeState, updaterObjectState, "generateColumn", { columnIndex });
-          }
-        ));
-      }
-      headerElement.appendChild(editButton(
-        "resetColumn:" + columnIndex,
-        resetButton("updaterColumnReset"),
-        "Put back the loaded " + column + " of every " + objectApiName + " row",
-        editSummary.changedFieldApiNames.indexOf(column) === -1 && !editSummary.hasUnmarkedChanges,
-        function() {
-          requestUpdaterEdit(treeState, updaterObjectState, "resetColumn", { columnIndex });
-        }
-      ));
-    });
-    rows.forEach(function(row, rowIndex) {
-      const isMarked = markedRowIndexes.has(rowIndex);
-      const rowName = Array.isArray(row) && row[idColumnIndex] ? String(row[idColumnIndex]) : "row " + (rowIndex + 1);
-      const rowElement = createElement("tr", isMarked ? "treeQueryRow updaterMarkedRow" : "treeQueryRow");
-      const markCellElement = createElement("td", "updaterMarkCell " + pinnedMarkClassName);
-      const markElement = editButton(
-        "markRow:" + rowIndex,
-        createPencilButton("updaterRowMark"),
-        (isMarked ? "Marked to update — click to leave " : "Mark to update ") + objectApiName + " " + rowName,
-        false,
-        function() {
-          requestUpdaterEdit(treeState, updaterObjectState, isMarked ? "unmarkRow" : "markRow", { rowIndex });
-        }
-      );
-      markElement.setAttribute("aria-pressed", isMarked ? "true" : "false");
-      markCellElement.appendChild(markElement);
-      rowElement.appendChild(markCellElement);
-      columns.forEach(function(column, columnIndex) {
-        const cellText = Array.isArray(row) && row[columnIndex] !== void 0 ? String(row[columnIndex]) : "";
-        const columnEdit = columnEdits[columnIndex];
-        const isChanged = changedCellKeys.has(rowIndex + ":" + columnIndex);
-        const isCut = cutCellKeys.has(rowIndex + ":" + columnIndex);
-        const cellElement = createElement("td", isIdPinned && columnIndex === 0 ? pinnedIdClassName : isChanged ? "updaterChangedCell" : "");
-        const linkedRowIndexes = linkedRowIndexesByColumnIndex.get(columnIndex);
-        if (linkedRowIndexes && linkedRowIndexes.has(rowIndex) && cellText !== "") {
-          cellElement.appendChild(buildRecordLinkElement(cellText, { recordLinkSequence, rowIndex, objectApiName, pageIndex, columnIndex: columnIndex === idColumnIndex ? void 0 : columnIndex }));
-        } else {
-          cellElement.appendChild(createElement("span", "updaterCellValue", cellText));
-        }
-        if (!columnEdit.lockReason) {
-          if (isMarked) {
-            const typeElement = editButton(
-              "typeCell:" + rowIndex + ":" + columnIndex,
-              createPencilButton("updaterCellType"),
-              "Type a value for " + column + " of " + objectApiName + " " + rowName,
-              false,
-              function() {
-                openCellEditor(cellElement, typeElement, isCut ? "" : cellText, isCut ? RECIPE_COCKPIT_UPDATER_CUT_CELL_PLACEHOLDER : "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
-                  requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
-                });
-              }
-            );
-            cellElement.appendChild(typeElement);
-            const pickerField = fakerPickerFields[columnIndex];
-            if (pickerField) {
-              const fakerElement = buildCellFakerPickerElement(treeState.tree, cellElement, pickerField, rowName, function(expression, entryId) {
-                openCellEditor(cellElement, fakerElement, expression, "", column + " of " + objectApiName + " " + rowName, function(typedValue) {
-                  if (typedValue === expression) {
-                    requestUpdaterEdit(treeState, updaterObjectState, "catalogCell", { rowIndex, columnIndex, catalogEntryId: entryId });
-                  } else {
-                    requestUpdaterEdit(treeState, updaterObjectState, "typeCell", { rowIndex, columnIndex, value: typedValue });
-                  }
-                }, true);
-              });
-              editButtonElements.push({ element: fakerElement, isDisabledByEdits: false, editKey: "fakerCell:" + rowIndex + ":" + columnIndex });
-              cellElement.appendChild(fakerElement);
-            }
-          }
-          if (isMarked && columnEdit.canGenerate) {
-            cellElement.appendChild(editButton(
-              "generateCell:" + rowIndex + ":" + columnIndex,
-              createFakerSampleButton("updaterCellGenerate"),
-              "Generate a value for " + column + " of " + objectApiName + " " + rowName,
-              false,
-              function() {
-                requestUpdaterEdit(treeState, updaterObjectState, "generateCell", { rowIndex, columnIndex });
-              }
-            ));
-          }
-          if (isChanged) {
-            cellElement.appendChild(editButton(
-              "resetCell:" + rowIndex + ":" + columnIndex,
-              resetButton("updaterCellReset"),
-              "Put back the loaded " + column + " of " + objectApiName + " " + rowName,
-              false,
-              function() {
-                requestUpdaterEdit(treeState, updaterObjectState, "resetCell", { rowIndex, columnIndex });
-              }
-            ));
-          }
-        }
-        rowElement.appendChild(cellElement);
-      });
-      rowTable.bodyElement.appendChild(rowElement);
-    });
-    sectionElement.appendChild(rowTable.wrapElement);
-    drawUpdaterEditControls(updaterObjectState);
-    return sectionElement;
-  }
-
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterLoadAndUpdate.ts
-  var vscodeApi17 = vscodeApi;
+  var vscodeApi20 = vscodeApi;
   function requestUpdaterRecords(treeState) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null || !treeState.updaterObjectStates) {
       return;
@@ -16024,7 +19283,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "load";
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
+    vscodeApi20.postMessage({ command: "loadUpdaterRecords", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, parentObjectApiName: treeState.updaterParentObjectApiName, objects });
   }
   function requestUpdaterParentChange(treeState) {
     if (runLocks.updaterLoadRunningTreeKey !== null) {
@@ -16034,7 +19293,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       showUpdaterParentStep(treeState);
       return;
     }
-    vscodeApi17.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi20.postMessage({ command: "changeUpdaterParent", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterParentChange(changeMessage) {
     if (renderedSequence === null || changeMessage.renderSequence !== renderedSequence) {
@@ -16057,7 +19316,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
     runLocks.updaterRunKind = "update";
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
+    vscodeApi20.postMessage({ command: "updateUpdaterRecords", treeKey: treeState.tree.treeKey });
   }
   function requestUpdaterSnapshots(treeState) {
     if (renderedSequence === null) {
@@ -16065,7 +19324,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     treeState.isUpdaterSnapshotsWanted = false;
-    vscodeApi17.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
+    vscodeApi20.postMessage({ command: "loadUpdaterSnapshots", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence });
   }
   function renderUpdaterSnapshots(snapshotsMessage) {
     if (renderedSequence === null || snapshotsMessage.renderSequence !== renderedSequence) {
@@ -16102,7 +19361,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listElement.appendChild(createElement("div", "updaterSnapshotsNote muted", hiddenSnapshotCount + " older not shown: they are in RunArtifacts/UpdateAttempts in the tree folder, or in treecipe/UpdateAttempts for updates made before it."));
     }
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
+    vscodeApi20.postMessage({ command: "updaterSnapshotsRendered", renderSequence: renderedSequence, treeKey: treeState.tree.treeKey, snapshotsSequence: snapshotsMessage.snapshotsSequence });
   }
   function requestUpdaterRestore(treeState, snapshotName) {
     if (renderedSequence === null || runLocks.updaterLoadRunningTreeKey !== null) {
@@ -16112,7 +19371,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "restore";
     runLocks.updaterRestoringSnapshotName = snapshotName;
     drawUpdaterLoadButtons();
-    vscodeApi17.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
+    vscodeApi20.postMessage({ command: "restoreUpdaterSnapshot", treeKey: treeState.tree.treeKey, snapshotName });
   }
   function sumUpdaterEdits(treeState) {
     const loadedObjects = treeState.updaterRecordsMessage && Array.isArray(treeState.updaterRecordsMessage.objects) ? treeState.updaterRecordsMessage.objects : [];
@@ -16166,6 +19425,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       listNewRecordsStates(treeState).forEach(function(newRecordsState) {
         drawNewRecordsControls(treeState, newRecordsState);
       });
+      drawAdapterCreateTreecipeButton(treeState);
+      drawAdapterQuickStart(treeState);
       if (!treeState.updaterUpdateCard) {
         return;
       }
@@ -16249,7 +19510,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       updaterObjectState.recordsPagerElements.previousElement.disabled = true;
       updaterObjectState.recordsPagerElements.nextElement.disabled = true;
     }
-    vscodeApi17.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
+    vscodeApi20.postMessage({ command: "loadUpdaterRecordsPage", treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: updaterObjectState.object.objectApiName, pageIndex });
   }
   function renderUpdaterRecordsPage(pageMessage) {
     if (renderedSequence === null || pageMessage.renderSequence !== renderedSequence) {
@@ -16300,9 +19561,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     recordsElement.textContent = "";
     updaterObjectState.recordsPagerElements = null;
+    updaterObjectState.columnOrgMarks = [];
+    updaterObjectState.recordColumns = [];
+    drawColumnOrgMarks(updaterObjectState);
     const loadedRecords = updaterObjectState.loadedRecords;
     if (!loadedRecords) {
-      recordsElement.classList.add("hidden");
+      recordsElement.appendChild(createElement("div", "updaterRecordsNotLoaded muted", RECIPE_COCKPIT_UPDATER_NO_RECORDS_LOADED_NOTE));
+      recordsElement.classList.remove("hidden");
       return;
     }
     if (loadedRecords.failureMessage) {
@@ -16362,7 +19627,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterChild.ts
-  var vscodeApi18 = vscodeApi;
+  var vscodeApi21 = vscodeApi;
   function isAdapterChildOf(adapterChild, parentObjectApiName, childObject) {
     return !!adapterChild && !!childObject && adapterChild.parentObjectApiName === parentObjectApiName && adapterChild.childObjectApiName === String(childObject.childObjectApiName) && adapterChild.lookupFieldApiName === String(childObject.fieldApiName);
   }
@@ -16414,7 +19679,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     runLocks.updaterRunKind = "prepareChild";
     runLocks.adapterChildPreparingKey = adapterChildKeyOf(updaterObjectState.object.objectApiName, childObject);
     drawUpdaterLoadButtons();
-    vscodeApi18.postMessage({
+    vscodeApi21.postMessage({
       command: "prepareAdapterChild",
       treeKey: treeState.tree.treeKey,
       renderSequence: renderedSequence,
@@ -16434,7 +19699,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       treeState.adapterChild = null;
       (treeState.updaterObjectStates || []).forEach(function(updaterObjectState) {
         if (updaterObjectState.object.objectApiName === adapterChild.parentObjectApiName) {
-          drawAdapterObjectOrgOnlyFields(treeState, updaterObjectState);
+          drawAdapterObjectNewChildObjects(treeState, updaterObjectState);
         }
       });
     });
@@ -16492,7 +19757,6 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
           lockReason: typeof childField.lockReason === "string" ? childField.lockReason : "",
           orgOnlyNote: typeof childField.note === "string" ? childField.note : "",
           orgChange: null,
-          orgChipElement: null,
           isMatch: true,
           rowElement: null,
           chooseElement: null,
@@ -16539,7 +19803,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return updaterObjectState.object.objectApiName === parentObjectApiName;
     });
     if (parentObjectState) {
-      drawAdapterObjectOrgOnlyFields(treeState, parentObjectState);
+      drawAdapterObjectNewChildObjects(treeState, parentObjectState);
     }
     drawUpdaterLoadButtons();
   }
@@ -16607,6 +19871,129 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     cockpitChangelogElement.setAttribute("title", label);
   }
 
+  // src/treecipe/src/RecipeCockpitService/panel/shell/LoadProgress.ts
+  var loadProgressView = null;
+  var replacedElements = [];
+  var NOT_REPLACED_CLASS_NAMES = ["helpSection"];
+  function startLoadProgress() {
+    if (!loadStatusElement) {
+      return;
+    }
+    const connectingText = loadStatusElement.textContent || "";
+    const ringElement = createElement("span", "dataOrgSpinner loadProgressRing");
+    const textElement = createElement("div", "loadProgressText");
+    const statusElement = createElement("span", "loadProgressStatus", connectingText);
+    const countElement = createElement("span", "loadProgressCount hidden");
+    const noteElement = createElement("div", "loadProgressNote hidden");
+    ringElement.setAttribute("role", "progressbar");
+    ringElement.setAttribute("aria-label", RECIPE_COCKPIT_LOAD_RING_LABEL);
+    ringElement.setAttribute("aria-busy", "true");
+    statusElement.setAttribute("role", "status");
+    loadStatusElement.textContent = "";
+    textElement.appendChild(statusElement);
+    textElement.appendChild(countElement);
+    textElement.appendChild(noteElement);
+    loadStatusElement.appendChild(ringElement);
+    loadStatusElement.appendChild(textElement);
+    loadProgressView = { ringElement, statusElement, countElement, noteElement };
+  }
+  function setTextWhenChanged(element, text) {
+    if (element.textContent !== text) {
+      element.textContent = text;
+    }
+    setShown(element, text !== "");
+  }
+  function isLoadKind(candidate) {
+    return candidate === "open" || candidate === "switch" || candidate === "reload";
+  }
+  function readStepCount(hostMessage) {
+    return typeof hostMessage.doneCount === "number" && typeof hostMessage.totalCount === "number" ? { doneCount: hostMessage.doneCount, totalCount: hostMessage.totalCount } : null;
+  }
+  function drawRingCount(ringElement, stepCount) {
+    if (!stepCount) {
+      ["aria-valuemin", "aria-valuenow", "aria-valuemax"].forEach(function(attributeName) {
+        ringElement.removeAttribute(attributeName);
+      });
+      return;
+    }
+    ringElement.setAttribute("aria-valuemin", "0");
+    ringElement.setAttribute("aria-valuenow", String(stepCount.doneCount));
+    ringElement.setAttribute("aria-valuemax", String(stepCount.totalCount));
+  }
+  function renderLoadPhase(hostMessage, runPickerElement) {
+    if (!hostMessage.message) {
+      endLoadProgress();
+      return;
+    }
+    if (!loadStatusElement || !loadProgressView) {
+      return;
+    }
+    const loadKind = isLoadKind(hostMessage.loadKind) ? hostMessage.loadKind : "open";
+    const stepCount = readStepCount(hostMessage);
+    const openingText = typeof hostMessage.runLabel === "string" && hostMessage.runLabel ? "Opening " + hostMessage.runLabel + ". " : "";
+    loadStatusElement.classList.remove("failed");
+    setShown(loadStatusElement, true);
+    setShown(loadProgressView.ringElement, true);
+    drawRingCount(loadProgressView.ringElement, stepCount);
+    setTextWhenChanged(loadProgressView.statusElement, openingText + String(hostMessage.message));
+    setTextWhenChanged(loadProgressView.countElement, stepCount ? ", " + stepCount.doneCount + " of " + stepCount.totalCount : "");
+    setTextWhenChanged(loadProgressView.noteElement, RECIPE_COCKPIT_LOAD_NOTES[loadKind]);
+    if (loadKind !== "switch") {
+      releaseReplacedRun();
+    } else if (replacedElements.length === 0) {
+      holdReplacedRun(runPickerElement);
+    }
+  }
+  function endLoadProgress() {
+    releaseReplacedRun();
+    if (loadStatusElement) {
+      setShown(loadStatusElement, false);
+    }
+  }
+  function failLoadProgress(failureMessage) {
+    releaseReplacedRun();
+    if (!loadStatusElement || !loadProgressView) {
+      return;
+    }
+    setShown(loadProgressView.ringElement, false);
+    setTextWhenChanged(loadProgressView.statusElement, String(failureMessage));
+    setTextWhenChanged(loadProgressView.countElement, "");
+    setTextWhenChanged(loadProgressView.noteElement, "");
+    loadStatusElement.classList.add("failed");
+    setShown(loadStatusElement, true);
+  }
+  function holdReplacedRun(runPickerElement) {
+    let keptElement = runPickerElement;
+    let levelElement = runPickerElement ? runPickerElement.parentNode : cockpitBodyElement;
+    while (levelElement) {
+      Array.from(levelElement.children).forEach(function(childElement) {
+        if (childElement !== keptElement && !NOT_REPLACED_CLASS_NAMES.some(function(className) {
+          return childElement.classList.contains(className);
+        })) {
+          replacedElements.push(childElement);
+        }
+      });
+      if (levelElement === cockpitBodyElement) {
+        break;
+      }
+      keptElement = levelElement;
+      levelElement = levelElement.parentNode;
+    }
+    replacedElements.forEach(function(replacedElement) {
+      replacedElement.classList.add("runBeingReplaced");
+      replacedElement.setAttribute("inert", "");
+    });
+    cockpitBodyElement.setAttribute("aria-busy", "true");
+  }
+  function releaseReplacedRun() {
+    replacedElements.forEach(function(replacedElement) {
+      replacedElement.classList.remove("runBeingReplaced");
+      replacedElement.removeAttribute("inert");
+    });
+    replacedElements = [];
+    cockpitBodyElement.removeAttribute("aria-busy");
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelHost.ts
   function startRecipeCockpitPanel() {
     connectPanel();
@@ -16623,6 +20010,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
     readRestorablePlace();
+    startLoadProgress();
     renderCockpitMeta();
     window.addEventListener("message", function(hostMessageEvent) {
       const hostMessage = hostMessageEvent && hostMessageEvent.data;
@@ -16677,13 +20065,19 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       renderCustomTreecipePreview(hostMessage);
       return;
     }
+    if (hostMessage.command === "customTreecipeChildren") {
+      renderCustomTreecipeChildren(hostMessage);
+      return;
+    }
     if (hostMessage.command === "loadPhase") {
-      setLoadStatus(hostMessage.message, false);
+      renderLoadPhase(hostMessage, readRunPickerElement());
       return;
     }
     if (hostMessage.command === "recipeData") {
       if (renderPanelGuarded(hostMessage.recipe, hostMessage.renderSequence, hostMessage.focusTree, hostMessage.restorePlace)) {
-        setLoadStatus("", false);
+        endLoadProgress();
+      } else {
+        failLoadProgress(RECIPE_COCKPIT_LOAD_NOT_DRAWN_MESSAGE);
       }
       return;
     }
@@ -16751,6 +20145,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       renderObjectSelection(hostMessage);
       return;
     }
+    if (hostMessage.command === "unlinkChildren") {
+      renderUnlinkChildren(hostMessage);
+      return;
+    }
     if (hostMessage.command === "fieldEditResult") {
       renderFieldEditResult(hostMessage);
       return;
@@ -16789,6 +20187,15 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     if (hostMessage.command === "treeBranchHeat") {
       renderTreeBranchHeat(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "treeBranchFieldHeatState") {
+      runLocks.branchFieldHeatRunningTreeKey = hostMessage.isRunning && typeof hostMessage.treeKey === "string" ? hostMessage.treeKey : null;
+      drawBranchFieldHeatState();
+      return;
+    }
+    if (hostMessage.command === "treeBranchFieldHeat") {
+      renderTreeBranchFieldHeat(hostMessage);
       return;
     }
     if (hostMessage.command === "branchParentQuery") {
@@ -16856,6 +20263,22 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       renderUpdaterNewRecords(hostMessage);
       return;
     }
+    if (hostMessage.command === "adapterLookupSearch") {
+      renderAdapterLookupSearch(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterQuickStartSearch") {
+      renderAdapterQuickStartSearch(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterQuickStartReady") {
+      renderAdapterQuickStartReady(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "adapterLookupChoices") {
+      renderAdapterLookupChoices(hostMessage);
+      return;
+    }
     if (hostMessage.command === "updaterNewRecordsPage") {
       renderUpdaterNewRecordsPage(hostMessage);
       return;
@@ -16899,11 +20322,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       return;
     }
     if (hostMessage.command === "runSwitchCancelled") {
+      endLoadProgress();
       restoreRunSelection();
       return;
     }
     if (hostMessage.command === "loadFailed") {
-      setLoadStatus(hostMessage.message, true);
+      failLoadProgress(hostMessage.message);
       restoreRunSelection();
     }
   }

@@ -51,6 +51,7 @@
         border-radius: 4px;
     }
     .loadStatus.failed { border-left-color: var(--sdt-removed); color: var(--sdt-removed); }
+    /* include: shell/LoadProgress.css */
     .runSelect, .tabSearchInput, .treecipesSearchInput {
         color: var(--sdt-text);
         background-color: var(--sdt-surface);
@@ -482,6 +483,12 @@
     .fieldEditorBound .fieldEditorInput { flex: 0 1 12rem; }
     .fieldEditorInput:focus { outline: 1px solid var(--sdt-accent); border-color: var(--sdt-accent); }
     .fieldEditorHint { font-size: 0.85em; }
+    /* ✎'S FIRST QUESTION (#808): "Hard-coded value" OR "Faker function", ITS LIST OPENING UNDER THE TWO */
+    .fieldValueSourceChoice { display: flex; flex-direction: column; gap: 0.25rem; flex-basis: 100%; }
+    .fieldValueSourceButtons { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .fieldValueSource { white-space: nowrap; }
+    .fieldValueSourceNote { font-size: 0.85em; }
+    .updaterCellNote { flex-basis: 100%; font-size: 0.85em; }
     .fieldEditorRefusal { color: var(--sdt-removed); font-size: 0.9em; }
     .treeFieldNote { position: relative; z-index: 2; font-size: 0.85em; }
     /* A LONG FORMULA (#706): ITS OWN LINE, TWO LINES AT MOST UNTIL "Show formula" */
@@ -515,6 +522,7 @@
     }
     .treeNicknameMenuHint { color: var(--sdt-muted); }
     .treeNicknameMenuItems { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+    .treeNicknameMenuItems.treeNicknameMenuActions { align-items: stretch; gap: 0.4rem; }
     .treeNicknameBackLink { font-size: 0.85em; }
     .treeFriendSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
     .treeFriendChip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85em; }
@@ -655,7 +663,7 @@
     .actionCardWhy, .actionCardDetail { -webkit-line-clamp: 2; }
     .actionCardReason { -webkit-line-clamp: 1; }
     .actionCardReason { font-style: italic; }
-    .treeQueryIntro, .updaterIntro { margin: 0.25rem 0.6rem 0.5rem; }
+    .treeQueryIntro { margin: 0.25rem 0.6rem 0.5rem; }
     /* THE BRANCHES TAB (#765): TWO HEADED SECTIONS OF COLUMN TABLES; A BRANCH IS ITS NAME, ITS COUNT, THEN ITS TABLE */
     .treeBranchesIntro, .treeBranchesShared, .treeBranchesList { margin: 0.25rem 0.6rem 0.5rem; }
     .treeBranchesHeading { font-weight: 600; margin-top: 0.5rem; }
@@ -665,6 +673,17 @@
     .treeBranchName { font-weight: 600; color: var(--sdt-accent); }
     /* "Customize from this branch" (#768): LAST IN THE HEADER, AT ITS END */
     .treeBranchCustomize { margin-left: auto; }
+    /* "Count field values" (#769) SITS BEFORE IT; WITHOUT IT, THE COUNT BUTTON TAKES THE END */
+    .treeBranchFieldHeatCount { margin-left: auto; }
+    .treeBranchFieldHeatCount + .treeBranchCustomize { margin-left: 0; }
+    /* "Count from here" (#797): AFTER THE ROW'S MARK BUTTON, IN THE SAME CELL */
+    .treeBranchesMark + .treeBranchCountFrom { margin-left: 0.35rem; }
+    /* AN OBJECT'S FIELD COUNTS (#769): A DISCLOSURE UNDER ITS ROW, OPENING THE SHARED FIELD ROWS; THE COUNT SITS AFTER THE MARKERS */
+    .treeBranchFields { padding: 0.15rem 0.6rem 0.35rem 1.2rem; }
+    .treeBranchFieldList { margin-top: 0.25rem; }
+    .treeBranchFieldCount { font-variant-numeric: tabular-nums; color: var(--sdt-text); white-space: nowrap; }
+    .treeBranchFieldCount.muted, .treeBranchFieldCount.treeBranchHeatFailed { white-space: normal; }
+    .treeBranchFieldEmpty { color: var(--sdt-removed); font-weight: 600; }
     .treeBranchesObject { white-space: nowrap; }
     .treeBranchAffinity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0.15rem 0 0.3rem; }
     .treeBranchAffinity:empty { display: none; }
@@ -702,16 +721,41 @@
     .updaterPrerequisitesHeading { font-weight: 600; }
     .updaterPrerequisitesNote { overflow-wrap: anywhere; }
     .updaterPrerequisitesBox { margin: 0.35rem 0; }
-    .updaterPrerequisite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteLine, .updaterPrerequisiteUnder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterPrerequisiteUnder { margin-top: 0.3rem; }
     .updaterPrerequisiteName { font-weight: 600; overflow-wrap: anywhere; }
-    .updaterPrerequisitesOptional { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
-    .updaterPrerequisitesOptionalLookup { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+    .updaterPrerequisiteParents { margin: 0.35rem 0 0; }
+    .updaterPrerequisitesTotal { margin-top: 0.3rem; font-weight: 600; overflow-wrap: anywhere; }
+    .updaterPrerequisiteReason, .updaterLookupSourceReason { margin-top: 0.25rem; overflow-wrap: anywhere; }
     .updaterPrerequisiteSummary { margin-top: 0.4rem; }
+    /* Parents (#822): A SOURCE PER LOOKUP, AND THE SEARCH UNDER ONE SET TO Choose existing records */
+    .updaterLookupSources { margin: 0.35rem 0; }
+    .updaterLookupSourcesHeading { font-weight: 600; }
+    .updaterLookupSourcesNote { overflow-wrap: anywhere; }
+    .updaterLookupSourcesBox { margin: 0.35rem 0; }
+    .updaterLookupSourceLine { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterLookupSourceName { font-weight: 600; overflow-wrap: anywhere; }
+    .updaterLookupSourceSelect { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterLookupSourceChosen { margin-top: 0.25rem; overflow-wrap: anywhere; }
+    .updaterRecordSearch { margin: 0.3rem 0 0.2rem; }
+    .updaterRecordSearchRow, .updaterRecordChooseRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.25rem 0; }
+    .updaterRecordSearchInput { min-width: 12rem; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterRecordSearchResults { margin: 0.3rem 0; }
+    .updaterRecordSearchResult { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .updaterRecordSearchName { overflow-wrap: anywhere; }
+    .updaterRecordSearchId { font-size: 0.85em; }
     .updaterNewRecordsAction { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+    /*
+        Generate records and Insert records, first in the generate view (#839): held under the pinned
+        bars while the fields scroll, over the rows (z-index 1 and 2) and under the bars (7 and up).
+        Its top is the stack's bottom, which PinnedBars writes on it; 0 until the bars are measured.
+    */
+    .updaterNewRecordsActions { position: sticky; top: 0; z-index: 5; background-color: var(--sdt-surface); box-shadow: 0 1px 0 var(--sdt-border); }
     .updaterNewRecordsReason { min-width: 0; overflow-wrap: anywhere; }
     .updaterFieldHeader .fieldType { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border-radius: 0.6rem; }
     .updaterFieldNote { font-size: 0.85em; }
     .updaterLoadRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0.6rem 0.5rem; }
+    .adapterCreateTreecipeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0.6rem 0.5rem; }
     .updaterSnapshots { margin: 0.75rem 0.6rem 0.5rem; }
     .updaterSnapshotsHeading { font-weight: 600; margin-bottom: 0.25rem; }
     .updaterSnapshot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
@@ -733,6 +777,12 @@
     .updaterStepHeading { font-weight: 600; overflow-wrap: anywhere; }
     .updaterParentStep .updaterStepHeading { margin-bottom: 0.4rem; }
     .updaterParentFields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    /* STEP 1'S "Or start from one record" (#822): BELOW THE WHERE ROW, SET APART BY A RULE */
+    .updaterQuickStart { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--sdt-border); }
+    .updaterQuickStartHeading { font-weight: 600; }
+    .updaterQuickStartNote, .updaterQuickStartReason { overflow-wrap: anywhere; }
+    .updaterQuickStartObjectRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+    .updaterQuickStartObject { min-width: 0; max-width: 100%; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .updaterParentSelectLabel { font-weight: 600; }
     .updaterParentSelect {
         color: var(--sdt-text);
@@ -758,7 +808,7 @@
     .updaterRecords .treeQueryTable td.updaterChangedCell { font-weight: 600; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); }
     .updaterRecords .treeQueryTable td.updaterMarkCell { min-width: 0; text-align: center; }
     .updaterRecords .treeQueryTable td .sdtButton-icon, .updaterRecords .treeQueryTable th .sdtButton-icon { margin-left: 0.3rem; }
-    .updaterColumnLock { margin-left: 0.3rem; }
+    .updaterColumnLock, .updaterColumnOrgMark, .updaterColumnNote { margin-left: 0.3rem; }
     .updaterCellEditor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
     .updaterCellEditor .fieldEditorInput { flex: 1 1 8rem; min-width: 6rem; }
     /* A ROW HOLDS SEVERAL OF THESE SIDE BY SIDE: EACH KEEPS A TARGET OF 24px, AND A HEADER KEEPS ITS BUTTONS BESIDE ITS NAME */
@@ -789,12 +839,6 @@
     .updaterFilterRow .updaterRetrieveMetadata { margin-right: 0.6rem; }
     .updaterOrgChangesNote { margin: 0 0.6rem 0.25rem; overflow-wrap: anywhere; }
     .updaterApplyRetrieved { margin: 0 0.6rem 0.4rem; }
-    .updaterOrgHints { margin: 0 0.6rem 0.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--sdt-border); border-radius: 4px; }
-    .updaterOrgHintsHeading { font-weight: 600; margin-bottom: 0.2rem; }
-    .updaterOrgHintList { margin-top: 0.25rem; }
-    .updaterOrgHintListHeading { font-weight: 600; font-size: 0.92em; }
-    .updaterOrgHint { display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-wrap: anywhere; }
-    .updaterOrgHintObject { font-weight: 600; }
     .updaterOrgChangeChip { font-size: 0.85em; padding: 0 0.4rem; color: var(--sdt-chip-text); background-color: var(--sdt-chip-bg); border: 1px dashed var(--sdt-accent); border-radius: 0.6rem; }
     .adapterChildAdd { margin-left: auto; }
     .adapterChildEditor { margin: 0.35rem 0 0.25rem 2.1rem; padding: 0.4rem 0.6rem; border: 1px solid var(--sdt-border); border-left: 3px solid var(--sdt-accent); border-radius: 4px; }
@@ -803,6 +847,11 @@
     .adapterChildCountInput { box-sizing: border-box; width: 5em; padding: 0.15rem 0.35rem; color: var(--sdt-text); background-color: var(--sdt-surface); border: 1px solid var(--sdt-border); border-radius: 4px; }
     .adapterChildCountInput:focus { outline: 1px solid var(--sdt-accent); border-color: var(--sdt-accent); }
     .updaterNewRecordsFields { margin: 0.25rem 0 0.4rem; }
+    .updaterFieldsToFill { box-sizing: border-box; margin: 0.35rem 0; padding: var(--sdt-tree-field-box-padding); border: 1px solid var(--sdt-border); border-radius: 4px; }
+    .updaterFieldsToFillHeading { font-weight: 600; }
+    .updaterFieldsToFillRequired, .updaterFieldsToFillNone { margin: 0.2rem 0; font-size: 0.9em; overflow-wrap: anywhere; }
+    .updaterOtherFields { margin: 0.35rem 0; }
+    .updaterOtherFieldsRows { margin-top: 0.2rem; }
     .adapterChildRefusal { color: var(--sdt-removed); font-size: 0.9em; margin-bottom: 0.3rem; }
     .adapterChildPreviewNote, .adapterChildUnreadable { font-size: 0.9em; margin: 0.25rem 0; }
     .updaterNewRecordsPreview { margin-top: 0.3rem; overflow-x: auto; }
@@ -1000,6 +1049,7 @@
     /* include: treecipe/objectRefresh/ObjectRefreshDialog.css */
     /* include: treecipe/customTreecipe/CustomTreecipeDialog.css */
     /* include: treecipe/selfReference/SelfReferenceDialog.css */
+    /* include: treecipe/unlinkChildren/UnlinkChildrenDialog.css */
     /* include: treecipe/fakerPicker/FakerPicker.css */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {

@@ -57,6 +57,8 @@ const buildHub = (panelState: IRecipeCockpitPanelState, storedValues = new Map<s
         recipeCockpitPanel: cockpitPanel,
         recipeCockpitPanelState: panelState,
         resolveSelectedReadOrg: jest.fn(),
+        routePanelMessage: jest.fn(),
+        runPanelAction: jest.fn(),
         recipeCockpitWorkspaceState: {
             get: <T>(stateKey: string) => storedValues.get(stateKey) as T | undefined,
             update: async (stateKey: string, stateValue: unknown) => { storedValues.set(stateKey, JSON.parse(JSON.stringify(stateValue))); }
@@ -141,6 +143,21 @@ describe('RecipeCockpitBranchesHost (#765)', () => {
         ])('routes no count for %s', (_case, messageFields) => {
 
             expect(RecipeCockpitService.routePanelMessage({ command: 'countBranchRecords', ...messageFields }, buildDrawnPanelState())).toBeUndefined();
+
+        });
+
+        test('counts from an object the drawn tree lists, by name, and nothing else the panel names (#797)', () => {
+
+            const panelState = buildDrawnPanelState();
+            const route = (objectApiName: unknown) => RecipeCockpitService.routePanelMessage({ command: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: objectApiName }, panelState);
+
+            expect(route('Opportunity')).toEqual({ kind: 'countBranchRecordsFrom', treeKey: SHARED_TREE_KEY, objectApiName: 'Opportunity' });
+            expect(route('Lead')).toBeUndefined();
+            expect(route('Quote')).toBeUndefined();
+            expect(route('Account\nCase')).toBeUndefined();
+            expect(route('constructor')).toBeUndefined();
+            expect(route(undefined)).toBeUndefined();
+            expect(RecipeCockpitService.routePanelMessage({ command: 'countBranchRecordsFrom', treeKey: 'Quote-ONLY', objectApiName: 'Opportunity' }, panelState)).toBeUndefined();
 
         });
 

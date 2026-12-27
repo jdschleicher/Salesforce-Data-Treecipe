@@ -27,19 +27,62 @@ const recipeLinesOf = (recipeText: string, fieldApiName: string) => recipeText.s
 export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCockpitJourney): Promise<void> }> = [
 
     {
-        name: 'exclude an object: its children are auto-excluded, and Generate writes and sends the tree without them',
+        name: 'unlink an object and keep its child (#824): the pop-up lists the child unticked, and Generate sends the child without its lookup',
         run: async journey => {
 
             await journey.click('button', 'Contact: Included — click to exclude');
 
-            await journey.step('Contact reads excluded and Visit__c auto-excluded, and the card counts the objects left', () => {
+            await journey.step('the pop-up offers Visit__c, unticked, and nothing is stored yet', () => {
+                const screen = journey.screen();
+                const popUp = screen.get('dialog', 'Unlink Contact');
+                const visitBox = screen.get('checkbox', 'Visit__c', popUp);
+                expectEqual(visitBox.states.includes('checked'), false, 'Visit__c starts unticked');
+                screen.get('button', 'Contact: Included — click to exclude');
+            });
+
+            await journey.click('button', 'Unlink');
+
+            await journey.step('Contact reads excluded and Visit__c stays included, its lookup to Contact cut', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('dialog'), [], 'The dialogs on screen');
+                screen.get('text', 'Contact (Account_NickName) (excluded)');
+                screen.get('button', 'Contact: Excluded — click to include');
+                screen.get('text', 'Visit__c (Contact_NickName) (impacted)');
+                screen.get('text', 'parent Contact excluded');
+                screen.get('text', '2 of 3 objects · 1 impacted · 51 fields');
+            });
+
+            const datasetFolder = await generateAndInsert(journey);
+
+            await journey.step('the filtered recipe and the data set source leave Contact out and keep Visit__c without Contact__c', () => {
+                const filteredRecipe = filteredRecipeOf(journey, datasetFolder);
+                expectEqual(recipeObjectNames(filteredRecipe), ['Account', 'Visit__c'], 'The objects of the filtered recipe');
+                expectEqual(recipeLinesOf(filteredRecipe, 'Contact__c'), [], 'Visit__c\'s lookup to Contact');
+                const datasetSource = JSON.parse(readWorkspaceFile(journey, `${datasetFolder}/BaseArtifactFiles/datasetSource.json`));
+                expectEqual(datasetSource.excludedObjectApiNames, ['Contact'], 'datasetSource.json excludedObjectApiNames');
+                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), readFixtureFile(RECIPE_RELATIVE_PATH), 'The recipe file');
+            });
+
+            await journey.step('Account and Visit__c are sent', () => {
+                expectEqual(insertsSent(journey).map(insert => insert.objectApiName), ['Account', 'Visit__c'], 'The objects inserted, in order');
+            });
+
+        }
+    },
+
+    {
+        name: 'unlink an object with its child ticked in the pop-up (#824): both are left out, and re-linking the object brings back only it',
+        run: async journey => {
+
+            await journey.click('button', 'Contact: Included — click to exclude');
+            await journey.click('checkbox', 'Visit__c');
+            await journey.click('button', 'Unlink');
+
+            await journey.step('Contact and Visit__c read excluded, and the card counts the object left', () => {
                 const screen = journey.screen();
                 screen.get('text', 'Contact (Account_NickName) (excluded)');
-                screen.get('text', 'Visit__c (Contact_NickName) (auto-excluded)');
-                screen.get('button', 'Contact: Excluded — click to include');
-                const visitToggle = screen.get('button', 'Visit__c: Excluded because parent Contact is excluded');
-                expectEqual(visitToggle.states.includes('disabled'), true, 'Visit__c\'s include button is disabled');
-                screen.get('text', 'auto-excluded — parent Contact excluded');
+                screen.get('text', 'Visit__c (Contact_NickName) (excluded)');
+                screen.get('button', 'Visit__c: Excluded — click to include');
                 screen.get('text', '1 of 3 objects · 51 fields');
             });
 
@@ -49,11 +92,16 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
                 expectEqual(recipeObjectNames(filteredRecipeOf(journey, datasetFolder)), ['Account'], 'The objects of the filtered recipe');
                 const datasetSource = JSON.parse(readWorkspaceFile(journey, `${datasetFolder}/BaseArtifactFiles/datasetSource.json`));
                 expectEqual(datasetSource.excludedObjectApiNames, ['Contact', 'Visit__c'], 'datasetSource.json excludedObjectApiNames');
-                expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), readFixtureFile(RECIPE_RELATIVE_PATH), 'The recipe file');
             });
 
-            await journey.step('only Account is sent', () => {
-                expectEqual(insertsSent(journey).map(insert => insert.objectApiName), ['Account'], 'The objects inserted, in order');
+            await journey.click('button', 'Contact: Excluded — click to include');
+
+            await journey.step('Contact comes back with no pop-up, and Visit__c stays unlinked', () => {
+                const screen = journey.screen();
+                expectEqual(screen.findAll('dialog'), [], 'The dialogs on screen');
+                screen.get('button', 'Contact: Included — click to exclude');
+                screen.get('button', 'Visit__c: Excluded — click to include');
+                screen.get('text', '2 of 3 objects · 51 fields');
             });
 
         }
@@ -306,6 +354,36 @@ export const TREECIPE_TAB_JOURNEYS: Array<{ name: string; run(journey: RecipeCoc
                 expectEqual(/^Example: https?:\/\//.test(exampleNode.name), true, `The example "${exampleNode.name}" is a URL`);
                 expectEqual(fileChangesSince(journey, fileChangeCountBefore), [], 'Files written');
                 expectEqual(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), recipeBeforeTest, 'The recipe file');
+            });
+
+        }
+    },
+
+    {
+        name: '✎ asks Hard-coded value or Faker function (#808): Faker function lists inside the editor, a pick is fine-tuned in the box, and Save writes the tuned expression',
+        run: async journey => {
+
+            await journey.click('button', 'Show or hide the fields of Account');
+            await journey.click('button', 'Region__c: Edit the faker expression, or give the field a fixed value');
+
+            await journey.step('the editor opens on Faker function, its box holding the recipe\'s expression, with no list yet', () => {
+                const screen = journey.screen();
+                const choice = screen.get('group', 'Value source for Account.Region__c');
+                expectEqual(screen.lines(choice), ['group "Value source for Account.Region__c"', '  button "Hard-coded value"', '  button "Faker function" [pressed, collapsed]'], 'The two choices');
+                expectEqual(screen.findAll('group', 'Faker functions for Account.Region__c').length, 0, 'An open list');
+            });
+
+            await journey.click('button', 'Faker function', { role: 'group', name: 'Value source for Account.Region__c' });
+            await journey.type('Search faker functions for Account.Region__c', 'city');
+            await journey.click('button', 'Use City (${{faker.location.city()}}) for Account.Region__c');
+            await journey.type('Value or faker expression for Account.Region__c', '${{faker.location.city().toUpperCase()}}');
+            await journey.click('button', 'Save', { role: 'group', name: 'Edit Account.Region__c' });
+            await journey.waitForConfirmation();
+            await journey.answerConfirmation('Write to recipe');
+
+            await journey.step('the recipe\'s Region__c line is the tuned expression, and the row reads edited', () => {
+                expectEqual(recipeLinesOf(readWorkspaceFile(journey, RECIPE_RELATIVE_PATH), 'Region__c'), ['Region__c: "${{faker.location.city().toUpperCase()}}"'], 'Region__c lines in the recipe');
+                journey.screen().get('button', 'Region__c: Edited expression — click to change or clear it');
             });
 
         }
