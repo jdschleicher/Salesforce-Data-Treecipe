@@ -1,6 +1,6 @@
 # Change Log
 
-## [3.263.0] - Treecipe Adapter: "Test run" inserts one record per object before you generate them all (#860)
+## [3.264.0] - Treecipe Adapter: "Test run" inserts one record per object before you generate them all (#860)
 
 On **Generate new records**, the first sign of a wrong faker value or a missing required field was the whole insert failing. **Test run**, beside **Generate records**, now tries one record first.
 
@@ -14,6 +14,17 @@ On **Generate new records**, the first sign of a wrong faker value or a missing 
 ### Internal
 
 - `RecipeCockpitAdapterTestRun.ts` is the run and `panel/adapter/AdapterTestRun.ts` its buttons. `RecipeCockpitAdapterPrerequisiteInsert.sendChain` is the guards, requests and rollback that Insert records and a test run share, and `RecipeCockpitAdapterNewRecords.generateTestRecords` the generate's planning. Reasons are in `RecipeCockpitService/DESIGN.md`.
+
+## [3.263.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
+
+### F5 (Run Extension)
+
+- **The "npm: watch" task's esbuild problem matcher is accepted again.** VS Code drops a problem pattern that has no line group and no `"kind": "file"`, and then never sees the watch's background markers, so the preLaunchTask waited forever and the Extension Development Host never opened. The pattern now says `"kind": "file"`.
+- `.github/workflowScripts/tests/vscodeTasks.test.js` checks every problem pattern in `.vscode/tasks.json` the way VS Code does, and that the background markers match esbuild's own watch lines.
+
+### Tests
+
+- **Every Jest run is in UTC** (`jestSetup/globalSetupUtc.ts`, Jest's `globalSetup`). CI runs in UTC; on a machine set to another time zone the golden data sets and date tests failed locally while CI passed. `jestSetup/tests/globalSetupUtc.test.ts` fails if a worker sees another zone.
 
 ## [3.262.1] - Recipe Cockpit: the cog menu's actions look like buttons (#861)
 
