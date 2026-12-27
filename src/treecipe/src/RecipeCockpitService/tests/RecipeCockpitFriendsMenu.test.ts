@@ -142,6 +142,9 @@ describe('RecipeCockpitService, a parent row\'s friends list (#492)', () => {
             expect(itemsElement.attributes['aria-labelledby']).toBe(hintElement.attributes.id);
 
             expect(friendItemLabels(panel, 'Account_NickName')).toEqual(ACCOUNT_FRIEND_LABELS);
+            // A FRIEND ONLY MOVES THE READER, SO IT STAYS A LINK (#861)
+            friendItemsOf(panel, 'Account_NickName').forEach((itemElement: any) => expect(itemElement.className).toBe('sdtButton sdtButton-link treeNicknameMenuItem'));
+            expect(itemsElement.classList.contains('treeNicknameMenuActions')).toBe(false);
             expect(accountButton.attributes['aria-expanded']).toBe('true');
             expect(panel.activeElement()).toBe(friendItemsOf(panel, 'Account_NickName')[0]);
 

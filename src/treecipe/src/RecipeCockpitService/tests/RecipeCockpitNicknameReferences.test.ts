@@ -383,6 +383,8 @@ describe('RecipeCockpitService, nicknames and the fields that point to them (#38
             expect(itemsElement.children.every((itemElement: any) => itemElement.attributes.role === 'menuitem')).toBe(true);
 
             const items = menuItemsOf(panel, 'Account_NickName');
+            // A REFERENCE ONLY MOVES THE READER, SO IT STAYS A LINK (#861)
+            items.forEach((itemElement: any) => expect(itemElement.className).toBe('sdtButton sdtButton-link treeNicknameMenuItem'));
             expect(panel.activeElement()).toBe(items[0]);
             items[0].dispatch('keydown', { key: 'ArrowUp' });
             expect(panel.activeElement()).toBe(items[items.length - 1]);
@@ -426,6 +428,7 @@ describe('RecipeCockpitService, nicknames and the fields that point to them (#38
             const items = backLinkMenuItemsOf(panel, 'Case_NickName', 'ContactId');
             expect(items.map((itemElement: any) => itemElement.textContent)).toEqual(['Contact']);
             expect(items[0].attributes.role).toBe('menuitem');
+            expect(items[0].className).toBe('sdtButton sdtButton-link treeNicknameMenuItem');
             expect(panel.activeElement()).toBe(items[0]);
 
         });

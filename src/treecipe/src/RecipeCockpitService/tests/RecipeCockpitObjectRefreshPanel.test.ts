@@ -63,6 +63,7 @@ import { OBJECT_REFRESH_KINDS } from '../RecipeCockpitObjectRefresh';
 import { SalesforceCli } from '../../SalesforceCli/SalesforceCli';
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
 import { VSCodeWorkspaceService } from '../../VSCodeWorkspace/VSCodeWorkspaceService';
+import { RECIPE_COCKPIT_PANEL_STYLESHEET } from '../RecipeCockpitPanelStylesheet.generated';
 import { runPanelScript } from './RecipeCockpitPanelHarness';
 import { answerInPanelConfirmationsThroughWarningMock } from './RecipeCockpitConfirmationAnswers';
 
@@ -947,6 +948,11 @@ describe('RecipeCockpitService, an object row\'s metadata actions (#612, #806)',
                 ['menuitem', OBJECT_REFRESH_MODE_LABELS.deltas],
                 ['menuitem', OBJECT_REFRESH_MODE_LABELS.existing]
             ]);
+            // EACH ENTRY OPENS AN ACTION'S DIALOG, SO IT IS AN OUTLINED BUTTON, NEVER A GO-TO LINK (#861)
+            expect(menuItemsOf(panel).map(itemElement => itemElement.className)).toEqual(Array(2).fill('sdtButton sdtButton-secondary sdtButton-compact treeNicknameMenuItem'));
+            expect(panel.findAll(accountRowOf(panel).children[0], 'treeNicknameMenuActions')).toHaveLength(1);
+            // THE RULE THAT MAKES THEM ONE WIDTH WITH A GAP: THE FAKE DOM LAYS NOTHING OUT
+            expect(RECIPE_COCKPIT_PANEL_STYLESHEET).toContain('.treeNicknameMenuItems.treeNicknameMenuActions { align-items: stretch; gap: 0.4rem; }');
 
             cogElement.dispatch('click');
             expect(menuItemsOf(panel)).toEqual([]);
