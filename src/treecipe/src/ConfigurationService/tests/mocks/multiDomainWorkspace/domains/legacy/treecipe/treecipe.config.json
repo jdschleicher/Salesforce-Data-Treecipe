@@ -1,0 +1,4 @@
+{
+    "salesforceObjectsPath": "/opt/legacy/objects/",
+    "dataFakerService": "faker-js"
+}

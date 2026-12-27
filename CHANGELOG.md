@@ -1,5 +1,17 @@
 # Change Log
 
+## [3.264.0] - Treecipe homes: every home in the workspace can be found, and its folders asked for (#850)
+
+First slice of Treecipe homes per domain directory (#849). **Nothing a user sees changes yet**: every command still reads and writes the workspace root's `treecipe/` folder, and no prompt is new.
+
+### Internal
+
+- `ConfigurationService.resolveTreecipeHomes(workspaceRoot)` returns every Treecipe home in the workspace: each `treecipe/` folder that holds a `treecipe.config.json`, at the root or inside a domain directory such as `domains/sales/treecipe/`. Each home carries its folder, its config file and its resolved objects directory. Homes are sorted with `<`.
+- `node_modules`, hidden folders and a home's own folders are not searched. No link is followed. A linked `treecipe/` folder or config file is never read and is reported by file name.
+- A `treecipe.config.json` that is not valid JSON is reported by file name, and the other homes are still returned.
+- A home whose `salesforceObjectsPath` is refused stays a home and carries the refusal, which now names that home's config file.
+- `getGeneratedRecipesFolderPath`, `getFakeDataSetsFolderPath`, `getPicklistDependencyResultsFolderPath` and `getPicklistDependencySpecsFolderPath` take a home. Given none, they return the root home's path, as before.
+
 ## [3.263.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
 
 ### F5 (Run Extension)
