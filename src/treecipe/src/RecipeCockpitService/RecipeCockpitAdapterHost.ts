@@ -36,6 +36,10 @@ import {
 } from './RecipeCockpitAdapterEdits';
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import {
+    IRecipeCockpitAdapterTestRecordsMessage,
+    RecipeCockpitAdapterTestRun
+} from './RecipeCockpitAdapterTestRun';
+import {
     RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_BUSY_REFUSAL,
     RecipeCockpitAdapterNewRecordsInsert
 } from './RecipeCockpitAdapterNewRecordsInsert';
@@ -108,7 +112,7 @@ export interface IRecipeCockpitUpdaterLoadStateMessage {
     treeKey: string;
     // A VALUE GENERATION (#417), AN UPDATE (#418), A RESTORE (#419) AND A METADATA RETRIEVE (#445) SHARE THE LOAD'S ONE RUN PER WINDOW; ABSENT IS A LOAD
     // A NEW CHILD OBJECT'S RETRIEVE AND ITS GENERATION (#447) SHARE IT TOO
-    runKind?: 'generate' | 'update' | 'restore' | 'retrieve' | 'apply' | 'prepareChild' | 'generateNew' | 'insertNew';
+    runKind?: 'generate' | 'update' | 'restore' | 'retrieve' | 'apply' | 'prepareChild' | 'generateNew' | 'insertNew' | 'testRunNew' | 'deleteTestNew';
     // AN UPDATE OR A RESTORE THAT SENT A REQUEST ENDS WITH THIS: THE LOADED RECORDS AND THEIR VALUES ARE SPENT, SO THE PANEL LETS THEM GO
     isRecordsSpent?: true;
     // generateNew AND insertNew ONLY: THE OBJECT WHOSE NEW RECORDS ARE BEING GENERATED (#722) OR INSERTED (#725), SO A REOPENED PANEL KNOWS WHICH BUTTON IS RUNNING
@@ -374,6 +378,8 @@ export const RECIPE_COCKPIT_ADAPTER_COMMANDS = [
     'generateUpdaterNewRecords',
     'loadUpdaterNewRecordsPage',
     'insertUpdaterNewRecords',
+    'testRunUpdaterNewRecords',
+    'deleteAdapterTestRecords',
     'editUpdaterRecords',
     'updateUpdaterRecords',
     'loadUpdaterSnapshots',
@@ -395,6 +401,8 @@ export const RECIPE_COCKPIT_ADAPTER_ACTION_KINDS = [
     'generateUpdaterNewRecords',
     'postUpdaterNewRecordsPage',
     'insertUpdaterNewRecords',
+    'testRunUpdaterNewRecords',
+    'deleteAdapterTestRecords',
     'editUpdaterRecords',
     'updateUpdaterRecords',
     'loadUpdaterSnapshots',
@@ -430,6 +438,9 @@ export type RecipeCockpitAdapterPanelAction =
         isTaggedWithParentName?: true }
     | { kind: 'postUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
     | { kind: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
+    // A TEST RUN (#860) IS A GENERATE AS THE ROUTER TAKES ONE, WITH EVERY COUNT 1; ITS DELETE NAMES THE OBJECT, AND THE Ids ARE THE HOST'S
+    | { kind: 'testRunUpdaterNewRecords'; generateAction: Extract<RecipeCockpitAdapterPanelAction, { kind: 'generateUpdaterNewRecords' }> }
+    | { kind: 'deleteAdapterTestRecords'; treeKey: string; renderSequence: number; objectApiName: string }
     | { kind: 'loadUpdaterSnapshots'; treeKey: string }
     | { kind: 'restoreUpdaterSnapshot'; treeKey: string; snapshotName: string }
     | { kind: 'editUpdaterRecords'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number; editKind: RecipeCockpitUpdaterEditKind; rowIndex?: number; columnIndex?: number; value?: string; catalogEntryId?: string }
@@ -444,6 +455,39 @@ export type RecipeCockpitAdapterPanelAction =
     | { kind: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; objectApiName: string; requests: IRecipeCockpitUpdaterObjectRequest[]; offPathObjectApiNames: string[]; parentWhereClause: string };
 
 export class RecipeCockpitAdapterHost {
+
+    // A RELOADED DOCUMENT IS TOLD AGAIN WHICH OBJECTS HAVE TEST RECORDS IN THE ORG (#860)
+    static buildReplayMessages(panelState: IRecipeCockpitPanelState): IRecipeCockpitAdapterTestRecordsMessage[] {
+        return RecipeCockpitAdapterState.heldAdapterTestRecords.length > 0 ? [RecipeCockpitAdapterTestRun.buildTestRecordsMessage(panelState)] : [];
+    }
+
+    /*
+        Why a test run or its delete is not taken now, or undefined: both write to the org, so
+        both need what an insert needs. Nothing else may hold the org selection, and the selection
+        must have answered that it is a sandbox or scratch org.
+    */
+    private static findTestRecordsOrgRefusal(panelState: IRecipeCockpitPanelState): string | undefined {
+
+        if ( panelState.insertStateMessage
+                || panelState.isUpdaterOrgPromptOpen
+                || panelState.isQueryOrgPromptOpen
+                || panelState.isOrgPromptOpen
+                || panelState.scratchOrgStateMessage?.isRunning
+                || panelState.permissionSetAssignStateMessage?.isRunning
+                || panelState.metadataDeployStateMessage?.isRunning ) {
+            return 'another run is using the org selection. Try again when it ends.';
+        }
+
+        const dataOrgSelection = panelState.dataOrgSelection;
+        if ( dataOrgSelection?.orgTypeDetail?.isSandbox !== true ) {
+            return dataOrgSelection
+                ? `${RecipeCockpitTreecipeDataOrgs.buildDataOrgLabel(dataOrgSelection.orgDetail)} ${dataOrgSelection.orgTypeDetail ? 'is not a sandbox or scratch org' : 'has not been checked yet'}, and a test run writes only to a sandbox or scratch org.`
+                : 'choose a sandbox or scratch org in Target Org Manager.';
+        }
+
+        return undefined;
+
+    }
 
     static isAdapterCommand(command: unknown): boolean {
         return RECIPE_COCKPIT_ADAPTER_COMMANDS.some(ownedCommand => ownedCommand === command);
@@ -1040,6 +1084,78 @@ export class RecipeCockpitAdapterHost {
             }
 
             /*
+                "Test run" (#860): the message Generate records posts, under another command. It is
+                routed as that generate with every count 1, so a test record is planned by the rules
+                a real one is, and it is taken only as an insert is: no run holding the org
+                selection, and a selection that answered it is a sandbox or scratch org.
+            */
+            case 'testRunUpdaterNewRecords': {
+
+                const { treeKey, objectApiName, prerequisites } = panelMessage;
+                const notRunning: IRecipeCockpitUpdaterLoadStateMessage = { command: 'updaterLoadState', isRunning: false, treeKey: typeof treeKey === 'string' ? treeKey : '', runKind: 'testRunNew' };
+
+                if ( panelState.updaterLoadStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: panelState.updaterLoadStateMessage };
+                }
+                if ( typeof treeKey !== 'string' || typeof objectApiName !== 'string' ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                const orgRefusal = this.findTestRecordsOrgRefusal(panelState);
+                if ( orgRefusal ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: `No ${objectApiName} test record was inserted: ${orgRefusal}`, hostMessage: notRunning };
+                }
+
+                const generateAction = this.routePanelMessage({
+                    ...panelMessage,
+                    command: 'generateUpdaterNewRecords',
+                    countPerParent: 1,
+                    ...( Array.isArray(prerequisites)
+                        ? { prerequisites: ( prerequisites as unknown[] ).map(prerequisite => prerequisite && typeof prerequisite === 'object' ? { ...prerequisite, countPerParent: 1 } : prerequisite) }
+                        : {} )
+                }, panelState, hub);
+
+                if ( generateAction?.kind !== 'generateUpdaterNewRecords' ) {
+                    return generateAction?.kind === 'refuseUpdaterLoad'
+                        ? { ...generateAction, hostMessage: notRunning, ...( generateAction.refusalText === undefined ? {} : { refusalText: generateAction.refusalText.replace(`No new ${objectApiName} records were generated`, `No ${objectApiName} test record was inserted`) } ) }
+                        : { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                return { kind: 'testRunUpdaterNewRecords', generateAction: generateAction };
+
+            }
+
+            // "Delete test records" (#860): THE PANEL NAMES THE OBJECT; THE RECORDS ARE THE ONES THE HOST HOLDS FOR IT, IN THE ORG THEY WERE INSERTED INTO
+            case 'deleteAdapterTestRecords': {
+
+                const { treeKey, renderSequence, objectApiName } = panelMessage;
+                const notRunning: IRecipeCockpitUpdaterLoadStateMessage = { command: 'updaterLoadState', isRunning: false, treeKey: typeof treeKey === 'string' ? treeKey : '', runKind: 'deleteTestNew' };
+
+                if ( panelState.updaterLoadStateMessage?.isRunning ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: panelState.updaterLoadStateMessage };
+                }
+
+                const tree = panelState.recipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey);
+
+                if ( typeof treeKey !== 'string'
+                        || typeof objectApiName !== 'string'
+                        || renderSequence !== panelState.recipeDataMessage?.renderSequence
+                        || !tree?.folderName
+                        || !panelState.treeHistoryAllowLists.nameableTreeKeys.has(treeKey)
+                        || !RecipeCockpitAdapterState.findHeldTestRecords(panelState.workspaceRoot, tree.folderName, objectApiName) ) {
+                    return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                const orgRefusal = this.findTestRecordsOrgRefusal(panelState);
+                if ( orgRefusal ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: `No ${objectApiName} test record was deleted: ${orgRefusal}`, hostMessage: notRunning };
+                }
+
+                return { kind: 'deleteAdapterTestRecords', treeKey: treeKey, renderSequence: renderSequence, objectApiName: objectApiName };
+
+            }
+
+            /*
                 "Insert records" of an object's Generate new records panel (#725) posts the card's key
                 and the object's NAME, and nothing else: which records, under which parents and into
                 which org are the host's. The object must have records held under the load on screen,
@@ -1340,6 +1456,10 @@ export class RecipeCockpitAdapterHost {
             case 'loadUpdaterRecords':
 
                 await RecipeCockpitAdapterRecords.loadUpdaterRecordsFromPanel(hub, cockpitPanel, panelState, panelAction);
+                // TEST RECORDS (#860) OUTLIVE THE LOAD THEY WERE MADE UNDER: A GENERATE VIEW DRAWN FOR THIS LOAD IS TOLD OF THEM
+                if ( hub.recipeCockpitPanel === cockpitPanel && hub.recipeCockpitPanelState === panelState && RecipeCockpitAdapterState.heldAdapterTestRecords.length > 0 ) {
+                    RecipeCockpitAdapterTestRun.postTestRecords(hub, cockpitPanel, panelState);
+                }
                 return;
 
             case 'postUpdaterRecordsPage':
@@ -1369,6 +1489,9 @@ export class RecipeCockpitAdapterHost {
 
             case 'generateUpdaterNewRecords':
 
+                if ( !( await RecipeCockpitAdapterTestRun.deleteBeforeGenerate(hub, cockpitPanel, panelState, panelAction, RecipeCockpitAdapterNewRecordsInsert.listInsertSteps()) ) ) {
+                    return;
+                }
                 await RecipeCockpitAdapterNewRecords.generateFromPanel(hub, cockpitPanel, panelState, panelAction,
                     (fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress) => RecipeCockpitAdapterRecords.generateUpdaterObjectValues(hub, fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress, 'adapterChild'));
                 return;
@@ -1381,6 +1504,18 @@ export class RecipeCockpitAdapterHost {
             case 'insertUpdaterNewRecords':
 
                 await RecipeCockpitAdapterNewRecordsInsert.insertFromPanel(hub, cockpitPanel, panelState, panelAction);
+                return;
+
+            case 'testRunUpdaterNewRecords':
+
+                await RecipeCockpitAdapterTestRun.testRunFromPanel(hub, cockpitPanel, panelState, panelAction,
+                    (fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress) => RecipeCockpitAdapterRecords.generateUpdaterObjectValues(hub, fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress),
+                    RecipeCockpitAdapterNewRecordsInsert.listInsertSteps());
+                return;
+
+            case 'deleteAdapterTestRecords':
+
+                await RecipeCockpitAdapterTestRun.deleteFromPanel(hub, cockpitPanel, panelState, panelAction, RecipeCockpitAdapterNewRecordsInsert.listInsertSteps());
                 return;
 
             case 'editUpdaterRecords':

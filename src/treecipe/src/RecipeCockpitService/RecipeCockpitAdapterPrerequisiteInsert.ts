@@ -78,7 +78,7 @@ const UNRECORDED_ID_LIST_LIMIT = 10;
 type HeldRecords = NonNullable<typeof RecipeCockpitAdapterState.heldUpdaterRecords>;
 
 // ONE OBJECT OF THE RUN AS IT IS SENT AND AS IT ENDED
-interface IPrerequisiteInsertStepRun {
+export interface IRecipeCockpitChainInsertStepRun {
     step: IRecipeCockpitHeldPrerequisiteStep;
     resultsFilePath: string;
     // THE FILE AS CREATED, OUTCOME running: WRITTEN AGAIN AS notSent WHEN THE RUN STOPS BEFORE THIS OBJECT
@@ -91,7 +91,43 @@ interface IPrerequisiteInsertStepRun {
     sentRecords?: Record<string, unknown>[];
 }
 
+type DataOrgSelection = NonNullable<IRecipeCockpitPanelState['dataOrgSelection']>;
+type RecipeDataMessage = NonNullable<IRecipeCockpitPanelState['recipeDataMessage']>;
+
+// A CHAIN OF NEW RECORDS TO SEND, AND WHAT ITS CALLER SAYS AND CHECKS AROUND IT
+export interface IRecipeCockpitChainInsertRun {
+    objectApiName: string;
+    renderSequence: number;
+    // PARENTS FIRST, THE OBJECT ASKED ABOUT LAST
+    steps: IRecipeCockpitHeldPrerequisiteStep[];
+    tree: RecipeDataMessage['recipe']['trees'][number] & { folderName: string };
+    clickedRecipeDataMessage: RecipeDataMessage;
+    heldRecords: HeldRecords;
+    refuse: (reason: string) => void;
+    // ASKED ONCE EVERY OBJECT HAS PASSED ITS DESCRIBE; false SENDS NOTHING
+    confirm: (dataOrgSelection: DataOrgSelection) => Promise<boolean>;
+    // WHAT THE CALLER HOLDS BESIDE THE PANEL, THE MODEL AND THE LOAD, STILL AS CONFIRMED
+    isStillCurrent: () => boolean;
+    changedAfterConfirmAdvice: string;
+}
+
+export interface IRecipeCockpitChainInsertOutcome {
+    stepRuns: IRecipeCockpitChainInsertStepRun[];
+    // THE OBJECT THE RUN STOPPED AT, AFTER WHICH EVERYTHING BEFORE IT WAS DELETED AGAIN; undefined WHEN EVERY OBJECT COMPLETED
+    stoppedStepRun: IRecipeCockpitChainInsertStepRun | undefined;
+    startedAt: Date;
+    orgDetail: DataOrgSelection['orgDetail'];
+    orgLabel: string;
+    runArtifactsLocation: ReturnType<IRecipeCockpitHubForAdapterTab['resolveTreeRunArtifactsLocation']>;
+}
+
 export class RecipeCockpitAdapterPrerequisiteInsert {
+
+    // NO PARENTHESES: A NOTIFICATION ESCAPES THEM
+    static buildOrgLabel(orgDetail: DataOrgSelection['orgDetail']): string {
+        return orgDetail.alias ? `${orgDetail.alias} · ${orgDetail.username}` : orgDetail.username;
+    }
+
 
     // THE CHAIN'S OBJECTS IN THE ORDER THEY ARE INSERTED: EACH PREREQUISITE, THEN THE OBJECT THEY WERE GENERATED FOR
     static listSteps(objectApiName: string, objectNewRecords: { countPerParent: number; columnFieldApiNames: string[]; records: Record<string, unknown>[];
@@ -198,48 +234,40 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
 
     }
 
-    static async performInsert(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
-                               panelState: IRecipeCockpitPanelState,
-                               insertAction: InsertNewRecordsAction,
-                               insertSteps: IRecipeCockpitNewRecordInsertSteps) {
+    /*
+        The run both Insert records and a Test run (#860) are: every guard before a request, the
+        caller's one confirmation, the org asked again that it is a sandbox, each object's results
+        file, the requests parents first, and the rollback of every object before one that did not
+        complete. Undefined when nothing was sent. What the run leaves behind is its caller's.
+    */
+    static async sendChain(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
+                           panelState: IRecipeCockpitPanelState,
+                           chainRun: IRecipeCockpitChainInsertRun,
+                           insertSteps: IRecipeCockpitNewRecordInsertSteps): Promise<IRecipeCockpitChainInsertOutcome | undefined> {
 
-        const { treeKey, renderSequence, objectApiName } = insertAction;
-        const clickedRecipeDataMessage = panelState.recipeDataMessage;
-        const tree = clickedRecipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey);
-        const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
-        const heldNewRecords = RecipeCockpitAdapterState.heldUpdaterNewRecords;
-        const objectNewRecords = heldRecords && heldNewRecords?.resultKey === heldRecords.resultKey ? heldNewRecords.byObjectApiName.get(objectApiName) : undefined;
-
-        if ( !clickedRecipeDataMessage || !tree?.folderName || !heldRecords || !heldNewRecords || !objectNewRecords?.prerequisiteRun ) {
-            return;
-        }
-
-        const steps = this.listSteps(objectApiName, objectNewRecords);
-        const totalRecordCount = steps.reduce((total, step) => total + step.records.length, 0);
+        const { objectApiName, renderSequence, steps, tree, clickedRecipeDataMessage, heldRecords, refuse } = chainRun;
         const describeRecords = (recordCount: number, describedObjectApiName: string) => `${recordCount} ${describedObjectApiName} ${recordCount === 1 ? 'record' : 'records'}`;
-        const refuse = (reason: string) => VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No new ${objectApiName} records, and none of the records they need first, were inserted: ${reason}`));
 
         const dataOrgSelection = panelState.dataOrgSelection;
         if ( dataOrgSelection?.orgTypeDetail?.isSandbox !== true ) {
             refuse('the org selected in Target Org Manager has not answered that it is a sandbox or scratch org.');
-            return;
+            return undefined;
         }
 
         const orgDetail = dataOrgSelection.orgDetail;
         const orgUsername = orgDetail.username;
-        // NO PARENTHESES: A NOTIFICATION ESCAPES THEM
-        const orgLabel = orgDetail.alias ? `${orgDetail.alias} · ${orgUsername}` : orgUsername;
+        const orgLabel = this.buildOrgLabel(orgDetail);
 
         // THE ORG WRITTEN TO IS THE ORG READ FROM: ANOTHER ORG'S PARENT Ids WOULD NAME NOTHING THERE, OR SOMETHING ELSE
         if ( orgUsername !== heldRecords.orgUsername ) {
             refuse(`they were generated under records loaded from ${heldRecords.orgUsername}, not ${orgLabel}. Load the records again from the org selected now, then generate them again.`);
-            return;
+            return undefined;
         }
 
         const lookupReason = this.findLookupReason(steps, heldRecords);
         if ( lookupReason ) {
             refuse(lookupReason);
-            return;
+            return undefined;
         }
 
         let connection: Connection;
@@ -248,7 +276,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         } catch {
             // ITS ERROR CAN CARRY AN AUTH URL OR TOKEN TEXT, SO IT IS NOT QUOTED
             refuse(`${orgLabel} could not be connected to. ${RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE}`);
-            return;
+            return undefined;
         }
 
         // READ FRESH, EVERY OBJECT BEFORE ANY IS SENT: ONE THE ORG WILL NOT TAKE WOULD OTHERWISE BE FOUND AFTER ITS PARENTS WERE INSERTED
@@ -267,49 +295,17 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             });
             if ( insertReason ) {
                 refuse(`${orgLabel} will not take the ${step.objectApiName} records. ${insertReason}`);
-                return;
+                return undefined;
             }
             const recipeOnlyFieldLock = RecipeCockpitAdapterEdits.findRecipeOnlyFieldLockAtWrite(clickedRecipeDataMessage.recipe, tree, step.objectApiName, step.columnFieldApiNames, objectDescribe, 'insert');
             if ( recipeOnlyFieldLock ) {
                 refuse(`${step.objectApiName}.${recipeOnlyFieldLock.fieldApiName} is a field the Treecipe Adapter does not set: ${recipeOnlyFieldLock.lockReason}. Load the records again, then generate them again.`);
-                return;
+                return undefined;
             }
         }
 
-        const answer = await hub.confirmInPanel(
-            steps.length === 1
-                ? `Insert ${describeRecords(totalRecordCount, `new ${objectApiName}`)} into ${orgLabel}?`
-                : `Insert ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects into ${orgLabel}?`,
-            {
-                summary: [
-                    ...steps.map(step => describeRecords(step.records.length, step.objectApiName)),
-                    '',
-                    steps.length === 1
-                        ? 'These are the records previewed. They are not generated again. Each chosen parent is read again in the org before the first request.'
-                        : `Inserted in this order, parents first: ${objectApiName} last. These are the records previewed. They are not generated again.`
-                ],
-                org: hub.buildConfirmOrg(orgDetail),
-                badge: SalesforceOrgService.buildOrgTypeLabel(dataOrgSelection.orgTypeDetail, dataOrgSelection.scratchOrgDetail),
-                sections: [
-                    ...steps.map(step => ({
-                        title: `Fields of ${step.objectApiName}`,
-                        count: step.columnFieldApiNames.length,
-                        lines: step.columnFieldApiNames.map(fieldApiName => {
-                            const lookup = step.lookups.find(stepLookup => stepLookup.fieldApiName === fieldApiName);
-                            return lookup
-                                ? `  ${fieldApiName} -- ${lookup.isNewParent ? `the Id the org gives a new ${lookup.parentObjectApiName} record of this run` : RecipeCockpitAdapterNewRecords.describeHeldLookup(lookup)}`
-                                : `  ${fieldApiName}`;
-                        })
-                    })),
-                    { title: 'How it can be undone', lines: RECIPE_COCKPIT_PREREQUISITE_INSERT_UNDO_LINES }
-                ],
-                isDestructive: true
-            },
-            RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL
-        );
-
-        if ( answer !== RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL ) {
-            return;
+        if ( !( await chainRun.confirm(dataOrgSelection) ) ) {
+            return undefined;
         }
 
         // AS #725: THE RUN HOLDS THE ORG SELECTION, SO IT IS COMPARED ONCE, HERE, AND NOT BETWEEN REQUESTS
@@ -317,31 +313,30 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                                     && hub.recipeCockpitPanelState === panelState
                                     && panelState.recipeDataMessage === clickedRecipeDataMessage
                                     && RecipeCockpitAdapterState.heldUpdaterRecords === heldRecords
-                                    && RecipeCockpitAdapterState.heldUpdaterNewRecords === heldNewRecords
-                                    && heldNewRecords.byObjectApiName.get(objectApiName) === objectNewRecords;
+                                    && chainRun.isStillCurrent();
 
         if ( !isStillCurrent() || panelState.dataOrgSelection !== dataOrgSelection || clickedRecipeDataMessage.renderSequence !== renderSequence ) {
-            refuse(`the run, the org selection or the generated records changed after ${orgLabel} was confirmed. Generate the records again.`);
-            return;
+            refuse(`the run, the org selection or the generated records changed after ${orgLabel} was confirmed. ${chainRun.changedAfterConfirmAdvice}`);
+            return undefined;
         }
 
         // ASKED AGAIN, NOT READ FROM THE SELECTION: THIS IS THE ANSWER THE INSERT RELIES ON, ON THE CONNECTION IT INSERTS WITH
         const orgTypeDetail = await SalesforceOrgService.queryOrganizationType(SalesforceOrgService.toQuerySource(connection));
         if ( orgTypeDetail?.isSandbox !== true ) {
             refuse(`${orgLabel} answered ${SalesforceOrgService.buildOrgTypeLabel(orgTypeDetail)}, and the Treecipe Adapter inserts only into a sandbox or scratch org.`);
-            return;
+            return undefined;
         }
 
         const chosenParentReason = await this.findChosenParentReason(steps, connection, orgLabel);
         if ( chosenParentReason ) {
             refuse(chosenParentReason);
-            return;
+            return undefined;
         }
 
         // EVERY OBJECT'S RESULTS FILE EXISTS BEFORE THE FIRST REQUEST: A RECORD THE ORG SAVED THAT NO FILE CAN HOLD COULD NOT BE FOUND AGAIN
         const startedAt = new Date();
         const runArtifactsLocation = hub.resolveTreeRunArtifactsLocation(panelState.workspaceRoot, clickedRecipeDataMessage.recipe, tree);
-        const stepRuns: IPrerequisiteInsertStepRun[] = [];
+        const stepRuns: IRecipeCockpitChainInsertStepRun[] = [];
         for ( const step of steps ) {
             const createdResults: INewRecordInsertResults = {
                 orgUsername: orgUsername,
@@ -361,7 +356,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             if ( !resultsFilePath ) {
                 this.closeUnsentResults(stepRuns, panelState.workspaceRoot);
                 refuse(insertSteps.resultsFileRefusal);
-                return;
+                return undefined;
             }
             stepRuns.push({ step: step, resultsFilePath: resultsFilePath, createdResults: createdResults, isResultsFileCurrent: true });
         }
@@ -374,7 +369,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         }
 
         const recordIdsByReferenceIdByObjectApiName = new Map<string, Map<string, string>>();
-        let stoppedStepRun: IPrerequisiteInsertStepRun | undefined;
+        let stoppedStepRun: IRecipeCockpitChainInsertStepRun | undefined;
 
         for ( const stepRun of stepRuns ) {
 
@@ -450,6 +445,82 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
 
         this.closeUnsentResults(stepRuns, panelState.workspaceRoot);
 
+        return { stepRuns: stepRuns, stoppedStepRun: stoppedStepRun, startedAt: startedAt, orgDetail: orgDetail, orgLabel: orgLabel, runArtifactsLocation: runArtifactsLocation };
+
+    }
+
+    static async performInsert(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
+                               panelState: IRecipeCockpitPanelState,
+                               insertAction: InsertNewRecordsAction,
+                               insertSteps: IRecipeCockpitNewRecordInsertSteps) {
+
+        const { treeKey, renderSequence, objectApiName } = insertAction;
+        const clickedRecipeDataMessage = panelState.recipeDataMessage;
+        const tree = clickedRecipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === treeKey);
+        const heldRecords = RecipeCockpitAdapterState.heldUpdaterRecords;
+        const heldNewRecords = RecipeCockpitAdapterState.heldUpdaterNewRecords;
+        const objectNewRecords = heldRecords && heldNewRecords?.resultKey === heldRecords.resultKey ? heldNewRecords.byObjectApiName.get(objectApiName) : undefined;
+
+        if ( !clickedRecipeDataMessage || !tree?.folderName || !heldRecords || !heldNewRecords || !objectNewRecords?.prerequisiteRun ) {
+            return;
+        }
+
+        const steps = this.listSteps(objectApiName, objectNewRecords);
+        const totalRecordCount = steps.reduce((total, step) => total + step.records.length, 0);
+        const describeRecords = (recordCount: number, describedObjectApiName: string) => `${recordCount} ${describedObjectApiName} ${recordCount === 1 ? 'record' : 'records'}`;
+        const refuse = (reason: string) => VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`No new ${objectApiName} records, and none of the records they need first, were inserted: ${reason}`));
+
+        const chainOutcome = await this.sendChain(hub, cockpitPanel, panelState, {
+            objectApiName: objectApiName,
+            renderSequence: renderSequence,
+            steps: steps,
+            tree: { ...tree, folderName: tree.folderName },
+            clickedRecipeDataMessage: clickedRecipeDataMessage,
+            heldRecords: heldRecords,
+            refuse: refuse,
+            confirm: async dataOrgSelection => {
+                const answer = await hub.confirmInPanel(
+                    steps.length === 1
+                        ? `Insert ${describeRecords(totalRecordCount, `new ${objectApiName}`)} into ${RecipeCockpitAdapterPrerequisiteInsert.buildOrgLabel(dataOrgSelection.orgDetail)}?`
+                        : `Insert ${describeRecords(totalRecordCount, 'new')} of ${steps.length} objects into ${RecipeCockpitAdapterPrerequisiteInsert.buildOrgLabel(dataOrgSelection.orgDetail)}?`,
+                    {
+                        summary: [
+                            ...steps.map(step => describeRecords(step.records.length, step.objectApiName)),
+                            '',
+                            steps.length === 1
+                                ? 'These are the records previewed. They are not generated again. Each chosen parent is read again in the org before the first request.'
+                                : `Inserted in this order, parents first: ${objectApiName} last. These are the records previewed. They are not generated again.`
+                        ],
+                        org: hub.buildConfirmOrg(dataOrgSelection.orgDetail),
+                        badge: SalesforceOrgService.buildOrgTypeLabel(dataOrgSelection.orgTypeDetail, dataOrgSelection.scratchOrgDetail),
+                        sections: [
+                            ...steps.map(step => ({
+                                title: `Fields of ${step.objectApiName}`,
+                                count: step.columnFieldApiNames.length,
+                                lines: step.columnFieldApiNames.map(fieldApiName => {
+                                    const lookup = step.lookups.find(stepLookup => stepLookup.fieldApiName === fieldApiName);
+                                    return lookup
+                                        ? `  ${fieldApiName} -- ${lookup.isNewParent ? `the Id the org gives a new ${lookup.parentObjectApiName} record of this run` : RecipeCockpitAdapterNewRecords.describeHeldLookup(lookup)}`
+                                        : `  ${fieldApiName}`;
+                                })
+                            })),
+                            { title: 'How it can be undone', lines: RECIPE_COCKPIT_PREREQUISITE_INSERT_UNDO_LINES }
+                        ],
+                        isDestructive: true
+                    },
+                    RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL
+                );
+
+                return answer === RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
+            },
+            isStillCurrent: () => RecipeCockpitAdapterState.heldUpdaterNewRecords === heldNewRecords && heldNewRecords.byObjectApiName.get(objectApiName) === objectNewRecords,
+            changedAfterConfirmAdvice: 'Generate the records again.'
+        }, insertSteps);
+        if ( !chainOutcome ) {
+            return;
+        }
+        const { stepRuns, stoppedStepRun, startedAt, orgDetail, orgLabel, runArtifactsLocation } = chainOutcome;
+
         const isCompleted = stoppedStepRun === undefined;
         const remainingRecordCount = stepRuns.reduce((total, stepRun) => total + ( stepRun.results?.insertedRecordIds.length ?? 0 ), 0);
 
@@ -496,7 +567,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
     }
 
     // AN OBJECT THE RUN NEVER SENT SAYS SO IN ITS FILE, WHICH WOULD OTHERWISE READ running FOR GOOD AND LOOK LIKE A RUN THAT DIED MID-REQUEST
-    private static closeUnsentResults(stepRuns: readonly IPrerequisiteInsertStepRun[], workspaceRoot: string) {
+    private static closeUnsentResults(stepRuns: readonly IRecipeCockpitChainInsertStepRun[], workspaceRoot: string) {
         stepRuns.filter(stepRun => stepRun.results === undefined).forEach(stepRun => {
             stepRun.isResultsFileCurrent = RecipeCockpitNewRecordInsert.rewriteResultsFile(stepRun.resultsFilePath, workspaceRoot, { ...stepRun.createdResults, outcome: 'notSent' });
         });
@@ -512,7 +583,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
                            treeKey: string,
                            treeFolderName: string,
                            heldRecords: HeldRecords,
-                           stepRuns: readonly IPrerequisiteInsertStepRun[],
+                           stepRuns: readonly IRecipeCockpitChainInsertStepRun[],
                            orgUsername: string,
                            orgLabel: string,
                            adaptedAt: Date,
@@ -577,8 +648,8 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
         the one that stopped it, or the object asked about. NOT AWAITED. Escaped whole.
     */
     static showNotification(objectApiName: string,
-                            stepRuns: readonly IPrerequisiteInsertStepRun[],
-                            stoppedStepRun: IPrerequisiteInsertStepRun | undefined,
+                            stepRuns: readonly IRecipeCockpitChainInsertStepRun[],
+                            stoppedStepRun: IRecipeCockpitChainInsertStepRun | undefined,
                             orgLabel: string,
                             workspaceRoot: string,
                             isRunArtifactsGitIgnored: boolean,
@@ -620,7 +691,7 @@ export class RecipeCockpitAdapterPrerequisiteInsert {
             if ( remainingRecordCount > 0 ) {
                 severity = 'error';
                 // A FILE THAT COULD NOT BE WRITTEN DOES NOT HOLD THE Ids THE ORG STILL HAS, SO THE NOTIFICATION NAMES THEM, AS #725 DOES
-                const describeRemaining = (stepRun: IPrerequisiteInsertStepRun) => {
+                const describeRemaining = (stepRun: IRecipeCockpitChainInsertStepRun) => {
                     const remainingRecordIds = stepRun.results?.insertedRecordIds ?? [];
                     return stepRun.isResultsFileCurrent
                         ? `${remainingRecordIds.length} ${stepRun.step.objectApiName} in ${path.basename(stepRun.resultsFilePath)}`

@@ -39,6 +39,7 @@ import type {
     IRecipeCockpitTreeBranchFieldHeatStateMessage
 } from './RecipeCockpitBranchFieldHeatRun';
 import type { IRecipeCockpitBranchParentQueryMessage } from './RecipeCockpitBranchParentQuery';
+import type { IRecipeCockpitAdapterTestRecordsMessage } from './RecipeCockpitAdapterTestRun';
 import type {
     IRecipeCockpitAdapterLookupChoicesMessage,
     IRecipeCockpitAdapterLookupSearchMessage
@@ -1269,6 +1270,7 @@ export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
                                         | IRecipeCockpitUpdaterNewRecordsMessage
                                         | IRecipeCockpitAdapterLookupSearchMessage
                                         | IRecipeCockpitAdapterLookupChoicesMessage
+                                        | IRecipeCockpitAdapterTestRecordsMessage
                                         | IRecipeCockpitAdapterQuickStartSearchMessage
                                         | IRecipeCockpitAdapterQuickStartReadyMessage
                                         | IRecipeCockpitUpdaterNewRecordsPageMessage

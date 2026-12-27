@@ -4,6 +4,7 @@ import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_V
 import { clearAdapterChildren, renderAdapterChildBlock } from './adapter/AdapterChild';
 import { renderUpdaterNewRecords, renderUpdaterNewRecordsPage } from './adapter/AdapterNewRecords';
 import { renderAdapterLookupChoices, renderAdapterLookupSearch } from './adapter/AdapterRecordSearch';
+import { renderAdapterTestRecords } from './adapter/AdapterTestRun';
 import { renderAdapterQuickStartReady, renderAdapterQuickStartSearch } from './adapter/AdapterQuickStart';
 import { clearUpdaterRecords, drawUpdaterLoadButtons, renderUpdaterParentChange, renderUpdaterRecords, renderUpdaterRecordsPage, renderUpdaterSnapshots } from './adapter/AdapterLoadAndUpdate';
 import { renderBranchParentQuery } from './adapter/AdapterParentQueryHandOff';
@@ -338,10 +339,10 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'updaterLoadState') {
         runLocks.updaterLoadRunningTreeKey = hostMessage.isRunning ? String(hostMessage.treeKey) : null;
-        runLocks.updaterRunKind = hostMessage.isRunning ? ( ['generate', 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew'].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : 'load' ) : '';
+        runLocks.updaterRunKind = hostMessage.isRunning ? ( ['generate', 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew', 'testRunNew', 'deleteTestNew'].indexOf(hostMessage.runKind) !== -1 ? hostMessage.runKind : 'load' ) : '';
         const updaterRunKind = runLocks.updaterRunKind;
         if (updaterRunKind !== 'prepareChild') { runLocks.adapterChildPreparingKey = ''; }
-        runLocks.updaterNewRecordsObjectApiName = (updaterRunKind === 'generateNew' || updaterRunKind === 'insertNew') && typeof hostMessage.objectApiName === 'string' ? hostMessage.objectApiName : '';
+        runLocks.updaterNewRecordsObjectApiName = ['generateNew', 'insertNew', 'testRunNew', 'deleteTestNew'].indexOf(updaterRunKind) !== -1 && typeof hostMessage.objectApiName === 'string' ? hostMessage.objectApiName : '';
         if (updaterRunKind !== 'restore') { runLocks.updaterRestoringSnapshotName = ''; }
         // THE HOST LETS THE LAST LOAD GO WHEN THE NEXT STARTS, AND ITS MARKS AND CHANGES WITH IT
         if (hostMessage.isRunning) {
@@ -371,6 +372,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'updaterNewRecords') {
         renderUpdaterNewRecords(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'adapterTestRecords') {
+        renderAdapterTestRecords(hostMessage);
         return;
     }
 

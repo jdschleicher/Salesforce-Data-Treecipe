@@ -18,6 +18,7 @@ import {
 } from './RecipeCockpitTreeUpdaterQuery';
 import type { INewRecordPrerequisiteGraph } from './RecipeCockpitNewRecordPrerequisites';
 import type { IRecipeCockpitFoundRecord } from './RecipeCockpitAdapterRecordSearchQuery';
+import type { INewRecordInsertResults } from './RecipeCockpitNewRecordInsert';
 // TYPES ONLY: THE EDITS FILE LOADS THIS ONE
 import type {
     IRecipeCockpitUpdaterColumnPlan,
@@ -57,6 +58,36 @@ export interface IRecipeCockpitHeldPrerequisiteStep {
     columnFieldApiNames: string[];
     records: Record<string, unknown>[];
     adaptedRecipeFields: IAdaptedRecipeField[];
+}
+
+// ONE OBJECT'S GENERATED NEW RECORDS (#722), AS THE HOST HOLDS THEM FOR THE PREVIEW AND THE INSERT
+export interface IRecipeCockpitHeldNewRecords {
+    parentObjectApiName: string;
+    lookupFieldApiName: string;
+    countPerParent: number;
+    columnFieldApiNames: string[];
+    records: Record<string, unknown>[];
+    // EACH FIELD FILLED, AS THE ADAPTED RECIPE WRITES IT ONCE THE RECORDS ARE INSERTED (#725)
+    adaptedRecipeFields: IAdaptedRecipeField[];
+    // AN OBJECT ONLY THE ORG HOLDS (#447): THE ADAPTED RECIPE GETS A BLOCK FOR IT, SINCE THE RECIPE HAS NONE
+    isOrgOnlyObject: boolean;
+    // SET ONLY FOR RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751): THOSE PARENTS' NEW RECORDS, IN THE ORDER TO INSERT THEM,
+    // AND EVERY LOOKUP OF THE OBJECT'S OWN RECORDS. A LOOKUP TO A NEW PARENT HOLDS THAT RECORD'S referenceId UNTIL THE INSERT GIVES IT AN Id
+    prerequisiteRun?: {
+        steps: IRecipeCockpitHeldPrerequisiteStep[];
+        objectLookups: IRecipeCockpitHeldPrerequisiteLookup[];
+    };
+}
+
+// THE RECORDS ONE TEST RUN LEFT IN THE ORG (#860), PARENTS FIRST: THE Ids "Delete test records" DELETES, CHILDREN FIRST
+export interface IRecipeCockpitHeldTestRecords {
+    workspaceRoot: string;
+    treeFolderName: string;
+    orgUsername: string;
+    // THE OBJECT WHOSE GENERATE VIEW RAN THE TEST
+    objectApiName: string;
+    // EACH OBJECT'S RESULTS FILE AS LAST WRITTEN: insertedRecordIds ARE THE RECORDS THE ORG STILL HOLDS
+    steps: Array<{ objectApiName: string; resultsFilePath: string; results: INewRecordInsertResults }>;
 }
 
 /*
@@ -117,23 +148,7 @@ export class RecipeCockpitAdapterState {
     */
     static heldUpdaterNewRecords: {
         resultKey: string;
-        byObjectApiName: Map<string, {
-            parentObjectApiName: string;
-            lookupFieldApiName: string;
-            countPerParent: number;
-            columnFieldApiNames: string[];
-            records: Record<string, unknown>[];
-            // EACH FIELD FILLED, AS THE ADAPTED RECIPE WRITES IT ONCE THE RECORDS ARE INSERTED (#725)
-            adaptedRecipeFields: IAdaptedRecipeField[];
-            // AN OBJECT ONLY THE ORG HOLDS (#447): THE ADAPTED RECIPE GETS A BLOCK FOR IT, SINCE THE RECIPE HAS NONE
-            isOrgOnlyObject: boolean;
-            // SET ONLY FOR RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751): THOSE PARENTS' NEW RECORDS, IN THE ORDER TO INSERT THEM,
-            // AND EVERY LOOKUP OF THE OBJECT'S OWN RECORDS. A LOOKUP TO A NEW PARENT HOLDS THAT RECORD'S referenceId UNTIL THE INSERT GIVES IT AN Id
-            prerequisiteRun?: {
-                steps: IRecipeCockpitHeldPrerequisiteStep[];
-                objectLookups: IRecipeCockpitHeldPrerequisiteLookup[];
-            };
-        }>;
+        byObjectApiName: Map<string, IRecipeCockpitHeldNewRecords>;
     } | undefined;
 
     /*
@@ -182,6 +197,19 @@ export class RecipeCockpitAdapterState {
         resultKey: string;
         byLookupKey: Map<string, { objectApiName: string; parentObjectApiName: string; records: IRecipeCockpitFoundRecord[] }>;
     } | undefined;
+
+    /*
+        The test records a Test run inserted and has not deleted (#860), one entry per object
+        tested. They are in the org, not under a load, so a new load does NOT let them go: only
+        "Delete test records" does, for the Ids it deleted.
+    */
+    static heldAdapterTestRecords: IRecipeCockpitHeldTestRecords[] = [];
+
+    static findHeldTestRecords(workspaceRoot: string, treeFolderName: string, objectApiName: string): IRecipeCockpitHeldTestRecords | undefined {
+        return this.heldAdapterTestRecords.find(heldTestRecords => heldTestRecords.workspaceRoot === workspaceRoot
+                                                                && heldTestRecords.treeFolderName === treeFolderName
+                                                                && heldTestRecords.objectApiName === objectApiName);
+    }
 
     static heldAdapterChild: {
         // THE HELD RECORDS' resultKey IT WAS PREPARED FOR
