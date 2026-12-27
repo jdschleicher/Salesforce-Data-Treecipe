@@ -1873,7 +1873,8 @@ export class RecipeCockpitService {
             || panelState.isQueryOrgPromptOpen === true
             || panelState.isOrgPromptOpen === true
             || ( panelState.updaterLoadStateMessage?.isRunning === true
-                    && ( panelState.updaterLoadStateMessage.runKind === 'update' || panelState.updaterLoadStateMessage.runKind === 'restore' || panelState.updaterLoadStateMessage.runKind === 'insertNew' ) );
+                    && ( panelState.updaterLoadStateMessage.runKind === 'update' || panelState.updaterLoadStateMessage.runKind === 'restore' || panelState.updaterLoadStateMessage.runKind === 'insertNew'
+                            || panelState.updaterLoadStateMessage.runKind === 'testRunNew' || panelState.updaterLoadStateMessage.runKind === 'deleteTestNew' ) );
     }
 
     /*
@@ -2500,6 +2501,7 @@ export class RecipeCockpitService {
 
         replayMessages.push(...RecipeCockpitQueryHost.buildReplayMessages(panelState));
         replayMessages.push(...RecipeCockpitBranchesHost.buildReplayMessages(panelState));
+        replayMessages.push(...RecipeCockpitAdapterHost.buildReplayMessages(panelState));
 
         if ( panelState.updaterLoadStateMessage ) {
             replayMessages.push(panelState.updaterLoadStateMessage);

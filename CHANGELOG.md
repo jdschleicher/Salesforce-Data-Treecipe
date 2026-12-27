@@ -1,5 +1,20 @@
 # Change Log
 
+## [3.264.0] - Treecipe Adapter: "Test run" inserts one record per object before you generate them all (#860)
+
+On **Generate new records**, the first sign of a wrong faker value or a missing required field was the whole insert failing. **Test run**, beside **Generate records**, now tries one record first.
+
+- **One record of the object and one of each object under Created first**, with the fields ticked and the current fakers, whatever the count boxes say. They are inserted parents first, all-or-none, into the sandbox or scratch org selected, after one confirmation. The org is asked again that it is a sandbox on the connection that inserts.
+- **If the org refuses a record, nothing is left in the org.** The notification names the object, the field and the org's error, and **View errors** opens the results file.
+- **If the org takes them, they stay there for you to look at**, and **Delete test records** appears. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete is named with its Id and the file the Id is in, and the button stays for another try. A record you already deleted in the org yourself is let go.
+- **Generate records and Insert records ask to delete the test records first.** **Test run** is off until they are deleted.
+- **Nothing else changes**: the count boxes, the preview, the records **Insert records** would send, and Previously Used Data Sets.
+- A new load does not lose the test records: **Delete test records** is still there after it. Closing the window does; their Ids are in `RunArtifacts/InsertAttempts`.
+
+### Internal
+
+- `RecipeCockpitAdapterTestRun.ts` is the run and `panel/adapter/AdapterTestRun.ts` its buttons. `RecipeCockpitAdapterPrerequisiteInsert.sendChain` is the guards, requests and rollback that Insert records and a test run share, and `RecipeCockpitAdapterNewRecords.generateTestRecords` the generate's planning. Reasons are in `RecipeCockpitService/DESIGN.md`.
+
 ## [3.263.0] - Local development: F5 starts the extension again, and Jest runs in UTC as CI does
 
 ### F5 (Run Extension)

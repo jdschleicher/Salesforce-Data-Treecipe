@@ -231,6 +231,15 @@ export const RECIPE_COCKPIT_UPDATER_NO_CELL_CHANGED_REASON = 'Change a cell in a
 export const RECIPE_COCKPIT_UPDATER_GENERATING_LABEL = 'Generating…';
 export const RECIPE_COCKPIT_UPDATER_VALUE_EDIT_HINT = 'Keeps this value in the Treecipe Adapter only: nothing is written to the recipe or to the org.';
 
+// "Test run" (#860): ONE RECORD OF THE OBJECT AND OF EACH OBJECT IT NEEDS FIRST, INSERTED TO LEARN WHETHER THE ORG TAKES THEM
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_LABEL = 'Test run';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_RUNNING_LABEL = 'Testing…';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_TITLE = 'Insert one record of this object, and one of each object under Created first, into the sandbox or scratch org selected, with the fields ticked. The count boxes and the generated records are left as they are.';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_LABEL = 'Delete test records';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETING_LABEL = 'Deleting…';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_TITLE = 'Delete the records the last test run inserted, children first. Their Ids are held by the Recipe Cockpit; no other record is touched.';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_HELD_REASON = 'the records of the last test run are still in the org. Choose Delete test records first.';
+
 // THE UPDATE (#418): THE GENERATED VALUES WRITTEN TO THE LOADED RECORDS BY Id, IN THE SANDBOX THEY WERE LOADED FROM
 export const RECIPE_COCKPIT_UPDATER_UPDATE_LABEL = 'Update records';
 export const RECIPE_COCKPIT_UPDATER_UPDATING_LABEL = 'Updating…';

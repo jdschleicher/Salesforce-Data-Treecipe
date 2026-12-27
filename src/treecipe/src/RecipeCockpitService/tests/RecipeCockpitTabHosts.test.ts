@@ -22,6 +22,7 @@ import { RecipeCockpitQueryHost } from '../RecipeCockpitQueryHost';
 import { RecipeCockpitTroubleshootingHost } from '../RecipeCockpitTroubleshootingHost';
 import * as RecipeCockpitDatasetsHostModule from '../RecipeCockpitDatasetsHost';
 import * as RecipeCockpitAdapterHostModule from '../RecipeCockpitAdapterHost';
+import * as RecipeCockpitAdapterTestRunModule from '../RecipeCockpitAdapterTestRun';
 import * as RecipeCockpitAdapterMetadataModule from '../RecipeCockpitAdapterMetadata';
 import * as RecipeCockpitAdapterRecordsModule from '../RecipeCockpitAdapterRecords';
 import * as RecipeCockpitAdapterEditsModule from '../RecipeCockpitAdapterEdits';
@@ -175,6 +176,13 @@ const TAB_HOSTS: ITabHost[] = [
             },
             {
                 pureModuleFileName: 'RecipeCockpitQuery.ts',
+                hostFileName: 'RecipeCockpitAdapterTestRun.ts',
+                importedNames: ['RECIPE_COCKPIT_QUERY_CONNECTION_FAILED_ADVICE'],
+                members: [],
+                reason: 'a delete of test records (#860) that cannot connect to the org says the same thing to do as a query that cannot'
+            },
+            {
+                pureModuleFileName: 'RecipeCockpitQuery.ts',
                 hostFileName: 'RecipeCockpitAdapterEdits.ts',
                 importedNames: ['IRecipeCockpitPreviewRecordLinks', 'RecipeCockpitQuery'],
                 members: ['buildTablePage', 'readLinkedRecordId'],
@@ -325,8 +333,8 @@ const TAB_HOSTS: ITabHost[] = [
     {
         tabName: 'Treecipe Adapter',
         hostClassName: 'RecipeCockpitAdapterHost',
-        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterQuickStart.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterRecordSearch.ts', 'RecipeCockpitAdapterState.ts'],
-        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterQuickStartModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterRecordSearchModule, RecipeCockpitAdapterStateModule],
+        hostFileNames: ['RecipeCockpitAdapterHost.ts', 'RecipeCockpitAdapterTestRun.ts', 'RecipeCockpitAdapterMetadata.ts', 'RecipeCockpitAdapterNewRecordsInsert.ts', 'RecipeCockpitAdapterQuickStart.ts', 'RecipeCockpitAdapterRecords.ts', 'RecipeCockpitAdapterNewRecords.ts', 'RecipeCockpitAdapterEdits.ts', 'RecipeCockpitAdapterRecordSearch.ts', 'RecipeCockpitAdapterState.ts'],
+        hostModules: [RecipeCockpitAdapterHostModule, RecipeCockpitAdapterTestRunModule, RecipeCockpitAdapterMetadataModule, RecipeCockpitAdapterNewRecordsInsertModule, RecipeCockpitAdapterQuickStartModule, RecipeCockpitAdapterRecordsModule, RecipeCockpitAdapterNewRecordsModule, RecipeCockpitAdapterEditsModule, RecipeCockpitAdapterRecordSearchModule, RecipeCockpitAdapterStateModule],
         commands: RECIPE_COCKPIT_ADAPTER_COMMANDS,
         actionKinds: RECIPE_COCKPIT_ADAPTER_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitAdapterHost.routePanelMessage(panelMessage, panelState, RecipeCockpitService),

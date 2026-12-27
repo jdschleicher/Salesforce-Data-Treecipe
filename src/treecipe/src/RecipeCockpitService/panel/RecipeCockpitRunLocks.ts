@@ -27,10 +27,10 @@ export const runLocks = {
     isBranchHeatRunning: false,
     // A BRANCH'S FIELD COUNT (#769): THE TREE IT RUNS FOR; IT SHARES THE RECORD COUNT'S ONE RUN PER WINDOW
     branchFieldHeatRunningTreeKey: null as string | null,
-    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725)
+    // THE TREECIPE ADAPTER'S RUN (#416): THE CARD CLICKED, AND WHICH RUN -- 'load', 'generate' (#417), 'update', 'restore', 'retrieve', 'apply', 'prepareChild', 'generateNew', 'insertNew' (#725), 'testRunNew', 'deleteTestNew' (#860)
     updaterLoadRunningTreeKey: null as string | null,
     updaterRunKind: '',
-    // THE OBJECT WHOSE "Generate records" (#722) OR "Insert records" (#725) IS RUNNING, SO ONLY ITS BUTTON SAYS "Generating…" OR "Inserting…"
+    // THE OBJECT WHOSE "Generate records" (#722), "Insert records" (#725), "Test run" OR "Delete test records" (#860) IS RUNNING, SO ONLY ITS BUTTON SAYS SO
     updaterNewRecordsObjectApiName: '',
     // THE NEW CHILD WHOSE "Add to data set" (#447) IS RETRIEVING: PARENT, CHILD AND LOOKUP
     adapterChildPreparingKey: '',

@@ -166,6 +166,20 @@ export interface IAdapterLookupChoicesMessage {
     choices?: unknown;
 }
 
+// THE OBJECTS WITH TEST RECORDS STILL IN THE ORG (#860), WHOLE, EACH TIME THEY CHANGE; READ AS UNTRUSTED
+export interface IAdapterTestRecordsMessage {
+    command: 'adapterTestRecords';
+    testRecords?: unknown;
+}
+
+// AN OBJECT'S Test run AND Delete test records BUTTONS (#860), panel/adapter/AdapterTestRun.ts
+export interface IAdapterTestRunState {
+    treeKey: string;
+    objectApiName: string;
+    testRunElement: HTMLButtonElement;
+    deleteElement: HTMLButtonElement;
+}
+
 // WHAT STEP 1'S QUICK START SEARCH FOUND (#822), AND THAT ITS LOAD LANDED, READ AS UNTRUSTED
 export interface IAdapterQuickStartSearchMessage {
     command: 'adapterQuickStartSearch';
@@ -288,6 +302,7 @@ export interface IUpdaterNewRecordsState {
     refusalElement: HTMLElement;
     generateElement: HTMLButtonElement;
     insertElement: HTMLButtonElement;
+    testRun: IAdapterTestRunState;
     reasonElement: HTMLElement;
     previewElement: HTMLElement;
     previewPageIndex: number;
@@ -661,4 +676,11 @@ export type AdapterPanelMessage =
     | { command: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string }
     | { command: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; recordIndex: number; objectApiName: string }
     | { command: 'loadUpdaterNewRecordsPage'; treeKey: string; renderSequence: number; objectApiName: string; pageIndex: number }
-    | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string };
+    | { command: 'insertUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string }
+    // A TEST RUN (#860) POSTS WHAT Generate records DOES; THE HOST MAKES EVERY COUNT 1
+    | { command: 'testRunUpdaterNewRecords'; treeKey: string; renderSequence: number; objectApiName: string; lookupFieldApiName?: string; countPerParent: number; prerequisites?: Array<{ objectApiName: string; countPerParent: number }>; optionalLookupKeys?: string[]; lookupSources?: Record<string, NewRecordLookupSource>; stepChoices?: Record<string, { underLookupFieldApiName?: string; lookupSources: Record<string, NewRecordLookupSource> }>; tagWithParentName: boolean; fields: IAdapterChildFieldRequest[] }
+    | { command: 'searchAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; searchText: string }
+    | { command: 'chooseAdapterLookupRecords'; treeKey: string; renderSequence: number; objectApiName: string; fieldApiName: string; recordIndexes: number[] }
+    | { command: 'searchAdapterQuickStart'; treeKey: string; renderSequence: number; parentObjectApiName: string; searchText: string }
+    | { command: 'quickStartAdapterLoad'; treeKey: string; renderSequence: number; parentObjectApiName: string; recordIndex: number; objectApiName: string }
+    | { command: 'deleteAdapterTestRecords'; treeKey: string; renderSequence: number; objectApiName: string };

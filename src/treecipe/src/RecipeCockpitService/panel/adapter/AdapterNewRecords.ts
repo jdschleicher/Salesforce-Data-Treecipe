@@ -62,6 +62,7 @@ import { runLocks } from '../RecipeCockpitRunLocks';
 import { applyDescribedRecipeFields } from './AdapterDescribedFields';
 import { drawLookupSources, findChosenUnderOffer, readLookupSourceInput } from './AdapterLookupSources';
 import { clearAdapterLookupRecords, readChosenRecords } from './AdapterRecordSearch';
+import { buildTestRunButtons, drawTestRunButtons, findTestRunReason } from './AdapterTestRun';
 import { buildPrerequisiteSteps, drawPrerequisiteSteps, listPostedStepChoices, readPrerequisiteCounts, readStepChoices } from './AdapterPrerequisiteSteps';
 
 // THIS MODULE POSTS ONLY ITS OWN COMMANDS: THE TYPE HOLDS EVERY MESSAGE TO THEM
@@ -268,8 +269,9 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
     const reasonElement = createElement('span', 'updaterNewRecordsReason muted');
     const actionRowElement = createElement('div', 'updaterNewRecordsAction');
     const insertElement = createButton('secondary', 'updaterNewRecordsInsert', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL, 'compact');
-    actionRowElement.appendChild(generateElement);
-    actionRowElement.appendChild(insertElement);
+    // THE STATE IS MADE BELOW, ONCE EVERY ELEMENT IT HOLDS EXISTS; A CLICK COMES LATER
+    const testRun = buildTestRunButtons(treeState.tree.treeKey, objectApiName, function () { requestNewRecords(treeState, newRecordsState, 'testRun'); });
+    [generateElement, testRun.testRunElement, insertElement, testRun.deleteElement].forEach(function (buttonElement) { actionRowElement.appendChild(buttonElement); });
     actionRowElement.appendChild(reasonElement);
     const previewElement = createElement('div', 'updaterNewRecordsPreview hidden');
     const lookupSourcesElement = createElement('div', 'updaterLookupSources hidden');
@@ -332,6 +334,7 @@ export function buildNewRecordsPanel(treeState: IAdapterTreeState, panelOptions:
         refusalElement: refusalElement,
         generateElement: generateElement,
         insertElement: insertElement,
+        testRun: testRun,
         reasonElement: reasonElement,
         previewElement: previewElement,
         previewPageIndex: 0,
@@ -517,11 +520,12 @@ export function drawNewRecordsControls(treeState: IAdapterTreeState, newRecordsS
     newRecordsState.generateElement.setAttribute('aria-label', generateLabel + ' of ' + objectApiName);
     newRecordsState.generateElement.disabled = reason !== '';
     newRecordsState.generateElement.setAttribute('title', reason);
-    newRecordsState.reasonElement.textContent = isGenerating || isInserting ? '' : reason;
+    newRecordsState.reasonElement.textContent = isThisObjectRunning ? '' : reason;
     newRecordsState.insertElement.textContent = isInserting ? RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERTING_LABEL : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL;
     newRecordsState.insertElement.setAttribute('aria-label', RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_LABEL + ' of ' + objectApiName);
     newRecordsState.insertElement.disabled = insertReason !== '';
     newRecordsState.insertElement.setAttribute('title', insertReason || (hasPrerequisites ? RECIPE_COCKPIT_UPDATER_PREREQUISITES_INSERT_TITLE : RECIPE_COCKPIT_UPDATER_NEW_RECORDS_INSERT_TITLE));
+    drawTestRunButtons(newRecordsState.testRun, reason);
     newRecordsState.underSelectElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
     newRecordsState.tagBoxElement.disabled = runLocks.updaterLoadRunningTreeKey !== null;
 
@@ -664,12 +668,15 @@ function drawNewRecordsFieldTable(newRecordsState: IUpdaterNewRecordsState): voi
 
 }
 
-function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState): void {
+// A TEST RUN (#860) POSTS THE SAME TICKS, VALUES AND PARENTS UNDER ITS OWN COMMAND, WITH NO COUNT READ: THE HOST MAKES ONE RECORD OF EACH OBJECT
+function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdaterNewRecordsState, requestKind: 'generate' | 'testRun' = 'generate'): void {
 
-    if (renderedSequence === null || findNewRecordsReason(treeState, newRecordsState) !== '') { return; }
+    const isTestRun = requestKind === 'testRun';
+    const generateReason = findNewRecordsReason(treeState, newRecordsState);
+    if (renderedSequence === null || (isTestRun ? findTestRunReason(newRecordsState.testRun, generateReason) : generateReason) !== '') { return; }
 
     const objectApiName = newRecordsState.objectApiName;
-    const countText = String(newRecordsState.countInputElement.value || '').trim();
+    const countText = isTestRun ? '1' : String(newRecordsState.countInputElement.value || '').trim();
     const countPerParent = Number(countText);
 
     if (!/^[1-9][0-9]*$/.test(countText) || !Number.isSafeInteger(countPerParent)) {
@@ -683,7 +690,9 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     // EACH OBJECT TO CREATE FIRST (#751) WITH THE COUNT TYPED FOR IT, AS THE HOST'S OWN CHAIN LISTS THEM
     const chain = findPrerequisiteChain(treeState, newRecordsState);
     const chainPrerequisites = chain && !chain.blocker ? chain.prerequisites : [];
-    const prerequisiteCounts = readPrerequisiteCounts(newRecordsState.prerequisiteSteps, chainPrerequisites);
+    const prerequisiteCounts = isTestRun
+        ? { counts: chainPrerequisites.map(function (prerequisite) { return { objectApiName: prerequisite.objectApiName, countPerParent: 1 }; }), refusalText: '' }
+        : readPrerequisiteCounts(newRecordsState.prerequisiteSteps, chainPrerequisites);
     if (prerequisiteCounts.refusalText !== '') {
         newRecordsState.refusalElement.textContent = prerequisiteCounts.refusalText;
         setShown(newRecordsState.refusalElement, true);
@@ -699,12 +708,12 @@ function requestNewRecords(treeState: IAdapterTreeState, newRecordsState: IUpdat
     });
 
     runLocks.updaterLoadRunningTreeKey = treeState.tree.treeKey;
-    runLocks.updaterRunKind = 'generateNew';
+    runLocks.updaterRunKind = isTestRun ? 'testRunNew' : 'generateNew';
     runLocks.updaterNewRecordsObjectApiName = objectApiName;
     drawUpdaterLoadButtons();
     const chosenParent = findChosenParent(newRecordsState);
     vscodeApi.postMessage({
-        command: 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : undefined, countPerParent: countPerParent,
+        command: isTestRun ? 'testRunUpdaterNewRecords' : 'generateUpdaterNewRecords', treeKey: treeState.tree.treeKey, renderSequence: renderedSequence, objectApiName: objectApiName, lookupFieldApiName: chosenParent ? chosenParent.lookupFieldApiName : undefined, countPerParent: countPerParent,
         ...(chain && !chain.blocker && RecipeCockpitNewRecordPrerequisites.isChainRun(chain) ? { prerequisites: prerequisiteCounts.counts, optionalLookupKeys: [] } : {}),
         ...(chain && chain.lookupOffers ? { lookupSources: newRecordsState.lookupSources, stepChoices: listPostedStepChoices(newRecordsState.prerequisiteSteps, chainPrerequisites) } : {}),
         tagWithParentName: newRecordsState.tagBoxElement.checked === true,

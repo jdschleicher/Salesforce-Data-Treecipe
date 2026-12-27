@@ -142,6 +142,16 @@ export class RecipeCockpitAdapterNewRecordsInsert {
 
     }
 
+    // ONE OBJECT'S INSERT AS A RUN OF SEVERAL IS HANDED IT: THE CHAIN INSERT (#751) AND THE TEST RUN (#860)
+    static listInsertSteps(): IRecipeCockpitNewRecordInsertSteps {
+        return {
+            resultsFileRefusal: RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL,
+            readRecordsBeforeRun: this.readRecordsBeforeRun.bind(this),
+            sendInsertRequests: this.sendInsertRequests.bind(this),
+            rollBack: this.rollBack.bind(this)
+        };
+    }
+
     private static async performInsert(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
                                        panelState: IRecipeCockpitPanelState,
                                        insertAction: InsertNewRecordsAction) {
@@ -168,12 +178,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
 
         // RECORDS GENERATED WITH THE PARENTS THEY NEED FIRST (#751) ARE INSERTED WITH THEM, PARENTS FIRST: A RUN OF ITS OWN
         if ( objectNewRecords.prerequisiteRun ) {
-            await RecipeCockpitAdapterPrerequisiteInsert.performInsert(hub, cockpitPanel, panelState, insertAction, {
-                resultsFileRefusal: RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESULTS_FAILED_REFUSAL,
-                readRecordsBeforeRun: this.readRecordsBeforeRun.bind(this),
-                sendInsertRequests: this.sendInsertRequests.bind(this),
-                rollBack: this.rollBack.bind(this)
-            });
+            await RecipeCockpitAdapterPrerequisiteInsert.performInsert(hub, cockpitPanel, panelState, insertAction, this.listInsertSteps());
             return;
         }
 
@@ -645,7 +650,7 @@ export class RecipeCockpitAdapterNewRecordsInsert {
         record is deleted on its own, so one that cannot be does not keep the others.
     */
     static async rollBack(connection: Connection,
-                                  insertPlan: IRecipeCockpitNewRecordInsertPlan,
+                                  insertPlan: Pick<IRecipeCockpitNewRecordInsertPlan, 'objectApiName' | 'lookupFieldApiName' | 'recordsBeforeRun'>,
                                   insertedRecordIds: readonly string[],
                                   uncertainRequest: IUncertainRequest | undefined): Promise<INewRecordInsertRollback> {
 
