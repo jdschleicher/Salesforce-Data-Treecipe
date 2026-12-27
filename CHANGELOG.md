@@ -6,7 +6,7 @@ On **Generate new records**, the first sign of a wrong faker value or a missing 
 
 - **One record of the object and one of each object under Created first**, with the fields ticked and the current fakers, whatever the count boxes say. They are inserted parents first, all-or-none, into the sandbox or scratch org selected, after one confirmation. The org is asked again that it is a sandbox on the connection that inserts.
 - **If the org refuses a record, nothing is left in the org.** The notification names the object, the field and the org's error, and **View errors** opens the results file.
-- **If the org takes them, they stay there for you to look at**, and **Delete test records** appears. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete is named with its Id and the file the Id is in, and the button stays for another try.
+- **If the org takes them, they stay there for you to look at**, and **Delete test records** appears. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete is named with its Id and the file the Id is in, and the button stays for another try. A record you already deleted in the org yourself is let go.
 - **Generate records asks to delete the test records first.** **Test run** is off until they are deleted.
 - **Nothing else changes**: the count boxes, the preview, the records **Insert records** would send, and Previously Used Data Sets.
 - A new load does not lose the test records: **Delete test records** is still there after it. Closing the window does; their Ids are in `RunArtifacts/InsertAttempts`.

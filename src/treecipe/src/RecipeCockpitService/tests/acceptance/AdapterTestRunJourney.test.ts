@@ -174,6 +174,26 @@ describe('Recipe Cockpit journeys: the Treecipe Adapter\'s Test run (#860)', () 
 
     }, 60000);
 
+    test('test records already deleted in the org by hand are let go, so Test run and Generate records are not held up by them', async () => {
+
+        journey = await openAdapterJourney();
+        await openVisitGenerateView(journey);
+        await testRunVisit(journey);
+        journey.org.deleteAnswer = (_username, _objectApiName, recordIds) => recordIds.map(recordId => ({ success: false, id: recordId, errors: [{ statusCode: 'ENTITY_IS_DELETED', message: 'entity is deleted', fields: [] }] }));
+
+        await journey.click('button', 'Delete test records of Visit__c: 2 records');
+        await journey.answerConfirmation('Delete test records');
+        await journey.waitForNotification(/had already been deleted in the org/, 0);
+
+        await journey.step('the notification says so, the button is gone and Test run is offered again', () => {
+            const notification = journey!.notifications.slice(-1)[0];
+            expectEqual({ kind: notification?.kind, text: notification?.text }, { kind: 'information', text: `0 test records were deleted from ${ORG_LABEL}, children first. 2 test records had already been deleted in the org. The org holds none of them.` }, 'The notification');
+            expectEqual(buttonsNamed(journey!, /^Delete test records of/).length, 0, 'Delete test records buttons left');
+            expectEqual(journey!.screen().get('button', 'Test run of Visit__c').states.includes('disabled'), false, 'Test run, for another try');
+        });
+
+    }, 60000);
+
     test('an org selection that answered it is not a sandbox: Test run and Delete test records are refused with the reason, before any confirmation, and nothing is sent', async () => {
 
         journey = await openAdapterJourney();

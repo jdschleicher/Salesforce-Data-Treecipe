@@ -1101,11 +1101,6 @@ export class RecipeCockpitAdapterHost {
                     return { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
                 }
 
-                const orgRefusal = this.findTestRecordsOrgRefusal(panelState);
-                if ( orgRefusal ) {
-                    return { kind: 'refuseUpdaterLoad', refusalText: `No ${objectApiName} test record was inserted: ${orgRefusal}`, hostMessage: notRunning };
-                }
-
                 const generateAction = this.routePanelMessage({
                     ...panelMessage,
                     command: 'generateUpdaterNewRecords',
@@ -1119,6 +1114,12 @@ export class RecipeCockpitAdapterHost {
                     return generateAction?.kind === 'refuseUpdaterLoad'
                         ? { ...generateAction, hostMessage: notRunning, ...( generateAction.refusalText === undefined ? {} : { refusalText: generateAction.refusalText.replace(`No new ${objectApiName} records were generated`, `No ${objectApiName} test record was inserted`) } ) }
                         : { kind: 'refuseUpdaterLoad', hostMessage: notRunning };
+                }
+
+                // AFTER THE GENERATE'S OWN ROUTING, SO THE OBJECT NAMED IN THE REFUSAL IS ONE THE LOAD HOLDS
+                const orgRefusal = this.findTestRecordsOrgRefusal(panelState);
+                if ( orgRefusal ) {
+                    return { kind: 'refuseUpdaterLoad', refusalText: `No ${generateAction.objectApiName} test record was inserted: ${orgRefusal}`, hostMessage: notRunning };
                 }
 
                 return { kind: 'testRunUpdaterNewRecords', generateAction: generateAction };
@@ -1509,7 +1510,7 @@ export class RecipeCockpitAdapterHost {
             case 'testRunUpdaterNewRecords':
 
                 await RecipeCockpitAdapterTestRun.testRunFromPanel(hub, cockpitPanel, panelState, panelAction,
-                    (fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress) => RecipeCockpitAdapterRecords.generateUpdaterObjectValues(hub, fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress),
+                    (fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress) => RecipeCockpitAdapterRecords.generateUpdaterObjectValues(hub, fakerService, objectApiName, valueCount, fields, isCancelled, reportProgress, 'adapterChild'),
                     RecipeCockpitAdapterNewRecordsInsert.listInsertSteps());
                 return;
 

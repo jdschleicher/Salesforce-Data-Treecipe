@@ -363,7 +363,7 @@ export class RecipeCockpitAdapterNewRecords {
             return;
         }
         if ( 'isCancelled' in finishedGeneration ) {
-            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(`Generating the new ${objectApiName} records was cancelled, so none were kept.`));
+            VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(testRecordsUse ? `${this.describeNothingGenerated(objectApiName, testRecordsUse)}: generating it was cancelled.` : `Generating the new ${objectApiName} records was cancelled, so none were kept.`));
             return;
         }
         if ( !isStillCurrent() ) {
@@ -625,16 +625,16 @@ export class RecipeCockpitAdapterNewRecords {
                                            (generatedCount: number) => progress.report({ message: `${stepObjectApiName}: ${generatedCount} of ${recordCount}` }));
 
                 if ( 'refusal' in generation ) {
-                    stopText = `No new ${objectApiName} records were generated: ${stepObjectApiName} could not be generated. ${generation.refusal}`;
+                    stopText = `${this.describeNothingGenerated(objectApiName, testRecordsUse)}: ${stepObjectApiName} could not be generated. ${generation.refusal}`;
                     return;
                 }
                 if ( 'isCancelled' in generation ) {
-                    stopText = `Generating the new ${objectApiName} records and the records they need first was cancelled, so none were kept.`;
+                    stopText = testRecordsUse ? `${this.describeNothingGenerated(objectApiName, testRecordsUse)}: generating it was cancelled.` : `Generating the new ${objectApiName} records and the records they need first was cancelled, so none were kept.`;
                     return;
                 }
                 // A RUN THAT ANSWERED ANOTHER NUMBER OF RECORDS WOULD LEAVE A PARENT WITH TOO FEW OR A RECORD WITH NO PARENT
                 if ( generation.records.length !== recordCount ) {
-                    stopText = `No new ${objectApiName} records were generated: ${fakerService} generated ${generation.records.length} ${stepObjectApiName} records where ${recordCount} were asked for.`;
+                    stopText = `${this.describeNothingGenerated(objectApiName, testRecordsUse)}: ${fakerService} generated ${generation.records.length} ${stepObjectApiName} records where ${recordCount} were asked for.`;
                     return;
                 }
 
@@ -645,7 +645,7 @@ export class RecipeCockpitAdapterNewRecords {
         });
 
         if ( stopText === undefined && !isStillCurrent() ) {
-            stopText = `The new ${objectApiName} records were not kept: the run on screen or its records changed while they were generated. Generate them again.`;
+            stopText = `${testRecordsUse ? this.describeNothingGenerated(objectApiName, testRecordsUse) : `The new ${objectApiName} records were not kept`}: the run on screen or its records changed while they were generated. Generate them again.`;
         }
         if ( stopText !== undefined ) {
             VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(stopText));

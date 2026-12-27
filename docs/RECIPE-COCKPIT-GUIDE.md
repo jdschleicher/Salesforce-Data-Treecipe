@@ -123,7 +123,7 @@ A child object the org has and the tree does not (**new child object in org**, a
 **Test run**, beside **Generate records**, tries one record before you generate them all. It makes one record of the object and one of each object under **Created first**, with the fields ticked, whatever the count boxes say, and after you confirm inserts them parents first into the sandbox or scratch org selected.
 
 - **If the org refuses a record**, nothing is left in the org: the records already inserted are deleted again. The notification names the object, the field and the org's error, and **View errors** opens the results file.
-- **If the org takes them**, they stay there for you to look at, and **Delete test records** appears beside **Insert records**. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete (one changed in the org, for example) is named with its Id and the file the Id is in, and the button stays so you can try again.
+- **If the org takes them**, they stay there for you to look at, and **Delete test records** appears beside **Insert records**. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete (one changed in the org, for example) is named with its Id and the file the Id is in, and the button stays so you can try again. A record you already deleted in the org yourself is let go.
 - **Generate records asks to delete them first**, so the full count is not inserted beside a test record. **Test run** is off until they are deleted.
 - **Nothing else changes.** The count boxes, the preview, the records **Insert records** would send and your data sets are as they were.
 

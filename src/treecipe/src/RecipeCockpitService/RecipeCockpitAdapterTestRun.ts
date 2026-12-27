@@ -287,6 +287,10 @@ export class RecipeCockpitAdapterTestRun {
 
     // "Field StageName: REQUIRED_FIELD_MISSING -- Required fields are missing: [StageName]." THE ORG'S TEXT ON ONE LINE, CAPPED
     private static describeOrgError(orgError: INewRecordInsertError): string {
+        // A REQUEST THAT FAILED CARRIES THE CONNECTION'S OWN ERROR, WHICH CAN HOLD AN ADDRESS OR TOKEN TEXT: IT STAYS IN THE RESULTS FILE
+        if ( orgError.statusCode === 'REQUEST_FAILED' ) {
+            return 'the request to the org failed.';
+        }
         const fieldText = orgError.fields.length === 0 ? '' : `${orgError.fields.length === 1 ? 'Field' : 'Fields'} ${orgError.fields.join(', ')}: `;
         const messageText = RecipeCockpitNewRecordInsert.capErrorText(orgError.message).replace(/\s+/g, ' ').trim();
         return `${fieldText}${orgError.statusCode} -- ${messageText}${/[.!?]$/.test(messageText) ? '' : '.'}`;
@@ -361,6 +365,8 @@ export class RecipeCockpitAdapterTestRun {
         }
 
         let deletedRecordCount = 0;
+
+        let alreadyDeletedRecordCount = 0;
         await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
             title: RecipeYamlScalar.escapeForNotification(`Recipe Cockpit: deleting ${describeRecords(heldRecordCount, 'test')} from ${orgLabel}`),
@@ -371,7 +377,12 @@ export class RecipeCockpitAdapterTestRun {
                 results.rollback = await insertSteps.rollBack(connection, { objectApiName: step.objectApiName, lookupFieldApiName: results.lookupFieldApiName }, results.insertedRecordIds, undefined);
                 const deletedRecordIds = new Set(results.rollback.deletedRecordIds);
                 deletedRecordCount += deletedRecordIds.size;
-                results.insertedRecordIds = results.insertedRecordIds.filter(recordId => !deletedRecordIds.has(recordId));
+                // DELETED IN THE ORG BY HAND SINCE THE TEST RUN: THE ORG NO LONGER HOLDS IT, SO NEITHER DOES THE BUTTON
+                const alreadyDeletedRecordIds = new Set(results.rollback.failedRecords
+                    .filter(failedRecord => failedRecord.errors.length > 0 && failedRecord.errors.every(deleteError => deleteError.statusCode === 'ENTITY_IS_DELETED'))
+                    .map(failedRecord => failedRecord.recordId));
+                alreadyDeletedRecordCount += alreadyDeletedRecordIds.size;
+                results.insertedRecordIds = results.insertedRecordIds.filter(recordId => !deletedRecordIds.has(recordId) && !alreadyDeletedRecordIds.has(recordId));
                 results.outcome = 'rolledBack';
                 RecipeCockpitNewRecordInsert.rewriteResultsFile(step.resultsFilePath, heldTestRecords.workspaceRoot, results);
             }
@@ -387,9 +398,10 @@ export class RecipeCockpitAdapterTestRun {
         }
 
         const leftSteps = heldTestRecords.steps;
+        const alreadyDeletedText = alreadyDeletedRecordCount === 0 ? '' : ` ${describeRecords(alreadyDeletedRecordCount, 'test')} had already been deleted in the org.`;
         if ( leftSteps.length === 0 ) {
             VSCodeWorkspaceService.showInformationMessage(RecipeYamlScalar.escapeForNotification(
-                `${describeRecords(deletedRecordCount, 'test')} ${deletedRecordCount === 1 ? 'was' : 'were'} deleted from ${orgLabel}, children first. The org holds none of them.`));
+                `${describeRecords(deletedRecordCount, 'test')} ${deletedRecordCount === 1 ? 'was' : 'were'} deleted from ${orgLabel}, children first.${alreadyDeletedText} The org holds none of them.`));
             return;
         }
 
