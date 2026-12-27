@@ -66,6 +66,7 @@ export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_UNDO_LINES = [
     'The count boxes, the records generated for Insert records and every data set are left as they are.'
 ];
 export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_GENERATE_LABEL = 'Delete test records, then generate';
+export const RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_INSERT_LABEL = 'Delete test records, then insert';
 
 // THE Ids A NOTIFICATION LISTS FOR AN OBJECT WHOSE TEST RECORDS COULD NOT BE DELETED
 const UNDELETED_ID_LIST_LIMIT = 10;
@@ -108,24 +109,25 @@ export class RecipeCockpitAdapterTestRun {
     }
 
     /*
-        Generate records asks to delete an object's test records first: the full count would
-        otherwise be inserted beside them. True when the object has none, or none are left once
-        the reader agreed and they were deleted; false leaves the generate unstarted.
+        Generate records and Insert records ask to delete an object's test records first: the full
+        count would otherwise be inserted beside them. True when the object has none, or none are
+        left once the reader agreed and they were deleted; false leaves the run unstarted.
     */
-    static async deleteBeforeGenerate(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
+    static async deleteBeforeFullRun(hub: IRecipeCockpitHubForAdapterTab, cockpitPanel: vscode.WebviewPanel,
                                       panelState: IRecipeCockpitPanelState,
-                                      generateAction: GenerateNewRecordsAction,
-                                      insertSteps: IRecipeCockpitNewRecordInsertSteps): Promise<boolean> {
+                                     fullRunAction: Pick<GenerateNewRecordsAction, 'treeKey' | 'objectApiName'>,
+                                     confirmLabel: string,
+                                     insertSteps: IRecipeCockpitNewRecordInsertSteps): Promise<boolean> {
 
         const findHeld = () => {
-            const tree = panelState.recipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === generateAction.treeKey);
-            return tree?.folderName ? RecipeCockpitAdapterState.findHeldTestRecords(panelState.workspaceRoot, tree.folderName, generateAction.objectApiName) : undefined;
+            const tree = panelState.recipeDataMessage?.recipe.trees.find(recipeTree => recipeTree.treeKey === fullRunAction.treeKey);
+            return tree?.folderName ? RecipeCockpitAdapterState.findHeldTestRecords(panelState.workspaceRoot, tree.folderName, fullRunAction.objectApiName) : undefined;
         };
         if ( !findHeld() ) {
             return true;
         }
 
-        await this.deleteFromPanel(hub, cockpitPanel, panelState, generateAction, insertSteps, RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_GENERATE_LABEL);
+        await this.deleteFromPanel(hub, cockpitPanel, panelState, fullRunAction, insertSteps, confirmLabel);
         return !findHeld();
 
     }

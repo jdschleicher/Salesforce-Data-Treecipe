@@ -37,6 +37,8 @@ import {
 import { RecipeCockpitAdapterNewRecords } from './RecipeCockpitAdapterNewRecords';
 import {
     IRecipeCockpitAdapterTestRecordsMessage,
+    RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_GENERATE_LABEL,
+    RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_INSERT_LABEL,
     RecipeCockpitAdapterTestRun
 } from './RecipeCockpitAdapterTestRun';
 import {
@@ -1490,7 +1492,7 @@ export class RecipeCockpitAdapterHost {
 
             case 'generateUpdaterNewRecords':
 
-                if ( !( await RecipeCockpitAdapterTestRun.deleteBeforeGenerate(hub, cockpitPanel, panelState, panelAction, RecipeCockpitAdapterNewRecordsInsert.listInsertSteps()) ) ) {
+                if ( !( await RecipeCockpitAdapterTestRun.deleteBeforeFullRun(hub, cockpitPanel, panelState, panelAction, RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_GENERATE_LABEL, RecipeCockpitAdapterNewRecordsInsert.listInsertSteps()) ) ) {
                     return;
                 }
                 await RecipeCockpitAdapterNewRecords.generateFromPanel(hub, cockpitPanel, panelState, panelAction,
@@ -1504,6 +1506,9 @@ export class RecipeCockpitAdapterHost {
 
             case 'insertUpdaterNewRecords':
 
+                if ( !( await RecipeCockpitAdapterTestRun.deleteBeforeFullRun(hub, cockpitPanel, panelState, panelAction, RECIPE_COCKPIT_ADAPTER_TEST_RUN_DELETE_AND_INSERT_LABEL, RecipeCockpitAdapterNewRecordsInsert.listInsertSteps()) ) ) {
+                    return;
+                }
                 await RecipeCockpitAdapterNewRecordsInsert.insertFromPanel(hub, cockpitPanel, panelState, panelAction);
                 return;
 

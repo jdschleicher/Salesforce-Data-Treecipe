@@ -394,6 +394,18 @@ describe('Recipe Cockpit journeys: the Treecipe Adapter\'s Test run (#860)', () 
             expectEqual(screen.get('button', 'Insert records of Contact').states.includes('disabled'), false, 'Insert records of the preview');
         });
 
+        await journey.click('button', 'Insert records of Contact');
+        await journey.waitForConfirmation();
+        await journey.step('Insert records asks to delete the test record first, and Cancel sends nothing', () => {
+            expectEqual(confirmationOnScreen(journey!).title, `Delete 1 test record from ${ORG_LABEL}?`, 'The confirmation');
+        });
+        await journey.answerConfirmation('Cancel');
+        await journey.step('a cancelled delete leaves the insert unstarted', () => {
+            expectEqual(writesSent(journey!, 'insert').length, 1, 'Insert requests');
+            expectEqual(writesSent(journey!, 'delete'), [], 'Delete requests');
+            expectEqual(confirmationOnScreen(journey!).title, undefined, 'A confirmation on screen');
+        });
+
         await journey.click('button', 'Generate records of Contact');
         await journey.waitForConfirmation();
         await journey.step('Generate records asks to delete the test record first, and has generated nothing yet', () => {

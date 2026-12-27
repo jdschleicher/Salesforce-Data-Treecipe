@@ -124,7 +124,7 @@ A child object the org has and the tree does not (**new child object in org**, a
 
 - **If the org refuses a record**, nothing is left in the org: the records already inserted are deleted again. The notification names the object, the field and the org's error, and **View errors** opens the results file.
 - **If the org takes them**, they stay there for you to look at, and **Delete test records** appears beside **Insert records**. It asks you to confirm, deletes them children first, and says how many were deleted. A record it could not delete (one changed in the org, for example) is named with its Id and the file the Id is in, and the button stays so you can try again. A record you already deleted in the org yourself is let go.
-- **Generate records asks to delete them first**, so the full count is not inserted beside a test record. **Test run** is off until they are deleted.
+- **Generate records and Insert records ask to delete them first**, so the full count is not inserted beside a test record. **Test run** is off until they are deleted.
 - **Nothing else changes.** The count boxes, the preview, the records **Insert records** would send and your data sets are as they were.
 
 **Insert records**, beside **Generate records**, inserts the records previewed, and only those: each one under the loaded parent the preview shows, in the sandbox or scratch org the records were loaded from. It is disabled, saying why, until the object has a preview. One object is inserted at a time.
