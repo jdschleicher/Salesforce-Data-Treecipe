@@ -6,11 +6,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { CollectionsApiService, INSERT_DATA_SET_ORG_PICKER_PLACEHOLDER, INSERT_REQUEST_FAILED_STATUS_CODE, INSERT_RESULTS_FILE_MISSING_TEXT, INSERT_VIEW_ERRORS_LABEL } from '../CollectionsApiService';
 import { VSCodeWorkspaceService } from '../../VSCodeWorkspace/VSCodeWorkspaceService';
-import { MockDirectoryService } from '../../DirectoryProcessingService/tests/mocks/MockSalesforceMetadataDirectory/MockDirectoryService';
 import { MockCollectionsApiService } from './mocks/MockCollectionsApiService';
 import { ConfigurationService } from '../../ConfigurationService/ConfigurationService';
 import { SalesforceOrgService } from '../../SalesforceOrgService/SalesforceOrgService';
 import { RecordTypeService } from '../../RecordTypeService/RecordTypeService';
+import { MissingTreecipeConfigurationError } from '../../ErrorHandlingService/MissingTreecipeConfigurationError';
 import { RecipeYamlScalar } from '../../RecipeYamlScalar/RecipeYamlScalar';
 
 jest.mock('vscode', () => ({
@@ -31,7 +31,7 @@ jest.mock('vscode', () => ({
         showInputBox: jest.fn(),
         withProgress: jest.fn()
     },
-    ProgressLocation: { Notification: 15 },
+    ProgressLocation: { Window: 10, Notification: 15 },
     ThemeIcon: jest.fn().mockImplementation(
         (name) => ({ id: name })
     )
@@ -58,71 +58,186 @@ describe('Shared tests for CollectionsApiService', () => {
 
     describe('promptForDataSetObjectsPathVSCodeQuickItems', () => {
 
-        /*
-            because we are testing the returned selection of the vscode.windwos.showQuickPickItem, the tests are mainly 
-            mocking out async module methods that would cause the test to fail if called as expected. However, the mocks that are included
-            would be expected to be correct values
-         */ 
-        test('given mocked modules, expected quick pick item, and snowfakery selected as faker service, should return expected selected QuickPickItem', async () => {
-        
-            const mockDirectoriesWithDataSetFolders = MockDirectoryService.getMockedDirectoriesWithDatSetItemsIncluded();
-            jest.spyOn(fs.promises, "readdir").mockReturnValue(Promise.resolve(mockDirectoriesWithDataSetFolders));
-    
-            const expectedQuickPickItem = {
-                "label": "./andotherthings/dataset/rest-ofdirectoryname/",
-                "description": "Directory",
-                "iconPath": {
-                    "id": "folder"
-                },
-                "detail": "theworkspaceroot/andotherthings/dataset/rest-ofdirectoryname"
-            };
+        const multiDomainWorkspaceFixture = path.resolve(__dirname, '../../ConfigurationService/tests/mocks/multiDomainWorkspace');
+        let workspaceRoot: string;
+        let selectedFakerServiceSpy: jest.SpyInstance;
 
-            (vscode.window.showQuickPick as jest.Mock).mockResolvedValue(expectedQuickPickItem);
-            jest.spyOn(ConfigurationService, 'getSelectedDataFakerServiceConfig').mockReturnValue('snowfakery');
+        const addDataSet = (homeFolderPath: string, dataSetName: string) =>
+            fs.mkdirSync(path.join(workspaceRoot, homeFolderPath, 'FakeDataSets', dataSetName), { recursive: true });
+        const readOfferedItems = () => (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0] as vscode.QuickPickItem[];
+        const readOfferedLabelsAndDescriptions = () => readOfferedItems().map(({ label, description }) => [label, description]);
+        const useMultiDomainWorkspace = () => fs.cpSync(multiDomainWorkspaceFixture, workspaceRoot, { recursive: true });
+        const writeConfiguration = (homeFolderPath: string, configurationText = '{"salesforceObjectsPath":"./force-app/objects"}') => {
+            fs.mkdirSync(path.join(workspaceRoot, homeFolderPath), { recursive: true });
+            fs.writeFileSync(path.join(workspaceRoot, homeFolderPath, 'treecipe.config.json'), configurationText);
+        };
 
-            const actualSelection = await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
-            expect(actualSelection).toEqual(expectedQuickPickItem);
-    
+        beforeEach(() => {
+
+            workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'data-set-picker-'));
+            jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(workspaceRoot);
+            selectedFakerServiceSpy = jest.spyOn(ConfigurationService, 'getSelectedDataFakerServiceConfig').mockReturnValue('snowfakery');
+            jest.spyOn(ConfigurationService, 'getWorkspaceScopedExtensionConfigValue').mockReturnValue(undefined);
+            jest.spyOn(ConfigurationService, 'setExtensionConfigValue').mockResolvedValue(true);
+            // MODULE-FACTORY jest.fn()s, WHICH restoreMocks DOES NOT RESET
+            (vscode.window.showQuickPick as jest.Mock).mockReset();
+            (vscode.window.showWarningMessage as jest.Mock).mockReset();
+            (vscode.window.withProgress as jest.Mock).mockImplementation((_progressOptions, task) => task());
+
         });
 
-
-        test('given mocked modules, given expected quick pick item, and faker-js selected as faker service, should return expected selected QuickPickItem', async () => {
-        
-            const mockDirectoriesWithDataSetFolders = MockDirectoryService.getMockedDirectoriesWithDatSetItemsIncluded();
-            jest.spyOn(fs.promises, "readdir").mockReturnValue(Promise.resolve(mockDirectoriesWithDataSetFolders));
-    
-            const expectedQuickPickItem = {
-                "label": "./andotherthings/dataset/rest-ofdirectoryname/",
-                "description": "Directory",
-                "iconPath": {
-                    "id": "folder"
-                },
-                "detail": "theworkspaceroot/andotherthings/dataset/rest-ofdirectoryname"
-            };
-
-            (vscode.window.showQuickPick as jest.Mock).mockResolvedValue(expectedQuickPickItem);
-            jest.spyOn(ConfigurationService, 'getSelectedDataFakerServiceConfig').mockReturnValue('faker-js');
-
-            const actualSelection = await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
-            expect(actualSelection).toEqual(expectedQuickPickItem);
-    
+        afterEach(() => {
+            fs.rmSync(workspaceRoot, { recursive: true, force: true });
         });
-    
-        test('given no selection made for quickpick item, should return undefined if no selection is made', async () => {
-            
-            const mockWorkspaceRoot = 'rootMock/mock';
-            jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(mockWorkspaceRoot);
-            
-            jest.spyOn(ConfigurationService, 'getSelectedDataFakerServiceConfig').mockReturnValue('faker-js');
-            const dontCareAsWeAreExpectingNoSelection = undefined;
-            const getDataSetDirectoryQuickPickItemsSpy = jest.spyOn(VSCodeWorkspaceService, 'getDataSetDirectoryQuickPickItemsByStartingDirectoryPath').mockReturnValue(Promise.resolve(dontCareAsWeAreExpectingNoSelection));
 
+        test('given only a root home, offers its data sets of the selected faker service exactly as before homes, and returns the pick', async () => {
+
+            writeConfiguration('treecipe');
+            addDataSet('treecipe', 'dataset-2026-01-01');
+            addDataSet('treecipe', 'dataset-fakerjs-2026-01-02');
+            (vscode.window.showQuickPick as jest.Mock).mockImplementation(async (items: vscode.QuickPickItem[]) => items[0]);
+
+            const selection = await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(readOfferedItems()).toEqual([{
+                label: './treecipe/FakeDataSets/dataset-2026-01-01/',
+                description: 'Directory',
+                iconPath: { id: 'folder' },
+                detail: `${workspaceRoot}/treecipe/FakeDataSets/dataset-2026-01-01`
+            }]);
+            expect(selection).toBe(readOfferedItems()[0]);
+            expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+
+        });
+
+        test('given faker-js is selected, offers only faker-js data sets, and a dismissed picker answers undefined', async () => {
+
+            selectedFakerServiceSpy.mockReturnValue('faker-js');
+            useMultiDomainWorkspace();
+            addDataSet('domains/sales/treecipe', 'dataset-2026-01-01');
+            addDataSet('domains/sales/treecipe', 'dataset-fakerjs-2026-01-02');
             (vscode.window.showQuickPick as jest.Mock).mockResolvedValue(undefined);
 
-            const result = await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
-            expect(result).toBeUndefined();
-            // THE DATA SET PICKER IS HANDED THE SELECTED FAKER SERVICE; THE WORKSPACE SERVICE NO LONGER READS IT (#575)
-            expect(getDataSetDirectoryQuickPickItemsSpy).toHaveBeenCalledWith('rootMock/mock/treecipe/FakeDataSets', [], 'faker-js');
+            expect(await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems()).toBeUndefined();
+            expect(readOfferedLabelsAndDescriptions()).toEqual([['./domains/sales/treecipe/FakeDataSets/dataset-fakerjs-2026-01-02/', 'domains/sales/treecipe']]);
+
+        });
+
+        // domains/legacy HAS A REFUSED OBJECTS PATH, WHICH INSERTING DOES NOT READ; domains/service HAS NO FakeDataSets FOLDER
+        test('given domain homes, lists every home\'s data sets, root first, each labelled with its home', async () => {
+
+            useMultiDomainWorkspace();
+            addDataSet('treecipe', 'dataset-root');
+            addDataSet('domains/sales/treecipe', 'dataset-sales');
+            addDataSet('domains/legacy/treecipe', 'dataset-legacy');
+
+            await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(readOfferedLabelsAndDescriptions()).toEqual([
+                ['./treecipe/FakeDataSets/dataset-root/', 'treecipe'],
+                ['./domains/legacy/treecipe/FakeDataSets/dataset-legacy/', 'domains/legacy/treecipe'],
+                ['./domains/sales/treecipe/FakeDataSets/dataset-sales/', 'domains/sales/treecipe']
+            ]);
+            expect(readOfferedItems()[2].detail).toBe(`${workspaceRoot}/domains/sales/treecipe/FakeDataSets/dataset-sales`);
+
+        });
+
+        test('given a root FakeDataSets folder and no config beside it, still offers its data sets', async () => {
+
+            addDataSet('treecipe', 'dataset-root');
+
+            await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(readOfferedLabelsAndDescriptions()).toEqual([['./treecipe/FakeDataSets/dataset-root/', 'Directory']]);
+
+        });
+
+        test('given a domain FakeDataSets folder, or one data set, linked outside the workspace, never offers it', async () => {
+
+            const outsideFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'data-set-picker-outside-'));
+
+            try {
+
+                fs.mkdirSync(path.join(outsideFolder, 'dataset-outside'));
+                useMultiDomainWorkspace();
+                addDataSet('domains/sales/treecipe', 'dataset-sales');
+                fs.symlinkSync(path.join(outsideFolder, 'dataset-outside'), path.join(workspaceRoot, 'domains/sales/treecipe/FakeDataSets/dataset-linked'), 'junction');
+                fs.symlinkSync(outsideFolder, path.join(workspaceRoot, 'domains/service/treecipe/FakeDataSets'), 'junction');
+
+                await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+                expect(readOfferedLabelsAndDescriptions()).toEqual([['./domains/sales/treecipe/FakeDataSets/dataset-sales/', 'domains/sales/treecipe']]);
+
+            } finally {
+                fs.rmSync(outsideFolder, { recursive: true, force: true });
+            }
+
+        });
+
+        test('given domain configs that cannot be read, warns with the first one\'s file, escaped, and still offers the others', async () => {
+
+            useMultiDomainWorkspace();
+            addDataSet('domains/sales/treecipe', 'dataset-sales');
+            writeConfiguration('domains/[a](command:evil)/treecipe', 'not json');
+            writeConfiguration('domains/broken/treecipe', 'not json');
+            // THE ROOT'S DATA SETS ARE LISTED ANYWAY, SO ITS CONFIG IS NOT PART OF THE WARNING
+            writeConfiguration('treecipe', 'not json');
+
+            await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(vscode.window.showWarningMessage).toHaveBeenCalledTimes(1);
+            const [warningText] = (vscode.window.showWarningMessage as jest.Mock).mock.calls[0];
+            expect(warningText).toContain('could not be read as JSON');
+            expect(warningText).toContain('1 more could not be read either.');
+            expect(warningText).not.toContain('[a](command:evil)');
+            expect(readOfferedItems()).toHaveLength(1);
+
+        });
+
+        test('given one domain FakeDataSets folder that cannot be listed, names it in the warning and offers the other homes', async () => {
+
+            useMultiDomainWorkspace();
+            addDataSet('domains/sales/treecipe', 'dataset-sales');
+            addDataSet('domains/service/treecipe', 'dataset-service');
+            const listDataSets = VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath.bind(VSCodeWorkspaceService);
+            jest.spyOn(VSCodeWorkspaceService, 'getDataSetDirectoryQuickPickItemsByStartingDirectoryPath').mockImplementation(async (folderPath, items, fakerService) => {
+                if ( folderPath.includes('domains/sales') ) { throw new Error('EACCES: permission denied'); }
+                return listDataSets(folderPath, items, fakerService);
+            });
+
+            await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(readOfferedLabelsAndDescriptions()).toEqual([['./domains/service/treecipe/FakeDataSets/dataset-service/', 'domains/service/treecipe']]);
+            expect((vscode.window.showWarningMessage as jest.Mock).mock.calls[0][0]).toContain('"domains/sales/treecipe/FakeDataSets" could not be read: EACCES');
+
+        });
+
+        test('given homes but no data set of the selected faker service, says what to run and opens no picker', async () => {
+
+            useMultiDomainWorkspace();
+            addDataSet('domains/sales/treecipe', 'dataset-fakerjs-2026-01-02');
+
+            expect(await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems()).toBeUndefined();
+
+            expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
+            expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(expect.stringMatching(/^No snowfakery data set was found .*"Run Faker by Recipe"/));
+
+        });
+
+        test('given no home anywhere, throws the missing-config error every command shares', async () => {
+
+            await expect(CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems()).rejects.toBeInstanceOf(MissingTreecipeConfigurationError);
+            expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
+
+        });
+
+        test('given no workspace folder, answers undefined without searching', async () => {
+
+            jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(undefined);
+            const resolveTreecipeHomesSpy = jest.spyOn(ConfigurationService, 'resolveTreecipeHomes');
+
+            expect(await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems()).toBeUndefined();
+            expect(resolveTreecipeHomesSpy).not.toHaveBeenCalled();
 
         });
 
@@ -1666,6 +1781,31 @@ describe('the one data set insert, shared by Insert Data Set by Directory and th
 
         });
 
+        test('given a data set in a domain home, writes its results and summary there and nothing under the root home (#853)', async () => {
+
+            const workspaceRoot = datasetFolderPath;
+            const rootHomeFolderPath = path.join(workspaceRoot, 'treecipe');
+            fs.mkdirSync(rootHomeFolderPath);
+            datasetFolderPath = path.join(workspaceRoot, 'domains', 'sales', 'treecipe', 'FakeDataSets', 'dataset-sales');
+
+            try {
+
+                writeDataSetFolder({ Account: [record('Account', 1, 'Account_NickName')] }, { Account: 0 });
+                jest.spyOn(RecordTypeService, 'getRecordTypeIdsByConnection').mockResolvedValue({ records: [] });
+
+                const insertResult = await CollectionsApiService.insertDataSetFolderIntoOrg(datasetFolderPath, buildConnection() as any, true);
+
+                const insertAttemptFolderPath = path.dirname(insertResult.resultsFilePath);
+                expect(path.dirname(insertAttemptFolderPath)).toBe(path.join(datasetFolderPath, 'InsertAttempts'));
+                expect(fs.readdirSync(insertAttemptFolderPath)).toEqual([expect.stringMatching(/^insertAttemptResults-/), expect.stringMatching(/^insertAttemptSummary-/)]);
+                expect(fs.readdirSync(rootHomeFolderPath)).toEqual([]);
+
+            } finally {
+                datasetFolderPath = workspaceRoot;
+            }
+
+        });
+
         test('defaults to no options, and inserts end to end parents first', async () => {
 
             writeDataSetFolder({
@@ -1718,6 +1858,19 @@ describe('the one data set insert, shared by Insert Data Set by Directory and th
             expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('All files processed.');
             expect(progressReport).toHaveBeenCalledWith({ message: 'Processing file 1 of 2: collectionsApi-Account.json', increment: 50 });
             expect(progressReport).toHaveBeenCalledWith({ message: 'Inserting Contact: round 1 of 1' });
+
+        });
+
+        // A NOTIFICATION RENDERS [label](command:…) AS A LINK THAT RUNS THE COMMAND, AND THE FILE NAME ARRIVES WITH THE REPOSITORY
+        test('given a data set file named as a command link, its progress shows no link', async () => {
+
+            writeDataSetFolder({ '[Fix](command:evil)': [record('Account', 1, 'Account_NickName')] }, { Account: 0 });
+
+            await insertFolder(buildConnection(), false);
+
+            const progressMessages = progressReport.mock.calls.map(([progress]) => progress.message);
+            expect(progressMessages).toEqual([expect.stringContaining('Processing file'), expect.stringContaining('Inserting')]);
+            progressMessages.forEach(progressMessage => expect(progressMessage).not.toContain('[Fix](command:evil)'));
 
         });
 

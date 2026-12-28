@@ -5523,6 +5523,21 @@ describe('ExtensionCommandService', () => {
 
         });
 
+        it('given no Treecipe home anywhere, shows the missing-config notice and asks for no org (#853)', async () => {
+
+            promptSpy.mockRestore();
+            fs.rmSync(path.join(temporaryWorkspaceRoot, 'treecipe'), { recursive: true });
+            jest.spyOn(ConfigurationService, 'getWorkspaceScopedExtensionConfigValue').mockReturnValue(undefined);
+            jest.spyOn(ConfigurationService, 'setExtensionConfigValue').mockResolvedValue(true);
+            const missingConfigurationSpy = jest.spyOn(ErrorHandlingService, 'handleMissingTreecipeConfigSetup').mockResolvedValue(undefined);
+
+            await new ExtensionCommandService().insertDataSetBySelectedDirectory();
+
+            expect(missingConfigurationSpy).toHaveBeenCalledWith(expect.any(Error), 'insertDataSetBySelectedDirectory');
+            expect(getOrgSpy).not.toHaveBeenCalled();
+
+        });
+
         it('given a data set folder in the workspace, skips the picker and goes on to the unchanged org prompt', async () => {
 
             await new ExtensionCommandService().insertDataSetBySelectedDirectory(datasetFolderPath);

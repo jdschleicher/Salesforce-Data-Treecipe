@@ -1,5 +1,21 @@
 # Change Log
 
+## [3.266.0] - Treecipe homes: Insert Data Set by Directory, activation and the Activity Bar view find domain homes (#853)
+
+Fourth slice of Treecipe homes per domain directory (#849).
+
+- **Insert Data Set by Directory lists the data sets of every Treecipe home**, the workspace root's first. When a domain home such as `domains/sales/treecipe/` exists, each row says which home it is from. With only a root home the picker is as before. An insert's results and summary are written inside the data set's own folder, so inside its own home.
+- **The extension activates, and the Activity Bar view shows its commands,** in a workspace whose only config is in a domain directory. VS Code gives up on that search after 7 seconds, so in a very large repository with no root home it may start only when you open the Treecipe view or run a command.
+- **Clearer messages when there is nothing to insert.** With no data set of the selected faker service, a warning says what to run. With no Treecipe home anywhere, you get the missing-config notice and its setup button. Both used to be a raw file error or an empty list. A domain home whose config or data set folder cannot be read is named in a warning, and the other homes are still listed.
+- **The `treecipeConfigurationPath` setting applies to the root home only**, and its description now says so.
+- **Not yet**: Generate Treecipe and Run Faker by Recipe (#852), the Recipe Cockpit (#854) and the picklist dependency commands (#855) still use the root home only.
+
+### Internal
+
+- `CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems` reads `ConfigurationService.resolveTreecipeHomes`; a domain folder or data set that resolves outside the workspace is not offered.
+- `TreecipeSideBarService.refresh` is asynchronous and searches for homes only without a root config, one search at a time.
+- A data set's file name is escaped in the insert's progress notification.
+
 ## [3.265.0] - Treecipe homes: every home in the workspace can be found, and its folders asked for (#850)
 
 First slice of Treecipe homes per domain directory (#849). **Nothing a user sees changes yet**: every command still reads and writes the workspace root's `treecipe/` folder, and no prompt is new.

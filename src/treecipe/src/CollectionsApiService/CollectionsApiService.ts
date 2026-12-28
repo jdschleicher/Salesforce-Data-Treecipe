@@ -1,5 +1,6 @@
 import { Connection, SfError } from "@salesforce/core";
-import { ConfigurationService } from "../ConfigurationService/ConfigurationService";
+import { ConfigurationService, ISkippedTreecipeConfiguration, ITreecipeHome, ITreecipeHomeResolution } from "../ConfigurationService/ConfigurationService";
+import { SfdxProjectService } from "../SfdxProjectService/SfdxProjectService";
 import { DirectoryProcessor } from "../DirectoryProcessingService/DirectoryProcessor";
 import { SalesforceOrgService } from "../SalesforceOrgService/SalesforceOrgService";
 import { VSCodeWorkspaceService } from "../VSCodeWorkspace/VSCodeWorkspaceService";
@@ -68,41 +69,127 @@ export const INSERT_REQUEST_FAILED_STATUS_CODE = 'REQUEST_FAILED';
 
 type InsertProgress = vscode.Progress<{ message?: string; increment?: number }>;
 
+interface IListedDataSets {
+    dataSetQuickPickItems: vscode.QuickPickItem[];
+    // RAW WORKSPACE TEXT: ESCAPED WHERE THE WARNING SHOWS IT
+    unreadableFolderReasons: string[];
+}
+
 export class CollectionsApiService {
 
     static readonly insertAttemptsDirectoryName = 'InsertAttempts';
 
     static readonly collectionsApiRecordBatchSizeLimit = 200;
 
-    static async promptForDataSetObjectsPathVSCodeQuickItems(): Promise<vscode.QuickPickItem> | undefined {
+    static async promptForDataSetObjectsPathVSCodeQuickItems(): Promise<vscode.QuickPickItem | undefined> {
 
-        const expectedFakeDataSetsPath = ConfigurationService.getFakeDataSetsFolderPath();
         const workspaceRoot = VSCodeWorkspaceService.getWorkspaceRoot();
-        const generatedFakeDataSetsPath = `${workspaceRoot}/${expectedFakeDataSetsPath}`;
+        if ( !workspaceRoot ) {
+            return undefined;
+        }
 
-        let fakeDataSetDirectoryVSCodeQuickPickItems: vscode.QuickPickItem[] = [];
+        // THE STATUS BAR, NOT A NOTIFICATION: THE SEARCH TAKES ABOUT A SECOND ONLY IN A VERY LARGE WORKSPACE
+        const { homeResolution, dataSetQuickPickItems, unreadableFolderReasons } = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Window, title: 'Looking for data sets in this workspace...' },
+            async () => {
+                const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+                return { homeResolution, ...await this.listDataSetQuickPickItems(workspaceRoot, homeResolution.homes) };
+            }
+        );
+        this.warnOfDomainHomesNotListed(homeResolution.skippedConfigurations, unreadableFolderReasons);
 
-        while (true) {
-            
-            fakeDataSetDirectoryVSCodeQuickPickItems = await VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath(generatedFakeDataSetsPath, fakeDataSetDirectoryVSCodeQuickPickItems, ConfigurationService.getSelectedDataFakerServiceConfig());
+        if ( dataSetQuickPickItems.length === 0 ) {
+            this.reportNoDataSetToInsert(homeResolution);
+            return undefined;
+        }
 
-            const selection = await vscode.window.showQuickPick(
-                fakeDataSetDirectoryVSCodeQuickPickItems,
-                {
-                    placeHolder: 'Select Data Set directory that contains the expected CollectionsApi JSON files',
-                    ignoreFocusOut: true
-                }
-            );
+        // undefined WHEN THE USER DISMISSED THE PICKER
+        return await vscode.window.showQuickPick(
+            dataSetQuickPickItems,
+            {
+                placeHolder: 'Select Data Set directory that contains the expected CollectionsApi JSON files',
+                ignoreFocusOut: true
+            }
+        );
 
-            if (!selection) {
-                // IF NO SELECTION THE USER DIDN'T SELECT OR MOVED AWAY FROM SCREEN
-                return undefined; 
-            } else {
-                return selection;
+    }
+
+    /*
+        The root's treecipe/FakeDataSets is listed whether or not its config was found, because the
+        treecipeConfigurationPath setting can keep that config elsewhere. A domain home's folders come
+        from discovery (#853), so one that resolves outside the workspace is never offered.
+    */
+    private static async listDataSetQuickPickItems(workspaceRoot: string, homes: ITreecipeHome[]): Promise<IListedDataSets> {
+
+        const selectedFakerService = ConfigurationService.getSelectedDataFakerServiceConfig();
+        const listDataSetsInFolder = async (fakeDataSetsFolderPath: string) => SfdxProjectService.isExistingDirectory(fakeDataSetsFolderPath)
+            ? await VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath(fakeDataSetsFolderPath, [], selectedFakerService)
+            : [];
+
+        const rootHomeFolderName = ConfigurationService.getDefaultTreecipeConfigurationFolderName();
+        const domainHomes = homes.filter(home => home.workspaceRelativeFolderPath !== rootHomeFolderName);
+        const rootDataSetItems = await listDataSetsInFolder(`${workspaceRoot}/${ConfigurationService.getFakeDataSetsFolderPath()}`);
+
+        if ( domainHomes.length === 0 ) {
+            return { dataSetQuickPickItems: rootDataSetItems, unreadableFolderReasons: [] };
+        }
+
+        const isInsideWorkspace = (candidatePath: string) => SfdxProjectService.isPathContainedInWorkspace(path.resolve(candidatePath), path.resolve(workspaceRoot));
+        const unreadableFolderReasons: string[] = [];
+        const dataSetQuickPickItems = rootDataSetItems.map(dataSetItem => ({ ...dataSetItem, description: rootHomeFolderName }));
+
+        for ( const domainHome of domainHomes ) {
+
+            const fakeDataSetsFolderPath = `${workspaceRoot}/${ConfigurationService.getFakeDataSetsFolderPath(domainHome)}`;
+            if ( !isInsideWorkspace(fakeDataSetsFolderPath) ) {
+                continue;
+            }
+
+            try {
+                const homeDataSetItems = await listDataSetsInFolder(fakeDataSetsFolderPath);
+                dataSetQuickPickItems.push(...homeDataSetItems
+                    .filter(dataSetItem => isInsideWorkspace(dataSetItem.detail))
+                    .map(dataSetItem => ({ ...dataSetItem, description: domainHome.workspaceRelativeFolderPath })));
+            } catch (error) {
+                // ONE HOME'S FOLDER NEVER HIDES THE OTHER HOMES' DATA SETS
+                const failureReason = error instanceof Error ? error.message : String(error);
+                unreadableFolderReasons.push(`"${ConfigurationService.getFakeDataSetsFolderPath(domainHome)}" could not be read: ${failureReason}. Check the folder's permissions.`);
             }
 
         }
-    
+
+        return { dataSetQuickPickItems, unreadableFolderReasons };
+
+    }
+
+    // THE ROOT'S DATA SETS ARE LISTED WHATEVER ITS CONFIG HOLDS, SO ONLY A DOMAIN HOME CAN BE MISSING FROM THE PICKER
+    private static warnOfDomainHomesNotListed(skippedConfigurations: ISkippedTreecipeConfiguration[], unreadableFolderReasons: string[]): void {
+
+        const rootConfigurationFilePath = `${ConfigurationService.getDefaultTreecipeConfigurationFolderName()}/${ConfigurationService.getTreecipeConfigurationFileName()}`;
+        const unlistedHomeReasons = skippedConfigurations
+            .filter(skipped => skipped.workspaceRelativeConfigurationFilePath !== rootConfigurationFilePath)
+            .map(skipped => skipped.reason)
+            .concat(unreadableFolderReasons);
+
+        if ( unlistedHomeReasons.length === 0 ) {
+            return;
+        }
+
+        const otherHomesText = unlistedHomeReasons.length > 1 ? ` ${unlistedHomeReasons.length - 1} more could not be read either.` : '';
+        VSCodeWorkspaceService.showWarningMessage(`The data sets of a Treecipe home are not listed: ${RecipeYamlScalar.escapeForNotification(unlistedHomeReasons[0])}${otherHomesText}`);
+
+    }
+
+    private static reportNoDataSetToInsert(homeResolution: ITreecipeHomeResolution): void {
+
+        if ( homeResolution.homes.length === 0 && homeResolution.skippedConfigurations.length === 0 ) {
+            // THROWS THE MISSING-CONFIG ERROR EVERY COMMAND SHARES, UNLESS THE SETTING NAMES A CONFIG KEPT ELSEWHERE
+            ConfigurationService.getTreecipeConfigurationDetail();
+        }
+
+        const selectedFakerService = RecipeYamlScalar.escapeForNotification(String(ConfigurationService.getSelectedDataFakerServiceConfig()));
+        VSCodeWorkspaceService.showWarningMessage(`No ${selectedFakerService} data set was found in this workspace's Treecipe homes, so there is nothing to insert. Run "Run Faker by Recipe" to create one, or "Select Faker Implementation" if yours were made with the other faker service.`);
+
     }
 
     /*
@@ -313,7 +400,7 @@ export class CollectionsApiService {
                     const priorFailureCount = readObjectFailures(collectionsApiFilePath).length;
           
                     progress.report({
-                        message: `Processing file ${i + 1} of ${totalFiles}: ${fileName}`,
+                        message: `Processing file ${i + 1} of ${totalFiles}: ${RecipeYamlScalar.escapeForNotification(fileName)}`,
                         increment: (100 / totalFiles)
                     });
           
@@ -444,7 +531,7 @@ export class CollectionsApiService {
                     return false;
                 }
 
-                progress?.report({ message: `Inserting ${objectNameForFile}: round ${insertRoundIndex + 1} of ${insertRounds.length}` });
+                progress?.report({ message: `Inserting ${RecipeYamlScalar.escapeForNotification(objectNameForFile)}: round ${insertRoundIndex + 1} of ${insertRounds.length}` });
 
                 // A LATER ROUND'S LOOKUPS NAME RECORDS OF THIS FILE, WHICH ONLY THE ROUNDS BEFORE IT GAVE AN ID
                 const insertRoundDetail = insertRoundIndex === 0
