@@ -31,7 +31,7 @@ jest.mock('vscode', () => ({
         showInputBox: jest.fn(),
         withProgress: jest.fn()
     },
-    ProgressLocation: { Notification: 15 },
+    ProgressLocation: { Window: 10, Notification: 15 },
     ThemeIcon: jest.fn().mockImplementation(
         (name) => ({ id: name })
     )
@@ -82,6 +82,7 @@ describe('Shared tests for CollectionsApiService', () => {
             // MODULE-FACTORY jest.fn()s, WHICH restoreMocks DOES NOT RESET
             (vscode.window.showQuickPick as jest.Mock).mockReset();
             (vscode.window.showWarningMessage as jest.Mock).mockReset();
+            (vscode.window.withProgress as jest.Mock).mockImplementation((_progressOptions, task) => task());
 
         });
 
@@ -190,6 +191,24 @@ describe('Shared tests for CollectionsApiService', () => {
             expect(warningText).toContain('1 more could not be read either.');
             expect(warningText).not.toContain('[a](command:evil)');
             expect(readOfferedItems()).toHaveLength(1);
+
+        });
+
+        test('given one domain FakeDataSets folder that cannot be listed, names it in the warning and offers the other homes', async () => {
+
+            useMultiDomainWorkspace();
+            addDataSet('domains/sales/treecipe', 'dataset-sales');
+            addDataSet('domains/service/treecipe', 'dataset-service');
+            const listDataSets = VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath.bind(VSCodeWorkspaceService);
+            jest.spyOn(VSCodeWorkspaceService, 'getDataSetDirectoryQuickPickItemsByStartingDirectoryPath').mockImplementation(async (folderPath, items, fakerService) => {
+                if ( folderPath.includes('domains/sales') ) { throw new Error('EACCES: permission denied'); }
+                return listDataSets(folderPath, items, fakerService);
+            });
+
+            await CollectionsApiService.promptForDataSetObjectsPathVSCodeQuickItems();
+
+            expect(readOfferedLabelsAndDescriptions()).toEqual([['./domains/service/treecipe/FakeDataSets/dataset-service/', 'domains/service/treecipe']]);
+            expect((vscode.window.showWarningMessage as jest.Mock).mock.calls[0][0]).toContain('"domains/sales/treecipe/FakeDataSets" could not be read: EACCES');
 
         });
 
@@ -1839,6 +1858,19 @@ describe('the one data set insert, shared by Insert Data Set by Directory and th
             expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('All files processed.');
             expect(progressReport).toHaveBeenCalledWith({ message: 'Processing file 1 of 2: collectionsApi-Account.json', increment: 50 });
             expect(progressReport).toHaveBeenCalledWith({ message: 'Inserting Contact: round 1 of 1' });
+
+        });
+
+        // A NOTIFICATION RENDERS [label](command:…) AS A LINK THAT RUNS THE COMMAND, AND THE FILE NAME ARRIVES WITH THE REPOSITORY
+        test('given a data set file named as a command link, its progress shows no link', async () => {
+
+            writeDataSetFolder({ '[Fix](command:evil)': [record('Account', 1, 'Account_NickName')] }, { Account: 0 });
+
+            await insertFolder(buildConnection(), false);
+
+            const progressMessages = progressReport.mock.calls.map(([progress]) => progress.message);
+            expect(progressMessages).toEqual([expect.stringContaining('Processing file'), expect.stringContaining('Inserting')]);
+            progressMessages.forEach(progressMessage => expect(progressMessage).not.toContain('[Fix](command:evil)'));
 
         });
 

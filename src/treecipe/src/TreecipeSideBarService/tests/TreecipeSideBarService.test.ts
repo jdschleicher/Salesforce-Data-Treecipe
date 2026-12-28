@@ -379,7 +379,41 @@ describe('TreecipeSideBarService (#456)', () => {
                 finishEarlierSearch({ homes: [], skippedConfigurations: [] });
                 await earlierRefresh;
 
+                expect((vscode.commands.executeCommand as jest.Mock).mock.calls.map(call => call[2])).not.toContain(false);
+                expect(lastContextValue()).toBe(true);
+
+            });
+
+            // A CHECKOUT THAT WRITES FIFTY CONFIGS FIRES FIFTY EVENTS; A WALK EACH TOOK HUNDREDS OF MEGABYTES
+            it('given many refreshes during one search, searches once more for all of them and shows what that found', async () => {
+
+                setWorkspaceFolder(temporaryWorkspace);
+                const resolveTreecipeHomesSpy = jest.spyOn(ConfigurationService, 'resolveTreecipeHomes');
+                resolveTreecipeHomesSpy.mockResolvedValueOnce({ homes: [], skippedConfigurations: [] });
+
+                const firstRefresh = TreecipeSideBarService.refresh();
+                writeDomainConfiguration();
+                await Promise.all([firstRefresh, ...Array.from({ length: 50 }, () => TreecipeSideBarService.refresh())]);
+
+                expect(resolveTreecipeHomesSpy).toHaveBeenCalledTimes(2);
                 expect((vscode.commands.executeCommand as jest.Mock).mock.calls).toEqual([['setContext', TREECIPE_WORKSPACE_CONTEXT_KEY, true]]);
+
+                // THE SEARCH IS OVER, SO THE NEXT REFRESH STARTS ITS OWN
+                await TreecipeSideBarService.refresh();
+                expect(resolveTreecipeHomesSpy).toHaveBeenCalledTimes(3);
+
+            });
+
+            // THE WATCHER SAYS NOTHING WHEN THE JSON IS SAVED INTO A FILE CREATED EMPTY
+            it('given a domain config created empty, shows the commands', async () => {
+
+                setWorkspaceFolder(temporaryWorkspace);
+                writeDomainConfiguration();
+                fs.writeFileSync(path.join(temporaryWorkspace, 'domains', 'sales', 'treecipe', 'treecipe.config.json'), '');
+
+                await TreecipeSideBarService.refresh();
+
+                expect(lastContextValue()).toBe(true);
 
             });
 

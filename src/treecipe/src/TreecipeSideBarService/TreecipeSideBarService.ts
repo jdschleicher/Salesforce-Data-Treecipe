@@ -111,6 +111,8 @@ export class TreecipeSideBarService {
 
     private static latestRefreshNumber = 0;
 
+    private static runningSearch: Promise<void> | undefined;
+
     static register(subscriptions: { push(disposable: vscode.Disposable): void }) {
 
         const provider = new TreecipeSideBarProvider();
@@ -137,23 +139,64 @@ export class TreecipeSideBarService {
 
     /*
         The root config costs one stat, so the workspace is searched for domain homes (#853) only
-        without one. The view keeps its last answer while a search runs, and a refresh that started
-        later wins, so a slow search never overwrites a newer answer.
+        without one. One search runs at a time: a checkout that writes fifty configs asks for fifty
+        refreshes, and the running search is repeated once for all of them.
     */
     static async refresh(): Promise<void> {
 
-        const refreshNumber = ++this.latestRefreshNumber;
-        const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        this.latestRefreshNumber++;
 
-        if ( !workspaceRoot || this.isTreecipeConfigurationPresent(workspaceRoot) ) {
-            this.showWhetherTreecipeWorkspace(!!workspaceRoot);
+        if ( this.showAnswerWithoutSearch() ) {
             return;
         }
 
-        const hasDomainHome = await this.hasTreecipeHome(workspaceRoot);
-        if ( refreshNumber === this.latestRefreshNumber ) {
-            this.showWhetherTreecipeWorkspace(hasDomainHome);
+        this.runningSearch ??= this.searchUntilNoNewerRefresh();
+        await this.runningSearch;
+
+    }
+
+    private static async searchUntilNoNewerRefresh(): Promise<void> {
+
+        try {
+
+            while (true) {
+
+                const searchedRefreshNumber = this.latestRefreshNumber;
+                const hasConfiguration = await this.hasTreecipeConfiguration(this.readWorkspaceRoot());
+
+                if ( searchedRefreshNumber === this.latestRefreshNumber ) {
+                    this.showWhetherTreecipeWorkspace(hasConfiguration);
+                    return;
+                }
+
+                if ( this.showAnswerWithoutSearch() ) {
+                    return;
+                }
+
+            }
+
+        } finally {
+            this.runningSearch = undefined;
         }
+
+    }
+
+    // false WHEN ONLY A SEARCH CAN TELL: A FOLDER IS OPEN AND ITS ROOT HAS NO CONFIG
+    private static showAnswerWithoutSearch(): boolean {
+
+        const workspaceRoot = this.readWorkspaceRoot();
+        if ( workspaceRoot && !this.isTreecipeConfigurationPresent(workspaceRoot) ) {
+            return false;
+        }
+
+        this.showWhetherTreecipeWorkspace(!!workspaceRoot);
+        return true;
+
+    }
+
+    private static readWorkspaceRoot(): string | undefined {
+
+        return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 
     }
 
@@ -164,11 +207,16 @@ export class TreecipeSideBarService {
 
     }
 
-    // NOTHING AWAITS A REFRESH, SO A SEARCH THAT FAILS ANSWERS false RATHER THAN REJECTING
-    private static async hasTreecipeHome(workspaceRoot: string): Promise<boolean> {
+    /*
+        A config that cannot be read counts, as a malformed root config does: the watcher reports a
+        file created empty and then says nothing when its JSON is saved. Nothing awaits a refresh, so
+        a search that fails answers false rather than rejecting.
+    */
+    private static async hasTreecipeConfiguration(workspaceRoot: string | undefined): Promise<boolean> {
 
         try {
-            return ( await ConfigurationService.resolveTreecipeHomes(workspaceRoot) ).homes.length > 0;
+            const { homes, skippedConfigurations } = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+            return homes.length + skippedConfigurations.length > 0;
         } catch {
             return false;
         }
@@ -176,11 +224,12 @@ export class TreecipeSideBarService {
     }
 
     /*
-        The root home only. Read-only on purpose:
-        ConfigurationService.resolveTreecipeConfigurationFilePath can rewrite the stored setting and warn, which a view drawing itself must never do. A stored path counts only
-        under the same rule that resolver applies -- inside the workspace and a file. It runs during
-        activate, before any command is registered, so a file that vanishes mid-check or a denied stat
-        answers false rather than throwing.
+        The root home only. Read-only on purpose: ConfigurationService's
+        resolveTreecipeConfigurationFilePath can rewrite the stored setting and warn, which a view
+        drawing itself must never do. A stored path counts only under the same rule that resolver
+        applies -- inside the workspace and a file. It runs during activate, before any command is
+        registered, so a file that vanishes mid-check or a denied stat answers false rather than
+        throwing.
     */
     static isTreecipeConfigurationPresent(workspaceRoot: string | undefined): boolean {
 
