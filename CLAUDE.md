@@ -131,8 +131,9 @@ src/
     │   ├── ICollectionsApiJsonStructure.ts  # Interface for Collections API payload shape
     │   └── tests/
     ├── ConfigurationService/
-    │   ├── ConfigurationService.ts          # Reads/writes treecipe.config.json
+    │   ├── ConfigurationService.ts          # Reads/writes treecipe.config.json; resolveTreecipeHomes finds every treecipe/ home in the workspace (#850)
     │   └── tests/
+    │       └── mocks/                       # multiDomainWorkspace/: a root home and three under domains/, one with a refused objects path
     ├── DatasetInsertAttemptService/
     │   ├── DatasetInsertAttemptService.ts   # Each insert's insertAttemptSummary-<ts>.json (#469) and the data set row status read from it
     │   └── tests/

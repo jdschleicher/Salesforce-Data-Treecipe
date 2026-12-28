@@ -903,6 +903,15 @@ describe('Shared ConfigurationService Tests', () => {
 
         });
 
+        test('names the config file it was given, and treecipe.config.json when given none', () => {
+
+            expect(() => ConfigurationService.resolveConfiguredObjectsPath('/absolute/objects', workspaceRoot, 'domains/sales/treecipe/treecipe.config.json'))
+                .toThrow('"salesforceObjectsPath" in domains/sales/treecipe/treecipe.config.json is "/absolute/objects", which is an absolute path.');
+            expect(() => ConfigurationService.resolveConfiguredObjectsPath('/absolute/objects', workspaceRoot))
+                .toThrow('"salesforceObjectsPath" in treecipe.config.json is "/absolute/objects", which is an absolute path.');
+
+        });
+
     });
 
     describe('getFakeDataSetsFolderName', () => {

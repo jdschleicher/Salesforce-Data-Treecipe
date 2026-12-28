@@ -1,0 +1,4 @@
+{
+    "salesforceObjectsPath": "./domains/service/main/default/objects/",
+    "dataFakerService": "faker-js"
+}

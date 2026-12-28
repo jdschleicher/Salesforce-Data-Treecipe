@@ -35,6 +35,32 @@ export interface ITreecipeConfigurationPathResolution {
     staleReason?: StaleTreecipeConfigurationPathReason;
 }
 
+/*
+    A Treecipe home is a treecipe/ folder holding its own treecipe.config.json: the workspace root's,
+    or one inside a domain directory (#849). Every path a home's recipes, data sets and run files are
+    written to is built from it.
+*/
+export interface ITreecipeHome {
+    // FORWARD SLASHES ON EVERY MACHINE: "treecipe", "domains/sales/treecipe"
+    workspaceRelativeFolderPath: string;
+    folderPath: string;
+    configurationFilePath: string;
+    // EXACTLY ONE OF THE TWO IS SET. THE PROBLEM IS RAW WORKSPACE TEXT: ESCAPE IT BEFORE A NOTIFICATION SHOWS IT
+    objectsDirectoryPath?: string;
+    objectsDirectoryProblem?: string;
+}
+
+export interface ISkippedTreecipeConfiguration {
+    workspaceRelativeConfigurationFilePath: string;
+    // RAW WORKSPACE TEXT, AS ABOVE
+    reason: string;
+}
+
+export interface ITreecipeHomeResolution {
+    homes: ITreecipeHome[];
+    skippedConfigurations: ISkippedTreecipeConfiguration[];
+}
+
 export class ConfigurationService {
     
     private static configSection = 'salesforce-data-treecipe';
@@ -115,11 +141,13 @@ export class ConfigurationService {
         Backslashes are normalized first, as the config writer does, so a hand-written Windows
         path still resolves -- and so "C:\" cannot slip past the absolute check as a relative name.
     */
-    static resolveConfiguredObjectsPath(configuredObjectsPath: unknown, workspaceRoot: string): string {
+    static resolveConfiguredObjectsPath(configuredObjectsPath: unknown,
+                                        workspaceRoot: string,
+                                        configurationFileDisplayPath: string = this.getTreecipeConfigurationFileName()): string {
 
         const configuredValueText = JSON.stringify(configuredObjectsPath) ?? String(configuredObjectsPath);
         const refuse = (reason: string): never => {
-            throw new Error(`"salesforceObjectsPath" in treecipe.config.json is ${configuredValueText}, which ${reason}. Set it to a path relative to the workspace folder, such as "./force-app/main/default/objects/", or re-run "Initiate Configuration File", and run the command again.`);
+            throw new Error(`"salesforceObjectsPath" in ${configurationFileDisplayPath} is ${configuredValueText}, which ${reason}. Set it to a path relative to the workspace folder, such as "./force-app/main/default/objects/", or re-run "Initiate Configuration File", and run the command again.`);
         };
 
         if ( typeof configuredObjectsPath !== 'string' || configuredObjectsPath.trim() === '' ) {
@@ -408,6 +436,168 @@ export class ConfigurationService {
 
     }
 
+    /*
+        Every Treecipe home in the workspace (#850): each treecipe/ folder that holds a
+        treecipe.config.json. No link is followed and a linked treecipe/ folder or config file is
+        never read, because the files arrive with a cloned repository. A config that cannot be used
+        is reported by file and never hides the other homes. Both lists are sorted with "<", so the
+        order does not depend on the machine.
+    */
+    static async resolveTreecipeHomes(workspaceRoot: string): Promise<ITreecipeHomeResolution> {
+
+        const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
+        const homeResolution: ITreecipeHomeResolution = { homes: [], skippedConfigurations: [] };
+
+        // A FEW DIRECTORIES AT A TIME: LISTING A LARGE MONOREPO ALL AT ONCE HELD HUNDREDS OF MEGABYTES OF PENDING READS
+        const directoriesListedAtOnce = 32;
+        const directoryPathsToSearch = [resolvedWorkspaceRoot];
+        while ( directoryPathsToSearch.length > 0 ) {
+            const subdirectoryPathLists = await Promise.all(
+                directoryPathsToSearch.splice(0, directoriesListedAtOnce)
+                    .map((directoryPath) => this.collectTreecipeHomesInDirectory(directoryPath, resolvedWorkspaceRoot, homeResolution))
+            );
+            directoryPathsToSearch.push(...subdirectoryPathLists.flat());
+        }
+
+        const byText = (leftText: string, rightText: string) => ( leftText < rightText ? -1 : leftText > rightText ? 1 : 0 );
+        homeResolution.homes.sort((leftHome, rightHome) => byText(leftHome.workspaceRelativeFolderPath, rightHome.workspaceRelativeFolderPath));
+        homeResolution.skippedConfigurations.sort((leftSkipped, rightSkipped) => byText(leftSkipped.workspaceRelativeConfigurationFilePath, rightSkipped.workspaceRelativeConfigurationFilePath));
+
+        return homeResolution;
+
+    }
+
+    // ADDS THE HOME THIS DIRECTORY HOLDS, IF ANY, AND RETURNS THE SUBDIRECTORIES STILL TO SEARCH
+    private static async collectTreecipeHomesInDirectory(directoryPath: string,
+                                                         resolvedWorkspaceRoot: string,
+                                                         homeResolution: ITreecipeHomeResolution): Promise<string[]> {
+
+        let directoryEntries: fs.Dirent[];
+        try {
+            directoryEntries = await fs.promises.readdir(directoryPath, { withFileTypes: true });
+        } catch {
+            // A DIRECTORY THAT CANNOT BE READ HOLDS NO HOME THIS USER COULD GENERATE INTO
+            return [];
+        }
+
+        const homeFolderName = this.getDefaultTreecipeConfigurationFolderName();
+        const subdirectoryPathsToSearch: string[] = [];
+
+        for ( const directoryEntry of directoryEntries ) {
+
+            const entryPath = path.join(directoryPath, directoryEntry.name);
+            const isHomeFolderName = directoryEntry.name === homeFolderName;
+
+            if ( isHomeFolderName && directoryEntry.isSymbolicLink() ) {
+                homeResolution.skippedConfigurations.push({
+                    workspaceRelativeConfigurationFilePath: this.toWorkspaceRelativeForwardSlashPath(path.join(entryPath, this.getTreecipeConfigurationFileName()), resolvedWorkspaceRoot),
+                    reason: `"${this.toWorkspaceRelativeForwardSlashPath(entryPath, resolvedWorkspaceRoot)}" is a link, and a Treecipe home behind a link is not read. Replace the link with a real "${homeFolderName}" folder.`
+                });
+                continue;
+            }
+
+            // A DIRENT FROM readdir DESCRIBES THE LINK ITSELF, SO A LINKED DIRECTORY IS NOT A DIRECTORY HERE
+            if ( !VSCodeWorkspaceService.isPossibleTreecipeUsableDirectory(directoryEntry) ) {
+                continue;
+            }
+
+            // A HOME'S OWN FOLDERS HOLD RECIPES AND DATA SETS, NEVER ANOTHER HOME, AND CAN BE LARGE
+            const isTreecipeHome = isHomeFolderName && this.addTreecipeHomeInFolder(entryPath, resolvedWorkspaceRoot, homeResolution);
+            if ( !isTreecipeHome ) {
+                subdirectoryPathsToSearch.push(entryPath);
+            }
+
+        }
+
+        return subdirectoryPathsToSearch;
+
+    }
+
+    // false ONLY WHEN THE FOLDER HOLDS NO treecipe.config.json FILE AT ALL, SO IT IS AN ORDINARY FOLDER TO SEARCH
+    private static addTreecipeHomeInFolder(homeFolderPath: string,
+                                           resolvedWorkspaceRoot: string,
+                                           homeResolution: ITreecipeHomeResolution): boolean {
+
+        const configurationFilePath = path.join(homeFolderPath, this.getTreecipeConfigurationFileName());
+        const workspaceRelativeConfigurationFilePath = this.toWorkspaceRelativeForwardSlashPath(configurationFilePath, resolvedWorkspaceRoot);
+        const skip = (reason: string): true => {
+            homeResolution.skippedConfigurations.push({ workspaceRelativeConfigurationFilePath, reason });
+            return true;
+        };
+
+        let configurationFileStats: fs.Stats | undefined;
+        try {
+            configurationFileStats = fs.lstatSync(configurationFilePath, { throwIfNoEntry: false });
+        } catch (error) {
+            const failureReason = error instanceof Error ? error.message : String(error);
+            return skip(`"${workspaceRelativeConfigurationFilePath}" could not be looked at: ${failureReason}. Check the permissions of its "${this.getDefaultTreecipeConfigurationFolderName()}" folder.`);
+        }
+
+        if ( configurationFileStats?.isSymbolicLink() ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" is a link, and a Treecipe configuration behind a link is not read. Replace the link with the file itself.`);
+        }
+
+        // A DIRECTORY, OR A PIPE THAT WOULD NEVER FINISH BEING READ, IS NOT A CONFIG FILE
+        if ( !configurationFileStats?.isFile() ) {
+            return false;
+        }
+
+        // A CONFIG IS A FEW HUNDRED BYTES; THE FILE ARRIVES WITH A CLONED REPOSITORY AND IS READ ON THE EXTENSION HOST'S THREAD
+        const largestConfigurationFileBytes = 1024 * 1024;
+        if ( configurationFileStats.size > largestConfigurationFileBytes ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" is ${configurationFileStats.size} bytes, more than the ${largestConfigurationFileBytes} a Treecipe configuration is read up to. Replace it by re-running "Initiate Configuration File".`);
+        }
+
+        if ( !SfdxProjectService.isPathContainedInWorkspace(configurationFilePath, resolvedWorkspaceRoot) ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" resolves to a file outside this workspace, so it is not read. Move the Treecipe home inside the workspace folder.`);
+        }
+
+        let configurationDetail: unknown;
+        try {
+            configurationDetail = JSON.parse(fs.readFileSync(configurationFilePath, 'utf-8'));
+        } catch (error) {
+            const failureReason = error instanceof Error ? error.message : String(error);
+            return skip(`"${workspaceRelativeConfigurationFilePath}" could not be read as JSON: ${failureReason}. Fix the file, or delete it and re-run "Initiate Configuration File".`);
+        }
+
+        if ( configurationDetail === null || typeof configurationDetail !== 'object' || Array.isArray(configurationDetail) ) {
+            return skip(`"${workspaceRelativeConfigurationFilePath}" does not hold a JSON object. Fix the file, or delete it and re-run "Initiate Configuration File".`);
+        }
+
+        const treecipeHome: ITreecipeHome = {
+            workspaceRelativeFolderPath: this.toWorkspaceRelativeForwardSlashPath(homeFolderPath, resolvedWorkspaceRoot),
+            folderPath: homeFolderPath,
+            configurationFilePath
+        };
+
+        try {
+            const configuredObjectsPath = Object.prototype.hasOwnProperty.call(configurationDetail, 'salesforceObjectsPath')
+                ? (configurationDetail as TreecipeConfigDetail).salesforceObjectsPath
+                : undefined;
+            treecipeHome.objectsDirectoryPath = this.resolveConfiguredObjectsPath(configuredObjectsPath, resolvedWorkspaceRoot, workspaceRelativeConfigurationFilePath);
+        } catch (error) {
+            treecipeHome.objectsDirectoryProblem = error instanceof Error ? error.message : String(error);
+        }
+
+        homeResolution.homes.push(treecipeHome);
+        return true;
+
+    }
+
+    private static toWorkspaceRelativeForwardSlashPath(targetPath: string, resolvedWorkspaceRoot: string): string {
+
+        return path.relative(resolvedWorkspaceRoot, targetPath).split(path.sep).join('/');
+
+    }
+
+    // WORKSPACE-RELATIVE. WITH NO HOME GIVEN, THE WORKSPACE ROOT'S treecipe/ FOLDER
+    private static buildFolderPathInTreecipeHome(folderName: string, treecipeHome?: ITreecipeHome): string {
+
+        const homeFolderPath = treecipeHome?.workspaceRelativeFolderPath ?? this.getDefaultTreecipeConfigurationFolderName();
+        return `${homeFolderPath}/${folderName}`;
+
+    }
+
     static getSelectedDataFakerServiceConfig() {
         const selectedFakerServiceKey = "selectedFakerService";
         const fakerConfigurationSelection = this.getExtensionConfigValue(selectedFakerServiceKey);
@@ -425,11 +615,9 @@ export class ConfigurationService {
         return generatedRecipesFolderName;
     }
 
-    static getGeneratedRecipesFolderPath() {
-        
-        const defaultTreecipeConfigurationFolder = this.getDefaultTreecipeConfigurationFolderName();
-        const generatedRecipesFolderName = this.getGeneratedRecipesDefaultFolderName();
-        return (`${defaultTreecipeConfigurationFolder}/${generatedRecipesFolderName}`);
+    static getGeneratedRecipesFolderPath(treecipeHome?: ITreecipeHome): string {
+
+        return this.buildFolderPathInTreecipeHome(this.getGeneratedRecipesDefaultFolderName(), treecipeHome);
 
     }
 
@@ -443,11 +631,9 @@ export class ConfigurationService {
         return fakeDataSetsFolderName;
     }
 
-    static getFakeDataSetsFolderPath() {
-        
-        const defaultTreecipeConfigurationFolder = this.getDefaultTreecipeConfigurationFolderName();
-        const generatedRecipesFolderName = this.getFakeDataSetsFolderName();
-        return (`${defaultTreecipeConfigurationFolder}/${generatedRecipesFolderName}`);
+    static getFakeDataSetsFolderPath(treecipeHome?: ITreecipeHome): string {
+
+        return this.buildFolderPathInTreecipeHome(this.getFakeDataSetsFolderName(), treecipeHome);
 
     }
 
@@ -456,11 +642,9 @@ export class ConfigurationService {
         return picklistDependencyResultsFolderName;
     }
 
-    static getPicklistDependencyResultsFolderPath() {
+    static getPicklistDependencyResultsFolderPath(treecipeHome?: ITreecipeHome): string {
 
-        const defaultTreecipeConfigurationFolder = this.getDefaultTreecipeConfigurationFolderName();
-        const picklistDependencyResultsFolderName = this.getPicklistDependencyResultsFolderName();
-        return (`${defaultTreecipeConfigurationFolder}/${picklistDependencyResultsFolderName}`);
+        return this.buildFolderPathInTreecipeHome(this.getPicklistDependencyResultsFolderName(), treecipeHome);
 
     }
 
@@ -474,11 +658,9 @@ export class ConfigurationService {
         manifest is a json file, and a stray json in a package directory is not valid Salesforce
         metadata -- it would ride along into "sf project deploy" and fail the deploy it describes.
     */
-    static getPicklistDependencySpecsFolderPath() {
+    static getPicklistDependencySpecsFolderPath(treecipeHome?: ITreecipeHome): string {
 
-        const defaultTreecipeConfigurationFolder = this.getDefaultTreecipeConfigurationFolderName();
-        const picklistDependencySpecsFolderName = this.getPicklistDependencySpecsFolderName();
-        return (`${defaultTreecipeConfigurationFolder}/${picklistDependencySpecsFolderName}`);
+        return this.buildFolderPathInTreecipeHome(this.getPicklistDependencySpecsFolderName(), treecipeHome);
 
     }
 
