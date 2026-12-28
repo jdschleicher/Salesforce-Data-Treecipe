@@ -173,7 +173,7 @@ export class ExtensionCommandService {
             const configurationFilePath = await ConfigurationService.createTreecipeJSONConfigurationFile();
             if ( configurationFilePath ) {
                 // SO THE SIDE BAR SWAPS ITS INITIATE CONFIGURATION WELCOME FOR THE COMMAND LIST WITHOUT A RELOAD
-                TreecipeSideBarService.refresh();
+                void TreecipeSideBarService.refresh();
                 this.showConfigurationCreatedNotification(configurationFilePath);
             }
             return configurationFilePath;

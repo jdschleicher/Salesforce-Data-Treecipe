@@ -54,7 +54,7 @@ jest.mock('vscode', () => {
 
 }, { virtual: true });
 
-import { ConfigurationService } from '../../ConfigurationService/ConfigurationService';
+import { ConfigurationService, ITreecipeHomeResolution } from '../../ConfigurationService/ConfigurationService';
 import {
     TREECIPE_CONFIGURATION_FILE_GLOB,
     TREECIPE_SIDE_BAR_GROUPS,
@@ -301,20 +301,87 @@ describe('TreecipeSideBarService (#456)', () => {
 
         });
 
-        it('sets the context key and the rows from the workspace, and again on refresh', () => {
+        it('sets the context key and the rows from the workspace, and again on refresh', async () => {
 
             setWorkspaceFolder(temporaryWorkspace);
 
             TreecipeSideBarService.register([]);
+            await TreecipeSideBarService.refresh();
 
             expect(vscode.commands.executeCommand).toHaveBeenCalledWith('setContext', TREECIPE_WORKSPACE_CONTEXT_KEY, false);
             expect(registeredProvider().getChildren()).toEqual([]);
 
             writeDefaultConfiguration();
-            TreecipeSideBarService.refresh();
+            await TreecipeSideBarService.refresh();
 
             expect(vscode.commands.executeCommand).toHaveBeenLastCalledWith('setContext', TREECIPE_WORKSPACE_CONTEXT_KEY, true);
             expect(registeredProvider().getChildren()).toHaveLength(2);
+
+        });
+
+        describe('domain homes (#853)', () => {
+
+            const lastContextValue = () => (vscode.commands.executeCommand as jest.Mock).mock.calls.at(-1)?.[2];
+            const writeDomainConfiguration = () => {
+                fs.mkdirSync(path.join(temporaryWorkspace, 'domains', 'sales', 'treecipe'), { recursive: true });
+                fs.writeFileSync(path.join(temporaryWorkspace, 'domains', 'sales', 'treecipe', 'treecipe.config.json'), '{}');
+            };
+
+            it('given the only config in a domain directory, shows the commands, not the welcome', async () => {
+
+                setWorkspaceFolder(temporaryWorkspace);
+                writeDomainConfiguration();
+
+                TreecipeSideBarService.register([]);
+                await TreecipeSideBarService.refresh();
+
+                expect(lastContextValue()).toBe(true);
+                expect(registeredProvider().getChildren()).toHaveLength(2);
+
+            });
+
+            it('given a root config or no folder, answers without searching the workspace', async () => {
+
+                const resolveTreecipeHomesSpy = jest.spyOn(ConfigurationService, 'resolveTreecipeHomes');
+
+                await TreecipeSideBarService.refresh();
+                expect(lastContextValue()).toBe(false);
+
+                setWorkspaceFolder(temporaryWorkspace);
+                writeDefaultConfiguration();
+                await TreecipeSideBarService.refresh();
+                expect(lastContextValue()).toBe(true);
+
+                expect(resolveTreecipeHomesSpy).not.toHaveBeenCalled();
+
+            });
+
+            it('given a search that fails, answers false rather than rejecting', async () => {
+
+                setWorkspaceFolder(temporaryWorkspace);
+                jest.spyOn(ConfigurationService, 'resolveTreecipeHomes').mockRejectedValue(new Error('EACCES'));
+
+                await expect(TreecipeSideBarService.refresh()).resolves.toBeUndefined();
+                expect(lastContextValue()).toBe(false);
+
+            });
+
+            it('given a refresh while an earlier search still runs, keeps the later answer', async () => {
+
+                setWorkspaceFolder(temporaryWorkspace);
+                let finishEarlierSearch: (homeResolution: ITreecipeHomeResolution) => void;
+                jest.spyOn(ConfigurationService, 'resolveTreecipeHomes')
+                    .mockReturnValueOnce(new Promise(resolve => { finishEarlierSearch = resolve; }));
+
+                const earlierRefresh = TreecipeSideBarService.refresh();
+                writeDefaultConfiguration();
+                await TreecipeSideBarService.refresh();
+                finishEarlierSearch({ homes: [], skippedConfigurations: [] });
+                await earlierRefresh;
+
+                expect((vscode.commands.executeCommand as jest.Mock).mock.calls).toEqual([['setContext', TREECIPE_WORKSPACE_CONTEXT_KEY, true]]);
+
+            });
 
         });
 

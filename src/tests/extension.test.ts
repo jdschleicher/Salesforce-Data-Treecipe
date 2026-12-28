@@ -164,10 +164,21 @@ describe('activate', () => {
         The status bar item shows at window load only in a Treecipe workspace (#251), and that is
         decided by the manifest: elsewhere the extension starts on its first command, as before.
     */
-    it('activates at window load only in a workspace containing treecipe/treecipe.config.json', () => {
+    it('activates at window load only in a workspace containing a Treecipe home, at the root or in a domain directory (#853)', () => {
 
         const activationEvents: string[] = require('../../package.json').activationEvents ?? [];
-        expect(activationEvents).toEqual(['workspaceContains:treecipe/treecipe.config.json']);
+        expect(activationEvents).toEqual([
+            // THE EXACT PATH IS ONE STAT. VS CODE GIVES UP ON A GLOB AFTER 7 SECONDS, SO THE ROOT HOME NEVER DEPENDS ON IT
+            'workspaceContains:treecipe/treecipe.config.json',
+            'workspaceContains:**/treecipe/treecipe.config.json'
+        ]);
+
+    });
+
+    it('says the config path setting applies to the root home only', () => {
+
+        const configurationProperties = require('../../package.json').contributes.configuration[0].properties;
+        expect(configurationProperties['salesforce-data-treecipe.treecipeConfigurationPath'].description).toContain('applies to the root Treecipe home only');
 
     });
 

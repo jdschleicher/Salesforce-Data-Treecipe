@@ -1,5 +1,6 @@
 import { Connection, SfError } from "@salesforce/core";
-import { ConfigurationService } from "../ConfigurationService/ConfigurationService";
+import { ConfigurationService, ISkippedTreecipeConfiguration, ITreecipeHome, ITreecipeHomeResolution } from "../ConfigurationService/ConfigurationService";
+import { SfdxProjectService } from "../SfdxProjectService/SfdxProjectService";
 import { DirectoryProcessor } from "../DirectoryProcessingService/DirectoryProcessor";
 import { SalesforceOrgService } from "../SalesforceOrgService/SalesforceOrgService";
 import { VSCodeWorkspaceService } from "../VSCodeWorkspace/VSCodeWorkspaceService";
@@ -74,35 +75,102 @@ export class CollectionsApiService {
 
     static readonly collectionsApiRecordBatchSizeLimit = 200;
 
-    static async promptForDataSetObjectsPathVSCodeQuickItems(): Promise<vscode.QuickPickItem> | undefined {
+    static async promptForDataSetObjectsPathVSCodeQuickItems(): Promise<vscode.QuickPickItem | undefined> {
 
-        const expectedFakeDataSetsPath = ConfigurationService.getFakeDataSetsFolderPath();
         const workspaceRoot = VSCodeWorkspaceService.getWorkspaceRoot();
-        const generatedFakeDataSetsPath = `${workspaceRoot}/${expectedFakeDataSetsPath}`;
+        if ( !workspaceRoot ) {
+            return undefined;
+        }
 
-        let fakeDataSetDirectoryVSCodeQuickPickItems: vscode.QuickPickItem[] = [];
+        const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+        this.warnOfDomainHomesNotListed(homeResolution.skippedConfigurations);
 
-        while (true) {
-            
-            fakeDataSetDirectoryVSCodeQuickPickItems = await VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath(generatedFakeDataSetsPath, fakeDataSetDirectoryVSCodeQuickPickItems, ConfigurationService.getSelectedDataFakerServiceConfig());
+        const dataSetQuickPickItems = await this.listDataSetQuickPickItems(workspaceRoot, homeResolution.homes);
 
-            const selection = await vscode.window.showQuickPick(
-                fakeDataSetDirectoryVSCodeQuickPickItems,
-                {
-                    placeHolder: 'Select Data Set directory that contains the expected CollectionsApi JSON files',
-                    ignoreFocusOut: true
-                }
-            );
+        if ( dataSetQuickPickItems.length === 0 ) {
+            this.reportNoDataSetToInsert(homeResolution);
+            return undefined;
+        }
 
-            if (!selection) {
-                // IF NO SELECTION THE USER DIDN'T SELECT OR MOVED AWAY FROM SCREEN
-                return undefined; 
-            } else {
-                return selection;
+        // undefined WHEN THE USER DISMISSED THE PICKER
+        return await vscode.window.showQuickPick(
+            dataSetQuickPickItems,
+            {
+                placeHolder: 'Select Data Set directory that contains the expected CollectionsApi JSON files',
+                ignoreFocusOut: true
+            }
+        );
+
+    }
+
+    /*
+        The root's treecipe/FakeDataSets is listed whether or not its config was found, because the
+        treecipeConfigurationPath setting can keep that config elsewhere. A domain home's folders come
+        from discovery (#853), so one that resolves outside the workspace is never offered.
+    */
+    private static async listDataSetQuickPickItems(workspaceRoot: string, homes: ITreecipeHome[]): Promise<vscode.QuickPickItem[]> {
+
+        const selectedFakerService = ConfigurationService.getSelectedDataFakerServiceConfig();
+        const listDataSetsInFolder = async (fakeDataSetsFolderPath: string) => SfdxProjectService.isExistingDirectory(fakeDataSetsFolderPath)
+            ? await VSCodeWorkspaceService.getDataSetDirectoryQuickPickItemsByStartingDirectoryPath(fakeDataSetsFolderPath, [], selectedFakerService)
+            : [];
+
+        const rootHomeFolderName = ConfigurationService.getDefaultTreecipeConfigurationFolderName();
+        const domainHomes = homes.filter(home => home.workspaceRelativeFolderPath !== rootHomeFolderName);
+        const rootDataSetItems = await listDataSetsInFolder(`${workspaceRoot}/${ConfigurationService.getFakeDataSetsFolderPath()}`);
+
+        if ( domainHomes.length === 0 ) {
+            return rootDataSetItems;
+        }
+
+        const isInsideWorkspace = (candidatePath: string) => SfdxProjectService.isPathContainedInWorkspace(path.resolve(candidatePath), path.resolve(workspaceRoot));
+        const dataSetItems = rootDataSetItems.map(dataSetItem => ({ ...dataSetItem, description: rootHomeFolderName }));
+
+        for ( const domainHome of domainHomes ) {
+
+            const fakeDataSetsFolderPath = `${workspaceRoot}/${ConfigurationService.getFakeDataSetsFolderPath(domainHome)}`;
+            if ( !isInsideWorkspace(fakeDataSetsFolderPath) ) {
+                continue;
             }
 
+            const homeDataSetItems = await listDataSetsInFolder(fakeDataSetsFolderPath);
+            dataSetItems.push(...homeDataSetItems
+                .filter(dataSetItem => isInsideWorkspace(dataSetItem.detail))
+                .map(dataSetItem => ({ ...dataSetItem, description: domainHome.workspaceRelativeFolderPath })));
+
         }
-    
+
+        return dataSetItems;
+
+    }
+
+    // THE ROOT'S DATA SETS ARE LISTED WHATEVER ITS CONFIG HOLDS, SO ONLY A DOMAIN HOME CAN BE MISSING FROM THE PICKER
+    private static warnOfDomainHomesNotListed(skippedConfigurations: ISkippedTreecipeConfiguration[]): void {
+
+        const rootConfigurationFilePath = `${ConfigurationService.getDefaultTreecipeConfigurationFolderName()}/${ConfigurationService.getTreecipeConfigurationFileName()}`;
+        const skippedDomainReasons = skippedConfigurations
+            .filter(skipped => skipped.workspaceRelativeConfigurationFilePath !== rootConfigurationFilePath)
+            .map(skipped => skipped.reason);
+
+        if ( skippedDomainReasons.length === 0 ) {
+            return;
+        }
+
+        const otherHomesText = skippedDomainReasons.length > 1 ? ` ${skippedDomainReasons.length - 1} more could not be read either.` : '';
+        VSCodeWorkspaceService.showWarningMessage(`The data sets of a Treecipe home are not listed: ${RecipeYamlScalar.escapeForNotification(skippedDomainReasons[0])}${otherHomesText}`);
+
+    }
+
+    private static reportNoDataSetToInsert(homeResolution: ITreecipeHomeResolution): void {
+
+        if ( homeResolution.homes.length === 0 && homeResolution.skippedConfigurations.length === 0 ) {
+            // THROWS THE MISSING-CONFIG ERROR EVERY COMMAND SHARES, UNLESS THE SETTING NAMES A CONFIG KEPT ELSEWHERE
+            ConfigurationService.getTreecipeConfigurationDetail();
+        }
+
+        const selectedFakerService = RecipeYamlScalar.escapeForNotification(String(ConfigurationService.getSelectedDataFakerServiceConfig()));
+        VSCodeWorkspaceService.showWarningMessage(`No ${selectedFakerService} data set was found in this workspace's Treecipe homes, so there is nothing to insert. Run "Run Faker by Recipe" to create one, or "Select Faker Implementation" if yours were made with the other faker service.`);
+
     }
 
     /*

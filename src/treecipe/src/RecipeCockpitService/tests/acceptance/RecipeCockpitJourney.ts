@@ -20,6 +20,7 @@ import {
     TARGET_DEV_HUB_ENVIRONMENT_VARIABLE,
     TARGET_ORG_ENVIRONMENT_VARIABLE
 } from '../../../SalesforceOrgService/SalesforceOrgService';
+import { TreecipeSideBarService } from '../../../TreecipeSideBarService/TreecipeSideBarService';
 import { SalesforceCli } from '../../../SalesforceCli/SalesforceCli';
 import {
     FakeOrgConnections,
@@ -231,6 +232,8 @@ export class RecipeCockpitJourney implements IJourneyHost {
     private async activateExtension(): Promise<void> {
         const hostCallCountBefore = this.hostCalls.length;
         await activate({ subscriptions: this.extensionSubscriptions, workspaceState: this.workspaceState } as unknown as ExtensionContext);
+        // activate() DOES NOT WAIT FOR THE SIDE BAR'S SEARCH FOR HOMES (#853); THIS LATER REFRESH REPLACES IT AND IS AWAITED
+        await TreecipeSideBarService.refresh();
         this.hostCalls.splice(hostCallCountBefore);
     }
 

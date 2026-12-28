@@ -246,7 +246,7 @@ Each run writes a new `treecipe/FakeDataSets/dataset-<timestamp>` folder (`datas
 
 This command prompts the user for the following items:
 
-1. Select a pre-existing "dataset" directory with expected Collections-Api structure files
+1. Select a pre-existing "dataset" directory with expected Collections-Api structure files. The list holds the data sets, made with the selected faker service, of every Treecipe home in the workspace: the root's `treecipe/` folder and any domain directory's, such as `domains/sales/treecipe/`. When a domain home exists, each row says which home it is from. The insert's results are written inside the data set's own folder
 2. Pick the Salesforce org to insert into. Only orgs that answer when checked are offered; see [Which orgs the pickers list](#which-orgs-the-pickers-list)
 3. **Production orgs are refused.** Once connected, and before anything else is sent, the extension asks the org for its `IsSandbox` and `OrganizationType`. It inserts only into a sandbox or scratch org (`IsSandbox` is true) or a Developer Edition org (`OrganizationType` is exactly `Developer Edition`). Any other org, or one whose type cannot be read, gets a warning naming the org and its type (for example `Production · Enterprise Edition` or `type unknown`), and nothing is inserted: no record types are queried and no `InsertAttempts/` folder is written. There is no override. The picker still lists production orgs, because the CLI's local data cannot tell a Developer Edition org from production. The Recipe Cockpit's **Insert…** on a row of a tree's **Previously Used Data Sets** runs this same command and the same check
 4. Select "ALL OR NONE" option.
@@ -571,7 +571,7 @@ See below for troubleshooting when specific commands are not working:
   * Ensure "Initiate Configuration File" was successfully run
   * Ensure path in treecipe.config.json uses forward-slashes
   * Ensure "defaultFakerService" is set to "snowfakery"
-  * "Expected treecipe and config file missing" while `treecipe/treecipe.config.json` exists: the `salesforce-data-treecipe.treecipeConfigurationPath` setting names a file that is not there, usually because the project was moved or re-cloned, or `.vscode/settings.json` came from another machine. When the workspace config exists, the extension now switches to it, updates the setting and says so. If the dialog names that setting, delete it from `.vscode/settings.json` or re-run "Initiate Configuration File". A value in User settings is ignored
+  * "Expected treecipe and config file missing" while `treecipe/treecipe.config.json` exists: the `salesforce-data-treecipe.treecipeConfigurationPath` setting names a file that is not there, usually because the project was moved or re-cloned, or `.vscode/settings.json` came from another machine. When the workspace config exists, the extension now switches to it, updates the setting and says so. If the dialog names that setting, delete it from `.vscode/settings.json` or re-run "Initiate Configuration File". A value in User settings is ignored. The setting applies to the root `treecipe/` folder only, never to one inside a domain directory
 
 * **Salesforce Treecipe: Initiate Configuration File - initiateTreecipeConfigurationSetup:**
 
