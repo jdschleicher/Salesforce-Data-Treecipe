@@ -1803,6 +1803,23 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
   };
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFeatureFlagsConstants.ts
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ANY_ON_LABEL = "FF+";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_NONE_ON_LABEL = "FF−";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_PREFIX = "Feature flags, ";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_OF = " of ";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_SUFFIX = " on";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID = "cockpitFeatureFlags";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_TITLE = "Feature flags";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_INTRO = "Turn experimental cockpit features on or off. A change applies at once, and your choices follow you to every workspace on this machine.";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_BACK_LABEL = "← Back to the cockpit";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_ON_LABEL = "On";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_OFF_LABEL = "Off";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_DEFAULT_ON_NOTE = "Default: on";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_DEFAULT_OFF_NOTE = "Default: off";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_ID_PREFIX = "Id: ";
+  var RECIPE_COCKPIT_FEATURE_FLAGS_RESET_LABEL = "Reset all to defaults";
+
   // src/treecipe/src/RecipeCockpitService/panel/RecipeCockpitPanelConnection.ts
   var acquiredVsCodeApi = null;
   var vscodeApi = {
@@ -1823,12 +1840,17 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var cockpitBodyElement = null;
   var cockpitMetaElement = null;
   var cockpitDialogHostElement = null;
+  var cockpitFeatureFlagsElement = null;
   function connectPanel() {
     acquiredVsCodeApi = acquireVsCodeApi();
     loadStatusElement = document.getElementById("loadStatus");
     cockpitBodyElement = document.getElementById("cockpitBody");
     cockpitMetaElement = document.getElementById("cockpitMeta");
     cockpitDialogHostElement = document.getElementById("cockpitDialogHost");
+    cockpitFeatureFlagsElement = document.getElementById(RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID);
+  }
+  function listDialogBackgroundElements() {
+    return [cockpitBodyElement, cockpitFeatureFlagsElement, cockpitMetaElement, loadStatusElement];
   }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitCustomTreecipeConstants.ts
@@ -2634,13 +2656,13 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       reviewElement.appendChild(unchangedElement);
     }
     const actionsElement = createElement("div", "customTreecipeAskActions");
-    const backElement = settings.addControl(createButton("secondary", "customTreecipeBack", RECIPE_COCKPIT_CUSTOM_TREECIPE_BACK_LABEL), "save:back");
-    backElement.setAttribute("type", "button");
-    backElement.addEventListener("click", settings.onBack);
+    const backElement2 = settings.addControl(createButton("secondary", "customTreecipeBack", RECIPE_COCKPIT_CUSTOM_TREECIPE_BACK_LABEL), "save:back");
+    backElement2.setAttribute("type", "button");
+    backElement2.addEventListener("click", settings.onBack);
     const confirmElement = settings.addControl(createButton("primary", "customTreecipeConfirmSave", RECIPE_COCKPIT_CUSTOM_TREECIPE_CONFIRM_SAVE_LABEL), "save:confirm");
     confirmElement.setAttribute("type", "button");
     confirmElement.disabled = settings.isSaveRefused;
-    actionsElement.appendChild(backElement);
+    actionsElement.appendChild(backElement2);
     actionsElement.appendChild(confirmElement);
     reviewElement.appendChild(actionsElement);
     const save = function() {
@@ -2835,7 +2857,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       focusElement(enabledElements[nextIndex]);
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -2855,7 +2877,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const openerElement = customTreecipeDialog.openerElement;
     cockpitDialogHostElement.textContent = "";
     customTreecipeDialog = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -7023,7 +7045,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -7353,7 +7375,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     objectRefreshDialog = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -7650,7 +7672,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -7668,7 +7690,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     selfReferenceOverlayElement = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -11590,7 +11612,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         "What the Troubleshooting and Treecipe Adapter tabs run for a tree is kept with its recipe, in a RunArtifacts folder inside the tree folder of the run: the package.xml and CLI answer of each deploy, retrieve and permission set assignment, a record of each Generate permission set, a summary of how each Troubleshooting step ended (what History lists), the Adapter's retrieved metadata, its update snapshots and results, and query exports. Git ignores that folder, and a notification says so when its .gitignore no longer ignores everything. Files written before this, under treecipe/OrgOperations, treecipe/UpdateAttempts and treecipe/QueryResults, stay where they are. Restore previous values… lists the tree's snapshots from every run, so a regeneration hides none, and still lists the older ones there. A scratch org is not made for one tree, so its output stays in treecipe/OrgOperations.",
         "Reset Selections, right of a card's Generate fake data and insert button, clears its settings. An edit is in the recipe file, so Reset leaves it: clear it with the field's pencil.",
         "Edits on the Query tab are kept the same way, per tree; Reset beside a query puts back the generated text.",
-        "Shared object marks on the Branches tab are kept the same way, per tree."
+        "Shared object marks on the Branches tab are kept the same way, per tree.",
+        "The FF button at the top right opens the Feature flags page: experimental features, each with an On/Off switch. It reads FF+ while any flag is on and FF− while none is. A change applies at once. Your choices are kept by VS Code for you on this machine, not for the workspace, so they follow you to every workspace and nothing in a repository can turn a flag on. Reset all to defaults puts every flag back, after asking. Back to the cockpit, or Escape, returns you to the tab you left."
       ]
     }
   ];
@@ -11715,7 +11738,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       summaryElement.appendChild(createElement("li", "", summaryLine));
     });
   }
-  function buildHelpToggle() {
+  function buildHelpToggle(beforeToggle) {
     const toggleElement = createButton("primary", "helpToggle", RECIPE_COCKPIT_HELP_TOGGLE_LABEL);
     helpToggleElement = toggleElement;
     toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_HELP_TOGGLE_ARIA_LABEL);
@@ -11723,6 +11746,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     toggleElement.addEventListener("click", function() {
       if (!helpSectionElement) {
         return;
+      }
+      if (beforeToggle) {
+        beforeToggle();
       }
       setHelpExpanded(!isHelpExpanded, true);
       savePanelPlace();
@@ -14661,7 +14687,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     refusalElement.setAttribute("role", "alert");
     const saveElement = createButton("primary", "picklistEditorSave", "Save", "compact");
     const cancelElement = createButton("secondary", "picklistEditorCancel", "Cancel", "compact");
-    const resetElement = picklistValuesMessage.isEdited ? createButton("secondary", "picklistEditorReset", RECIPE_COCKPIT_PICKLIST_RESET_LABEL, "compact") : null;
+    const resetElement2 = picklistValuesMessage.isEdited ? createButton("secondary", "picklistEditorReset", RECIPE_COCKPIT_PICKLIST_RESET_LABEL, "compact") : null;
     let isSaving = false;
     const drawChoice = function() {
       const chosenCount = tileStates.filter(function(tileState) {
@@ -14672,8 +14698,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       });
       const reason = lockReason || (picklistValues.length > 0 && chosenCount === 0 ? RECIPE_COCKPIT_PICKLIST_CHOICE_EMPTY_REASON : "");
       saveElement.disabled = isSaving || !!reason || picklistValues.length === 0 || !isChanged;
-      if (resetElement) {
-        resetElement.disabled = isSaving || !!lockReason;
+      if (resetElement2) {
+        resetElement2.disabled = isSaving || !!lockReason;
       }
       reasonElement.textContent = reason;
       if (reason) {
@@ -14744,11 +14770,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       savePanelPlace();
       vscodeApi13.postMessage(message);
     });
-    if (resetElement) {
-      resetElement.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
-      resetElement.addEventListener("click", function(event) {
+    if (resetElement2) {
+      resetElement2.setAttribute("title", "Put back the lines " + field.fieldApiName + " had before it was edited, after a confirmation");
+      resetElement2.addEventListener("click", function(event) {
         event.stopPropagation();
-        if (resetElement.disabled) {
+        if (resetElement2.disabled) {
           return;
         }
         const message = {
@@ -14775,8 +14801,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     });
     const actionsElement = createElement("div", "fieldEditorActions");
     actionsElement.appendChild(saveElement);
-    if (resetElement) {
-      actionsElement.appendChild(resetElement);
+    if (resetElement2) {
+      actionsElement.appendChild(resetElement2);
     }
     actionsElement.appendChild(cancelElement);
     editorElement.appendChild(reasonElement);
@@ -15514,7 +15540,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -15532,7 +15558,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     unlinkOverlayElement = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -17306,10 +17332,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     return hasExpression || findFixedValue(tree, object.objectApiName, field.fieldApiName, void 0) !== null;
   }
   function buildResetTicksButton(newRecordsState, readTreecipeTick, redrawFieldTable) {
-    const resetElement = createButton("secondary", "updaterNewRecordsResetTicks", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL, "compact");
-    resetElement.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE);
-    resetElement.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL + " (" + newRecordsState.objectApiName + ")");
-    resetElement.addEventListener("click", function() {
+    const resetElement2 = createButton("secondary", "updaterNewRecordsResetTicks", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL, "compact");
+    resetElement2.setAttribute("title", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_TITLE);
+    resetElement2.setAttribute("aria-label", RECIPE_COCKPIT_UPDATER_NEW_RECORDS_RESET_TICKS_LABEL + " (" + newRecordsState.objectApiName + ")");
+    resetElement2.addEventListener("click", function() {
       const chosenFieldKeys = newRecordsState.fieldTreeState.updaterChosenFieldKeys;
       newRecordsState.fieldStates.forEach(function(fieldState) {
         if (fieldState.lockReason) {
@@ -17331,7 +17357,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       drawUpdaterObjectCount(newRecordsState.fieldObjectState);
       redrawFieldTable();
     });
-    return resetElement;
+    return resetElement2;
   }
 
   // src/treecipe/src/RecipeCockpitService/panel/adapter/AdapterFieldsToFill.ts
@@ -19901,6 +19927,226 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     focusElement(treeState.updaterParentWhereInputElement);
   }
 
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitUntrustedValue.ts
+  var RecipeCockpitUntrustedValue = class {
+    static isPlainRecord(candidate) {
+      return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+    }
+    static describeThrown(thrownValue) {
+      return String(thrownValue?.message ?? thrownValue);
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/RecipeCockpitFeatureFlags.ts
+  var RECIPE_COCKPIT_FEATURE_FLAGS = Object.freeze([
+    {
+      flagId: "showFeatureFlagIds",
+      label: "Show flag ids",
+      description: "Shows each flag's internal id on this page. A sample flag: it changes nothing else.",
+      isEnabledByDefault: false
+    }
+  ]);
+  var RECIPE_COCKPIT_FEATURE_FLAGS_VERSION = 1;
+  var RecipeCockpitFeatureFlags = class {
+    /*
+        The user's choices as the store kept them, each checked on its own: a flag the registry no
+        longer lists, or a value that is not a boolean, is dropped and that flag follows its default.
+        The map has no prototype, so an id such as "constructor" is never read as a choice.
+    */
+    static readStoredChoices(storedFeatureFlags) {
+      const choicesByFlagId = /* @__PURE__ */ Object.create(null);
+      if (!RecipeCockpitUntrustedValue.isPlainRecord(storedFeatureFlags) || storedFeatureFlags.version !== RECIPE_COCKPIT_FEATURE_FLAGS_VERSION || !RecipeCockpitUntrustedValue.isPlainRecord(storedFeatureFlags.enabledByFlagId)) {
+        return choicesByFlagId;
+      }
+      const storedEnabledByFlagId = storedFeatureFlags.enabledByFlagId;
+      RECIPE_COCKPIT_FEATURE_FLAGS.forEach((featureFlag) => {
+        const storedChoice = Object.prototype.hasOwnProperty.call(storedEnabledByFlagId, featureFlag.flagId) ? storedEnabledByFlagId[featureFlag.flagId] : void 0;
+        if (typeof storedChoice === "boolean") {
+          choicesByFlagId[featureFlag.flagId] = storedChoice;
+        }
+      });
+      return choicesByFlagId;
+    }
+    // EVERY FLAG'S VALUE IN REGISTRY ORDER: WHAT THE HOST POSTS, AND WHAT THE PAGE DRAWS FROM
+    static listEnabled(choicesByFlagId) {
+      return RECIPE_COCKPIT_FEATURE_FLAGS.map((featureFlag) => choicesByFlagId[featureFlag.flagId] ?? featureFlag.isEnabledByDefault);
+    }
+    static listDefaults() {
+      return RECIPE_COCKPIT_FEATURE_FLAGS.map((featureFlag) => featureFlag.isEnabledByDefault);
+    }
+    // THE HOST'S ANSWER AS THE PANEL READS IT: ONE BOOLEAN PER FLAG, OR EVERY DEFAULT
+    static readPostedEnabled(postedEnabledByIndex) {
+      const isOneBooleanPerFlag = Array.isArray(postedEnabledByIndex) && postedEnabledByIndex.length === RECIPE_COCKPIT_FEATURE_FLAGS.length && postedEnabledByIndex.every((postedEnabled) => typeof postedEnabled === "boolean");
+      return isOneBooleanPerFlag ? [...postedEnabledByIndex] : this.listDefaults();
+    }
+    static isEnabled(flagId, enabledByIndex2) {
+      return enabledByIndex2[RECIPE_COCKPIT_FEATURE_FLAGS.findIndex((featureFlag) => featureFlag.flagId === flagId)] === true;
+    }
+    static isFlagIndex(flagIndex) {
+      return typeof flagIndex === "number" && Number.isInteger(flagIndex) && flagIndex >= 0 && flagIndex < RECIPE_COCKPIT_FEATURE_FLAGS.length;
+    }
+  };
+
+  // src/treecipe/src/RecipeCockpitService/panel/featureFlags/FeatureFlagsButton.ts
+  var featureFlagsButtonElement = null;
+  function buildFeatureFlagsButton(onClick) {
+    const buttonElement = createButton("secondary", "featureFlagsToggle");
+    featureFlagsButtonElement = buttonElement;
+    buttonElement.setAttribute("type", "button");
+    buttonElement.setAttribute("aria-controls", RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID);
+    buttonElement.addEventListener("click", onClick);
+    return buttonElement;
+  }
+  function drawFeatureFlagsButton(enabledByIndex2, isPageOpen2) {
+    if (!featureFlagsButtonElement) {
+      return;
+    }
+    const enabledCount = enabledByIndex2.filter(function(isEnabled) {
+      return isEnabled;
+    }).length;
+    const label = RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_PREFIX + enabledCount + RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_OF + enabledByIndex2.length + RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ARIA_SUFFIX;
+    featureFlagsButtonElement.textContent = enabledCount > 0 ? RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_ANY_ON_LABEL : RECIPE_COCKPIT_FEATURE_FLAGS_BUTTON_NONE_ON_LABEL;
+    featureFlagsButtonElement.setAttribute("aria-label", label);
+    featureFlagsButtonElement.setAttribute("title", label);
+    featureFlagsButtonElement.setAttribute("aria-expanded", isPageOpen2 ? "true" : "false");
+  }
+  function focusFeatureFlagsButton() {
+    if (featureFlagsButtonElement) {
+      featureFlagsButtonElement.focus();
+    }
+  }
+
+  // src/treecipe/src/RecipeCockpitService/panel/featureFlags/FeatureFlagsPage.ts
+  var enabledByIndex = RecipeCockpitFeatureFlags.listDefaults();
+  var isPageOpen = false;
+  var scrollYBeforeOpen = 0;
+  var pressedFlagIndex = null;
+  var isResetAsked = false;
+  var flagListElement = null;
+  var resetElement = null;
+  var backElement = null;
+  function postToHost(panelMessage) {
+    vscodeApi.postMessage(panelMessage);
+  }
+  function buildFeatureFlagsToggle() {
+    const toggleElement = buildFeatureFlagsButton(function() {
+      setPageOpen(!isPageOpen);
+    });
+    buildPage();
+    drawFeatureFlags();
+    return toggleElement;
+  }
+  function closeFeatureFlagsPage() {
+    if (isPageOpen) {
+      setPageOpen(false, false);
+    }
+  }
+  function renderFeatureFlags(hostMessage) {
+    enabledByIndex = RecipeCockpitFeatureFlags.readPostedEnabled(hostMessage.enabledByIndex);
+    drawFeatureFlags();
+  }
+  function buildPage() {
+    const pageElement = cockpitFeatureFlagsElement;
+    if (!pageElement) {
+      return;
+    }
+    pageElement.setAttribute("role", "region");
+    pageElement.setAttribute("aria-label", RECIPE_COCKPIT_FEATURE_FLAGS_TITLE);
+    const headerElement = createElement("div", "featureFlagsHeader");
+    backElement = createButton("secondary", "featureFlagsBack", RECIPE_COCKPIT_FEATURE_FLAGS_BACK_LABEL);
+    backElement.setAttribute("type", "button");
+    backElement.addEventListener("click", function() {
+      setPageOpen(false);
+    });
+    headerElement.appendChild(backElement);
+    headerElement.appendChild(createElement("div", "featureFlagsTitle", RECIPE_COCKPIT_FEATURE_FLAGS_TITLE));
+    pageElement.appendChild(headerElement);
+    pageElement.appendChild(createElement("p", "featureFlagsIntro muted", RECIPE_COCKPIT_FEATURE_FLAGS_INTRO));
+    flagListElement = createElement("div", "featureFlagsList");
+    pageElement.appendChild(flagListElement);
+    resetElement = createButton("secondary", "featureFlagsReset", RECIPE_COCKPIT_FEATURE_FLAGS_RESET_LABEL);
+    resetElement.setAttribute("type", "button");
+    resetElement.addEventListener("click", function() {
+      if (!resetElement || resetElement.disabled) {
+        return;
+      }
+      isResetAsked = true;
+      postToHost({ command: "resetFeatureFlags" });
+    });
+    pageElement.appendChild(resetElement);
+    pageElement.addEventListener("keydown", function(keyEvent) {
+      if (keyEvent.key === "Escape" && isPageOpen) {
+        setPageOpen(false);
+      }
+    });
+  }
+  function drawFeatureFlags() {
+    drawFeatureFlagsButton(enabledByIndex, isPageOpen);
+    if (!flagListElement || !resetElement) {
+      return;
+    }
+    const isShowingFlagIds = RecipeCockpitFeatureFlags.isEnabled("showFeatureFlagIds", enabledByIndex);
+    const focusedFlagIndex = pressedFlagIndex;
+    pressedFlagIndex = null;
+    flagListElement.textContent = "";
+    RECIPE_COCKPIT_FEATURE_FLAGS.forEach(function(featureFlag, flagIndex) {
+      const isEnabled = enabledByIndex[flagIndex];
+      const rowElement = createElement("div", "sdtRowHeader featureFlagRow");
+      const primaryElement = createElement("div", "sdtRowHeaderPrimary");
+      const detailElement = createElement("div", "sdtRowHeaderDetail muted");
+      const switchElement = createButton("secondary", "featureFlagSwitch", isEnabled ? RECIPE_COCKPIT_FEATURE_FLAGS_ON_LABEL : RECIPE_COCKPIT_FEATURE_FLAGS_OFF_LABEL, "compact");
+      switchElement.setAttribute("type", "button");
+      switchElement.setAttribute("role", "switch");
+      switchElement.setAttribute("aria-checked", isEnabled ? "true" : "false");
+      switchElement.setAttribute("aria-label", featureFlag.label);
+      switchElement.addEventListener("click", function() {
+        pressedFlagIndex = flagIndex;
+        postToHost({ command: "setFeatureFlag", flagIndex, isEnabled: !isEnabled });
+      });
+      primaryElement.appendChild(createElement("span", "featureFlagLabel", featureFlag.label));
+      primaryElement.appendChild(switchElement);
+      detailElement.appendChild(createElement("span", "featureFlagDescription", featureFlag.description));
+      detailElement.appendChild(createElement("span", "featureFlagDefault", featureFlag.isEnabledByDefault ? RECIPE_COCKPIT_FEATURE_FLAGS_DEFAULT_ON_NOTE : RECIPE_COCKPIT_FEATURE_FLAGS_DEFAULT_OFF_NOTE));
+      if (isShowingFlagIds) {
+        detailElement.appendChild(createElement("span", "featureFlagId", RECIPE_COCKPIT_FEATURE_FLAGS_ID_PREFIX + featureFlag.flagId));
+      }
+      rowElement.appendChild(primaryElement);
+      rowElement.appendChild(detailElement);
+      flagListElement.appendChild(rowElement);
+      if (flagIndex === focusedFlagIndex) {
+        switchElement.focus();
+      }
+    });
+    resetElement.disabled = enabledByIndex.every(function(isEnabled, flagIndex) {
+      return isEnabled === RECIPE_COCKPIT_FEATURE_FLAGS[flagIndex].isEnabledByDefault;
+    });
+    if (isResetAsked && resetElement.disabled && backElement) {
+      backElement.focus();
+    }
+    isResetAsked = false;
+  }
+  function setPageOpen(isOpen, isReturningToPlace = true) {
+    if (!cockpitFeatureFlagsElement) {
+      return;
+    }
+    if (isOpen) {
+      scrollYBeforeOpen = typeof window.scrollY === "number" ? window.scrollY : 0;
+    }
+    isPageOpen = isOpen;
+    setShown(cockpitBodyElement, !isOpen);
+    setShown(cockpitFeatureFlagsElement, isOpen);
+    drawFeatureFlagsButton(enabledByIndex, isPageOpen);
+    if (isOpen) {
+      window.scrollTo(0, 0);
+      if (backElement) {
+        backElement.focus();
+      }
+    } else if (isReturningToPlace) {
+      window.scrollTo(0, scrollYBeforeOpen);
+      focusFeatureFlagsButton();
+    }
+  }
+
   // src/treecipe/src/RecipeCockpitService/panel/shell/CockpitMeta.ts
   var cockpitVersionElement = null;
   var cockpitChangelogElement = null;
@@ -19926,7 +20172,8 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     changelogElement.addEventListener("click", function() {
       vscodeApi.postMessage({ command: "openChangelog" });
     });
-    const helpToggleElement2 = buildHelpToggle();
+    const helpToggleElement2 = buildHelpToggle(closeFeatureFlagsPage);
+    cockpitMetaElement.appendChild(buildFeatureFlagsToggle());
     cockpitMetaElement.appendChild(changelogElement);
     cockpitMetaElement.appendChild(helpToggleElement2);
   }
@@ -20081,7 +20328,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return renderedSequence;
       },
       dialogHostElement: cockpitDialogHostElement,
-      backgroundElements: [cockpitBodyElement, cockpitMetaElement, loadStatusElement],
+      backgroundElements: listDialogBackgroundElements(),
       toggleGlyphViewBox: RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX,
       toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
@@ -20127,6 +20374,10 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   function routeHostMessage(hostMessage) {
     if (hostMessage.command === "extensionInfo") {
       renderExtensionInfo(hostMessage);
+      return;
+    }
+    if (hostMessage.command === "featureFlags") {
+      renderFeatureFlags(hostMessage);
       return;
     }
     if (hostMessage.command === "confirmRequest") {

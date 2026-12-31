@@ -344,6 +344,7 @@ describe.each(BACKENDS)('RecipeCockpitService, a self-reference in a %s recipe (
             expect(checksOf(panel)).toEqual([]);
             expect(panel.findAll(dialogElement, 'selfReferenceRemove')).toEqual([]);
             expect(panel.cockpitBodyElement.attributes.inert).toBe('');
+            expect(panel.cockpitFeatureFlagsElement.attributes.inert).toBe('');
             expect(panel.activeElement()).toBe(panel.findAll(dialogElement, 'selfReferenceSave')[0]);
 
             pressNamed(panel, 'selfReferenceSave');

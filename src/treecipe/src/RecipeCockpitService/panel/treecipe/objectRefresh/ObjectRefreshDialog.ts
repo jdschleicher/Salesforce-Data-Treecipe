@@ -4,7 +4,7 @@ import { OBJECT_REFRESH_KINDS, OBJECT_REFRESH_KIND_LABELS, OBJECT_REFRESH_MODES,
 import type { ObjectRefreshKind, ObjectRefreshMode } from '../../../RecipeCockpitObjectRefreshConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX } from '../../../RecipeCockpitPanelConstants';
 import { buildRowTable } from '../../RecipeCockpitPanelBuilders';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { renderedSequence } from '../../shell/PanelRender';
 import { dataOrgPicker } from '../dataOrg/DataOrgPickerState';
 import { buildDataOrgView } from '../dataOrg/DataOrgView';
@@ -157,7 +157,7 @@ export function renderObjectRefreshState(hostMessage: IObjectRefreshStateMessage
         if (event.target === overlayElement && typeof event.preventDefault === 'function') { event.preventDefault(); }
     });
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.setAttribute('inert', ''); }
     });
 
@@ -464,7 +464,7 @@ export function closeObjectRefreshDialog(isFocusReturned: boolean): void {
     cockpitDialogHostElement.textContent = '';
     objectRefreshDialog = null;
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.removeAttribute('inert'); }
     });
 

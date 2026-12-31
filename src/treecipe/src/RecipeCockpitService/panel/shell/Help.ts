@@ -170,7 +170,7 @@ export function drawHelpSummary(): void {
     none: before the first model, and after a failure to draw. STILL A PRIMARY BUTTON, AS IT WAS
     IN THE TOOLBAR (#363).
 */
-export function buildHelpToggle(): HTMLButtonElement {
+export function buildHelpToggle(beforeToggle?: () => void): HTMLButtonElement {
 
     const toggleElement = createButton('primary', 'helpToggle', RECIPE_COCKPIT_HELP_TOGGLE_LABEL);
     helpToggleElement = toggleElement;
@@ -178,6 +178,7 @@ export function buildHelpToggle(): HTMLButtonElement {
     toggleElement.setAttribute('title', RECIPE_COCKPIT_HELP_TOGGLE_ARIA_LABEL);
     toggleElement.addEventListener('click', function () {
         if (!helpSectionElement) { return; }
+        if (beforeToggle) { beforeToggle(); }
         setHelpExpanded(!isHelpExpanded, true);
         savePanelPlace();
     });

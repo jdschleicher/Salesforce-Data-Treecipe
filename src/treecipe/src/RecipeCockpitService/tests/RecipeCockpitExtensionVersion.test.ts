@@ -319,7 +319,8 @@ describe('RecipeCockpitService, the version and the CHANGELOG link at the top ri
             const changelogElement = changelogElementOf(panel);
             const glyphElement = changelogElement.children[0];
 
-            expect(panel.cockpitMetaElement.children).toEqual([changelogElement, panel.findAll(panel.cockpitMetaElement, 'helpToggle')[0]]);
+            // THE FF BUTTON (#867) COMES FIRST, SO ? STAYS LAST ON THE LINE (#350)
+            expect(panel.cockpitMetaElement.children.slice(1)).toEqual([changelogElement, panel.findAll(panel.cockpitMetaElement, 'helpToggle')[0]]);
             expect(changelogElement.children).toEqual([glyphElement, versionElementOf(panel)]);
             expect(versionElementOf(panel).tagName).toBe('span');
             expect(versionElementOf(panel).textContent).toBe('');
@@ -387,7 +388,7 @@ describe('RecipeCockpitService, the version and the CHANGELOG link at the top ri
 
             const helpToggleElement = panel.findAll(panel.cockpitMetaElement, 'helpToggle')[0];
             expect(versionElementOf(panel).textContent).toBe('v3.90.0');
-            expect(panel.cockpitMetaElement.children).toEqual([changelogElementOf(panel), helpToggleElement]);
+            expect(panel.cockpitMetaElement.children.slice(1)).toEqual([changelogElementOf(panel), helpToggleElement]);
             expect(versionElementOf(panel).parentNode).toBe(changelogElementOf(panel));
             expect(panel.findAll(panel.cockpitBodyElement, 'cockpitChangelog')).toBeEmpty();
             expect(panel.findAll(panel.cockpitBodyElement, 'helpToggle')).toBeEmpty();

@@ -14,9 +14,10 @@ import { renderDatasetRecordCounts } from './datasets/DatasetRow';
 import { renderDatasetAdded, renderDatasetLastInsert, renderDatasetPreferences } from './datasets/DatasetsTab';
 import { drawBranchFieldHeatState, drawBranchHeat, renderTreeBranchChoices, renderTreeBranchFieldHeat, renderTreeBranchHeat } from './branches/BranchesTab';
 import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from './query/QueryTab';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, connectPanel, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
 import { runLocks } from './RecipeCockpitRunLocks';
+import { renderFeatureFlags } from './featureFlags/FeatureFlagsPage';
 import { renderCockpitMeta, renderExtensionInfo } from './shell/CockpitMeta';
 import { endLoadProgress, failLoadProgress, renderLoadPhase, startLoadProgress } from './shell/LoadProgress';
 import { readRestorablePlace, saveScrolledPlace } from './shell/PanelPlace';
@@ -59,7 +60,7 @@ export function startRecipeCockpitPanel(): void {
         postMessage: function (message) { vscodeApi.postMessage(message); },
         readRenderedSequence: function () { return renderedSequence; },
         dialogHostElement: cockpitDialogHostElement,
-        backgroundElements: [cockpitBodyElement, cockpitMetaElement, loadStatusElement],
+        backgroundElements: listDialogBackgroundElements(),
         toggleGlyphViewBox: RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX,
         toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
@@ -119,6 +120,11 @@ function routeHostMessage(hostMessage: any): void {
 
     if (hostMessage.command === 'extensionInfo') {
         renderExtensionInfo(hostMessage);
+        return;
+    }
+
+    if (hostMessage.command === 'featureFlags') {
+        renderFeatureFlags(hostMessage);
         return;
     }
 

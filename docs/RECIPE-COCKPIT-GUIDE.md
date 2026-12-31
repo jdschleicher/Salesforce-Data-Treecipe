@@ -205,6 +205,13 @@ A scratch org is not made for one tree, so its output stays in `treecipe/OrgOper
 Edits on the **Query** tab are kept the same way, per tree; **Reset** beside a query puts back the generated text.
 Shared object marks on the **Branches** tab are kept the same way, per tree.
 
+The **FF** button at the top right opens the **Feature flags** page: experimental features, each with an **On/Off** switch.
+It reads **FF+** while any flag is on and **FF−** while none is.
+A change applies at once.
+Your choices are kept by VS Code for you on this machine, not for the workspace, so they follow you to every workspace and nothing in a repository can turn a flag on.
+**Reset all to defaults** puts every flag back, after asking.
+**Back to the cockpit**, or Escape, returns you to the tab you left.
+
 ![The help section open, listing which cards differ from their recipe files](images/recipe-cockpit/where-changes-are-stored.png)
 
 ## faker-js and snowfakery

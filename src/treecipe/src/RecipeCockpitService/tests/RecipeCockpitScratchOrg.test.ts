@@ -1047,7 +1047,8 @@ describe('RecipeCockpitService, "+ New scratch org" in the Treecipe tab (#200, #
 
             expect(cliCallKinds()).toEqual(['org create']);
             expect(vscode.window.withProgress).toHaveBeenCalledTimes(1);
-            expect(postedPanelMessages.at(-1)).toEqual({ command: 'scratchOrgState', isRunning: true });
+            // THE LAST MESSAGE OF THE REPLAY ITSELF: THE FEATURE FLAGS (#867) FOLLOW EVERY REPLAY
+            expect(postedPanelMessages.filter(hostMessage => hostMessage.command !== 'featureFlags').at(-1)).toEqual({ command: 'scratchOrgState', isRunning: true });
 
             await receivedMessageHandler({ command: 'rendered', renderSequence: lastRenderSequence() });
             isNewOrgAuthorized = true;

@@ -48,7 +48,7 @@ import {
 } from '../../../RecipeCockpitAdapterConstants';
 import { RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_PREFIX, RECIPE_COCKPIT_BRANCH_FIELD_HEAT_MODAL_NOTE_SUFFIX } from '../../../RecipeCockpitBranchesConstants';
 import { RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH, RECIPE_COCKPIT_TREE_BROKEN_GLYPH_PATH, RECIPE_COCKPIT_TREE_GLYPH_TRANSFORM, RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX, RECIPE_COCKPIT_TREE_LINKED_GLYPH_PATH } from '../../../RecipeCockpitPanelConstants';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { renderedSequence } from '../../shell/PanelRender';
 import type { CardTreeState, ICardField, ICardTree } from '../card/CardTypes';
 import { buildChildrenAskBox, openChildrenChoice, postChildrenAsk, readChildrenOffer, restoreObjectWithChildren } from './CustomTreecipeChildren';
@@ -390,7 +390,7 @@ export function openCustomTreecipeDialog(treeState: CardTreeState, openerElement
         focusElement(enabledElements[nextIndex]);
     });
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.setAttribute('inert', ''); }
     });
 
@@ -411,7 +411,7 @@ export function closeCustomTreecipeDialog(isFocusReturned: boolean): void {
     cockpitDialogHostElement.textContent = '';
     customTreecipeDialog = null;
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.removeAttribute('inert'); }
     });
 

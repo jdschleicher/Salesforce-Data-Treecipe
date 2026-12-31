@@ -1,5 +1,13 @@
 # Change Log
 
+## [3.267.0] - Recipe Cockpit: a Feature flags page, opened from an FF button at the top right (#867)
+
+- **An FF button sits at the top right of the Recipe Cockpit**, before CHANGELOG and ?. It reads **FF+** while any feature flag is on and **FF−** while none is, and its tooltip says how many are on.
+- **It opens the Feature flags page**: one row per experimental feature with its description, its default and an **On/Off** switch. A change applies at once. **Reset all to defaults** asks first. **Back to the cockpit**, or Escape, returns you to the tab you left, where you left it.
+- **Your choices are yours, not the workspace's.** They are kept by VS Code for you on this machine and follow you to every workspace, so nothing in a cloned repository can turn a flag on. Everyone with the cockpit open can use the page.
+- **One sample flag ships, "Show flag ids"**, which shows each flag's internal id on the page and changes nothing else. No existing feature moved behind a flag, and `recipeCockpitEnabled` is still the setting that turns the cockpit on.
+- If a change cannot be saved, a warning says so and the page shows what is saved.
+
 ## [3.266.0] - Treecipe homes: Insert Data Set by Directory, activation and the Activity Bar view find domain homes (#853)
 
 Fourth slice of Treecipe homes per domain directory (#849).

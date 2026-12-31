@@ -1,3 +1,4 @@
+button "Feature flags, 0 of 1 on" [collapsed]
 button "Open CHANGELOG on GitHub"
 button "About this cockpit" [collapsed]
 text "Target Org Manager"

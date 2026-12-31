@@ -71,6 +71,7 @@ import { RecipeCockpitAdapterState } from './RecipeCockpitAdapterState';
 import { RecipeCockpitRecordLinksHost } from './RecipeCockpitRecordLinksHost';
 import { RecipeCockpitBranchesHost } from './RecipeCockpitBranchesHost';
 import { RecipeCockpitCustomTreecipeHost } from './RecipeCockpitCustomTreecipeHost';
+import { RecipeCockpitFeatureFlagsHost } from './RecipeCockpitFeatureFlagsHost';
 import {
     IRecipeCockpitRunArtifactsLocation,
     RECIPE_COCKPIT_RUN_ARTIFACTS_NOT_GIT_IGNORED_NOTE,
@@ -276,6 +277,9 @@ export class RecipeCockpitService {
         that opens the panel; a cockpit opened without one simply remembers nothing.
     */
     static recipeCockpitWorkspaceState: IRecipeCockpitWorkspaceState | undefined;
+
+    // WHERE THE FEATURE FLAGS PAGE KEEPS THE USER'S CHOICES (#867), ACROSS WORKSPACES; WITHOUT ONE EVERY FLAG IS ITS DEFAULT
+    static recipeCockpitGlobalState: IRecipeCockpitWorkspaceState | undefined;
 
     /*
         The reader's place waiting to be written to workspaceState, and the timer that writes it.
@@ -655,12 +659,14 @@ export class RecipeCockpitService {
     */
     static async openRecipeCockpitPanel(workspaceRoot: string,
                                         workspaceState?: IRecipeCockpitWorkspaceState,
-                                        openFocusRequest?: RecipeCockpitOpenFocusRequest): Promise<vscode.WebviewPanel> {
+                                        openFocusRequest?: RecipeCockpitOpenFocusRequest,
+                                        globalState?: IRecipeCockpitWorkspaceState): Promise<vscode.WebviewPanel> {
 
         const existingCockpitPanel = this.recipeCockpitPanel;
         // A PLACE STILL WAITING TO BE WRITTEN BELONGS TO THE WORKSPACE STATE IT WAS SAVED UNDER
         this.flushPanelPlacePersist();
         this.recipeCockpitWorkspaceState = workspaceState;
+        this.recipeCockpitGlobalState = globalState;
 
         /*
             Re-running the command on an open panel reloads what it SHOWS (#222): the run the reader
@@ -1371,6 +1377,11 @@ export class RecipeCockpitService {
             return;
         }
 
+        if ( RecipeCockpitFeatureFlagsHost.isFeatureFlagsPanelAction(panelAction) ) {
+            await RecipeCockpitFeatureFlagsHost.executePanelAction(this, cockpitPanel, panelAction);
+            return;
+        }
+
         if ( RecipeCockpitCustomTreecipeHost.isCustomTreecipePanelAction(panelAction) ) {
             await RecipeCockpitCustomTreecipeHost.executePanelAction(this, cockpitPanel, panelAction);
             return;
@@ -1430,6 +1441,8 @@ export class RecipeCockpitService {
                 panelState.dataOrgSelection = undefined;
                 panelState.dataOrgRequestSequence++;
                 panelAction.hostMessages.forEach(hostMessage => cockpitPanel.webview.postMessage(hostMessage));
+                // THE FF BUTTON IS DRAWN ON EVERY DOCUMENT, WITH OR WITHOUT A MODEL (#867)
+                RecipeCockpitFeatureFlagsHost.postFeatureFlags(this, cockpitPanel);
                 return;
 
             case 'activateActions':
@@ -2159,6 +2172,10 @@ export class RecipeCockpitService {
 
         if ( panelMessage && RecipeCockpitBranchesHost.isBranchesCommand(panelMessage.command) ) {
             return RecipeCockpitBranchesHost.routePanelMessage(panelMessage, panelState);
+        }
+
+        if ( panelMessage && RecipeCockpitFeatureFlagsHost.isFeatureFlagsCommand(panelMessage.command) ) {
+            return RecipeCockpitFeatureFlagsHost.routePanelMessage(panelMessage);
         }
 
         if ( panelMessage && RecipeCockpitCustomTreecipeHost.isCustomTreecipeCommand(panelMessage.command) ) {

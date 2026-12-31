@@ -258,6 +258,25 @@ describe('RecipeCockpitService, row presentation (#558)', () => {
 
     });
 
+    describe('the Feature Flags page (#867)', () => {
+
+        it('draws each flag as a two-line row header: its label and switch first, then its description and default', () => {
+
+            const panel = runPanelScript();
+            const flagRows = panel.findAll(panel.cockpitFeatureFlagsElement, 'featureFlagRow');
+
+            expect(flagRows.length).toBeGreaterThan(0);
+            flagRows.forEach((flagRow: any) => {
+                expect(flagRow.className.split(' ')).toContain('sdtRowHeader');
+                expect(flagRow.children.map((lineElement: any) => lineElement.className.split(' ')[0])).toEqual(['sdtRowHeaderPrimary', 'sdtRowHeaderDetail']);
+                expect(flagRow.children[0].children.map((childElement: any) => childElement.className.split(' ').find((className: string) => className.startsWith('featureFlag')))).toEqual(['featureFlagLabel', 'featureFlagSwitch']);
+                expect(flagRow.children[1].children.map((childElement: any) => childElement.className.split(' ')[0])).toEqual(['featureFlagDescription', 'featureFlagDefault']);
+            });
+
+        });
+
+    });
+
     describe('a "Faker?" list (#734)', () => {
 
         it('draws each entry as a two-line row header: the label that picks it and its category, then its expression and example', () => {

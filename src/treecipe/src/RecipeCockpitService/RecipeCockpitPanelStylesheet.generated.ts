@@ -1257,6 +1257,43 @@ export const RECIPE_COCKPIT_PANEL_STYLESHEET = `    html, body {
     .githubGlyph { display: block; width: 18px; height: 18px; }
     .githubGlyph path { fill: var(--sdt-on-header-muted); }
     .cockpitChangelog:hover .githubGlyph path, .cockpitChangelog:focus-visible .githubGlyph path { fill: var(--sdt-action); }
+    /* THE FF BUTTON IS AS TALL AS CHANGELOG AND ? BESIDE IT, AND DRAWN PRESSED WHILE ITS PAGE IS OPEN, AS ? IS (#867) */
+    .cockpitMeta .featureFlagsToggle {
+        box-sizing: border-box;
+        height: 2rem;
+        min-height: 0;
+        min-width: 2rem;
+        padding: 0 0.7rem;
+        font-size: 1em;
+        font-weight: 700;
+        line-height: 1;
+        border-radius: 999px;
+    }
+    .cockpitMeta .featureFlagsToggle[aria-expanded="true"] {
+        color: var(--sdt-on-action);
+        background-color: var(--sdt-on-header);
+        border-color: var(--sdt-action);
+        box-shadow: inset 0 0 0 2px var(--sdt-action);
+    }
+    .featureFlagsPage {
+        color: var(--sdt-text);
+        background-color: var(--sdt-surface);
+        border: 1px solid var(--sdt-border);
+        border-radius: 8px;
+        padding: 0.6rem 0.9rem;
+        margin: 0.25rem 0 0.75rem 0;
+    }
+    .featureFlagsHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .featureFlagsTitle { font-weight: 600; font-size: 1.1em; }
+    .featureFlagsIntro { margin: 0.5rem 0; }
+    .featureFlagsList { display: flex; flex-direction: column; margin: 0.5rem 0 0.75rem 0; }
+    .featureFlagRow { padding: 0.5rem 0; border-top: 1px solid var(--sdt-border); }
+    .featureFlagRow:last-child { border-bottom: 1px solid var(--sdt-border); }
+    .featureFlagRow .sdtRowHeaderPrimary { align-items: center; justify-content: space-between; }
+    .featureFlagLabel { font-weight: 600; }
+    .featureFlagSwitch { min-width: 3rem; }
+    /* ON IS A CHANGE OF FILL AND OF WORD, NEVER COLOUR ALONE */
+    .featureFlagSwitch.sdtButton[aria-checked="true"] { color: var(--sdt-on-action); background-color: var(--sdt-action); border-color: var(--sdt-action-edge); }
     .confirmOverlay {
         position: fixed;
         inset: 0;

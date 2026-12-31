@@ -12,7 +12,7 @@ import {
     RECIPE_COCKPIT_SELF_REFERENCE_SAVE_LABEL,
     RECIPE_COCKPIT_SELF_REFERENCE_SET_UP_LABEL
 } from '../../../RecipeCockpitSelfReferenceConstants';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi } from '../../RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, vscodeApi } from '../../RecipeCockpitPanelConnection';
 import { runLocks } from '../../RecipeCockpitRunLocks';
 import { setWireLookupRunning } from '../fieldEditor/LookupWiring';
 
@@ -296,7 +296,7 @@ function openSelfReferenceDialog(treeKey: string, objectApiName: string, objectN
         if (event.target === overlayElement && typeof event.preventDefault === 'function') { event.preventDefault(); }
     });
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.setAttribute('inert', ''); }
     });
 
@@ -316,7 +316,7 @@ export function closeSelfReferenceDialog(isFocusReturned: boolean): void {
     cockpitDialogHostElement.textContent = '';
     selfReferenceOverlayElement = null;
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.removeAttribute('inert'); }
     });
 
