@@ -363,6 +363,41 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
         });
 
+        test('a home that appears in the chosen directory while the other questions are open is not written over or beside', async () => {
+
+            answerHomeLocation(CHOSEN_DIRECTORY_HOME, salesDirectoryPath);
+            answerObjectsDirectoryQuickPick(SALES_OBJECTS_LABEL);
+            quickPickAnswerByPrompt[FAKER_SERVICE_PROMPT] = 'faker-js';
+            const existingConfigurationFilePath = path.join(salesDirectoryPath, 'treecipe', 'treecipe.config.json');
+            const answerQuickPick = (vscode.window.showQuickPick as jest.Mock).getMockImplementation();
+            (vscode.window.showQuickPick as jest.Mock).mockImplementation(async (items: vscode.QuickPickItem[], options: vscode.QuickPickOptions) => {
+                if ( options.placeHolder === FAKER_SERVICE_PROMPT ) {
+                    fs.mkdirSync(path.dirname(existingConfigurationFilePath));
+                    fs.writeFileSync(existingConfigurationFilePath, '{ "writtenBy": "someone else" }');
+                }
+                return answerQuickPick(items, options);
+            });
+
+            await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
+
+            expect(fs.readFileSync(existingConfigurationFilePath, 'utf8')).toBe('{ "writtenBy": "someone else" }');
+            expect(readWarnings()).toEqual([
+                '"domains/sales/treecipe/treecipe.config.json" already exists and was not changed. Edit that file, or delete it and run "Initiate Configuration File" again.'
+            ]);
+
+        });
+
+        test('with no folder open, one warning says to open one, and nothing is asked', async () => {
+
+            (vscode.workspace as { workspaceFolders: unknown }).workspaceFolders = undefined;
+
+            await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
+
+            expect(promptsInOrder).toEqual([]);
+            expect(readWarnings()).toEqual(['"Initiate Configuration File" needs a folder open in VS Code. Open your project folder and run it again.']);
+
+        });
+
         test('the workspace root chosen in the folder dialog is the workspace root home, written as the default writes it', async () => {
 
             const configurationFilePath = await initiateInDirectory(workspaceRoot, OBJECTS_DIRECTORY_LABEL);
