@@ -34,6 +34,12 @@ import * as RecipeCockpitAdapterQuickStartModule from '../RecipeCockpitAdapterQu
 import * as RecipeCockpitRecordLinksHostModule from '../RecipeCockpitRecordLinksHost';
 import * as RecipeCockpitRecordLinksModule from '../RecipeCockpitRecordLinks';
 import * as RecipeCockpitBranchesHostModule from '../RecipeCockpitBranchesHost';
+import * as RecipeCockpitFeatureFlagsHostModule from '../RecipeCockpitFeatureFlagsHost';
+import {
+    RECIPE_COCKPIT_FEATURE_FLAGS_ACTION_KINDS,
+    RECIPE_COCKPIT_FEATURE_FLAGS_COMMANDS,
+    RecipeCockpitFeatureFlagsHost
+} from '../RecipeCockpitFeatureFlagsHost';
 import {
     RECIPE_COCKPIT_BRANCHES_ACTION_KINDS,
     RECIPE_COCKPIT_BRANCHES_COMMANDS,
@@ -401,6 +407,17 @@ const TAB_HOSTS: ITabHost[] = [
         actionKinds: RECIPE_COCKPIT_BRANCHES_ACTION_KINDS,
         routePanelMessage: (panelMessage, panelState) => RecipeCockpitBranchesHost.routePanelMessage(panelMessage, panelState),
         pureModuleFileNames: ['RecipeCockpitTreeBranches.ts'],
+        hubUsesStillOwed: []
+    },
+    {
+        tabName: 'Feature Flags page',
+        hostClassName: 'RecipeCockpitFeatureFlagsHost',
+        hostFileNames: ['RecipeCockpitFeatureFlagsHost.ts'],
+        hostModules: [RecipeCockpitFeatureFlagsHostModule],
+        commands: RECIPE_COCKPIT_FEATURE_FLAGS_COMMANDS,
+        actionKinds: RECIPE_COCKPIT_FEATURE_FLAGS_ACTION_KINDS,
+        routePanelMessage: panelMessage => RecipeCockpitFeatureFlagsHost.routePanelMessage(panelMessage),
+        pureModuleFileNames: ['RecipeCockpitFeatureFlags.ts'],
         hubUsesStillOwed: []
     },
     {

@@ -148,6 +148,8 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
     const cockpitMetaElement = buildFakeElement('div', 'cockpitMeta');
     // WHERE AN IN-PANEL CONFIRMATION IS DRAWN (#349), OUTSIDE THE BODY
     const cockpitDialogHostElement = buildFakeElement('div');
+    // THE FEATURE FLAGS PAGE (#867) STARTS HIDDEN, AS THE SHELL'S MARKUP WRITES IT
+    const cockpitFeatureFlagsElement = buildFakeElement('div', 'featureFlagsPage hidden');
 
     // THE PINNED BARS' MEASURED OFFSETS (#753) ARE THE ONLY STYLE THE PANEL WRITES; WITH NO LAYOUT NO BAR IS ON SCREEN, SO NONE IS EXPECTED
     const documentStyleProperties: Record<string, string> = {};
@@ -165,7 +167,7 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         addEventListener: (eventType: string, listener: Function) => {
             (documentCaptureListenersByType[eventType] = documentCaptureListenersByType[eventType] || []).push(listener);
         },
-        getElementById: (elementId: string) => ({ loadStatus: loadStatusElement, cockpitBody: cockpitBodyElement, cockpitMeta: cockpitMetaElement, cockpitDialogHost: cockpitDialogHostElement } as any)[elementId],
+        getElementById: (elementId: string) => ({ loadStatus: loadStatusElement, cockpitBody: cockpitBodyElement, cockpitMeta: cockpitMetaElement, cockpitDialogHost: cockpitDialogHostElement, cockpitFeatureFlags: cockpitFeatureFlagsElement } as any)[elementId],
         createElement: (tagName: string) => buildFakeElement(tagName),
         // THE TREE GLYPH IS INLINE SVG (#219); ITS NAMESPACE IS KEPT SO A TEST CAN SAY IT WAS NOT AN HTML ELEMENT
         createElementNS: (namespaceUri: string, tagName: string) => Object.assign(buildFakeElement(tagName), { namespaceURI: namespaceUri })
@@ -260,6 +262,7 @@ export function runPanelScript(panelScriptOptions: IPanelScriptOptions = {}) {
         cockpitBodyElement,
         cockpitMetaElement,
         cockpitDialogHostElement,
+        cockpitFeatureFlagsElement,
         activeElement: () => fakeDocument.activeElement,
         findAll,
         isHidden,

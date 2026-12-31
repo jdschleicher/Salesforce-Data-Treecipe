@@ -5260,7 +5260,7 @@ describe('ExtensionCommandService', () => {
             await extensionCommandService.openRecipeCockpit(workspaceState);
 
             // THE PANEL LOADS THE LATEST RUN UNDER THE WORKSPACE THE GUARD ABOVE IT CHECKED FOR, AND REMEMBERS DATA-BY-ORG'S ORG IN THE WORKSPACE STATE IT WAS HANDED
-            expect(openRecipeCockpitPanelSpy).toHaveBeenCalledWith('/workspace', workspaceState, undefined);
+            expect(openRecipeCockpitPanelSpy).toHaveBeenCalledWith('/workspace', workspaceState, undefined, undefined);
             // THE WARNING IS THE OPT-IN, NOT A CONFIRMATION -- A WORKSPACE ACCEPTS IT ONCE
             expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
 
@@ -5283,7 +5283,7 @@ describe('ExtensionCommandService', () => {
 
             await extensionCommandService.openRecipeCockpit(workspaceState, openOptions);
 
-            expect(openRecipeCockpitPanelSpy).toHaveBeenCalledWith('/workspace', workspaceState, expectedFocusRequest);
+            expect(openRecipeCockpitPanelSpy).toHaveBeenCalledWith('/workspace', workspaceState, expectedFocusRequest, undefined);
 
         });
 

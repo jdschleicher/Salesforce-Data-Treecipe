@@ -166,13 +166,21 @@ export class RecipeCockpitJourney implements IJourneyHost {
     private readonly waitingPrompts: Array<IWaitingAnswer<IRecordedPrompt>> = [];
     private readonly shownQuickPicks: Array<{ quickPick: FakeQuickPick; record: IRecordedPrompt }> = [];
 
-    readonly workspaceState: IRecipeCockpitWorkspaceState = {
-        get: <T>(key: string) => this.workspaceStateValues.get(key) as T | undefined,
-        update: (key: string, value: unknown) => {
-            if ( value === undefined ) { this.workspaceStateValues.delete(key); } else { this.workspaceStateValues.set(key, JSON.parse(JSON.stringify(value))); }
-            return Promise.resolve();
-        }
-    };
+    readonly workspaceState: IRecipeCockpitWorkspaceState = RecipeCockpitJourney.buildStateStore(this.workspaceStateValues);
+
+    // WHAT THE EXTENSION KEEPS FOR THE USER ACROSS WORKSPACES: THE FEATURE FLAGS PAGE'S CHOICES (#867)
+    readonly globalStateValues = new Map<string, unknown>();
+    readonly globalState: IRecipeCockpitWorkspaceState = RecipeCockpitJourney.buildStateStore(this.globalStateValues);
+
+    private static buildStateStore(stateValues: Map<string, unknown>): IRecipeCockpitWorkspaceState {
+        return {
+            get: <T>(key: string) => stateValues.get(key) as T | undefined,
+            update: (key: string, value: unknown) => {
+                if ( value === undefined ) { stateValues.delete(key); } else { stateValues.set(key, JSON.parse(JSON.stringify(value))); }
+                return Promise.resolve();
+            }
+        };
+    }
 
     // ---- opening and closing ----
 
@@ -213,7 +221,7 @@ export class RecipeCockpitJourney implements IJourneyHost {
         try {
             await this.step(`open the cockpit on ${fixtureName}`, async () => {
                 await this.activateExtension();
-                await RecipeCockpitService.openRecipeCockpitPanel(this.workspaceRoot, this.workspaceState);
+                await RecipeCockpitService.openRecipeCockpitPanel(this.workspaceRoot, this.workspaceState, undefined, this.globalState);
                 await this.settle();
             });
         } catch (openError) {
@@ -231,7 +239,7 @@ export class RecipeCockpitJourney implements IJourneyHost {
     */
     private async activateExtension(): Promise<void> {
         const hostCallCountBefore = this.hostCalls.length;
-        await activate({ subscriptions: this.extensionSubscriptions, workspaceState: this.workspaceState } as unknown as ExtensionContext);
+        await activate({ subscriptions: this.extensionSubscriptions, workspaceState: this.workspaceState, globalState: this.globalState } as unknown as ExtensionContext);
         // activate() DOES NOT WAIT FOR THE SIDE BAR'S SEARCH FOR HOMES (#853); A REFRESH ASKED FOR NOW SETTLES ONCE THAT SEARCH HAS
         await TreecipeSideBarService.refresh();
         this.hostCalls.splice(hostCallCountBefore);
@@ -560,7 +568,7 @@ export class RecipeCockpitJourney implements IJourneyHost {
     screen(): RecipeCockpitScreen {
         const page = this.requirePage();
         return new RecipeCockpitScreen(
-            [page.cockpitMetaElement, page.loadStatusElement, page.cockpitBodyElement, page.cockpitDialogHostElement] as IPageElement[],
+            [page.cockpitMetaElement, page.loadStatusElement, page.cockpitFeatureFlagsElement, page.cockpitBodyElement, page.cockpitDialogHostElement] as IPageElement[],
             element => page.isDisplayed(element)
         );
     }

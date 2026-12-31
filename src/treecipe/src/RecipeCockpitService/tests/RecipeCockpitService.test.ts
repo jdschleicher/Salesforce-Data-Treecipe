@@ -4263,7 +4263,7 @@ describe('RecipeCockpitService', () => {
                 command: 'recipeData',
                 recipe: expectedRecipe,
                 renderSequence: expect.any(Number)
-            }]);
+            }, { command: 'featureFlags', enabledByIndex: [false] }]);
 
         });
 
@@ -4416,7 +4416,7 @@ describe('RecipeCockpitService', () => {
 
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }, { command: 'featureFlags', enabledByIndex: [false] }]);
             expect(createdStatusBarItems[0].dispose).toHaveBeenCalled();
 
         });
@@ -4543,7 +4543,7 @@ describe('RecipeCockpitService', () => {
             await expect(RecipeCockpitService.openRecipeCockpitPanel(MOCK_WORKSPACE_ROOT)).rejects.toBe('EACCES');
             await receivedMessageHandler({ command: 'ready' });
 
-            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }]);
+            expect(postedPanelMessages).toEqual([{ command: 'loadFailed', message: `The Recipe Cockpit could not finish loading: EACCES. ${RECIPE_COCKPIT_LOAD_FAILED_ADVICE.open}` }, { command: 'featureFlags', enabledByIndex: [false] }]);
 
         });
 

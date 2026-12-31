@@ -53,6 +53,10 @@ import type {
     RecipeCockpitBranchesPanelAction
 } from './RecipeCockpitBranchesHost';
 import type {
+    IRecipeCockpitFeatureFlagsMessage,
+    RecipeCockpitFeatureFlagsPanelAction
+} from './RecipeCockpitFeatureFlagsHost';
+import type {
     IRecipeCockpitConfirmContent,
     IRecipeCockpitConfirmOrg,
     IRecipeCockpitConfirmSection
@@ -897,6 +901,9 @@ export interface IRecipeCockpitPanelMessage {
     // useBranchParentQuery (#767): WHERE THE EXPLAINING VALUE IS IN THE COUNT THE HOST HOLDS
     valueFieldIndex?: unknown;
     valueIndex?: unknown;
+    // setFeatureFlag (#867): THE FLAG'S PLACE IN THE REGISTRY, AND WHETHER IT IS NOW ON
+    flagIndex?: unknown;
+    isEnabled?: unknown;
     // "Customize from this branch" (#768): THE BRANCH'S PLACE IN THE BRANCHES TAB'S LIST
     branchIndex?: unknown;
     // saveCustomTreecipe (#803): THE MODAL WAS STARTED FROM THE ADAPTER'S LOADED RECORDS, SO THE HOST SAVES THE LOAD'S COUNTS
@@ -1261,6 +1268,7 @@ export interface IRecipeCockpitExtensionInfoMessage {
 export type RecipeCockpitVerbButtonClassName = 'treeInsert' | 'dataOrgNewScratch' | 'dataOrgAuthorize';
 
 export type RecipeCockpitHostMessage = IRecipeCockpitLoadPhaseMessage
+                                        | IRecipeCockpitFeatureFlagsMessage
                                         | IRecipeCockpitUnlinkChildrenMessage
                                         | IRecipeCockpitCustomTreecipePreviewMessage
                                         | IRecipeCockpitCustomTreecipeChildrenMessage
@@ -1460,6 +1468,7 @@ export type RecipeCockpitPanelAction =
     | RecipeCockpitAdapterPanelAction
     | RecipeCockpitRecordLinksPanelAction
     | RecipeCockpitBranchesPanelAction
+    | RecipeCockpitFeatureFlagsPanelAction
     | RecipeCockpitCustomTreecipePanelAction
     | RecipeCockpitTreecipeOrgPanelAction
     | RecipeCockpitTreecipePanelAction

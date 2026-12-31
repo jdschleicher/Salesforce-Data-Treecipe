@@ -113,7 +113,8 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		const extensionCommandService = new ExtensionCommandService();
 		// WHERE DATA-BY-ORG REMEMBERS THE ORG IT LAST COUNTED IN, PER WORKSPACE
-		return extensionCommandService.openRecipeCockpit(context.workspaceState, openOptions);
+		// THE FEATURE FLAGS PAGE'S CHOICES (#867) ARE THE USER'S, NOT THE WORKSPACE'S, SO THEY GO IN globalState
+		return extensionCommandService.openRecipeCockpit(context.workspaceState, openOptions, context.globalState);
 
 	});
 

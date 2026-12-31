@@ -14,6 +14,7 @@ import {
 import { COCKPIT_KIT_CONFIRM_DIALOG_HOST_MARKUP } from '../CockpitKit/CockpitConfirmDialog';
 import { COCKPIT_MOTION_CONCEAL_MILLISECONDS, COCKPIT_MOTION_REVEAL_MILLISECONDS } from '../CockpitKit/CockpitMotion';
 import { CockpitKitStylesheet } from '../CockpitKit/CockpitKitStylesheet';
+import { RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID } from './RecipeCockpitFeatureFlagsConstants';
 import { RECIPE_COCKPIT_ACTION_VERB_EMOJI } from './RecipeCockpitPanelConstants';
 import type { RecipeCockpitActionVerb } from './RecipeCockpitPanelConstants';
 import { RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT } from './RecipeCockpitPanelBundle.generated';
@@ -169,6 +170,7 @@ ${RECIPE_COCKPIT_PANEL_STYLESHEET}</style>
 <div id="cockpitMeta" class="cockpitMeta"></div>
 </div>
 <div id="loadStatus" class="loadStatus">${RECIPE_COCKPIT_PENDING_ACKNOWLEDGEMENT}</div>
+<div id="${RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID}" class="featureFlagsPage hidden"></div>
 <div id="cockpitBody"></div>
 ${COCKPIT_KIT_CONFIRM_DIALOG_HOST_MARKUP}
 <script nonce="${nonce}">

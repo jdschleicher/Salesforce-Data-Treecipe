@@ -1983,7 +1983,7 @@ export class ExtensionCommandService {
         Runs chosen later from the panel's own selector report through the panel's handler.
     */
     // openOptions COMES FROM "Change record types" (#196), A FAILED INSERT'S "Open Troubleshooting" (#375), AND FROM ANY CALLER OF THE COMMAND ID, SO IT IS READ BY CHECKS THAT KEEP ONLY AN API NAME OR PLAIN FOLDER NAMES
-    async openRecipeCockpit(workspaceState?: IRecipeCockpitWorkspaceState, openOptions?: unknown) {
+    async openRecipeCockpit(workspaceState?: IRecipeCockpitWorkspaceState, openOptions?: unknown, globalState?: IRecipeCockpitWorkspaceState) {
 
         try {
 
@@ -1994,7 +1994,8 @@ export class ExtensionCommandService {
             }
 
             await RecipeCockpitService.openRecipeCockpitPanel(VSCodeWorkspaceService.getWorkspaceRoot(), workspaceState,
-                RecipeCockpitPanelPlace.readTroubleshootingFocusRequest(openOptions) ?? RecipeCockpitPanelPlace.readRecordTypesFocusRequest(openOptions));
+                RecipeCockpitPanelPlace.readTroubleshootingFocusRequest(openOptions) ?? RecipeCockpitPanelPlace.readRecordTypesFocusRequest(openOptions),
+                globalState);
 
         } catch(error) {
 

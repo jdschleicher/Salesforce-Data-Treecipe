@@ -35,7 +35,8 @@ describe('RecipeCockpitJourney (#577)', () => {
 
     test('records the message log in both directions, by step', () => {
 
-        expect(journey.messages.slice(0, 3).map(entry => `${entry.direction} ${entry.command}`)).toEqual(['panel → host ready', 'host → panel recipeData', 'panel → host rendered']);
+        // THE FLAGS (#867) ARE POSTED WITH THE REPLAY, BEFORE THE PANEL HAS ANSWERED IT
+        expect(journey.messages.slice(0, 4).map(entry => `${entry.direction} ${entry.command}`)).toEqual(['panel → host ready', 'host → panel recipeData', 'host → panel featureFlags', 'panel → host rendered']);
         expect(journey.messages.every(entry => entry.step === 'open the cockpit on historyWorkspace')).toBeTrue();
         expect(journey.steps).toEqual(['open the cockpit on historyWorkspace']);
 
@@ -77,7 +78,7 @@ describe('RecipeCockpitJourney (#577)', () => {
 
         // EVERY ACTION WAITS FOR ITS TARGET UP TO THE STALL LIMIT BEFORE IT FAILS (#580); A SHORT ONE KEEPS SIX FAILURES WITHIN THE TEST'S TIME
         journey.settleStallLimitMs = 100;
-        await expect(journey.click('button', 'No such button')).rejects.toThrow(/^Step "click the button "No such button"" failed: No button named "No such button" is on screen\. The buttons on screen: "Open CHANGELOG on GitHub", /);
+        await expect(journey.click('button', 'No such button')).rejects.toThrow(/^Step "click the button "No such button"" failed: No button named "No such button" is on screen\. The buttons on screen: "Feature flags, 0 of 1 on", "Open CHANGELOG on GitHub", /);
         await expect(journey.chooseTree('No such tree')).rejects.toThrow('Step "choose the treecipe "No such tree"" failed: the "Treecipe" dropdown offers no "No such tree". It offers: "Account-thru-OtherChildObject__c", "Lead-ONLY".');
         await expect(journey.type('No such box', 'x')).rejects.toThrow(/failed: no text boxes named "No such box" are on screen\./);
         await expect(journey.answerConfirmation('Cancel')).rejects.toThrow('failed: No confirmation is on screen.');

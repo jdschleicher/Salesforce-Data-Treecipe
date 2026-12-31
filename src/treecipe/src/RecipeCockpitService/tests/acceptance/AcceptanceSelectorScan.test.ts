@@ -20,7 +20,7 @@ const FORBIDDEN_LOOKUPS: ReadonlyArray<{ lookup: string; pattern: RegExp }> = [
     isHidden...). A journey reaches the page only through the harness, and the harness takes from it
     only these: the page's roots, its message ports and isDisplayed, the one place a class is known.
 */
-const PAGE_MEMBERS_A_JOURNEY_MAY_USE = new Set(['postedHostMessages', 'postToPanel', 'isDisplayed', 'cockpitMetaElement', 'loadStatusElement', 'cockpitBodyElement', 'cockpitDialogHostElement']);
+const PAGE_MEMBERS_A_JOURNEY_MAY_USE = new Set(['postedHostMessages', 'postToPanel', 'isDisplayed', 'cockpitMetaElement', 'loadStatusElement', 'cockpitBodyElement', 'cockpitDialogHostElement', 'cockpitFeatureFlagsElement']);
 // THE ACCESSIBLE-NAME COMPUTATION RESOLVES aria-labelledby AND <label for> BY id, AS A BROWSER DOES; NOTHING ELSE READS ONE
 const FILES_THAT_RESOLVE_NAMES_BY_ID = new Set(['RecipeCockpitScreen.ts']);
 const RUN_PANEL_SCRIPT_IMPORTER = 'RecipeCockpitJourney.ts';
