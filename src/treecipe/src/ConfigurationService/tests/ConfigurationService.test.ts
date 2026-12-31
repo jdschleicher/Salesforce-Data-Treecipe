@@ -88,6 +88,7 @@ describe('Shared ConfigurationService Tests', () => {
             jest.spyOn(ConfigurationService, 'getExtensionConfigValue').mockReturnValue('snowfakery');
         
             jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(mockWorkspaceRoot);
+            jest.spyOn(VSCodeWorkspaceService, 'promptForTreecipeHomeDirectory').mockImplementation(async (workspaceRoot: string) => workspaceRoot ?? '/mock/workspace/root');
             jest.spyOn(VSCodeWorkspaceService, 'promptForObjectsPath').mockImplementation(async () => {
                 return mockObjectsPath;
             });
@@ -130,6 +131,7 @@ describe('Shared ConfigurationService Tests', () => {
             jest.spyOn(ConfigurationService, 'getExtensionConfigValue').mockReturnValue('snowfakery');
         
             jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(mockWorkspaceRoot);
+            jest.spyOn(VSCodeWorkspaceService, 'promptForTreecipeHomeDirectory').mockImplementation(async (workspaceRoot: string) => workspaceRoot ?? '/mock/workspace/root');
             jest.spyOn(VSCodeWorkspaceService, 'promptForObjectsPath').mockImplementation(async () => {
                 return mockObjectsPath;
             });
@@ -164,7 +166,8 @@ describe('Shared ConfigurationService Tests', () => {
             
         
             const noSelectionMimic = null;
-            jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(noSelectionMimic);
+            jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue('/mock/workspace/root');
+            jest.spyOn(VSCodeWorkspaceService, 'promptForTreecipeHomeDirectory').mockImplementation(async (workspaceRoot: string) => workspaceRoot ?? '/mock/workspace/root');
             jest.spyOn(VSCodeWorkspaceService, 'promptForObjectsPath').mockImplementation(async () => {
                 return noSelectionMimic;
             });
@@ -188,6 +191,7 @@ describe('Shared ConfigurationService Tests', () => {
             const mockObjectsPath = '/mock/objects/path';
                    
             jest.spyOn(VSCodeWorkspaceService, 'getWorkspaceRoot').mockReturnValue(mockWorkspaceRoot);
+            jest.spyOn(VSCodeWorkspaceService, 'promptForTreecipeHomeDirectory').mockImplementation(async (workspaceRoot: string) => workspaceRoot ?? '/mock/workspace/root');
             jest.spyOn(VSCodeWorkspaceService, 'promptForObjectsPath').mockImplementation(async () => {
                 return mockObjectsPath;
             });

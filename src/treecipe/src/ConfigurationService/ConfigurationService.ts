@@ -378,6 +378,22 @@ export class ConfigurationService {
     static async createTreecipeJSONConfigurationFile(): Promise<string | undefined> {
 
         const workspaceRoot = VSCodeWorkspaceService.getWorkspaceRoot();
+
+        const homeDirectoryPath = await VSCodeWorkspaceService.promptForTreecipeHomeDirectory(workspaceRoot);
+        if ( !homeDirectoryPath ) {
+            return;
+        }
+
+        // THE WORKSPACE ROOT IS WRITTEN AS IT WAS BEFORE THE COMMAND ASKED WHERE (#851): NO RULE, AND AN EXISTING CONFIG IS REPLACED
+        const isWorkspaceRootHome = path.resolve(homeDirectoryPath) === path.resolve(workspaceRoot);
+        if ( !isWorkspaceRootHome ) {
+            const homeDirectoryRefusal = this.findTreecipeHomeDirectoryRefusal(homeDirectoryPath, workspaceRoot);
+            if ( homeDirectoryRefusal ) {
+                VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(homeDirectoryRefusal));
+                return;
+            }
+        }
+
         const expectedObjectsPath = await VSCodeWorkspaceService.promptForObjectsPath(workspaceRoot);
         if (!expectedObjectsPath) {
             // IF NO SELECTION THE USER DIDN'T SELECT OR MOVED AWAY FROM SCREEN
@@ -398,13 +414,70 @@ export class ConfigurationService {
         };
 
         const treecipeBaseDirectory = this.getDefaultTreecipeConfigurationFolderName();
-        const expectedTreecipeDirectoryPath = path.join(workspaceRoot, treecipeBaseDirectory);
+        const expectedTreecipeDirectoryPath = path.join(isWorkspaceRootHome ? workspaceRoot : homeDirectoryPath, treecipeBaseDirectory);
 
-        return this.createTreecipeConfigFile(configurationDetail, expectedTreecipeDirectoryPath);
+        return this.createTreecipeConfigFile(configurationDetail, expectedTreecipeDirectoryPath, !isWorkspaceRootHome);
 
     }
 
-    static async createTreecipeConfigFile(treecipeContrigurationDetail, expectedTreecipeDirectoryPath: string): Promise<string> {
+    /*
+        Why a chosen directory cannot hold a new Treecipe home (#851), or undefined when it can.
+        Every rule but the first and last is a place resolveTreecipeHomes does not look, where a
+        home would be written and then found by no command. The reason is raw workspace text:
+        escape it before a notification shows it.
+    */
+    static findTreecipeHomeDirectoryRefusal(homeDirectoryPath: string, workspaceRoot: string): string | undefined {
+
+        const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
+        const resolvedHomeDirectoryPath = path.resolve(homeDirectoryPath);
+        const homeFolderName = this.getDefaultTreecipeConfigurationFolderName();
+        const configurationFileName = this.getTreecipeConfigurationFileName();
+
+        if ( !SfdxProjectService.isPathContainedInWorkspace(resolvedHomeDirectoryPath, resolvedWorkspaceRoot) ) {
+            return `"${resolvedHomeDirectoryPath}" is outside this workspace, so no Treecipe home was created there. Choose a directory inside "${resolvedWorkspaceRoot}".`;
+        }
+
+        const displayPath = this.toWorkspaceRelativeForwardSlashPath(resolvedHomeDirectoryPath, resolvedWorkspaceRoot);
+        const pathSegments = path.relative(resolvedWorkspaceRoot, resolvedHomeDirectoryPath).split(path.sep);
+        // THE WORKSPACE ROOT'S CHILD FIRST, THE CHOSEN DIRECTORY LAST
+        const directoryPathsDownToChosen = pathSegments.map((_pathSegment, segmentIndex) => path.join(resolvedWorkspaceRoot, ...pathSegments.slice(0, segmentIndex + 1)));
+        const isLink = (candidatePath: string) => fs.lstatSync(candidatePath, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
+        const enclosingHomePath = directoryPathsDownToChosen.find((directoryPath) => (
+            path.basename(directoryPath) === homeFolderName && fs.existsSync(path.join(directoryPath, configurationFileName))
+        ));
+        const newHomeFolderPath = path.join(resolvedHomeDirectoryPath, homeFolderName);
+        const newConfigurationFilePath = path.join(newHomeFolderPath, configurationFileName);
+
+        const homeDirectoryRules: { ruleName: string; isBroken: boolean; reason: string }[] = [
+            {
+                ruleName: 'not-in-a-hidden-or-node_modules-folder',
+                isBroken: pathSegments.some((pathSegment) => pathSegment.includes('node_modules') || VSCodeWorkspaceService.isHiddenFolder(pathSegment)),
+                reason: `"${displayPath}" is in a hidden or node_modules folder, where Treecipe commands do not look for a home. Choose another directory.`
+            },
+            {
+                ruleName: 'not-behind-a-link',
+                isBroken: [...directoryPathsDownToChosen, newHomeFolderPath].some(isLink),
+                reason: `"${displayPath}" is reached through a link, and a Treecipe home behind a link is not read. Choose the real directory.`
+            },
+            {
+                ruleName: 'not-inside-another-home',
+                isBroken: enclosingHomePath !== undefined,
+                reason: `"${displayPath}" is inside the Treecipe home "${this.toWorkspaceRelativeForwardSlashPath(enclosingHomePath ?? '', resolvedWorkspaceRoot)}", whose folders are not searched for another home. Choose a directory outside it.`
+            },
+            {
+                ruleName: 'not-already-a-home',
+                isBroken: fs.lstatSync(newConfigurationFilePath, { throwIfNoEntry: false }) !== undefined,
+                reason: `"${this.toWorkspaceRelativeForwardSlashPath(newConfigurationFilePath, resolvedWorkspaceRoot)}" already exists and was not changed. Edit that file, or delete it and run "Initiate Configuration File" again.`
+            }
+        ];
+
+        return homeDirectoryRules.find((homeDirectoryRule) => homeDirectoryRule.isBroken)?.reason;
+
+    }
+
+    // isExistingConfigurationKept WRITES WITH wx, SO A CONFIG THAT APPEARED SINCE THE CHECK IS AN ERROR, NEVER REPLACED
+    static async createTreecipeConfigFile(treecipeContrigurationDetail, expectedTreecipeDirectoryPath: string, isExistingConfigurationKept = false): Promise<string> {
 
         if (!fs.existsSync(expectedTreecipeDirectoryPath)) {
             fs.mkdirSync(expectedTreecipeDirectoryPath);
@@ -416,7 +489,11 @@ export class ConfigurationService {
 
         const pathToCreateConfigurationFile = `${ expectedTreecipeDirectoryPath}/${configurationFileName }`;
         
-        fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData);
+        if ( isExistingConfigurationKept ) {
+            fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData, { flag: 'wx' });
+        } else {
+            fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData);
+        }
 
         return pathToCreateConfigurationFile;
 

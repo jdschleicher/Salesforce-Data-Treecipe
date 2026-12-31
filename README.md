@@ -100,7 +100,10 @@ Note: **Select Faker Implementation** is also available from the Command Palette
 
 This [command initiates the creation of a configuration file](https://github.com/jdschleicher/Salesforce-Data-Treecipe/tree/main#initiate-treecipe-configuration-with-expected-objects-directory) that is required before using other features of the extension.
 
-The command creates a root directory folder called "treecipe" and within it a configuration file called "treecipe.config.json".
+The command creates a folder called "treecipe", the Treecipe home, and within it a configuration file called "treecipe.config.json". It first asks where the home goes:
+
+* **Workspace root** - `treecipe/` at the top of the workspace. This is the first option, and what the command always did.
+* **Choose a directory…** - `treecipe/` inside a directory you pick in the folder dialog, for example `domains/sales/treecipe/` in a repository organized by domain. Run the command once per domain. A directory that already has a `treecipe/treecipe.config.json` is left as it is, and the directory has to be inside the workspace, outside hidden and `node_modules` folders, not reached through a link and not inside another Treecipe home.
 
 This file is auto generated based on the field configurations detailed selection made when prompted "Select objects directory".
 
@@ -119,6 +122,7 @@ The end result treecipe.config.json file is expected to look like the below:
 #### How It Works:
 
 * Select **"Salesforce Treecipe: Initiate Configuration File"** from the command palette.
+* Choose where the Treecipe home goes: **Workspace root** or **Choose a directory…**.
 * You will be prompted to type the **source directory** in your codebase where Salesforce objects are stored in source format. Begin typing the folder and the directories will auto-filter to match directories based on the entered text.
 
 Once the configuration file is generated, you can begin using the **Generate Treecipe** command.
