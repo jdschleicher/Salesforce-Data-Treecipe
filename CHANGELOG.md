@@ -1,5 +1,14 @@
 # Change Log
 
+## [3.268.0] - Treecipe homes: Initiate Configuration File creates a home in a chosen directory (#851)
+
+Second slice of Treecipe homes per domain directory (#849).
+
+- **Initiate Configuration File now asks first where the Treecipe home goes**: **Workspace root**, which is first so Enter keeps what the command always did, or **Choose a directory…**, which opens a folder dialog at the workspace root.
+- **A chosen directory gets its own home.** Choosing `domains/sales` writes `domains/sales/treecipe/treecipe.config.json`; `salesforceObjectsPath` in it is still relative to the workspace. Run the command again to add a home for another domain: the homes already there are not touched.
+- **A chosen directory is checked before anything else is asked or written.** One warning says why and what to do when the directory is outside the workspace, already holds a `treecipe/treecipe.config.json`, is in a hidden or `node_modules` folder, is reached through a link, or is inside another home. The last three are places no Treecipe command looks for a home. A directory is also refused when its `treecipe` folder already holds another home further down, which the new home would hide.
+- **The workspace root home is written exactly as before**, including replacing a `treecipe/treecipe.config.json` that is already there. The objects directory and faker questions are unchanged and follow in the same order.
+
 ## [3.267.0] - Recipe Cockpit: a Feature flags page, opened from an FF button at the top right (#867)
 
 - **An FF button sits at the top right of the Recipe Cockpit**, before CHANGELOG and ?. It reads **FF+** while any feature flag is on and **FF−** while none is, and its tooltip says how many are on.

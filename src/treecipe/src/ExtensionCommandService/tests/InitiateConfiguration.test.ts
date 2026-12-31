@@ -13,6 +13,7 @@ jest.mock('vscode', () => ({
     window: {
         createQuickPick: jest.fn(),
         showQuickPick: jest.fn(),
+        showOpenDialog: jest.fn(),
         showErrorMessage: jest.fn(),
         showWarningMessage: jest.fn(),
         showInformationMessage: jest.fn(),
@@ -40,6 +41,10 @@ const OBJECTS_DIRECTORY_LABEL = './force-app/main/default/objects/';
 // THE OBJECTS PICKER OPENS WHILE IT SCANS, SO THIS IS WHAT IT SAYS WHEN IT APPEARS (#676)
 const OBJECTS_DIRECTORY_PROMPT = 'Scanning directories… press Esc to cancel';
 const FAKER_SERVICE_PROMPT = 'Select Data Faker Service';
+const HOME_LOCATION_PROMPT = 'Where does the Treecipe home (the treecipe/ folder) go?';
+const WORKSPACE_ROOT_HOME = 'Workspace root';
+const CHOSEN_DIRECTORY_HOME = 'Choose a directory…';
+const FOLDER_DIALOG_PROMPT = 'Directory the Treecipe home goes in';
 const MISSING_CONFIGURATION_MESSAGE = 'Expected treecipe and config file missing';
 const RUN_INITIATION_SETUP_BUTTON = 'Run Treecipe Initiation Setup';
 const REPORT_ISSUE_BUTTON = 'Report Issue to GitHub with Stack Trace';
@@ -105,13 +110,33 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
     }
 
-    function answerFakerServiceQuickPick(fakerServiceLabel: string | undefined) {
+    // EACH LIST IS ANSWERED BY ITS PLACEHOLDER, SO THE ORDER THE COMMAND ASKS IN IS ITS OWN
+    let quickPickAnswerByPrompt: Record<string, string | undefined>;
 
-        (vscode.window.showQuickPick as jest.Mock).mockImplementation(async (items: vscode.QuickPickItem[], options: vscode.QuickPickOptions) => {
-            promptsInOrder.push(options.placeHolder);
-            return items.find(item => item.label === fakerServiceLabel);
+    function answerFakerServiceQuickPick(fakerServiceLabel: string | undefined) {
+        quickPickAnswerByPrompt[FAKER_SERVICE_PROMPT] = fakerServiceLabel;
+    }
+
+    // undefined DISMISSES THE QUESTION; A DIRECTORY PATH IS WHAT THE FOLDER DIALOG RETURNS, undefined CANCELS IT
+    function answerHomeLocation(homeLocationLabel: string | undefined, chosenDirectoryPath?: string) {
+
+        quickPickAnswerByPrompt[HOME_LOCATION_PROMPT] = homeLocationLabel;
+        (vscode.window.showOpenDialog as jest.Mock).mockImplementation(async (dialogOptions: vscode.OpenDialogOptions) => {
+            promptsInOrder.push(String(dialogOptions.title));
+            return chosenDirectoryPath === undefined ? undefined : [{ fsPath: chosenDirectoryPath }];
         });
 
+    }
+
+    function readFakerServiceQuickPickItems(): vscode.QuickPickItem[] {
+        return (vscode.window.showQuickPick as jest.Mock).mock.calls.find(([, options]) => options.placeHolder === FAKER_SERVICE_PROMPT)[0];
+    }
+
+    function listFilesInWorkspace(): string[] {
+        return (fs.readdirSync(workspaceRoot, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+            .filter(entry => !entry.isDirectory())
+            .map(entry => path.relative(workspaceRoot, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+            .sort();
     }
 
     function listWorkspaceEntries(): string[] {
@@ -134,7 +159,12 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
             inspect: jest.fn(() => ({ workspaceValue: storedConfigurationPath }))
         });
         // jest.fn()s FROM THE vscode MOCK FACTORY ARE NOT SPIES, SO restoreMocks LEAVES THEIR CALLS IN PLACE
-        (vscode.window.showQuickPick as jest.Mock).mockReset();
+        quickPickAnswerByPrompt = { [HOME_LOCATION_PROMPT]: WORKSPACE_ROOT_HOME };
+        (vscode.window.showQuickPick as jest.Mock).mockReset().mockImplementation(async (items: vscode.QuickPickItem[], options: vscode.QuickPickOptions) => {
+            promptsInOrder.push(options.placeHolder);
+            return items.find(item => item.label === quickPickAnswerByPrompt[options.placeHolder]);
+        });
+        (vscode.window.showOpenDialog as jest.Mock).mockReset();
         (vscode.window.showWarningMessage as jest.Mock).mockReset();
         (vscode.window.showInformationMessage as jest.Mock).mockReset().mockResolvedValue(undefined);
         (vscode.window.showErrorMessage as jest.Mock).mockReset().mockResolvedValue(undefined);
@@ -147,14 +177,15 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
     describe('Initiate Configuration File', () => {
 
-        test('asks for the objects directory, then the faker implementation, and writes treecipe.config.json from the two answers', async () => {
+        test('asks where the home goes, then for the objects directory, then the faker implementation, and with the workspace root writes the file it always wrote', async () => {
 
             answerObjectsDirectoryQuickPick(OBJECTS_DIRECTORY_LABEL);
             answerFakerServiceQuickPick('faker-js');
 
             const configurationFilePath = await new ExtensionCommandService().initiateTreecipeConfigurationSetup();
 
-            expect(promptsInOrder).toEqual([OBJECTS_DIRECTORY_PROMPT, FAKER_SERVICE_PROMPT]);
+            expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, OBJECTS_DIRECTORY_PROMPT, FAKER_SERVICE_PROMPT]);
+            expect(vscode.window.showOpenDialog).not.toHaveBeenCalled();
 
             expect(path.normalize(configurationFilePath)).toBe(path.join(workspaceRoot, 'treecipe', 'treecipe.config.json'));
             expect(fs.readFileSync(configurationFilePath, 'utf8')).toBe(
@@ -176,7 +207,7 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
             const configurationFilePath = await new ExtensionCommandService().initiateTreecipeConfigurationSetup();
 
-            const offeredFakerServices = (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0].map((item: vscode.QuickPickItem) => item.label);
+            const offeredFakerServices = readFakerServiceQuickPickItems().map((item: vscode.QuickPickItem) => item.label);
             expect(offeredFakerServices).toEqual(['snowfakery', 'faker-js']);
             expect(JSON.parse(fs.readFileSync(configurationFilePath, 'utf8')).dataFakerService).toBe('snowfakery');
 
@@ -189,7 +220,7 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
             await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
 
-            expect(promptsInOrder).toEqual([OBJECTS_DIRECTORY_PROMPT]);
+            expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, OBJECTS_DIRECTORY_PROMPT]);
             expect(listWorkspaceEntries()).toEqual(['force-app']);
             expect(updateSettingMock).not.toHaveBeenCalledWith('selectedFakerService', expect.anything(), expect.anything());
 
@@ -202,9 +233,212 @@ describe('treecipe.config.json prompts and notices, at the vscode API (#575)', (
 
             await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
 
-            expect(promptsInOrder).toEqual([OBJECTS_DIRECTORY_PROMPT, FAKER_SERVICE_PROMPT]);
+            expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, OBJECTS_DIRECTORY_PROMPT, FAKER_SERVICE_PROMPT]);
             expect(listWorkspaceEntries()).toEqual(['force-app']);
             expect(updateSettingMock).not.toHaveBeenCalledWith('selectedFakerService', expect.anything(), expect.anything());
+
+        });
+
+    });
+
+    describe('Initiate Configuration File, a home in a chosen directory (#851)', () => {
+
+        const SALES_OBJECTS_LABEL = './domains/sales/main/default/objects/';
+        const SERVICE_OBJECTS_LABEL = './domains/service/main/default/objects/';
+        let salesDirectoryPath: string;
+        let serviceDirectoryPath: string;
+
+        beforeEach(() => {
+            salesDirectoryPath = path.join(workspaceRoot, 'domains', 'sales');
+            serviceDirectoryPath = path.join(workspaceRoot, 'domains', 'service');
+            fs.mkdirSync(path.join(salesDirectoryPath, 'main', 'default', 'objects'), { recursive: true });
+            fs.mkdirSync(path.join(serviceDirectoryPath, 'main', 'default', 'objects'), { recursive: true });
+        });
+
+        const initiateInDirectory = (chosenDirectoryPath: string | undefined, objectsDirectoryLabel = SALES_OBJECTS_LABEL) => {
+            answerHomeLocation(CHOSEN_DIRECTORY_HOME, chosenDirectoryPath);
+            answerObjectsDirectoryQuickPick(objectsDirectoryLabel);
+            answerFakerServiceQuickPick('faker-js');
+            return new ExtensionCommandService().initiateTreecipeConfigurationSetup();
+        };
+
+        const readWarnings = (): string[] => (vscode.window.showWarningMessage as jest.Mock).mock.calls.map(([warningMessage]) => warningMessage);
+
+        test('offers the workspace root first, then a directory to choose', async () => {
+
+            await initiateInDirectory(salesDirectoryPath);
+
+            const [homeLocationItems, homeLocationOptions] = (vscode.window.showQuickPick as jest.Mock).mock.calls[0];
+            expect(homeLocationOptions.placeHolder).toBe(HOME_LOCATION_PROMPT);
+            expect(homeLocationItems.map((item: vscode.QuickPickItem) => item.label)).toEqual([WORKSPACE_ROOT_HOME, CHOSEN_DIRECTORY_HOME]);
+            expect((vscode.window.showOpenDialog as jest.Mock).mock.calls[0][0]).toMatchObject({
+                canSelectFolders: true, canSelectFiles: false, canSelectMany: false, defaultUri: { fsPath: workspaceRoot }
+            });
+
+        });
+
+        test('choosing domains/sales writes domains/sales/treecipe/treecipe.config.json with a workspace-relative objects path, and no home at the root', async () => {
+
+            const configurationFilePath = await initiateInDirectory(salesDirectoryPath);
+
+            expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, FOLDER_DIALOG_PROMPT, OBJECTS_DIRECTORY_PROMPT, FAKER_SERVICE_PROMPT]);
+            expect(path.normalize(configurationFilePath)).toBe(path.join(salesDirectoryPath, 'treecipe', 'treecipe.config.json'));
+            expect(fs.readFileSync(configurationFilePath, 'utf8')).toBe(
+                '{\n'
+                + '    "salesforceObjectsPath": "./domains/sales/main/default/objects/",\n'
+                + '    "dataFakerService": "faker-js"\n'
+                + '}'
+            );
+            expect(listFilesInWorkspace()).toEqual(['domains/sales/treecipe/treecipe.config.json']);
+            expect(vscode.window.showInformationMessage).toHaveBeenCalledWith(
+                'Created "domains/sales/treecipe/treecipe.config.json".', expect.anything(), expect.anything()
+            );
+
+        });
+
+        test('the home it writes is one resolveTreecipeHomes finds, with its objects directory', async () => {
+
+            await initiateInDirectory(salesDirectoryPath);
+
+            const homeResolution = await ConfigurationService.resolveTreecipeHomes(workspaceRoot);
+
+            expect(homeResolution.skippedConfigurations).toEqual([]);
+            expect(homeResolution.homes.map(home => [home.workspaceRelativeFolderPath, home.objectsDirectoryPath && path.normalize(home.objectsDirectoryPath)])).toEqual([
+                ['domains/sales/treecipe', path.join(salesDirectoryPath, 'main', 'default', 'objects')]
+            ]);
+
+        });
+
+        test('running it again for a second domain adds a second home and leaves the first byte-identical', async () => {
+
+            const salesConfigurationFilePath = await initiateInDirectory(salesDirectoryPath);
+            const salesConfigurationBefore = fs.readFileSync(salesConfigurationFilePath);
+            const salesModifiedBefore = fs.statSync(salesConfigurationFilePath).mtimeMs;
+
+            await initiateInDirectory(serviceDirectoryPath, SERVICE_OBJECTS_LABEL);
+
+            expect(listFilesInWorkspace()).toEqual(['domains/sales/treecipe/treecipe.config.json', 'domains/service/treecipe/treecipe.config.json']);
+            expect(fs.readFileSync(salesConfigurationFilePath).equals(salesConfigurationBefore)).toBe(true);
+            expect(fs.statSync(salesConfigurationFilePath).mtimeMs).toBe(salesModifiedBefore);
+            expect(JSON.parse(fs.readFileSync(path.join(serviceDirectoryPath, 'treecipe', 'treecipe.config.json'), 'utf8')).salesforceObjectsPath).toBe(SERVICE_OBJECTS_LABEL);
+
+        });
+
+        test('a directory that already holds a home is not overwritten: one warning names the file and what to do, and nothing more is asked', async () => {
+
+            const existingConfigurationFilePath = path.join(salesDirectoryPath, 'treecipe', 'treecipe.config.json');
+            fs.mkdirSync(path.dirname(existingConfigurationFilePath));
+            fs.writeFileSync(existingConfigurationFilePath, '{ "salesforceObjectsPath": "./kept/", "customRelationshipMappings": {} }');
+
+            await expect(initiateInDirectory(salesDirectoryPath)).resolves.toBeUndefined();
+
+            expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, FOLDER_DIALOG_PROMPT]);
+            expect(readWarnings()).toEqual([
+                '"domains/sales/treecipe/treecipe.config.json" already exists and was not changed. Edit that file, or delete it and run "Initiate Configuration File" again.'
+            ]);
+            expect(fs.readFileSync(existingConfigurationFilePath, 'utf8')).toBe('{ "salesforceObjectsPath": "./kept/", "customRelationshipMappings": {} }');
+            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+            expect(updateSettingMock).not.toHaveBeenCalledWith('selectedFakerService', expect.anything(), expect.anything());
+
+        });
+
+        test('a chosen directory outside the workspace is refused before anything is asked or written, there or here', async () => {
+
+            const outsideDirectoryPath = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'treecipe-outside-workspace-')));
+
+            try {
+
+                await expect(initiateInDirectory(outsideDirectoryPath)).resolves.toBeUndefined();
+
+                expect(promptsInOrder).toEqual([HOME_LOCATION_PROMPT, FOLDER_DIALOG_PROMPT]);
+                expect(readWarnings()).toEqual([
+                    RecipeYamlScalar.escapeForNotification(`"${outsideDirectoryPath}" is outside this workspace, so no Treecipe home was created there. Choose a directory inside "${workspaceRoot}".`)
+                ]);
+                expect(fs.readdirSync(outsideDirectoryPath)).toEqual([]);
+                expect(listFilesInWorkspace()).toEqual([]);
+
+            } finally {
+                fs.rmSync(outsideDirectoryPath, { recursive: true, force: true });
+            }
+
+        });
+
+        test('a home that appears in the chosen directory while the other questions are open is not written over or beside', async () => {
+
+            answerHomeLocation(CHOSEN_DIRECTORY_HOME, salesDirectoryPath);
+            answerObjectsDirectoryQuickPick(SALES_OBJECTS_LABEL);
+            quickPickAnswerByPrompt[FAKER_SERVICE_PROMPT] = 'faker-js';
+            const existingConfigurationFilePath = path.join(salesDirectoryPath, 'treecipe', 'treecipe.config.json');
+            const answerQuickPick = (vscode.window.showQuickPick as jest.Mock).getMockImplementation();
+            (vscode.window.showQuickPick as jest.Mock).mockImplementation(async (items: vscode.QuickPickItem[], options: vscode.QuickPickOptions) => {
+                if ( options.placeHolder === FAKER_SERVICE_PROMPT ) {
+                    fs.mkdirSync(path.dirname(existingConfigurationFilePath));
+                    fs.writeFileSync(existingConfigurationFilePath, '{ "writtenBy": "someone else" }');
+                }
+                return answerQuickPick(items, options);
+            });
+
+            await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
+
+            expect(fs.readFileSync(existingConfigurationFilePath, 'utf8')).toBe('{ "writtenBy": "someone else" }');
+            expect(readWarnings()).toEqual([
+                '"domains/sales/treecipe/treecipe.config.json" already exists and was not changed. Edit that file, or delete it and run "Initiate Configuration File" again.'
+            ]);
+
+        });
+
+        test('with no folder open, one warning says to open one, and nothing is asked', async () => {
+
+            (vscode.workspace as { workspaceFolders: unknown }).workspaceFolders = undefined;
+
+            await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
+
+            expect(promptsInOrder).toEqual([]);
+            expect(readWarnings()).toEqual(['"Initiate Configuration File" needs a folder open in VS Code. Open your project folder and run it again.']);
+
+        });
+
+        test('the workspace root chosen in the folder dialog is the workspace root home, written as the default writes it', async () => {
+
+            const configurationFilePath = await initiateInDirectory(workspaceRoot, OBJECTS_DIRECTORY_LABEL);
+
+            expect(path.normalize(configurationFilePath)).toBe(path.join(workspaceRoot, 'treecipe', 'treecipe.config.json'));
+            expect(readWarnings()).toEqual([]);
+
+        });
+
+        test.each([
+            ['the question is dismissed', undefined, [HOME_LOCATION_PROMPT]],
+            ['the folder dialog is cancelled', CHOSEN_DIRECTORY_HOME, [HOME_LOCATION_PROMPT, FOLDER_DIALOG_PROMPT]]
+        ])('when %s, nothing more is asked and nothing is written', async (_description, homeLocationLabel, expectedPrompts) => {
+
+            answerHomeLocation(homeLocationLabel, undefined);
+            answerObjectsDirectoryQuickPick(SALES_OBJECTS_LABEL);
+            answerFakerServiceQuickPick('faker-js');
+
+            await expect(new ExtensionCommandService().initiateTreecipeConfigurationSetup()).resolves.toBeUndefined();
+
+            expect(promptsInOrder).toEqual(expectedPrompts);
+            expect(listFilesInWorkspace()).toEqual([]);
+            expect(readWarnings()).toEqual([]);
+
+        });
+
+    });
+
+    describe('the workspace root home is written as it was before the command asked where (#851)', () => {
+
+        test('an existing root treecipe.config.json is replaced, as it always was', async () => {
+
+            fs.mkdirSync(path.join(workspaceRoot, 'treecipe'));
+            fs.writeFileSync(path.join(workspaceRoot, 'treecipe', 'treecipe.config.json'), '{ "salesforceObjectsPath": "./old/" }');
+            answerObjectsDirectoryQuickPick(OBJECTS_DIRECTORY_LABEL);
+            answerFakerServiceQuickPick('faker-js');
+
+            const configurationFilePath = await new ExtensionCommandService().initiateTreecipeConfigurationSetup();
+
+            expect(JSON.parse(fs.readFileSync(configurationFilePath, 'utf8')).salesforceObjectsPath).toBe(OBJECTS_DIRECTORY_LABEL);
+            expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
 
         });
 

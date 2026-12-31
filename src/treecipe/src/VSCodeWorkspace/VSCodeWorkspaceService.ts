@@ -463,6 +463,58 @@ export class VSCodeWorkspaceService {
 
     }
 
+    static readonly treecipeHomeLocationPlaceholder = 'Where does the Treecipe home (the treecipe/ folder) go?';
+    static readonly treecipeHomeWorkspaceRootLabel = 'Workspace root';
+    static readonly treecipeHomeChooseDirectoryLabel = 'Choose a directory…';
+
+    /*
+        The directory a new Treecipe home's treecipe/ folder goes in (#851), or undefined when either
+        question was dismissed. The workspace root is first, so Enter keeps what the command did
+        before it asked. The folder dialog can return a directory anywhere on the machine:
+        ConfigurationService.findTreecipeHomeDirectoryRefusal is what holds it to the workspace.
+    */
+    static async promptForTreecipeHomeDirectory(workspaceRoot: string): Promise<string | undefined> {
+
+        const homeLocationSelection = await vscode.window.showQuickPick(
+            [
+                {
+                    label: this.treecipeHomeWorkspaceRootLabel,
+                    description: 'treecipe/ at the top of the workspace',
+                    iconPath: new vscode.ThemeIcon('root-folder')
+                },
+                {
+                    label: this.treecipeHomeChooseDirectoryLabel,
+                    description: 'treecipe/ inside a directory of the workspace, such as a domain',
+                    iconPath: new vscode.ThemeIcon('folder-opened')
+                }
+            ],
+            {
+                placeHolder: this.treecipeHomeLocationPlaceholder,
+                ignoreFocusOut: true
+            }
+        );
+
+        if ( !homeLocationSelection ) {
+            return undefined;
+        }
+
+        if ( homeLocationSelection.label === this.treecipeHomeWorkspaceRootLabel ) {
+            return workspaceRoot;
+        }
+
+        const chosenDirectoryUris = await vscode.window.showOpenDialog({
+            canSelectFolders: true,
+            canSelectFiles: false,
+            canSelectMany: false,
+            defaultUri: vscode.Uri.file(workspaceRoot),
+            title: 'Directory the Treecipe home goes in',
+            openLabel: 'Put the Treecipe home here'
+        });
+
+        return chosenDirectoryUris?.[0]?.fsPath;
+
+    }
+
     static async promptForFakerServiceImplementation(): Promise<string | undefined> {
         
         let items: vscode.QuickPickItem[] = [

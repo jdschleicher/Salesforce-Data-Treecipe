@@ -378,6 +378,31 @@ export class ConfigurationService {
     static async createTreecipeJSONConfigurationFile(): Promise<string | undefined> {
 
         const workspaceRoot = VSCodeWorkspaceService.getWorkspaceRoot();
+        if ( !workspaceRoot ) {
+            VSCodeWorkspaceService.showWarningMessage('"Initiate Configuration File" needs a folder open in VS Code. Open your project folder and run it again.');
+            return;
+        }
+
+        const homeDirectoryPath = await VSCodeWorkspaceService.promptForTreecipeHomeDirectory(workspaceRoot);
+        if ( !homeDirectoryPath ) {
+            return;
+        }
+
+        // THE WORKSPACE ROOT IS WRITTEN AS IT WAS BEFORE THE COMMAND ASKED WHERE (#851): NO RULE, AND AN EXISTING CONFIG IS REPLACED
+        const isWorkspaceRootHome = path.resolve(homeDirectoryPath) === path.resolve(workspaceRoot);
+        const isHomeDirectoryRefused = async (): Promise<boolean> => {
+            const homeDirectoryRefusal = isWorkspaceRootHome ? undefined : await this.findTreecipeHomeDirectoryRefusal(homeDirectoryPath, workspaceRoot);
+            if ( homeDirectoryRefusal ) {
+                VSCodeWorkspaceService.showWarningMessage(RecipeYamlScalar.escapeForNotification(homeDirectoryRefusal));
+            }
+            return homeDirectoryRefusal !== undefined;
+        };
+
+        // ASKED FIRST SO A REFUSAL COSTS NO OTHER ANSWER
+        if ( await isHomeDirectoryRefused() ) {
+            return;
+        }
+
         const expectedObjectsPath = await VSCodeWorkspaceService.promptForObjectsPath(workspaceRoot);
         if (!expectedObjectsPath) {
             // IF NO SELECTION THE USER DIDN'T SELECT OR MOVED AWAY FROM SCREEN
@@ -398,13 +423,148 @@ export class ConfigurationService {
         };
 
         const treecipeBaseDirectory = this.getDefaultTreecipeConfigurationFolderName();
-        const expectedTreecipeDirectoryPath = path.join(workspaceRoot, treecipeBaseDirectory);
+        const expectedTreecipeDirectoryPath = path.join(homeDirectoryPath, treecipeBaseDirectory);
 
-        return this.createTreecipeConfigFile(configurationDetail, expectedTreecipeDirectoryPath);
+        // ASKED AGAIN: THE TWO QUESTIONS SINCE THE FIRST CHECK ARE TIME IN WHICH THE DIRECTORY CAN CHANGE, AND wx GUARDS ONLY THE FILE
+        if ( await isHomeDirectoryRefused() ) {
+            return;
+        }
+
+        return this.createTreecipeConfigFile(configurationDetail, expectedTreecipeDirectoryPath, !isWorkspaceRootHome);
 
     }
 
-    static async createTreecipeConfigFile(treecipeContrigurationDetail, expectedTreecipeDirectoryPath: string): Promise<string> {
+    /*
+        Why a chosen directory cannot hold a new Treecipe home (#851), or undefined when it can. The
+        rules run in order and stop at the first one broken, so a later rule may assume the earlier
+        ones hold. Most of them are places resolveTreecipeHomes does not look, or a way to hide a
+        home it finds today: a home written there would break what another command reads. The
+        reason is raw workspace text: escape it before a notification shows it.
+    */
+    static async findTreecipeHomeDirectoryRefusal(homeDirectoryPath: string, workspaceRoot: string): Promise<string | undefined> {
+
+        const resolvedWorkspaceRoot = path.resolve(workspaceRoot);
+        const resolvedHomeDirectoryPath = path.resolve(homeDirectoryPath);
+        const homeFolderName = this.getDefaultTreecipeConfigurationFolderName();
+        const configurationFileName = this.getTreecipeConfigurationFileName();
+
+        const displayPathOf = (targetPath: string) => this.toWorkspaceRelativeForwardSlashPath(targetPath, resolvedWorkspaceRoot);
+        const displayPath = displayPathOf(resolvedHomeDirectoryPath);
+        const pathSegments = path.relative(resolvedWorkspaceRoot, resolvedHomeDirectoryPath).split(path.sep);
+        // THE WORKSPACE ROOT'S CHILD FIRST, THE CHOSEN DIRECTORY LAST
+        const directoryPathsDownToChosen = pathSegments.map((_pathSegment, segmentIndex) => path.join(resolvedWorkspaceRoot, ...pathSegments.slice(0, segmentIndex + 1)));
+        const newHomeFolderPath = path.join(resolvedHomeDirectoryPath, homeFolderName);
+        const newConfigurationFilePath = path.join(newHomeFolderPath, configurationFileName);
+
+        // lstat, NEVER stat: A LINK IS LOOKED AT AS A LINK, THE WAY THE WALK LOOKS AT IT
+        const lookAt = (candidatePath: string): fs.Stats | undefined => {
+            try {
+                return fs.lstatSync(candidatePath, { throwIfNoEntry: false });
+            } catch {
+                // ENOTDIR: A PATH BELOW A FILE IS NOT THERE EITHER
+                return undefined;
+            }
+        };
+        // WHAT CLOSES A treecipe FOLDER TO THE WALK: A CONFIG THAT IS A FILE, OR A LINK IT REPORTS AND DOES NOT DESCEND PAST
+        const holdsConfiguration = (homeFolderPath: string) => {
+            const configurationStats = lookAt(path.join(homeFolderPath, configurationFileName));
+            return configurationStats?.isFile() === true || configurationStats?.isSymbolicLink() === true;
+        };
+        const findEnclosingHomePath = () => directoryPathsDownToChosen.find((directoryPath) => path.basename(directoryPath) === homeFolderName && holdsConfiguration(directoryPath));
+        // ON A FILE SYSTEM THAT IGNORES CASE, "Treecipe" IS THE FOLDER THE CONFIG WOULD LAND IN, AND THE WALK MATCHES ONLY "treecipe"
+        const findHomeFolderNameInAnotherCase = () => fs.readdirSync(resolvedHomeDirectoryPath)
+            .find((entryName) => entryName !== homeFolderName && entryName.toLowerCase() === homeFolderName.toLowerCase());
+        const findHomeBeneathNewHomeFolder = async () => {
+            if ( !lookAt(newHomeFolderPath)?.isDirectory() ) {
+                return undefined;
+            }
+            const homesBeneath = await this.resolveTreecipeHomes(newHomeFolderPath);
+            return [ ...homesBeneath.homes.map((treecipeHome) => treecipeHome.folderPath),
+                     ...homesBeneath.skippedConfigurations.map((skippedConfiguration) => path.dirname(path.join(newHomeFolderPath, skippedConfiguration.workspaceRelativeConfigurationFilePath))) ][0];
+        };
+
+        const homeDirectoryRules: { ruleName: string; findReason: () => string | undefined | Promise<string | undefined> }[] = [
+            {
+                ruleName: 'inside-the-workspace',
+                findReason: () => SfdxProjectService.isPathContainedInWorkspace(resolvedHomeDirectoryPath, resolvedWorkspaceRoot)
+                    ? undefined
+                    : `"${resolvedHomeDirectoryPath}" is outside this workspace, so no Treecipe home was created there. Choose a directory inside "${resolvedWorkspaceRoot}".`
+            },
+            {
+                ruleName: 'not-in-a-hidden-or-node_modules-folder',
+                findReason: () => pathSegments.some((pathSegment) => pathSegment.includes('node_modules') || VSCodeWorkspaceService.isHiddenFolder(pathSegment))
+                    ? `"${displayPath}" is in a hidden or node_modules folder, where Treecipe commands do not look for a home. Choose another directory.`
+                    : undefined
+            },
+            {
+                ruleName: 'not-behind-a-link',
+                findReason: () => [...directoryPathsDownToChosen, newHomeFolderPath].some((candidatePath) => lookAt(candidatePath)?.isSymbolicLink() === true)
+                    ? `"${displayPath}" is reached through a link, and a Treecipe home behind a link is not read. Choose the real directory.`
+                    : undefined
+            },
+            {
+                ruleName: 'is-a-directory',
+                findReason: () => lookAt(resolvedHomeDirectoryPath)?.isDirectory()
+                    ? undefined
+                    : `"${displayPath}" is not a directory that exists. Choose a directory in the workspace.`
+            },
+            {
+                ruleName: 'not-inside-another-home',
+                findReason: () => {
+                    const enclosingHomePath = findEnclosingHomePath();
+                    return enclosingHomePath === undefined
+                        ? undefined
+                        : `"${displayPath}" is inside the Treecipe home "${displayPathOf(enclosingHomePath)}", whose folders are not searched for another home. Choose a directory outside it.`;
+                }
+            },
+            {
+                ruleName: 'home-folder-name-is-treecipe-in-lower-case',
+                findReason: () => {
+                    const homeFolderNameInAnotherCase = findHomeFolderNameInAnotherCase();
+                    return homeFolderNameInAnotherCase === undefined
+                        ? undefined
+                        : `"${displayPath}" holds "${homeFolderNameInAnotherCase}", and a Treecipe home is found only in a folder named exactly "${homeFolderName}". Rename it to "${homeFolderName}" and run "Initiate Configuration File" again.`;
+                }
+            },
+            {
+                ruleName: 'home-folder-is-a-directory',
+                findReason: () => {
+                    const homeFolderStats = lookAt(newHomeFolderPath);
+                    return homeFolderStats === undefined || homeFolderStats.isDirectory()
+                        ? undefined
+                        : `"${displayPathOf(newHomeFolderPath)}" exists and is not a folder, so a Treecipe home cannot be created there. Rename or remove it and run "Initiate Configuration File" again.`;
+                }
+            },
+            {
+                ruleName: 'not-already-a-home',
+                findReason: () => lookAt(newConfigurationFilePath) === undefined
+                    ? undefined
+                    : `"${displayPathOf(newConfigurationFilePath)}" already exists and was not changed. Edit that file, or delete it and run "Initiate Configuration File" again.`
+            },
+            {
+                ruleName: 'hides-no-other-home',
+                findReason: async () => {
+                    const homeBeneathPath = await findHomeBeneathNewHomeFolder();
+                    return homeBeneathPath === undefined
+                        ? undefined
+                        : `"${displayPathOf(newHomeFolderPath)}" already holds the Treecipe home "${displayPathOf(homeBeneathPath)}", which no command would find once "${displayPathOf(newHomeFolderPath)}" is a home itself. Choose another directory, or move that home out first.`;
+                }
+            }
+        ];
+
+        for ( const homeDirectoryRule of homeDirectoryRules ) {
+            const refusalReason = await homeDirectoryRule.findReason();
+            if ( refusalReason !== undefined ) {
+                return refusalReason;
+            }
+        }
+
+        return undefined;
+
+    }
+
+    // isExistingConfigurationKept WRITES WITH wx, SO A CONFIG THAT APPEARED SINCE THE CHECK IS AN ERROR, NEVER REPLACED
+    static async createTreecipeConfigFile(treecipeContrigurationDetail, expectedTreecipeDirectoryPath: string, isExistingConfigurationKept = false): Promise<string> {
 
         if (!fs.existsSync(expectedTreecipeDirectoryPath)) {
             fs.mkdirSync(expectedTreecipeDirectoryPath);
@@ -416,7 +576,11 @@ export class ConfigurationService {
 
         const pathToCreateConfigurationFile = `${ expectedTreecipeDirectoryPath}/${configurationFileName }`;
         
-        fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData);
+        if ( isExistingConfigurationKept ) {
+            fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData, { flag: 'wx' });
+        } else {
+            fs.writeFileSync(pathToCreateConfigurationFile, configurationJsonData);
+        }
 
         return pathToCreateConfigurationFile;
 
