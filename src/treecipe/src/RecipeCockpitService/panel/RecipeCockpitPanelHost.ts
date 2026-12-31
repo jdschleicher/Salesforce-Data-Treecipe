@@ -14,7 +14,7 @@ import { renderDatasetRecordCounts } from './datasets/DatasetRow';
 import { renderDatasetAdded, renderDatasetLastInsert, renderDatasetPreferences } from './datasets/DatasetsTab';
 import { drawBranchFieldHeatState, drawBranchHeat, renderTreeBranchChoices, renderTreeBranchFieldHeat, renderTreeBranchHeat } from './branches/BranchesTab';
 import { drawTreeQueryButtons, renderTreeQueries, renderTreeQueryResult } from './query/QueryTab';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitFeatureFlagsElement, cockpitMetaElement, connectPanel, loadStatusElement, vscodeApi } from './RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, connectPanel, vscodeApi } from './RecipeCockpitPanelConnection';
 import { acknowledgeRecordLinks } from './RecipeCockpitRecordTable';
 import { runLocks } from './RecipeCockpitRunLocks';
 import { renderFeatureFlags } from './featureFlags/FeatureFlagsPage';
@@ -60,7 +60,7 @@ export function startRecipeCockpitPanel(): void {
         postMessage: function (message) { vscodeApi.postMessage(message); },
         readRenderedSequence: function () { return renderedSequence; },
         dialogHostElement: cockpitDialogHostElement,
-        backgroundElements: [cockpitBodyElement, cockpitFeatureFlagsElement, cockpitMetaElement, loadStatusElement],
+        backgroundElements: listDialogBackgroundElements(),
         toggleGlyphViewBox: RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX,
         toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });

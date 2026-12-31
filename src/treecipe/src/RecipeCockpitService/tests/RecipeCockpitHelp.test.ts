@@ -98,6 +98,22 @@ describe('RecipeCockpitService help section (#332)', () => {
     };
 
     const toggleOf = (panel: Panel) => panel.findAll(panel.cockpitMetaElement, 'helpToggle')[0];
+
+    test('? pressed on the Feature flags page shows the body the help is drawn in, and leaves the page (#867)', () => {
+
+        const panel = drawRecipe(loadRecipe());
+        const featureFlagsButton = panel.findAll(panel.cockpitMetaElement, 'featureFlagsToggle')[0];
+        featureFlagsButton.dispatch('click');
+        expect(panel.isHidden(panel.cockpitBodyElement)).toBe(true);
+
+        toggleOf(panel).dispatch('click');
+
+        expect(panel.isHidden(panel.cockpitBodyElement)).toBe(false);
+        expect(panel.isHidden(panel.cockpitFeatureFlagsElement)).toBe(true);
+        expect(featureFlagsButton.attributes['aria-expanded']).toBe('false');
+        expect(toggleOf(panel).attributes['aria-expanded']).toBe('true');
+
+    });
     const sectionOf = (panel: Panel) => panel.findAll(panel.cockpitBodyElement, 'helpSection')[0];
     const closeOf = (panel: Panel) => panel.findAll(sectionOf(panel), 'helpClose')[0];
     const textsOf = (panel: Panel, rootElement: any, className: string) => panel.findAll(rootElement, className).map((element: any) => element.textContent);

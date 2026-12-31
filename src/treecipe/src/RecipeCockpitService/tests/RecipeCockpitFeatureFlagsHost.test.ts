@@ -45,7 +45,7 @@ describe('RecipeCockpitFeatureFlagsHost (#867)', () => {
             confirmInPanel: confirmInPanel,
             postToPanel: postToPanel,
             recipeCockpitGlobalState: globalState,
-            recipeCockpitPanelState: { ...RecipeCockpitService.buildInitialPanelState(''), recipeDataMessage: { command: 'recipeData', renderSequence: 1 } as any },
+            recipeCockpitPanelState: { ...RecipeCockpitService.buildInitialPanelState(''), recipeDataMessage: { command: 'recipeData', renderSequence: 1 } as any, acknowledgedRenderSequence: 1 },
             ...hubOverrides
         };
         return { hub, confirmInPanel, postToPanel };
@@ -172,6 +172,27 @@ describe('RecipeCockpitFeatureFlagsHost (#867)', () => {
         test('given no model is loaded to ask over, says why and changes nothing', async () => {
 
             const { hub, confirmInPanel, postToPanel } = buildHub({ recipeCockpitPanelState: RecipeCockpitService.buildInitialPanelState('') });
+
+            await RecipeCockpitFeatureFlagsHost.executePanelAction(hub, cockpitPanel, { kind: 'resetFeatureFlags' });
+
+            expect(warningSpy.mock.calls).toEqual([[RECIPE_COCKPIT_FEATURE_FLAGS_RESET_NEEDS_LOAD_MESSAGE]]);
+            expect(confirmInPanel).not.toHaveBeenCalled();
+            expect(RecipeCockpitFeatureFlagsHost.isEnabled(globalState, 'showFeatureFlagIds')).toBe(true);
+
+        });
+
+        test.each([
+            ['the panel has not drawn the loaded model yet', 1, null],
+            ['the panel drew an earlier model', 2, 1]
+        ])('given %s, says why and asks nothing, since the confirmation would be answered Cancel unseen', async (_description, renderSequence, acknowledgedRenderSequence) => {
+
+            const { hub, confirmInPanel } = buildHub({
+                recipeCockpitPanelState: {
+                    ...RecipeCockpitService.buildInitialPanelState(''),
+                    recipeDataMessage: { command: 'recipeData', renderSequence: renderSequence } as any,
+                    acknowledgedRenderSequence: acknowledgedRenderSequence
+                }
+            });
 
             await RecipeCockpitFeatureFlagsHost.executePanelAction(hub, cockpitPanel, { kind: 'resetFeatureFlags' });
 

@@ -7,7 +7,7 @@ import {
     RECIPE_COCKPIT_UNLINK_CHILDREN_TITLE_PREFIX
 } from '../../../RecipeCockpitFieldRowsConstants';
 import type { IUnlinkCandidate } from '../../../RecipeCockpitUnlinkChildren';
-import { cockpitBodyElement, cockpitDialogHostElement, cockpitMetaElement, loadStatusElement, vscodeApi as cockpitVscodeApi } from '../../RecipeCockpitPanelConnection';
+import { cockpitDialogHostElement, listDialogBackgroundElements, vscodeApi as cockpitVscodeApi } from '../../RecipeCockpitPanelConnection';
 import { findTreeState, renderedSequence } from '../../shell/PanelRender';
 import type { ISetObjectIncludedMessage } from '../fieldRows/FieldRowTypes';
 import { buildUnlinkChildrenChoice, describeRequiredLookup, readUnlinkCandidates } from './UnlinkChildrenChoice';
@@ -105,7 +105,7 @@ function openUnlinkChildrenDialog(treeKey: string, unlinkedObjectApiName: string
         if (event.target === overlayElement && typeof event.preventDefault === 'function') { event.preventDefault(); }
     });
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.setAttribute('inert', ''); }
     });
 
@@ -125,7 +125,7 @@ export function closeUnlinkChildrenDialog(isFocusReturned: boolean): void {
     cockpitDialogHostElement.textContent = '';
     unlinkOverlayElement = null;
 
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function (backgroundElement) {
+    listDialogBackgroundElements().forEach(function (backgroundElement) {
         if (backgroundElement) { backgroundElement.removeAttribute('inert'); }
     });
 

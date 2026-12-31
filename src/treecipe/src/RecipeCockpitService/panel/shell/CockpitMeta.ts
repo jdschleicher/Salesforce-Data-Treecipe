@@ -1,7 +1,7 @@
 import { SVG_NAMESPACE, createButton, createElement } from '../../../CockpitKit/panel/CockpitPanelElements';
 import { RECIPE_COCKPIT_CHANGELOG_LINK_LABEL, RECIPE_COCKPIT_GITHUB_GLYPH_PATH, RECIPE_COCKPIT_GITHUB_GLYPH_VIEW_BOX } from '../../RecipeCockpitShellConstants';
 import { cockpitMetaElement, vscodeApi } from '../RecipeCockpitPanelConnection';
-import { buildFeatureFlagsToggle } from '../featureFlags/FeatureFlagsPage';
+import { buildFeatureFlagsToggle, closeFeatureFlagsPage } from '../featureFlags/FeatureFlagsPage';
 import { buildHelpToggle } from './Help';
 
 /*
@@ -38,7 +38,7 @@ export function renderCockpitMeta(): void {
         vscodeApi.postMessage({ command: 'openChangelog' });
     });
 
-    const helpToggleElement = buildHelpToggle();
+    const helpToggleElement = buildHelpToggle(closeFeatureFlagsPage);
 
     cockpitMetaElement.appendChild(buildFeatureFlagsToggle());
     cockpitMetaElement.appendChild(changelogElement);

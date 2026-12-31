@@ -49,3 +49,8 @@ export function connectPanel(): void {
     cockpitFeatureFlagsElement = document.getElementById(RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID);
 
 }
+
+// WHAT EVERY MODAL MAKES INERT WHILE IT IS OPEN: EACH REGION OF THE SCREEN THAT IS NOT THE DIALOG HOST
+export function listDialogBackgroundElements(): (HTMLElement | null)[] {
+    return [cockpitBodyElement, cockpitFeatureFlagsElement, cockpitMetaElement, loadStatusElement];
+}

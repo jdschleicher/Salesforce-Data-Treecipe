@@ -100,8 +100,9 @@ export class RecipeCockpitFeatureFlagsHost {
 
         }
 
-        // THE CONFIRMATION IS DRAWN ONLY OVER A LOADED COCKPIT, SO WITHOUT ONE THE READER IS TOLD WHY NOTHING WAS ASKED
-        if ( !hub.recipeCockpitPanelState.recipeDataMessage ) {
+        // THE CONFIRMATION IS DRAWN ONLY OVER A COCKPIT THE PANEL HAS DRAWN, SO WITHOUT ONE THE READER IS TOLD WHY NOTHING WAS ASKED
+        const panelState = hub.recipeCockpitPanelState;
+        if ( !panelState.recipeDataMessage || panelState.acknowledgedRenderSequence !== panelState.recipeDataMessage.renderSequence ) {
             VSCodeWorkspaceService.showWarningMessage(RECIPE_COCKPIT_FEATURE_FLAGS_RESET_NEEDS_LOAD_MESSAGE);
             return;
         }

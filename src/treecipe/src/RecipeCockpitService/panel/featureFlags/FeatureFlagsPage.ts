@@ -33,6 +33,7 @@ let enabledByIndex: boolean[] = RecipeCockpitFeatureFlags.listDefaults();
 let isPageOpen = false;
 let scrollYBeforeOpen = 0;
 let pressedFlagIndex: number | null = null;
+let isResetAsked = false;
 let flagListElement: HTMLElement | null = null;
 let resetElement: HTMLButtonElement | null = null;
 let backElement: HTMLButtonElement | null = null;
@@ -50,6 +51,11 @@ export function buildFeatureFlagsToggle(): HTMLButtonElement {
 
     return toggleElement;
 
+}
+
+// ? DRAWS ITS HELP INSIDE THE BODY THIS PAGE HIDES, SO ? SHOWS THE BODY FIRST AND KEEPS THE FOCUS
+export function closeFeatureFlagsPage(): void {
+    if (isPageOpen) { setPageOpen(false, false); }
 }
 
 export function renderFeatureFlags(hostMessage: IFeatureFlagsMessage): void {
@@ -80,7 +86,9 @@ function buildPage(): void {
     resetElement = createButton('secondary', 'featureFlagsReset', RECIPE_COCKPIT_FEATURE_FLAGS_RESET_LABEL);
     resetElement.setAttribute('type', 'button');
     resetElement.addEventListener('click', function () {
-        if (resetElement && !resetElement.disabled) { postToHost({ command: 'resetFeatureFlags' }); }
+        if (!resetElement || resetElement.disabled) { return; }
+        isResetAsked = true;
+        postToHost({ command: 'resetFeatureFlags' });
     });
     pageElement.appendChild(resetElement);
 
@@ -137,10 +145,13 @@ function drawFeatureFlags(): void {
     resetElement.disabled = enabledByIndex.every(function (isEnabled, flagIndex) {
         return isEnabled === RECIPE_COCKPIT_FEATURE_FLAGS[flagIndex].isEnabledByDefault;
     });
+    // A CONFIRMED RESET DISABLES THE BUTTON THE CONFIRMATION GAVE FOCUS BACK TO, SO FOCUS MOVES TO BACK
+    if (isResetAsked && resetElement.disabled && backElement) { backElement.focus(); }
+    isResetAsked = false;
 
 }
 
-function setPageOpen(isOpen: boolean): void {
+function setPageOpen(isOpen: boolean, isReturningToPlace = true): void {
 
     if (!cockpitFeatureFlagsElement) { return; }
 
@@ -154,7 +165,7 @@ function setPageOpen(isOpen: boolean): void {
     if (isOpen) {
         window.scrollTo(0, 0);
         if (backElement) { backElement.focus(); }
-    } else {
+    } else if (isReturningToPlace) {
         window.scrollTo(0, scrollYBeforeOpen);
         focusFeatureFlagsButton();
     }

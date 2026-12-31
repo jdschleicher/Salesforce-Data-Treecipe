@@ -144,6 +144,25 @@ describe('Recipe Cockpit Feature Flags page (#867)', () => {
 
         });
 
+        test('a reset the host carried out disables the button, so focus moves to Back; a toggle\'s answer leaves focus alone', () => {
+
+            const { panel, resetElement, backElement, switchElements } = openPanel();
+            panel.postToPanel({ command: 'featureFlags', enabledByIndex: [true] });
+
+            resetElement().dispatch('click');
+            resetElement().focus();
+            panel.postToPanel({ command: 'featureFlags', enabledByIndex: [false] });
+
+            expect(resetElement().disabled).toBe(true);
+            expect(panel.activeElement()).toBe(backElement());
+
+            switchElements()[0].dispatch('click');
+            panel.postToPanel({ command: 'featureFlags', enabledByIndex: [false] });
+
+            expect(panel.activeElement()).toBe(switchElements()[0]);
+
+        });
+
         test.each([
             ['no values', {}],
             ['values that are not booleans', { enabledByIndex: ['true'] }],

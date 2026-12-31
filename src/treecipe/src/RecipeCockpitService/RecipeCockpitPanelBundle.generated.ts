@@ -1849,6 +1849,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     cockpitDialogHostElement = document.getElementById("cockpitDialogHost");
     cockpitFeatureFlagsElement = document.getElementById(RECIPE_COCKPIT_FEATURE_FLAGS_PAGE_ID);
   }
+  function listDialogBackgroundElements() {
+    return [cockpitBodyElement, cockpitFeatureFlagsElement, cockpitMetaElement, loadStatusElement];
+  }
 
   // src/treecipe/src/RecipeCockpitService/RecipeCockpitCustomTreecipeConstants.ts
   var RECIPE_COCKPIT_CUSTOMIZE_TREE_LABEL = "Customize and create new recipe";
@@ -2854,7 +2857,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       }
       focusElement(enabledElements[nextIndex]);
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -2874,7 +2877,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     const openerElement = customTreecipeDialog.openerElement;
     cockpitDialogHostElement.textContent = "";
     customTreecipeDialog = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -7042,7 +7045,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -7372,7 +7375,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     objectRefreshDialog = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -7669,7 +7672,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -7687,7 +7690,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     selfReferenceOverlayElement = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -11735,7 +11738,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       summaryElement.appendChild(createElement("li", "", summaryLine));
     });
   }
-  function buildHelpToggle() {
+  function buildHelpToggle(beforeToggle) {
     const toggleElement = createButton("primary", "helpToggle", RECIPE_COCKPIT_HELP_TOGGLE_LABEL);
     helpToggleElement = toggleElement;
     toggleElement.setAttribute("aria-label", RECIPE_COCKPIT_HELP_TOGGLE_ARIA_LABEL);
@@ -11743,6 +11746,9 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     toggleElement.addEventListener("click", function() {
       if (!helpSectionElement) {
         return;
+      }
+      if (beforeToggle) {
+        beforeToggle();
       }
       setHelpExpanded(!isHelpExpanded, true);
       savePanelPlace();
@@ -15534,7 +15540,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         event.preventDefault();
       }
     });
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.setAttribute("inert", "");
       }
@@ -15552,7 +15558,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     }
     cockpitDialogHostElement.textContent = "";
     unlinkOverlayElement = null;
-    [cockpitBodyElement, cockpitMetaElement, loadStatusElement].forEach(function(backgroundElement) {
+    listDialogBackgroundElements().forEach(function(backgroundElement) {
       if (backgroundElement) {
         backgroundElement.removeAttribute("inert");
       }
@@ -20015,6 +20021,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
   var isPageOpen = false;
   var scrollYBeforeOpen = 0;
   var pressedFlagIndex = null;
+  var isResetAsked = false;
   var flagListElement = null;
   var resetElement = null;
   var backElement = null;
@@ -20028,6 +20035,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     buildPage();
     drawFeatureFlags();
     return toggleElement;
+  }
+  function closeFeatureFlagsPage() {
+    if (isPageOpen) {
+      setPageOpen(false, false);
+    }
   }
   function renderFeatureFlags(hostMessage) {
     enabledByIndex = RecipeCockpitFeatureFlags.readPostedEnabled(hostMessage.enabledByIndex);
@@ -20055,9 +20067,11 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     resetElement = createButton("secondary", "featureFlagsReset", RECIPE_COCKPIT_FEATURE_FLAGS_RESET_LABEL);
     resetElement.setAttribute("type", "button");
     resetElement.addEventListener("click", function() {
-      if (resetElement && !resetElement.disabled) {
-        postToHost({ command: "resetFeatureFlags" });
+      if (!resetElement || resetElement.disabled) {
+        return;
       }
+      isResetAsked = true;
+      postToHost({ command: "resetFeatureFlags" });
     });
     pageElement.appendChild(resetElement);
     pageElement.addEventListener("keydown", function(keyEvent) {
@@ -20106,8 +20120,12 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     resetElement.disabled = enabledByIndex.every(function(isEnabled, flagIndex) {
       return isEnabled === RECIPE_COCKPIT_FEATURE_FLAGS[flagIndex].isEnabledByDefault;
     });
+    if (isResetAsked && resetElement.disabled && backElement) {
+      backElement.focus();
+    }
+    isResetAsked = false;
   }
-  function setPageOpen(isOpen) {
+  function setPageOpen(isOpen, isReturningToPlace = true) {
     if (!cockpitFeatureFlagsElement) {
       return;
     }
@@ -20123,7 +20141,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
       if (backElement) {
         backElement.focus();
       }
-    } else {
+    } else if (isReturningToPlace) {
       window.scrollTo(0, scrollYBeforeOpen);
       focusFeatureFlagsButton();
     }
@@ -20154,7 +20172,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
     changelogElement.addEventListener("click", function() {
       vscodeApi.postMessage({ command: "openChangelog" });
     });
-    const helpToggleElement2 = buildHelpToggle();
+    const helpToggleElement2 = buildHelpToggle(closeFeatureFlagsPage);
     cockpitMetaElement.appendChild(buildFeatureFlagsToggle());
     cockpitMetaElement.appendChild(changelogElement);
     cockpitMetaElement.appendChild(helpToggleElement2);
@@ -20310,7 +20328,7 @@ export const RECIPE_COCKPIT_PANEL_BUNDLE_SCRIPT = `(() => {
         return renderedSequence;
       },
       dialogHostElement: cockpitDialogHostElement,
-      backgroundElements: [cockpitBodyElement, cockpitFeatureFlagsElement, cockpitMetaElement, loadStatusElement],
+      backgroundElements: listDialogBackgroundElements(),
       toggleGlyphViewBox: RECIPE_COCKPIT_TREE_GLYPH_VIEW_BOX,
       toggleCollapsedGlyphPath: RECIPE_COCKPIT_TOGGLE_COLLAPSED_GLYPH_PATH
     });
